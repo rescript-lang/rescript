@@ -31,6 +31,8 @@ let package ?jsx_module ?jsx_elements () =
     paths_for_module = Hashtbl.create 0;
     namespace = None;
     opens = [];
+    dev_opens = [];
+    dev_source_directories = [];
     autocomplete = Misc.String_map.empty;
   }
 

@@ -403,7 +403,8 @@ let compiler_argument_tests =
         in
         source_dir
           (Compiler_args.compiler_arguments_with_common ~config ~common_args:[]
-             ~module_name:"A" ~source_kind ~has_interface:true ~path)
+             ~module_name:"A" ~source_kind ~has_interface:true ~path
+             ~is_dev:false)
       in
       check
         (source_dir Source.Interface "src/nested/A.resi" = Some "src/nested"
