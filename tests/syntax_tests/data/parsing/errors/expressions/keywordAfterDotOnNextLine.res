@@ -10,6 +10,14 @@ let f = user => {
 let b = f(~
 let c = 1
 
+// `open M` on the next line is the declaration, not a field or an operand
+let d = user.
+open Belt
+let e = x->
+open! Belt
+let g = {a:
+exception Foo
+
 // And after the `.` of a module path
-let d = r.M.
-let e = 1
+let h = r.M.
+let i = 1
