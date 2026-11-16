@@ -299,14 +299,32 @@ module WebAPI = {
 module ReactDOM = {
   @instanceOf("Element") type element
   type props = {container: element}
+  @val external render: element => unit = "render"
 }
 
 let f = (input: WebAPI.input, el: WebAPI.element) => {
+  ReactDOM.render(el) // no :> needed at an argument
   // K(ReactDOM.element) = {Element} ⊆ {HTMLInputElement, Element, Node}
-  let props: ReactDOM.props = {container: (input :> ReactDOM.element)}
+  let props: ReactDOM.props = {container: input}
   (el :> ReactDOM.element) // {Element} ⊆ {Element, Node}
 }
 ```
+
+At a site that declares the type it expects, the coercion is made without
+`:>`. The sites are the parameter of a function, a field of a record being
+built, so a JSX prop, and the payload of a constructor. When the argument's
+type does not unify with the expected one, it is accepted if both are class
+types and it coerces to the expected one by the rules of `:>`, or if the two
+types are equal up to class types that state the same classes, each naming a
+class: `array<A.element>` for `array<B.element>`, `A.event => unit` for
+`B.event => unit`. Inside another type a class type that states more classes
+is not accepted, so `option<WebAPI.input>` for `option<ReactDOM.element>`
+keeps its `:>`, which says what is meant. The argument then has the expected
+type. Elsewhere the expected type can come from a neighbouring expression,
+such as the other branch of an `if`, and the result would depend on their
+order, so `:>` is written there, as for an assignment to a mutable field.
+Programs that compiled before keep their types, since the rule only applies
+where unification fails.
 
 | Coercion | Error | Fixture |
 | --- | --- | --- |
@@ -318,6 +336,9 @@ let f = (input: WebAPI.input, el: WebAPI.element) => {
 | `(x :> V.checked)` with `@instanceOf("Element") type checked = private W.element` | Type W.element is not a subtype of V.checked | `class_identity_restated_refinement.res` |
 | `(mesh :> Three.mesh)` with `mesh` a global `Mesh` and `Three.mesh` the `Mesh` that `"three"` exports | Scene.mesh does not state Mesh from "three". | `class_identity_module.res` |
 | `(circle :> B.circle)`, both `@module("./shapes.js") @instanceOf("Circle")` | A relative module path names a file next to the one that declares the type, so another declaration with the same path is not known to be the same class, and does not coerce to it. | `class_identity_relative_module.res` |
+| `first ? a : b` with two declarations of one class | This has type: Dom.element But this ternary is expected to return: View.element | `class_identity_branches.res` |
+| `option<Dom.input>` passed for `option<View.element>` | The incompatible parts: Dom.input vs View.element ... use the coercion operator | `class_identity_nested_subclass.res` |
+| `ref.current = el` with another declaration of the field's class | You're assigning something to this field that has type: Dom.element ... use the coercion operator | `class_identity_set_field.res` |
 
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be
@@ -373,7 +394,8 @@ written (Known bugs).
   `includecore.ml:compare_runtime_annotations`;
   `variant_runtime.ml:Instance`;
   `lam_compile_external_call.ml:class_constructor`; coercions:
-  `ctype.ml:class_coercion`.
+  `ctype.ml:class_coercion`, `coerces_between_class_declarations`,
+  `typecore.ml:unify_exp_at_argument`.
 - Tests: `spec_test` rules 4 and 5;
   `tests/compiler_tests/src/untagged_runtime_annotations_test.res`,
   `untagged_runtime_annotations_shadow_test.res`,

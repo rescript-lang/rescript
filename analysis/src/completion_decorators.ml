@@ -277,7 +277,7 @@ With `@module("m")`, the class is the one the module `m` exports under that name
 
 A private abbreviation of another annotated type declares a subclass. A case of the superclass then excludes the instances of a subclass that is a case too, whatever the order of the cases.
 
-A class type coerces with `:>` to a class type declared anywhere when it states that type's class and all its superclasses. The class and the superclasses a declaration states are trusted, like the type of an external: the compiler cannot check them.
+A class type coerces with `:>` to a class type declared anywhere when it states that type's class and all its superclasses. As a function argument, a record field or a constructor payload it is accepted for such a type without `:>`. The class and the superclasses a declaration states are trusted, like the type of an external: the compiler cannot check them.
 
 Example usage:
 ```rescript
