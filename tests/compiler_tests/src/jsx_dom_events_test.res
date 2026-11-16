@@ -111,9 +111,9 @@ let onToggle = (event: ReactEvent.Toggle.t) => {
   let oldState = event->ReactEvent.Toggle.oldState
   let newState = event->ReactEvent.Toggle.newState
   switch (oldState, newState) {
-  | (#closed, #"open") => event->ReactEvent.Toggle.preventDefault
-  | (#"open", #closed) => event->ReactEvent.Synthetic.stopPropagation
-  | (#closed, #closed) | (#"open", #"open") => ()
+  | (#closed, #open) => event->ReactEvent.Toggle.preventDefault
+  | (#open, #closed) => event->ReactEvent.Synthetic.stopPropagation
+  | (#closed, #closed) | (#open, #open) => ()
   }
 }
 
