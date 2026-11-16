@@ -161,6 +161,61 @@ let assert_strings loc (x : t) : string list =
   | PSig _ | PStr _ | PTyp _ | PPat _ ->
     Loc_report.raise_errorf ~loc "expect string tuple list"
 
+type scope_error =
+  | Scope_not_strings
+  | Scope_global_not_identifier of {global: string; fix: string list}
+  | Scope_global_keyword of {global: string; fix: string list}
+  | Scope_path_not_identifiers of {path: string; fix: string list}
+
+let scopes_of_payload (payload : t) =
+  let strings expressions =
+    let strings = List.filter_map semantic_string_of_expression expressions in
+    if List.length strings = List.length expressions then Some strings else None
+  in
+  match unwrap_payload_expression payload with
+  | PStr [{pstr_desc = Pstr_eval ({pexp_desc = Pexp_tuple expressions}, _)}] ->
+    strings expressions
+  | PStr [{pstr_desc = Pstr_eval (expression, _)}] -> strings [expression]
+  | PStr _ | PSig _ | PTyp _ | PPat _ -> None
+
+let global_scope_error ?next scopes =
+  match scopes with
+  | [] -> None
+  | first :: rest -> (
+    (* Like the name of an external, the first property may be a path, such
+       as "window.location", starting at its global *)
+    let path = String.split_on_char '.' first in
+    (* The same properties, each its own string *)
+    let properties = path @ rest in
+    match properties with
+    | [] -> None
+    | global :: after ->
+      let next =
+        match after with
+        | property :: _ -> Some property
+        | [] -> next
+      in
+      (* These meta properties start with a keyword, and are valid JavaScript:
+         [import.meta] in an ES module, [new.target] in a function *)
+      let meta_property =
+        match (global, next) with
+        | "import", Some "meta" | "new", Some "target" -> true
+        | _ -> false
+      in
+      if not (Js_reserved_map.is_js_identifier global) then
+        Some
+          (Scope_global_not_identifier
+             {global; fix = "globalThis" :: properties})
+      else if
+        Js_reserved_map.is_js_keyword global
+        && (not (Js_reserved_map.is_js_value_keyword global))
+        && not meta_property
+      then
+        Some (Scope_global_keyword {global; fix = "globalThis" :: properties})
+      else if not (List.for_all Js_reserved_map.is_js_identifier path) then
+        Some (Scope_path_not_identifiers {path = first; fix = properties})
+      else None)
+
 let assert_bool_lit (e : Parsetree.expression) =
   match (unwrap_braces e).pexp_desc with
   | Pexp_construct ({txt = Lident "true"}, {txt = []}) -> true

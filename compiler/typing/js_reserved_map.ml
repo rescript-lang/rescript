@@ -102,6 +102,25 @@ let js_keywords =
 
 let is_js_keyword s = STbl.mem js_keywords s
 
+(* Keywords that are expressions themselves, so JavaScript reads them where a
+   global is expected: [this] and [arguments] of the enclosing function, the
+   literals [null], [true] and [false], and [eval], which strict mode only
+   keeps from being bound *)
+let is_js_value_keyword = function
+  | "this" | "null" | "true" | "false" | "arguments" | "eval" -> true
+  | _ -> false
+
+let is_js_identifier name =
+  let is_start = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '_' | '$' -> true
+    | _ -> false
+  in
+  let is_part = function
+    | '0' .. '9' -> true
+    | c -> is_start c
+  in
+  name <> "" && is_start name.[0] && String.for_all is_part name
+
 let js_globals =
   STbl.of_array
     [|
