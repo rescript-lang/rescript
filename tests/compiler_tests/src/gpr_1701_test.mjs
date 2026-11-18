@@ -25,6 +25,8 @@ function test(n) {
 
 test(100);
 
+let End_of_file = /* @__PURE__ */Primitive_exceptions.create("Gpr_1701_test.End_of_file");
+
 function read_lines(inc) {
   let _acc = /* [] */0;
   while (true) {
@@ -34,7 +36,7 @@ function read_lines(inc) {
       l = input_line(inc);
     } catch (raw_exn) {
       let exn = Primitive_exceptions.internalToException(raw_exn);
-      if (exn.RE_EXN_ID === "End_of_file") {
+      if (exn.RE_EXN_ID === End_of_file) {
         l = undefined;
       } else {
         throw exn;
@@ -57,7 +59,7 @@ function read_lines2(inc) {
       l = input_line(inc);
     } catch (raw_exn) {
       let exn = Primitive_exceptions.internalToException(raw_exn);
-      if (exn.RE_EXN_ID === "End_of_file") {
+      if (exn.RE_EXN_ID === End_of_file) {
         return Stdlib_List.reverse(acc);
       }
       throw exn;
@@ -74,7 +76,7 @@ function read_lines3(inc) {
       return loop({hd: l, tl: acc});
     } catch (raw_exn) {
       let exn = Primitive_exceptions.internalToException(raw_exn);
-      if (exn.RE_EXN_ID === "End_of_file") {
+      if (exn.RE_EXN_ID === End_of_file) {
         return Stdlib_List.reverse(acc);
       }
       throw exn;
@@ -94,6 +96,7 @@ function fff(f, x) {
 export {
   Foo,
   test,
+  End_of_file,
   read_lines,
   read_lines2,
   read_lines3,

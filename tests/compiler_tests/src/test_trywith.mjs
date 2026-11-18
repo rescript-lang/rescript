@@ -10,6 +10,8 @@ let Stack_overflow = /* @__PURE__ */Primitive_exceptions.create("Test_trywith.St
 
 let Sys_blocked_io = /* @__PURE__ */Primitive_exceptions.create("Test_trywith.Sys_blocked_io");
 
+let End_of_file = /* @__PURE__ */Primitive_exceptions.create("Test_trywith.End_of_file");
+
 function ff(g, x) {
   try {
     g(x);
@@ -47,7 +49,7 @@ function ff(g, x) {
     g(x);
   } catch (raw_exn$4) {
     let exn$4 = Primitive_exceptions.internalToException(raw_exn$4);
-    if (exn$4.RE_EXN_ID !== "End_of_file") {
+    if (exn$4.RE_EXN_ID !== End_of_file) {
       throw exn$4;
     }
   }
@@ -112,7 +114,7 @@ function f(x) {
     RE_EXN_ID: "Assert_failure",
     _1: [
       "test_trywith.res",
-      61,
+      62,
       9
     ],
     Error: new Error()
@@ -128,6 +130,7 @@ export {
   Sys_error,
   Stack_overflow,
   Sys_blocked_io,
+  End_of_file,
   ff,
   u,
   u1,

@@ -1,6 +1,8 @@
 open Mocha
 open Test_utils
 
+exception End_of_file
+
 let v = Not_found
 
 let u = Not_found
