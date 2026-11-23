@@ -162,7 +162,7 @@ test-build: lib
 	$(MAKE) -C tests/build_tests test RESCRIPT=$(abspath $(RESCRIPT_EXE))
 
 test-lsp: lib
-	@dune runtest tests/lsp_tests
+	@dune runtest tests/lsp_unit_tests tests/lsp_tests
 
 test-all: test test-gentype test-analysis test-tools test-build test-lsp
 
