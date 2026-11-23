@@ -71,7 +71,7 @@ $(YARN_INSTALL_STAMP): $(YARN_INSTALL_SOURCES)
 
 # Compiler
 
-COMPILER_SOURCE_DIRS := compiler syntax tests analysis tools build_system
+COMPILER_SOURCE_DIRS := compiler syntax tests analysis tools build_system lsp
 # Besides the sources, the dune files outside those directories: the root ones
 # and the rules in packages/dune that copy the binaries into the packages.
 COMPILER_SOURCES = $(shell find $(COMPILER_SOURCE_DIRS) -type f \( -name '*.ml' -o -name '*.mli' -o -name '*.c' -o -name '*.h' -o -name '*.dune' -o -name dune -o -name dune-project \)) dune dune-project packages/dune
@@ -161,7 +161,10 @@ test-gentype: lib
 test-build: lib
 	$(MAKE) -C tests/build_tests test RESCRIPT=$(abspath $(RESCRIPT_EXE))
 
-test-all: test test-gentype test-analysis test-tools test-build
+test-lsp: lib
+	@dune runtest tests/lsp_tests
+
+test-all: test test-gentype test-analysis test-tools test-build test-lsp
 
 # Playground
 
@@ -355,4 +358,4 @@ clean: clean-lib clean-compiler clean-coverage
 
 .DEFAULT_GOAL := build
 
-.PHONY: yarn-install build compiler lib artifacts test test-analysis test-reanalyze benchmark-reanalyze test-tools test-syntax test-syntax-roundtrip test-gentype test-build test-all playground playground-compiler playground-test playground-cmijs playground-release format checkformat semantic-diff clean-compiler clean-lib clean-gentype clean-tests clean
+.PHONY: yarn-install build compiler lib artifacts test test-analysis test-reanalyze benchmark-reanalyze test-tools test-syntax test-syntax-roundtrip test-gentype test-build test-lsp test-all playground playground-compiler playground-test playground-cmijs playground-release format checkformat semantic-diff clean-compiler clean-lib clean-gentype clean-tests clean
