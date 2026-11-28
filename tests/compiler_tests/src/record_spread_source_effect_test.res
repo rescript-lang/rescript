@@ -10,6 +10,7 @@ type polymorphic<'a> = {compare: option<('a, 'a) => int>, first: option<'a>}
 type rec recursive = {self: unit => recursive, value: int}
 type callback = {run: unit => int}
 type rec node = {next: node, value: int}
+type rec tree = {left: tree, right: tree, value: int}
 type counter = {start: int, step: unit => int}
 
 module Component = {
@@ -100,6 +101,34 @@ let localLetRecCycle = value => {
   node
 }
 
+// A source that reads the record while it is built sees the record, even
+// though none of the record's own fields reads it
+let rec leaf = {left: leaf, right: leaf, value: 0}
+
+let rec prefixRead = {
+  ...{
+    let rec source = {left: source, right: prefixRead, value: logged("prefixRead", id(14))}
+    source
+  },
+  left: leaf,
+  right: leaf,
+  value: 14,
+}
+
+// The same holds for a record local to a function
+let localPrefixRead = value => {
+  let rec tree = {
+    ...{
+      let rec source = {left: source, right: tree, value}
+      source
+    },
+    left: leaf,
+    right: leaf,
+    value,
+  }
+  tree
+}
+
 // A record of a recursive group whose fields read none of the group's bindings
 // when it is built is declared directly, after the expressions before it
 let rec nextCount = () => counter.start + 1
@@ -161,6 +190,7 @@ describe(__MODULE__, () => {
         "letCycleSource",
         "sequenceCycle",
         "letRecCycle",
+        "prefixRead",
         "counter",
         "counterStart",
       ],
@@ -181,6 +211,10 @@ describe(__MODULE__, () => {
     let local = localLetRecCycle(13)
     eq(__LOC__, local.next === local, true)
     eq(__LOC__, local.next.value, 13)
+    let localPrefix = localPrefixRead(15)
+    eq(__LOC__, prefixRead.left === leaf, true)
+    eq(__LOC__, prefixRead.value, 14)
+    eq(__LOC__, localPrefix.value, 15)
     eq(__LOC__, counter.start, 10)
     eq(__LOC__, counter.step(), 11)
     eq(__LOC__, fromOtherModule, {x: 5, y: 6})
