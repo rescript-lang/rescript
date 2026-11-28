@@ -84,45 +84,83 @@ let with_block_source_loc lam block =
   | stmt :: rest ->
     with_statement_source_loc (source_map_loc_of_lam lam) stmt :: rest
 
-(* The tag of the block that [lam] builds after evaluating other expressions,
-   when the block or the expressions before it may read one of the recursive
-   [all_bindings], as in [let rec r = {...f(), next: r}], whose spread source
-   [f()] is evaluated for its side effects first, or in
-   [let rec r = {...{let rec s = {next: r}; s}, next: base}], whose source
-   reads [r] while it is built. The block may follow any chain of sequences,
-   lets and recursive lets, such as the one [Lam_pass_deep_flatten] leaves when
-   it hoists the bindings of a source out of it. The block is built by
-   [Pmakeblock], or is a constant when its fields are all constants, as
-   [transl_record] makes [{...s, next: None}]. Such a binding is declared as
-   a dummy before those expressions run, and the block is copied into it. A
-   function reads none of the group when it is built, whatever it refers to;
-   any other expression reads one when it refers to a binding of the group. *)
-let block_after_effects ~(all_bindings : (Ident.t * Lambda.t) list)
-    (lam : Lambda.t) =
-  (* The tag of the block at the end of the chain, with the expressions
-     evaluated to build it: those before it and its fields. A bare block is
-     compiled into a dummy by the caller already. *)
-  let rec tail_block ~before (lam : Lambda.t) =
+(* The tag of the block that [lam] builds at the end of a chain of sequences,
+   lets and recursive lets, with the expressions evaluated to build it: those
+   before it and its fields. Such a chain is the one [Lam_pass_deep_flatten]
+   leaves when it hoists the bindings of a spread source out of a record. The
+   block is built by [Pmakeblock], or is a constant when its fields are all
+   constants, as [transl_record] makes [{...s, next: None}]. *)
+let tail_block (lam : Lambda.t) =
+  let rec find ~before (lam : Lambda.t) =
     match lam with
     | Lsequence (prefix, body) | Llet (_, _, prefix, body) ->
-      tail_block ~before:(prefix :: before) body
+      find ~before:(prefix :: before) body
     | Lletrec (bindings, body) ->
-      tail_block ~before:(List.map snd bindings @ before) body
+      find ~before:(List.map snd bindings @ before) body
     | Lprim {primitive = Pmakeblock tag_info; args} ->
       Some (tag_info, args @ before)
     | Lconst (Const_block (tag_info, _)) -> Some (tag_info, before)
     | _ -> None
   in
-  match tail_block ~before:[] lam with
-  | Some (tag_info, evaluated) ->
-    let group = Set_ident.of_list (List.map fst all_bindings) in
-    let reads_binding (arg : Lambda.t) =
+  find ~before:[] lam
+
+(* Whether evaluating the expressions [evaluated] may read a binding of
+   [group]. A function reads none of them when it is built, whatever it refers
+   to; any other expression reads one when it refers to it. *)
+let reads_any group (evaluated : Lambda.t list) =
+  List.exists
+    (fun (arg : Lambda.t) ->
       match arg with
       | Lfunction _ -> false
-      | _ -> Lam_hit.hit_variables group arg
-    in
-    if List.exists reads_binding evaluated then Some tag_info else None
-  | None -> None
+      | _ -> Lam_hit.hit_variables group arg)
+    evaluated
+
+(* The tag of the block that [lam] builds after evaluating other expressions,
+   when the block or the expressions before it may read one of the recursive
+   [all_bindings], as in [let rec r = {...f(), next: r}], whose spread source
+   [f()] is evaluated for its side effects first, or in
+   [let rec r = {...{let rec s = {next: r}; s}, next: base}], whose source
+   reads [r] while it is built. Such a binding is declared as a dummy before
+   those expressions run, and the block is copied into it. A bare block is
+   compiled into a dummy by the caller already. *)
+let block_after_effects ~(all_bindings : (Ident.t * Lambda.t) list)
+    (lam : Lambda.t) =
+  match tail_block lam with
+  | Some (tag_info, evaluated)
+    when reads_any (Set_ident.of_list (List.map fst all_bindings)) evaluated ->
+    Some tag_info
+  | Some _ | None -> None
+
+(* The bindings of [group] that building [lam] may read: those the
+   expressions evaluated to build its block read, or, for any other value,
+   those it reads. *)
+let reads_when_built group (lam : Lambda.t) =
+  let evaluated =
+    match tail_block lam with
+    | Some (_, evaluated) -> evaluated
+    | None -> [lam]
+  in
+  Set_ident.filter
+    (fun id -> reads_any (Set_ident.singleton id) evaluated)
+    group
+
+(* The bindings of the recursive group [id_args], listed in the order they are
+   built, that a binding built before them reads, as [a] in
+   [let rec b = {next: Some(a), f: () => b} and a = {next: None, f: () => b}].
+   Such a binding must be declared before that read, so it is built into a
+   dummy even when it could be declared directly where it is built. *)
+let read_before_built (id_args : (Ident.t * Lambda.t) list) =
+  let group = Set_ident.of_list (List.map fst id_args) in
+  snd
+    (List.fold_left
+       (fun (read, read_before) (id, arg) ->
+         let read_before =
+           if Set_ident.mem id read then Set_ident.add id read_before
+           else read_before
+         in
+         (Set_ident.union read (reads_when_built group arg), read_before))
+       (Set_ident.empty, Set_ident.empty)
+       id_args)
 
 let args_either_function_or_const (args : Lambda.t list) =
   List.for_all
@@ -847,11 +885,18 @@ let compile output_prefix =
   and compile_recursive_lets_aux cxt (id_args : (Ident.t * Lambda.t) list) :
       Js_output.t =
     (* #1716 *)
+    let read_before = read_before_built id_args in
     let output_code, ids =
       List.fold_right
         (fun (ident, arg) (acc, ids) ->
+          (* A binding read before it is built that builds no block, such as
+             an array, cannot be a dummy and is declared where it is built *)
           let code, declare_ids =
-            compile_recursive_let ~all_bindings:id_args cxt ident arg
+            match tail_block arg with
+            | Some (tag_info, _) when Set_ident.mem ident read_before ->
+              compile_into_dummy cxt ident tag_info arg
+            | Some _ | None ->
+              compile_recursive_let ~all_bindings:id_args cxt ident arg
           in
           (Js_output.append_output code acc, List.append declare_ids ids))
         id_args (Js_output.dummy, [])

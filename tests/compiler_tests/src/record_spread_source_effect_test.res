@@ -14,6 +14,7 @@ type rec node = {next: node, value: int}
 type rec tree = {left: tree, right: tree, value: int}
 type counter = {start: int, step: unit => int}
 type rec branch = {lower: option<branch>, upper: option<branch>, weight: int}
+type rec link = {next: option<link>, back: unit => link, weight: int}
 
 module Component = {
   @react.component
@@ -161,6 +162,38 @@ let localConstantPrefixRead = value => {
   branch
 }
 
+// A binding of the group that a source reads while it is built is declared
+// before that read, even one that could be declared where it is built
+let rec sourceReadsLater = {
+  ...{
+    let rec source = {
+      next: Some(later),
+      back: () => source,
+      weight: logged("sourceReadsLater", id(19)),
+    }
+    source
+  },
+  next: None,
+  back: () => sourceReadsLater,
+  weight: 19,
+}
+and later = {next: None, back: () => sourceReadsLater, weight: 20}
+
+// The same holds for a record local to a function
+let localSourceReadsLater = weight => {
+  let rec link = {
+    ...{
+      let rec source = {next: Some(later), back: () => source, weight}
+      source
+    },
+    next: None,
+    back: () => link,
+    weight,
+  }
+  and later = {next: None, back: () => link, weight: weight + 1}
+  link
+}
+
 // A record of a recursive group whose fields read none of the group's bindings
 // when it is built is declared directly, after the expressions before it
 let rec nextCount = () => counter.start + 1
@@ -224,6 +257,7 @@ describe(__MODULE__, () => {
         "letRecCycle",
         "prefixRead",
         "constantPrefixRead",
+        "sourceReadsLater",
         "counter",
         "counterStart",
       ],
@@ -250,6 +284,11 @@ describe(__MODULE__, () => {
     eq(__LOC__, localPrefix.value, 15)
     eq(__LOC__, constantPrefixRead, {lower: None, upper: None, weight: 16})
     eq(__LOC__, localConstantPrefixRead(18), {lower: None, upper: None, weight: 17})
+    eq(__LOC__, sourceReadsLater.weight, 19)
+    eq(__LOC__, later.back() === sourceReadsLater, true)
+    let localLink = localSourceReadsLater(21)
+    eq(__LOC__, localLink.weight, 21)
+    eq(__LOC__, localLink.back() === localLink, true)
     eq(__LOC__, counter.start, 10)
     eq(__LOC__, counter.step(), 11)
     eq(__LOC__, fromOtherModule, {x: 5, y: 6})

@@ -47,6 +47,25 @@ let tl_exn = x =>
 
 let rec rec_cell3 = list{3, ...rec_cell3} /* over variant */
 
+type rec pair = {other: option<pair>, back: unit => pair}
+
+// A record built into a dummy reads a record of its group built after it,
+// which is declared before that read
+let rec first = {other: Some(second), back: () => first}
+and second = {other: None, back: () => first}
+
+let localPair = () => {
+  let rec first = {other: Some(second), back: () => first}
+  and second = {other: None, back: () => first}
+  first
+}
+
+let pointsBack = pair =>
+  switch pair.other {
+  | Some(other) => other.back() === pair
+  | None => false
+  }
+
 let f3 = x => {
   let rec rec_cell3 = list{x * x - 6, ...rec_cell3} /* over variant */
   rec_cell3
@@ -62,6 +81,12 @@ describe(__MODULE__, () => {
     eq(__LOC__, hd(rec_cell2) + hd(tl_exn(rec_cell2)) + hd(tl_exn(tl_exn(rec_cell2))), 9)
     let rec_cell2 = f2(3)
     eq(__LOC__, hd(rec_cell2) + hd(tl_exn(rec_cell2)) + hd(tl_exn(tl_exn(rec_cell2))), 9)
+  })
+
+  test("recursive records reading a record built after them", () => {
+    eq(__LOC__, pointsBack(first), true)
+    eq(__LOC__, second.back() === first, true)
+    eq(__LOC__, pointsBack(localPair()), true)
   })
 
   test("recursive variant list operations", () => {
