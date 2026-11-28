@@ -67,11 +67,11 @@ Mocha.describe("Spread_literal_test", () => {
   });
   Mocha.test("items and spreads are evaluated left to right", () => {
     log.contents = /* [] */0;
-    let arr = Primitive_array.spread([
-      [note("a", 1)],
-      [...note("b", [2])],
-      [note("c", 3)]
-    ]);
+    let arr = [
+      note("a", 1),
+      ...note("b", [2]),
+      note("c", 3)
+    ];
     let lst = Primitive_list.spread([
       {hd: note("d", 4), tl: note("e", {hd: 5, tl: /* [] */0})},
       {hd: note("f", 6), tl: /* [] */0}

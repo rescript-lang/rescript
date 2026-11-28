@@ -302,9 +302,16 @@ let rec evaluate_now ?name ~assignable (e : J.expression) :
   | Optional_block (a, identity) ->
     let held, a = evaluate_now ~assignable a in
     (held, {e with expression_desc = Optional_block (a, identity)})
-  | Array [{expression_desc = Spread _}] ->
-    (* The copy of an array; see [copy_spreads] *)
-    let tmp = Ext_ident.create_tmp () in
+  | Array xs
+    when List.exists
+           (fun (x : J.expression) ->
+             match x.expression_desc with
+             | Spread _ -> true
+             | _ -> false)
+           xs ->
+    (* An array literal with spreads, such as the copy [[...xs]] of
+       [copy_spreads]: a spread is no value that can be held on its own *)
+    let tmp = Ext_ident.create_tmp ?name () in
     ([S.define_variable ~kind:Strict tmp e], E.var tmp)
   | Array xs ->
     let held, xs = evaluate_all_now ~assignable xs in
@@ -442,18 +449,15 @@ let rec can_run_code (e : J.expression) =
       entries
   | _ -> not (runs_no_code e)
 
-(* The compiled parts of a literal with spreads, where [copy] turns the bare
-   spreads into copies when a later part can run code that changes them: its
-   statements, which [sequence_arguments] moves in front of the literal, and
-   also its value when [in_place] is false, since then the spreads are copied
-   only after all parts are evaluated. *)
-let copy_spreads ~in_place ~copy (parts : (J.block * J.expression) list) =
+(* The compiled parts of a literal that copies its spreads where they stand,
+   where [copy] turns the bare spreads into copies when a later part has
+   statements, which [sequence_arguments] moves in front of the literal and so
+   in front of the spreads. *)
+let copy_spreads ~copy (parts : (J.block * J.expression) list) =
   let _, parts =
     List.fold_right
       (fun (block, value) (later_code, parts) ->
-        ( later_code
-          || (not (defines_pure_values block))
-          || ((not in_place) && can_run_code value),
+        ( later_code || not (defines_pure_values block),
           (block, if later_code then copy value else value) :: parts ))
       parts (false, [])
   in
@@ -462,18 +466,40 @@ let copy_spreads ~in_place ~copy (parts : (J.block * J.expression) list) =
 (* The parts of a [Pdict_spread]: a spread is copied where its part stands in
    the object literal *)
 let copy_dict_spreads =
-  copy_spreads ~in_place:true ~copy:(fun (e : J.expression) ->
+  copy_spreads ~copy:(fun (e : J.expression) ->
       match e.expression_desc with
       | Object _ -> e
       | _ -> E.obj_entries [Object_spread e])
 
-(* The parts of a [Parray_spread]: the runtime call copies the spreads after all
-   parts are evaluated *)
+(* The parts of a [Parray_spread]. A part that is an array literal is a group of
+   elements, or a spread that needs no copy; any other part is a spread. *)
 let copy_array_spreads =
-  copy_spreads ~in_place:false ~copy:(fun (e : J.expression) ->
+  copy_spreads ~copy:(fun (e : J.expression) ->
       match e.expression_desc with
       | Array _ -> e
       | _ -> E.array [{e with expression_desc = Spread e}])
+
+(* Whether the parts of a [Parray_spread] have to become an array literal with
+   the spreads in it, [[...xs, f(x)]], rather than a [Primitive_array.spread]
+   call, which reads the spreads only after all parts are evaluated: a later
+   part's value can run code that changes a spread before it. A spread that
+   has statements after it is copied before them by [copy_array_spreads], and
+   no code can change that copy. *)
+let spreads_in_place (parts : (J.block * J.expression) list) =
+  let _, _, in_place =
+    List.fold_right
+      (fun (block, value) (later_code, later_value, in_place) ->
+        let spread =
+          match (value : J.expression).expression_desc with
+          | Array _ -> false
+          | _ -> true
+        in
+        ( later_code || not (defines_pure_values block),
+          later_value || can_run_code value,
+          in_place || (spread && later_value && not later_code) ))
+      parts (false, false, false)
+  in
+  in_place
 
 let compile output_prefix =
   (* When compiling a read from another module, a nested source path like
@@ -1909,15 +1935,18 @@ let compile output_prefix =
       J.block * J.expression list =
     if args = [] then ([], [])
     else
-      let arg_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
       sequence_arguments ?method_callee ~assignable:lambda_cxt.meta.assignable
-        (hold
-           (List.map
-              (fun arg ->
-                match compile_lambda arg_cxt arg with
-                | {block; value = Some value} -> (block, value)
-                | {value = None} -> assert false)
-              args))
+        (hold (compile_argument_values lambda_cxt args))
+  (* Each argument compiled to its value and the statements to run before it *)
+  and compile_argument_values (lambda_cxt : Lam_compile_context.t)
+      (args : Lambda.t list) : (J.block * J.expression) list =
+    let arg_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
+    List.map
+      (fun arg ->
+        match compile_lambda arg_cxt arg with
+        | {block; value = Some value} -> (block, value)
+        | {value = None} -> assert false)
+      args
   and compile_prim (prim_info : Lambda.prim_info)
       (lambda_cxt : Lam_compile_context.t) =
     let compile_primitive_default ?hold primitive args loc =
@@ -2056,17 +2085,33 @@ let compile output_prefix =
      args = [Lprim {primitive = Pmakearray; args = parts; loc = parts_loc}];
      loc;
     } ->
+      let parts = compile_argument_values lambda_cxt parts in
+      let in_place = spreads_in_place parts in
       let parts_code, parts =
-        compile_arguments ~hold:copy_array_spreads lambda_cxt parts
+        sequence_arguments ~assignable:lambda_cxt.meta.assignable
+          (copy_array_spreads parts)
       in
       let translate loc primitive args =
         with_source_loc loc
           (Lam_compile_primitive.translate output_prefix loc lambda_cxt
              primitive args)
       in
+      let exp =
+        if in_place then
+          (* JS evaluates the elements of an array literal, spreads included,
+             left to right *)
+          with_source_loc loc
+            (E.array
+               (List.concat_map
+                  (fun (part : J.expression) ->
+                    match part.expression_desc with
+                    | Array elements -> elements
+                    | _ -> [{part with expression_desc = Spread part}])
+                  parts))
+        else translate loc Parray_spread [translate parts_loc Pmakearray parts]
+      in
       Js_output.output_of_block_and_expression lambda_cxt.continuation
-        parts_code
-        (translate loc Parray_spread [translate parts_loc Pmakearray parts])
+        parts_code exp
     | {primitive = Pdict_spread as primitive; args; loc} ->
       compile_primitive_default ~hold:copy_dict_spreads primitive args loc
     | {primitive; args; loc} -> compile_primitive_default primitive args loc

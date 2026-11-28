@@ -99,13 +99,20 @@ let arrayDictElement = (base, f) => [...base, dict{"x": 1, "y": f()}]
 
 let arrayDictSpreadElement = (base: array<dict<int>>, other) => [...base, dict{"x": 1, ...other}]
 
-// No copies: the later elements run no code, or only run where they stand
 type r = {mutable a: int, items: array<int>}
 
+// Building a record from a spread runs the code of its parts
 let arrayRecordSpreadCall = (base, f) => [...base, {...f(), a: 1}]
 
 let arrayRecordSpreadField = (base, r, f) => [...base, {...r, a: f()}]
 
+// The elements of a [@variadic] array literal, spreads included, become the
+// arguments of the call
+@variadic @val external arrayOf: array<int> => array<int> = "Array.of"
+
+let variadicCall = (base: array<int>, f) => arrayOf([...base, f()])
+
+// No copies: the later elements run no code, or only run where they stand
 let dictCall = (base: dict<int>, f) => dict{...base, "b": f()}
 
 let dictPure = (base: dict<int>, r) =>
@@ -201,6 +208,9 @@ describe(__MODULE__, () => {
 
     let base = [1, 2]
     eq(__LOC__, arrayNested(base, pushing(base)), ([1, 2, 5], 5))
+
+    let base = [1, 2]
+    eq(__LOC__, variadicCall(base, pushing(base)), [1, 2, 5])
   })
 
   test("an array spread is copied before a later getter", () => {
