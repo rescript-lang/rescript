@@ -5,33 +5,7 @@ let ( >:: ), ( >::: ) = OUnit.(( >:: ), ( >::: ))
    read into a [let] before the record is built, so that the override can't
    change the copy. *)
 
-(* The raw Lambda bound to [name] in [source]. *)
-let binding_lambda ~name source =
-  let parsed =
-    Res_driver.parse_implementation_from_source
-      ~display_filename:"RecordCopy.res" ~source
-  in
-  OUnit.assert_bool "source parses" (not parsed.invalid);
-  let typed, signature, env =
-    Typemod.type_structure (Env.initial_safe_string ()) parsed.parsetree
-  in
-  let implementation =
-    Translmod.transl_implementation "RecordCopy" env signature
-      (typed, Typedtree.Tcoerce_none)
-  in
-  (* The traversal visits a [let] before its body, so the first match is the
-     outermost one; stop there. *)
-  let found = ref None in
-  let rec find (lam : Lambda.t) =
-    match (!found, lam) with
-    | Some _, _ -> ()
-    | None, Llet (_, id, arg, _) when Ident.name id = name -> found := Some arg
-    | None, _ -> Lambda_traverse.iter find lam
-  in
-  find implementation.lambda;
-  match !found with
-  | Some lam -> lam
-  | None -> OUnit.assert_failure ("no binding for " ^ name)
+let binding_lambda = Ounit_lambda_source.binding ~module_name:"RecordCopy"
 
 (* [Read (var, pos)] reads field [pos] of the variable [var]; [Var var] is a
    variable bound outside the function body's [let]s, such as a parameter. *)

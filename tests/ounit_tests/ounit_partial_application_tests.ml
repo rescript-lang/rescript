@@ -1,30 +1,7 @@
 let ( >:: ), ( >::: ) = OUnit.(( >:: ), ( >::: ))
 
-(* The raw Lambda bound to [name] in [source]. *)
-let binding_lambda ~name source =
-  let parsed =
-    Res_driver.parse_implementation_from_source
-      ~display_filename:"PartialApplication.res" ~source
-  in
-  OUnit.assert_bool "source parses" (not parsed.invalid);
-  let typed, signature, env =
-    Typemod.type_structure (Env.initial_safe_string ()) parsed.parsetree
-  in
-  let implementation =
-    Translmod.transl_implementation "PartialApplication" env signature
-      (typed, Typedtree.Tcoerce_none)
-  in
-  let found = ref None in
-  let rec find (lam : Lambda.t) =
-    (match lam with
-    | Llet (_, id, arg, _) when Ident.name id = name -> found := Some arg
-    | _ -> ());
-    Lambda_traverse.iter find lam
-  in
-  find implementation.lambda;
-  match !found with
-  | Some lam -> lam
-  | None -> OUnit.assert_failure ("no binding for " ^ name)
+let binding_lambda =
+  Ounit_lambda_source.binding ~module_name:"PartialApplication"
 
 let unexpected lam =
   OUnit.assert_failure ("unexpected Lambda: " ^ Printlambda.lambda_to_string lam)
