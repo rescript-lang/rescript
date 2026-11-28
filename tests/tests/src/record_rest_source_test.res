@@ -181,7 +181,8 @@ let constantField = (a: xy) =>
 
 let wildcardField = ({x: _, ...onlyY as rest}: xy) => rest
 
-// `y` is read before the rest copies it, `x` becomes a binding of the rest
+// `x` and `y` stay reads before the rest, because moving `x` into the
+// destructuring would read it after `y`
 let readsBeforeRest = (a: xy) => {
   let x = a.x
   let y = a.y
