@@ -1381,12 +1381,9 @@ let compare_int_aux (cmp : Lam_compat.comparison) (l : int) r =
    [Primitive_float] (NaN) nor [Primitive_object] (structural). Values that
    JS cannot order, such as [null] and [undefined] constructors or a NaN typed
    as an int, compare as greater at runtime and as unordered when folded. *)
-let compare_agrees_with_js_operators (module_id : J.module_id) =
-  let name = Ident.name module_id.id in
-  name = Primitive_modules.int
-  || name = Primitive_modules.bool
-  || name = Primitive_modules.string
-  || name = Primitive_modules.bigint
+let compare_agrees_with_js_operators (module_ident : Ident.t) =
+  List.mem (Ident.name module_ident)
+    Primitive_modules.[int; bool; string; bigint]
 
 let rec int_comp (cmp : Lam_compat.comparison) ?comment (e0 : t) (e1 : t) =
   match (cmp, e0.expression_desc, e1.expression_desc) with
@@ -1399,12 +1396,12 @@ let rec int_comp (cmp : Lam_compat.comparison) ?comment (e0 : t) (e1 : t) =
       Call
         ( {
             expression_desc =
-              Var (Qualified (({kind = Runtime} as module_id), Some "compare"));
+              Var (Qualified ({kind = Runtime; id}, Some "compare"));
           },
           [l; r],
           _ ),
       Number (Int {i = 0l}) )
-    when compare_agrees_with_js_operators module_id -> (
+    when compare_agrees_with_js_operators id -> (
     (* = 0 > 0 < 0 *)
     match (l.expression_desc, r.expression_desc) with
     | Number (Int {i = l}), Number (Int {i = r}) ->
