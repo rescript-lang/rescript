@@ -114,7 +114,7 @@ let rec no_side_effects (lam : Lambda.t) : bool =
       false)
   | Llet (_, _, arg, body) -> no_side_effects arg && no_side_effects body
   | Lswitch (_, _) -> false
-  | Lstringswitch (_, _, _) -> false
+  | Lstringswitch (_, _, _, _) -> false
   | Lstaticraise _ -> false
   | Lstaticcatch _ -> false
   (* It would be nice that we can also analysis some small functions
@@ -124,7 +124,7 @@ let rec no_side_effects (lam : Lambda.t) : bool =
     no_side_effects body && no_side_effects handler
   | Ltryfinally (body, finally) ->
     no_side_effects body && no_side_effects finally
-  | Lifthenelse (a, b, c) ->
+  | Lifthenelse (a, b, c, _) ->
     no_side_effects a && no_side_effects b && no_side_effects c
   | Lsequence (a, b) -> no_side_effects a && no_side_effects b
   | Lbreak | Lcontinue -> false

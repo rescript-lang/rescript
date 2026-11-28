@@ -75,6 +75,8 @@ val in_operator_forbidden : t -> bool
 
 val newline : t -> unit
 
+val force_newline : t -> unit
+
 val at_least_two_lines : t -> unit
 
 val from_channel : ?track_positions:bool -> out_channel -> t

@@ -373,16 +373,17 @@ type t = private
   | Lswitch of t * lambda_switch
   (* switch on strings, clauses are sorted by string order,
      strings are pairwise distinct *)
-  | Lstringswitch of t * (string * t) list * t option
+  | Lstringswitch of
+      t * (string * t * branch_loc) list * (t * branch_loc) option * Location.t
   | Lstaticraise of int * t list
-  | Lstaticcatch of t * (int * Ident.t list) * t
+  | Lstaticcatch of t * (int * Ident.t list) * t * branch_loc
   | Ltrywith of t * Ident.t * t
   | Ltryfinally of t * t
       (** [Ltryfinally (body, finally)] evaluates [body], then [finally] however
           [body] is left (normally, by an exception, or by break/continue/return),
           and has the value of [body]. A try with both catch and finally is an
           [Ltryfinally] around an [Ltrywith]. *)
-  | Lifthenelse of t * t * t
+  | Lifthenelse of t * t * t * if_locs
   | Lsequence of t * t
   | Lbreak
   | Lcontinue
@@ -403,6 +404,10 @@ and prim_info = private {primitive: primitive; args: t list; loc: Location.t}
 
 and lambda_apply = private {ap_func: t; ap_args: t list; ap_loc: Location.t}
 
+and branch_loc = {pat_loc: Location.t; body_loc: Location.t}
+
+and if_locs = {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
+
 and switch_key =
   | Switch_int of int
   | Switch_constructor of Variant_runtime.constructor_case
@@ -413,14 +418,20 @@ and switch_dispatch =
 
 and 'a switch = {
   sw_consts_full: bool;
-  sw_consts: (switch_key * 'a) list;
+  sw_consts: (switch_key * 'a * branch_loc) list;
   sw_blocks_full: bool;
-  sw_blocks: (switch_key * 'a) list;
-  sw_failaction: 'a option; (* Action to take if failure *)
+  sw_blocks: (switch_key * 'a * branch_loc) list;
+  sw_failaction: ('a * branch_loc) option; (* Action to take if failure *)
   sw_dispatch: switch_dispatch;
+  sw_loc: Location.t;
 }
 
 and lambda_switch = t switch
+
+val no_branch_loc : branch_loc
+val branch_loc : ?pat_loc:Location.t -> Location.t -> branch_loc
+val has_branch_loc : branch_loc -> bool
+val no_if_locs : if_locs
 
 (* Sharing key *)
 
@@ -501,23 +512,36 @@ val letrec : (Ident.t * t) list -> t -> t
 
 val prim : primitive:primitive -> args:t list -> Location.t -> t
 
-val untagged_plan : lambda_switch -> t Untagged_dispatch.tree option
+val untagged_plan :
+  lambda_switch -> (t * branch_loc) Untagged_dispatch.tree option
 (** The dispatch of a switch on an untagged variant, which the code generator
     prints and constant folding evaluates *)
 
 val switch : t -> lambda_switch -> t
 
-val stringswitch : t -> (string * t) list -> t option -> t
+val stringswitch :
+  ?loc:Location.t ->
+  t ->
+  (string * t * branch_loc) list ->
+  (t * branch_loc) option ->
+  t
 
 val staticraise : int -> t list -> t
 
-val staticcatch : t -> int * Ident.t list -> t -> t
+val staticcatch : ?loc:branch_loc -> t -> int * Ident.t list -> t -> t
 
 val try_ : t -> Ident.t -> t -> t
 
 val try_finally : t -> t -> t
 
-val if_ : t -> t -> t -> t
+val if_ :
+  ?loc:Location.t ->
+  ?then_loc:branch_loc ->
+  ?else_loc:branch_loc ->
+  t ->
+  t ->
+  t ->
+  t
 
 val seq : t -> t -> t
 

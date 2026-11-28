@@ -21,13 +21,17 @@ let nodes : (string * Lambda.t) list =
       Lambda.switch var
         {
           sw_consts_full = false;
-          sw_consts = [(Switch_int 0, debugger)];
+          sw_consts = [(Switch_int 0, debugger, Lambda.no_branch_loc)];
           sw_blocks_full = false;
           sw_blocks = [];
-          sw_failaction = Some debugger;
+          sw_failaction = Some (debugger, Lambda.no_branch_loc);
           sw_dispatch = Switch_direct;
+          sw_loc = loc;
         } );
-    ("stringswitch", Lambda.stringswitch var [("a", debugger)] (Some debugger));
+    ( "stringswitch",
+      Lambda.stringswitch var
+        [("a", debugger, Lambda.no_branch_loc)]
+        (Some (debugger, Lambda.no_branch_loc)) );
     ("staticraise", Lambda.staticraise 1 [var]);
     ( "staticcatch",
       Lambda.staticcatch (Lambda.staticraise 1 []) (1, []) debugger );
@@ -69,4 +73,75 @@ let suites =
                     node
                  != node))
              nodes );
+         ( "branch locations do not affect make_key or eq_approx" >:: fun _ ->
+           let mk_loc line =
+             let pos c =
+               {
+                 Lexing.pos_fname = "Loc.res";
+                 pos_lnum = line;
+                 pos_bol = 0;
+                 pos_cnum = c;
+               }
+             in
+             {Location.loc_start = pos 0; loc_end = pos 10; loc_ghost = false}
+           in
+           let bl1 = Lambda.branch_loc ~pat_loc:(mk_loc 1) (mk_loc 2) in
+           let bl2 = Lambda.branch_loc ~pat_loc:(mk_loc 10) (mk_loc 20) in
+           let pairs =
+             [
+               ( "ifthenelse",
+                 true,
+                 Lambda.if_ ~loc:(mk_loc 1) ~then_loc:bl1 ~else_loc:bl2 var
+                   debugger var,
+                 Lambda.if_ var debugger var );
+               ( "switch",
+                 false,
+                 Lambda.switch var
+                   {
+                     sw_consts_full = false;
+                     sw_consts = [(Switch_int 0, debugger, bl1)];
+                     sw_blocks_full = false;
+                     sw_blocks = [];
+                     sw_failaction = Some (var, bl2);
+                     sw_dispatch = Switch_direct;
+                     sw_loc = mk_loc 3;
+                   },
+                 Lambda.switch var
+                   {
+                     sw_consts_full = false;
+                     sw_consts =
+                       [(Switch_int 0, debugger, Lambda.no_branch_loc)];
+                     sw_blocks_full = false;
+                     sw_blocks = [];
+                     sw_failaction = Some (var, Lambda.no_branch_loc);
+                     sw_dispatch = Switch_direct;
+                     sw_loc = Location.none;
+                   } );
+               ( "stringswitch",
+                 true,
+                 Lambda.stringswitch ~loc:(mk_loc 4) var
+                   [("a", debugger, bl1)]
+                   (Some (var, bl2)),
+                 Lambda.stringswitch var
+                   [("a", debugger, Lambda.no_branch_loc)]
+                   (Some (var, Lambda.no_branch_loc)) );
+               ( "staticcatch",
+                 false,
+                 Lambda.staticcatch ~loc:bl1 (Lambda.staticraise 1 []) (1, [])
+                   debugger,
+                 Lambda.staticcatch (Lambda.staticraise 1 []) (1, []) debugger
+               );
+             ]
+           in
+           List.iter
+             (fun (name, check_eq_approx, a, b) ->
+               assert_equal
+                 ~msg:(name ^ " make_key should ignore locations")
+                 (Lambda_traverse.make_key a)
+                 (Lambda_traverse.make_key b);
+               if check_eq_approx then
+                 assert_bool
+                   (name ^ " eq_approx should ignore locations")
+                   (Lambda.eq_approx a b))
+             pairs );
        ]

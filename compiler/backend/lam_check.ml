@@ -78,24 +78,24 @@ let check ~file ~pass lam =
       check_staticfails body cxt
     | Lswitch (arg, sw) ->
       check_staticfails arg cxt;
-      check_list_snd sw.sw_consts cxt;
-      check_list_snd sw.sw_blocks cxt;
-      Option.iter (fun x -> check_staticfails x cxt) sw.sw_failaction
-    | Lstringswitch (arg, cases, default) ->
+      List.iter (fun (_, x, _) -> check_staticfails x cxt) sw.sw_consts;
+      List.iter (fun (_, x, _) -> check_staticfails x cxt) sw.sw_blocks;
+      Option.iter (fun (x, _) -> check_staticfails x cxt) sw.sw_failaction
+    | Lstringswitch (arg, cases, default, _) ->
       check_staticfails arg cxt;
-      check_list_snd cases cxt;
-      Option.iter (fun x -> check_staticfails x cxt) default
+      List.iter (fun (_, x, _) -> check_staticfails x cxt) cases;
+      Option.iter (fun (x, _) -> check_staticfails x cxt) default
     | Lstaticraise (i, args) ->
       if Set_int.mem i cxt then check_list args cxt
       else
         failwith (Printf.sprintf "exit %d unbound after %s in %s" i pass file)
-    | Lstaticcatch (e1, (j, _vars), e2) ->
+    | Lstaticcatch (e1, (j, _vars), e2, _) ->
       check_staticfails e1 (Set_int.add j cxt);
       check_staticfails e2 cxt
     | Ltrywith (e1, _, e2) | Ltryfinally (e1, e2) ->
       check_staticfails e1 cxt;
       check_staticfails e2 cxt
-    | Lifthenelse (e1, e2, e3) -> check_list [e1; e2; e3] cxt
+    | Lifthenelse (e1, e2, e3, _) -> check_list [e1; e2; e3] cxt
     | Lsequence (e1, e2) -> check_list [e1; e2] cxt
     | Lassign (_id, e) -> check_staticfails e cxt
   in
@@ -124,17 +124,17 @@ let check ~file ~pass lam =
       iter body
     | Lswitch (arg, sw) ->
       iter arg;
-      iter_list_snd sw.sw_consts;
-      iter_list_snd sw.sw_blocks;
-      Option.iter iter sw.sw_failaction;
+      List.iter (fun (_, x, _) -> iter x) sw.sw_consts;
+      List.iter (fun (_, x, _) -> iter x) sw.sw_blocks;
+      Option.iter (fun (x, _) -> iter x) sw.sw_failaction;
       assert (
         not (sw.sw_failaction <> None && sw.sw_consts_full && sw.sw_blocks_full))
-    | Lstringswitch (arg, cases, default) ->
+    | Lstringswitch (arg, cases, default, _) ->
       iter arg;
-      iter_list_snd cases;
-      Option.iter iter default
+      List.iter (fun (_, x, _) -> iter x) cases;
+      Option.iter (fun (x, _) -> iter x) default
     | Lstaticraise (_i, args) -> iter_list args
-    | Lstaticcatch (e1, (_, vars), e2) ->
+    | Lstaticcatch (e1, (_, vars), e2, _) ->
       iter e1;
       List.iter def vars;
       iter e2
@@ -145,7 +145,7 @@ let check ~file ~pass lam =
     | Ltryfinally (e1, e2) ->
       iter e1;
       iter e2
-    | Lifthenelse (e1, e2, e3) ->
+    | Lifthenelse (e1, e2, e3, _) ->
       iter e1;
       iter e2;
       iter e3

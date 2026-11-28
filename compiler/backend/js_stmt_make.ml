@@ -75,7 +75,12 @@ let define_variable ~kind (v : Ident.t) (exp : J.expression) : t =
       source_loc = None;
     }
 
-let int_switch ?(declaration : (J.property * Ident.t) option)
+let with_exp_source_loc source_loc (e : J.expression) =
+  match (source_loc, e.source_loc) with
+  | Some _, None -> {e with source_loc}
+  | _ -> e
+
+let int_switch ?source_loc ?(declaration : (J.property * Ident.t) option)
     ?(default : J.block option) (e : J.expression)
     (clauses : (int * J.case_clause) list) : t =
   match e.expression_desc with
@@ -103,11 +108,15 @@ let int_switch ?(declaration : (J.property * Ident.t) option)
                     Bin (Eq, {expression_desc = Var (Id id); _}, e0);
                   _;
                 };
+            source_loc = stmt_loc;
             _;
           };
         ] )
       when Ident.same did id ->
-      define_variable ~kind id e0
+      {
+        (define_variable ~kind id (with_exp_source_loc stmt_loc e0)) with
+        source_loc = stmt_loc;
+      }
     | Some (kind, did), _ -> block (declare_variable ~kind did :: continuation)
     | None, _ -> block continuation)
   | _ -> (
@@ -119,17 +128,17 @@ let int_switch ?(declaration : (J.property * Ident.t) option)
           {
             statement_desc = J.Int_switch (e, clauses, default);
             comment = None;
-            source_loc = None;
+            source_loc;
           };
         ]
     | None ->
       {
         statement_desc = J.Int_switch (e, clauses, default);
         comment = None;
-        source_loc = None;
+        source_loc;
       })
 
-let string_switch ?(declaration : (J.property * Ident.t) option)
+let string_switch ?source_loc ?(declaration : (J.property * Ident.t) option)
     ?(default : J.block option) (e : J.expression)
     (clauses : (Variant_runtime.tag_type * J.case_clause) list) : t =
   match e.expression_desc with
@@ -163,11 +172,15 @@ let string_switch ?(declaration : (J.property * Ident.t) option)
                     Bin (Eq, {expression_desc = Var (Id id); _}, e0);
                   _;
                 };
+            source_loc = stmt_loc;
             _;
           };
         ] )
       when Ident.same did id ->
-      define_variable ~kind id e0
+      {
+        (define_variable ~kind id (with_exp_source_loc stmt_loc e0)) with
+        source_loc = stmt_loc;
+      }
     | Some (kind, did), _ ->
       block @@ (declare_variable ~kind did :: continuation)
     | None, _ -> block continuation)
@@ -180,14 +193,14 @@ let string_switch ?(declaration : (J.property * Ident.t) option)
           {
             statement_desc = String_switch (e, clauses, default);
             comment = None;
-            source_loc = None;
+            source_loc;
           };
         ]
     | None ->
       {
         statement_desc = String_switch (e, clauses, default);
         comment = None;
-        source_loc = None;
+        source_loc;
       })
 
 let rec block_last_is_return_throw_or_continue (x : J.block) =
@@ -237,7 +250,8 @@ let rec block_last_is_return_throw_or_continue (x : J.block) =
    ]}
    Not clear the benefit
 *)
-let if_ ?declaration ?else_ (e : J.expression) (then_ : J.block) : t =
+let if_ ?source_loc ?declaration ?else_ (e : J.expression) (then_ : J.block) : t
+    =
   let declared = ref false in
   let rec aux (e : J.expression) (ifso : J.block) (ifnot : J.block) : t =
     (* An empty block, such as a dropped condition of a nested [if], leaves
@@ -259,24 +273,26 @@ let if_ ?declaration ?else_ (e : J.expression) (then_ : J.block) : t =
            needs to be kept *)
         if Js_analyzer.no_side_effect_expression e then empty_stmt else exp e
       | [], _ -> aux (E.not e) ifnot [] (*Make sure no infinite loop*)
-      | ( [{statement_desc = Return ret_ifso; _}],
-          [{statement_desc = Return ret_ifnot; _}] ) ->
-        return_stmt (E.econd e ret_ifso ret_ifnot)
+      | ( [{statement_desc = Return ret_ifso; source_loc = s1}],
+          [{statement_desc = Return ret_ifnot; source_loc = s2}] ) ->
+        let ret_ifso = with_exp_source_loc s1 ret_ifso in
+        let ret_ifnot = with_exp_source_loc s2 ret_ifnot in
+        {
+          statement_desc = Return (E.econd ?source_loc e ret_ifso ret_ifnot);
+          comment = None;
+          source_loc;
+        }
       | _, [{statement_desc = Return _}] ->
         block
           ({
              statement_desc = If (E.not e, ifnot, []);
              comment = None;
-             source_loc = None;
+             source_loc;
            }
           :: ifso)
       | _, _ when block_last_is_return_throw_or_continue ifso ->
         block
-          ({
-             statement_desc = If (e, ifso, []);
-             comment = None;
-             source_loc = None;
-           }
+          ({statement_desc = If (e, ifso, []); comment = None; source_loc}
           :: ifnot)
       | ( [
             {
@@ -290,6 +306,7 @@ let if_ ?declaration ?else_ (e : J.expression) (then_ : J.block) : t =
                           rhs_ifso );
                     _;
                   };
+              source_loc = s1;
               _;
             };
           ],
@@ -305,18 +322,24 @@ let if_ ?declaration ?else_ (e : J.expression) (then_ : J.block) : t =
                           lhs_ifnot );
                     _;
                   };
+              source_loc = s2;
               _;
             };
           ] )
         when Ident.same var_ifso var_ifnot -> (
+        let rhs_ifso = with_exp_source_loc s1 rhs_ifso in
+        let lhs_ifnot = with_exp_source_loc s2 lhs_ifnot in
+        let cond = E.econd ?source_loc e rhs_ifso lhs_ifnot in
         match declaration with
         | Some (kind, id) when Ident.same id var_ifso ->
           declared := true;
-          define_variable ~kind var_ifso (E.econd e rhs_ifso lhs_ifnot)
-        | _ -> exp (E.assign lhs_ifso (E.econd e rhs_ifso lhs_ifnot)))
-      | ( [{statement_desc = Exp exp_ifso; _}],
-          [{statement_desc = Exp exp_ifnot; _}] ) ->
-        exp (E.econd e exp_ifso exp_ifnot)
+          {(define_variable ~kind var_ifso cond) with source_loc}
+        | _ -> {(exp (E.assign lhs_ifso cond)) with source_loc})
+      | ( [{statement_desc = Exp exp_ifso; source_loc = s1}],
+          [{statement_desc = Exp exp_ifnot; source_loc = s2}] ) ->
+        let exp_ifso = with_exp_source_loc s1 exp_ifso in
+        let exp_ifnot = with_exp_source_loc s2 exp_ifnot in
+        {(exp (E.econd ?source_loc e exp_ifso exp_ifnot)) with source_loc}
       | [{statement_desc = If (pred1, ifso1, ifnot1)}], _
         when Js_analyzer.eq_block ifnot1 ifnot ->
         aux (E.and_ e pred1) ifso1 ifnot1
@@ -329,12 +352,7 @@ let if_ ?declaration ?else_ (e : J.expression) (then_ : J.block) : t =
       | _, [{statement_desc = If (pred1, ifso1, ifnot1)}]
         when Js_analyzer.eq_block ifso ifnot1 ->
         aux (E.or_ e (E.not pred1)) ifso ifso1
-      | _ ->
-        {
-          statement_desc = If (e, ifso, ifnot);
-          comment = None;
-          source_loc = None;
-        })
+      | _ -> {statement_desc = If (e, ifso, ifnot); comment = None; source_loc})
   in
   let if_block =
     aux e then_
