@@ -117,14 +117,21 @@ let pureStatements = (base: Foo.props, x: Foo.props) =>
 /* No statements: no copy */
 let expression = (base: Foo.props) => <Foo {...base} b={setA(base, 9)} />
 
-/* A lone spread is passed itself */
-let loneSpread = (base: Foo.props) =>
+/* A lone spread with a key that needs statements is copied before them, as
+ with a later prop */
+let mutateInKeyOfLoneSpread = (base: Foo.props) =>
   <Foo
-    key={try id("k") catch {
+    key={try {
+      base.a = 100
+      id("k")
+    } catch {
     | _ => ""
     }}
     {...base}
   />
+
+/* A lone spread with no statements after it is passed itself */
+let loneSpread = (base: Foo.props) => <Foo key={id("k")} {...base} />
 
 describe(__MODULE__, () => {
   test("a prop that mutates the base", () => {
@@ -148,6 +155,13 @@ describe(__MODULE__, () => {
     let res = mutateInKey({a: 1})
     eq(__LOC__, (props(res).a, props(res).b), (1, Some(1)))
     eq(__LOC__, key(res), Nullable.make("k"))
+  })
+
+  test("a key that mutates the base of a lone spread", () => {
+    let base: Foo.props = {a: 1}
+    let res = mutateInKeyOfLoneSpread(base)
+    eq(__LOC__, (props(res).a, key(res)), (1, Nullable.make("k")))
+    eq(__LOC__, base.a, 100)
   })
 
   test("evaluation order", () => {

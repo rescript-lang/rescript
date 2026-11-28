@@ -2118,13 +2118,7 @@ let compile output_prefix =
         parts_code exp
     | {primitive = Pdict_spread as primitive; args; loc} ->
       compile_primitive_default ~copy:(fun _ -> copy_object) primitive args loc
-    | {
-     primitive = Pjsx {jsx_spread = true; jsx_props; jsx_children} as primitive;
-     args;
-     loc;
-    }
-      when jsx_props <> [] || Option.is_some jsx_children ->
-      (* A lone spread is passed itself, not a copy of it *)
+    | {primitive = Pjsx {jsx_spread = true} as primitive; args; loc} ->
       compile_primitive_default ~copy:copy_jsx_spread primitive args loc
     | {primitive; args; loc} -> compile_primitive_default primitive args loc
   (* The fields set on the copy [copy_id] of a record right after it is made, in
