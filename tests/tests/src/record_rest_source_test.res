@@ -189,6 +189,24 @@ let readsBeforeRest = (a: xy) => {
   (x, y, rest, x, y)
 }
 
+type triple = {first: int, second: int, third: int}
+type onlyThird = {third: int}
+
+// `second` is read before `first`, though the rest lists `first` first
+let reversedReadsBeforeRest = (t: triple) => {
+  let second = t.second
+  let first = t.first
+  let {first: _, second: _, ...onlyThird as rest} = t
+  (first, second, rest, first, second)
+}
+
+// `second` is read before `first`, which only the rest reads
+let laterReadBeforeRest = (t: triple) => {
+  let second = t.second
+  let {first: _, second: _, ...onlyThird as rest} = t
+  (second, rest, second)
+}
+
 type optionalName = {maybeName: option<string>, other: int}
 
 let constructorField = (o: optionalName) =>
@@ -251,6 +269,16 @@ let countingY: unit => xy = %raw(`() => {
   return { x: 1, get y() { reads = reads + 1; return reads; } };
 }`)
 
+// getters `first` and `second` that return the number of reads of either
+let sharedCountingTriple: unit => triple = %raw(`() => {
+  let reads = 0;
+  return {
+    get first() { reads = reads + 1; return reads; },
+    get second() { reads = reads + 1; return reads; },
+    third: 3,
+  };
+}`)
+
 let setInner: (outer, inner) => unit = %raw(`(o, inner) => { o.inner = inner; }`)
 let setName: (counter, string) => unit = %raw(`(c, name) => { c.name = name; }`)
 
@@ -258,6 +286,13 @@ describe(__MODULE__, () => {
   test("a read of another field before the rest", () => {
     let (x, y, rest, _, _) = readsBeforeRest(countingY())
     deepStrictEqual((x, y, rest), (1, 1, {y: 2}))
+  })
+
+  test("reads of fields in another order than the rest's", () => {
+    let (first, second, rest, _, _) = reversedReadsBeforeRest(sharedCountingTriple())
+    deepStrictEqual((first, second, rest), (2, 1, {third: 3}))
+    let (second, rest, _) = laterReadBeforeRest(sharedCountingTriple())
+    deepStrictEqual((second, rest), (1, {third: 3}))
   })
 
   test("a write after the rest", () => {

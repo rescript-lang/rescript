@@ -173,7 +173,7 @@ function boundAfterTest(c, f) {
 }
 
 function callBound(c) {
-  let {name: __unused0, bump, ...rest} = c;
+  let {bump, name: __unused1, ...rest} = c;
   bump();
   return rest;
 }
@@ -264,6 +264,26 @@ function readsBeforeRest(a) {
   ];
 }
 
+function reversedReadsBeforeRest(t) {
+  let {second, first, ...rest} = t;
+  return [
+    first,
+    second,
+    rest,
+    first,
+    second
+  ];
+}
+
+function laterReadBeforeRest(t) {
+  let {second, first: __unused1, ...rest} = t;
+  return [
+    second,
+    rest,
+    second
+  ];
+}
+
 function constructorField(o) {
   if (o.maybeName !== undefined) {
     let {maybeName: __unused0, ...rest} = o;
@@ -325,6 +345,15 @@ let countingY = (() => {
   return { x: 1, get y() { reads = reads + 1; return reads; } };
 });
 
+let sharedCountingTriple = (() => {
+  let reads = 0;
+  return {
+    get first() { reads = reads + 1; return reads; },
+    get second() { reads = reads + 1; return reads; },
+    third: 3,
+  };
+});
+
 let setInner = ((o, inner) => { o.inner = inner; });
 
 let setName = ((c, name) => { c.name = name; });
@@ -341,6 +370,30 @@ Mocha.describe("Record_rest_source_test", () => {
       1,
       {
         y: 2
+      }
+    ]);
+  });
+  Mocha.test("reads of fields in another order than the rest's", () => {
+    let match = reversedReadsBeforeRest(sharedCountingTriple());
+    Nodeassert.deepStrictEqual([
+      match[0],
+      match[1],
+      match[2]
+    ], [
+      2,
+      1,
+      {
+        third: 3
+      }
+    ]);
+    let match$1 = laterReadBeforeRest(sharedCountingTriple());
+    Nodeassert.deepStrictEqual([
+      match$1[0],
+      match$1[1]
+    ], [
+      1,
+      {
+        third: 3
       }
     ]);
   });
@@ -517,7 +570,7 @@ Mocha.describe("Record_rest_source_test", () => {
   });
   Mocha.test("a bound field next to an unused rest", () => {
     let c = makeCounter();
-    Test_utils.eq("File \"record_rest_source_test.res\", line 330, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
+    Test_utils.eq("File \"record_rest_source_test.res\", line 365, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
   });
   Mocha.test("a bound field in a switch case", () => {
     let c = makeCounter();
@@ -785,6 +838,8 @@ export {
   constantField,
   wildcardField,
   readsBeforeRest,
+  reversedReadsBeforeRest,
+  laterReadBeforeRest,
   constructorField,
   countingCounter,
   innerWrittenByGetter,
@@ -792,6 +847,7 @@ export {
   thisCounter,
   countingXy,
   countingY,
+  sharedCountingTriple,
   setInner,
   setName,
 }

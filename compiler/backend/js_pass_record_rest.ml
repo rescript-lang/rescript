@@ -56,6 +56,24 @@ let name_unbound_fields fields =
         {field with record_rest_ident = Some ident})
     fields
 
+(* The destructuring reads its fields in the order it lists them, so the fields
+   whose reads it takes over come first, in the order of those reads, which is
+   that of [bound_labels]. The other fields follow in their order, as the
+   destructuring read them after those reads. *)
+let order_fields ~bound_labels fields =
+  let bound =
+    List.map
+      (fun label ->
+        List.find (fun field -> field.record_rest_label = label) fields)
+      bound_labels
+  in
+  let others =
+    List.filter
+      (fun field -> not (List.mem field.record_rest_label bound_labels))
+      fields
+  in
+  bound @ others
+
 (* [reads] are the declarations before a rest, last one first. Gives the fields
    of the rest with the bindings the declarations make, and the remaining
    declarations, which stay before the rest. Only the reads right before the
@@ -63,14 +81,16 @@ let name_unbound_fields fields =
    source after any other read, which may run a getter itself, so a read
    cannot move past another one. *)
 let bind_fields ~source ~fields reads =
-  let rec bind fields = function
-    | [] -> (name_unbound_fields fields, [])
+  let rec bind fields bound_labels = function
     | read :: rest_reads as reads -> (
       match field_binding ~source ~fields read with
-      | Some binding -> bind (bind_field fields binding) rest_reads
-      | None -> (name_unbound_fields fields, List.rev reads))
+      | Some ((_, label) as binding) ->
+        bind (bind_field fields binding) (label :: bound_labels) rest_reads
+      | None -> (fields, bound_labels, List.rev reads))
+    | [] -> (fields, bound_labels, [])
   in
-  bind fields reads
+  let fields, bound_labels, before = bind fields [] reads in
+  (name_unbound_fields (order_fields ~bound_labels fields), before)
 
 let pass =
   let super = Js_record_map.super in
