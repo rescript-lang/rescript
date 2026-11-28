@@ -5,6 +5,7 @@ import * as Test_utils from "./test_utils.mjs";
 
 function End_finish() { return 1 }
 function i_finish() { return 3 }
+function j_start() { return 1 }
 ;
 
 let toplevelUppercaseExotic = [];
@@ -35,20 +36,40 @@ function lowercase() {
   return fs.map(f => f());
 }
 
+function startBeforeStatements(g) {
+  let fs = [];
+  let j_start$1 = j_start();
+  let tmp;
+  try {
+    tmp = g();
+  } catch (exn) {
+    tmp = 0;
+  }
+  for (let j = j_start$1; j <= tmp; ++j) {
+    fs.push(() => j);
+  }
+  return fs.map(f => f());
+}
+
 Mocha.describe("For_loop_finish_global_test", () => {
-  Mocha.test("uppercase exotic loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 50, characters 7-14", uppercaseExotic(), [
+  Mocha.test("uppercase exotic loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 67, characters 7-14", uppercaseExotic(), [
     0,
     1
   ]));
-  Mocha.test("lowercase loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 53, characters 7-14", lowercase(), [
+  Mocha.test("lowercase loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 70, characters 7-14", lowercase(), [
     2,
     3
   ]));
-  Mocha.test("uppercase exotic loop variable at the toplevel", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 56, characters 7-14", toplevelUppercaseExotic.map(f => f()), [
+  Mocha.test("uppercase exotic loop variable at the toplevel", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 73, characters 7-14", toplevelUppercaseExotic.map(f => f()), [
     0,
     1
   ]));
-  Mocha.test("lowercase loop variable at the toplevel", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 59, characters 7-14", toplevelLowercase.map(f => f()), [
+  Mocha.test("lowercase loop variable at the toplevel", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 76, characters 7-14", toplevelLowercase.map(f => f()), [
+    2,
+    3
+  ]));
+  Mocha.test("start calling a raw function named like its temporary", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 79, characters 7-14", startBeforeStatements(() => 3), [
+    1,
     2,
     3
   ]));
@@ -59,5 +80,6 @@ export {
   toplevelLowercase,
   uppercaseExotic,
   lowercase,
+  startBeforeStatements,
 }
 /*  Not a pure module */

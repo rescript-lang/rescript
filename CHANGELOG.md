@@ -24,7 +24,7 @@
 - Fix shadowed variables in generated JS colliding with identifiers or external names containing `$`. https://github.com/rescript-lang/rescript/pull/8778
 - Fix references to a `@val` global reading a binding with the same name, e.g. a toplevel `let` declared before them. https://github.com/rescript-lang/rescript/pull/8785
 - Fix `for` loops whose end needs statements, as in a `try` or `switch`. Closures no longer all see the loop variable's final value when the start is a call, and a start that reads mutable state is now read before those statements. https://github.com/rescript-lang/rescript/pull/9417
-- Fix a `for` loop whose end calls a JS global named like the loop's end temporary, such as `i_finish` for a loop over `i`, throwing a `ReferenceError`: the temporary no longer takes the global's name. https://github.com/rescript-lang/rescript/pull/9417
+- Fix a temporary the compiler names, such as a `for` loop's `i_finish`, capturing a JS name the code refers to, a global or a function declared in `%%raw`, which threw a `ReferenceError` or a `TypeError`: a temporary no longer takes such a name. https://github.com/rescript-lang/rescript/pull/9417
 
 #### :nail_care: Polish
 
