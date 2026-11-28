@@ -1444,42 +1444,50 @@ and type_structure funct_body anchor env sstr =
           Builtin_attributes.deprecated_attributes sdesc.pval_attributes
         in
         let sdesc =
-          {
-            sdesc with
-            pval_attributes =
-              List.filter
-                (fun a -> not (List.memq a deprecated))
-                sdesc.pval_attributes;
-          }
+          if deprecated = [] then sdesc
+          else
+            {
+              sdesc with
+              pval_attributes =
+                List.filter
+                  (fun a -> not (List.memq a deprecated))
+                  sdesc.pval_attributes;
+            }
         in
         let desc, newenv = Typedecl.transl_value_decl ~inline env loc sdesc in
         (* An annotation must be the literal's type, possibly through an
-           alias: the constant is inlined with the literal's representation. *)
-        let literal_type =
-          match snd inline with
-          | Const_string _ -> Predef.type_string ()
-          | Const_int _ -> Predef.type_int ()
-          | Const_float _ -> Predef.type_float ()
-          | Const_bool _ -> Predef.type_bool ()
-          | Const_bigint _ -> Predef.type_bigint ()
-        in
-        if not (Ctype.equal env false [desc.val_val.val_type] [literal_type])
-        then
-          Loc_report.raise_errorf ~loc:sdesc.pval_type.ptyp_loc
-            "This @inline constant has type %a, but it is annotated with type \
-             %a."
-            Printtyp.type_expr literal_type Printtyp.type_expr
-            desc.val_val.val_type;
+           alias: the constant is inlined with the literal's representation.
+           Without one, the declaration has the literal's type already. *)
+        (match sdefs with
+        | [{pvb_pat = {ppat_desc = Ppat_constraint _}}] ->
+          let literal_type =
+            match snd inline with
+            | Const_string _ -> Predef.type_string ()
+            | Const_int _ -> Predef.type_int ()
+            | Const_float _ -> Predef.type_float ()
+            | Const_bool _ -> Predef.type_bool ()
+            | Const_bigint _ -> Predef.type_bigint ()
+          in
+          if not (Ctype.equal env false [desc.val_val.val_type] [literal_type])
+          then
+            Loc_report.raise_errorf ~loc:sdesc.pval_type.ptyp_loc
+              "This @inline constant has type %a, but it is annotated with \
+               type %a."
+              Printtyp.type_expr literal_type Printtyp.type_expr
+              desc.val_val.val_type
+        | _ -> ());
         let desc =
-          {
-            desc with
-            val_attributes = deprecated @ desc.val_attributes;
-            val_val =
-              {
-                desc.val_val with
-                val_attributes = deprecated @ desc.val_val.val_attributes;
-              };
-          }
+          if deprecated = [] then desc
+          else
+            {
+              desc with
+              val_attributes = deprecated @ desc.val_attributes;
+              val_val =
+                {
+                  desc.val_val with
+                  val_attributes = deprecated @ desc.val_val.val_attributes;
+                };
+            }
         in
         (Tstr_primitive desc, [Sig_value (desc.val_id, desc.val_val)], newenv)
       | None ->
