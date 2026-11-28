@@ -19,6 +19,12 @@
 - Integer patterns that alias the same int32 value (e.g. `0xFFFF_FFFF` and `-1`) may now produce unused-case warnings. https://github.com/rescript-lang/rescript/pull/8717 https://github.com/rescript-lang/rescript/pull/8858
 - Fix constant folding of a `switch` picking the wrong case for `@as(int)` constructors and for coerced variants. https://github.com/rescript-lang/rescript/pull/9318
 - Fix constant folding of comparisons between `@as(int)` constructors and other constructors, and merging of switch arms returning them. https://github.com/rescript-lang/rescript/pull/9319
+- Fix missing parentheses in the generated JavaScript around the `in` operator (as from `Dict.has`) and its operands, and around a sequence used as the start of a `for` loop. https://github.com/rescript-lang/rescript/pull/9428
+- Fix invalid JavaScript for a `for` loop whose start or end uses the `in` operator, as from `Dict.has`. https://github.com/rescript-lang/rescript/pull/9423
+- Fix shadowed variables in generated JS colliding with identifiers or external names containing `$`. https://github.com/rescript-lang/rescript/pull/8778
+- Fix references to a `@val` global reading a binding with the same name, e.g. a toplevel `let` declared before them. https://github.com/rescript-lang/rescript/pull/8785
+- Fix `for` loops whose end needs statements, as in a `try` or `switch`. Closures no longer all see the loop variable's final value when the start is a call, and a start that reads mutable state is now read before those statements. https://github.com/rescript-lang/rescript/pull/9417
+- Fix a temporary the compiler names, such as a `for` loop's `i_finish`, capturing a JS name the code refers to, a global or a function declared in `%%raw`, which threw a `ReferenceError` or a `TypeError`: a temporary no longer takes such a name. https://github.com/rescript-lang/rescript/pull/9417
 
 #### :nail_care: Polish
 
