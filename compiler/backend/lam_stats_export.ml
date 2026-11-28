@@ -104,7 +104,11 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
       | Submodule [||], None -> acc
       | _ ->
         let cmj_value : Js_cmj_format.cmj_value =
-          {arity; persistent_closed_lambda}
+          {
+            arity;
+            persistent_closed_lambda =
+              Option.map Lambda_traverse.drop_locations persistent_closed_lambda;
+          }
         in
         Map_string.add x.name cmj_value acc)
     Map_string.empty meta.exports

@@ -46,9 +46,37 @@ let nodes : (string * Lambda.t) list =
    property in all of them. That is invisible to generated output: breaking the
    [Lapply] and [Lswitch] arms leaves every fixture in the repository byte for
    byte identical. Add a node above when adding a Lambda constructor. *)
+let rec has_location (lam : Lambda.t) =
+  (match lam with
+    | Lapply {ap_loc = loc} | Lfunction {loc} | Lprim {loc} ->
+      loc <> Location.none
+    | _ -> false)
+  || Lambda_traverse.shallow_exists has_location lam
+
 let suites =
   __FILE__
   >::: [
+         ( "drop_locations leaves no location" >:: fun _ ->
+           (* Each node that holds a location, nested under nodes that don't,
+              so the walk has to go through both kinds. *)
+           let source = Location.in_file "/project/src/A.res" in
+           let call =
+             Lambda.apply (Lambda.var y)
+               [Lambda.prim ~primitive:Pdebugger ~args:[] source]
+               source
+           in
+           let term =
+             Lambda.function_ ~loc:source
+               ~attr:Lambda.default_function_attribute ~params:[x]
+               ~body:(Lambda.if_ var call (Lambda.seq debugger call))
+           in
+           assert_bool "the fixture has locations" (has_location term);
+           assert_bool "every location is dropped"
+             (not (has_location (Lambda_traverse.drop_locations term))) );
+         ( "drop_locations hands back a term without locations" >:: fun _ ->
+           let term = Lambda.if_ var (Lambda.var y) var in
+           assert_bool "an unchanged term is not rebuilt"
+             (Lambda_traverse.drop_locations term == term) );
          ( "an unchanged child is not rebuilt" >:: fun _ ->
            List.iter
              (fun (name, node) ->
