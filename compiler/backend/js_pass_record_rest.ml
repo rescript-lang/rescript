@@ -58,25 +58,25 @@ let name_unbound_fields fields =
 
 (* [reads] are the declarations before a rest, last one first. Gives the fields
    of the rest with the bindings the declarations make, and the remaining
-   declarations before and after the rest: those after the first one that
-   became a binding may use it. *)
+   declarations, which stay before the rest. Only the reads right before the
+   rest become bindings: the rest's destructuring runs the getters of the
+   source after any other read, which may run a getter itself, so a read
+   cannot move past another one. *)
 let bind_fields ~source ~fields reads =
-  let rec bind fields ~pending ~after = function
-    | [] -> (name_unbound_fields fields, pending, after)
-    | read :: reads -> (
+  let rec bind fields = function
+    | [] -> (name_unbound_fields fields, [])
+    | read :: rest_reads as reads -> (
       match field_binding ~source ~fields read with
-      | Some binding ->
-        bind
-          (bind_field fields binding)
-          ~pending:[] ~after:(pending @ after) reads
-      | None -> bind fields ~pending:(read :: pending) ~after reads)
+      | Some binding -> bind (bind_field fields binding) rest_reads
+      | None -> (name_unbound_fields fields, List.rev reads))
   in
-  bind fields ~pending:[] ~after:[] reads
+  bind fields reads
 
 let pass =
   let super = Js_record_map.super in
   (* [reads] are the declarations before the statements, last one first, that
-     only read a variable, so that a rest can move before them. *)
+     only read a variable, so that those right before a rest can become
+     bindings of its destructuring. *)
   let rec block (self : Js_record_map.iter) reads = function
     | ({
          statement_desc =
@@ -87,21 +87,15 @@ let pass =
                     ({expression_desc = Record_rest (fields, source)} as value);
               } as variable);
        } as statement)
-      :: tail -> (
+      :: tail ->
       let source = self.expression self source in
-      let fields, before, after = bind_fields ~source ~fields reads in
+      let fields, before = bind_fields ~source ~fields reads in
       let value =
         Some {value with expression_desc = Record_rest (fields, source)}
       in
-      let rest =
-        {statement with statement_desc = Variable {variable with value}}
-      in
-      match source.expression_desc with
-      | Var _ ->
-        (* The copy may run getters, which can write what a later copy reads:
-           a later rest moves only the reads after this one. *)
-        before @ (rest :: block self (List.rev after) tail)
-      | _ -> before @ (rest :: after) @ block self [] tail)
+      before
+      @ {statement with statement_desc = Variable {variable with value}}
+        :: block self [] tail
     | ({
          statement_desc =
            Return
@@ -110,12 +104,11 @@ let pass =
       :: tail ->
       let rest = Ext_ident.create "rest" in
       let source = self.expression self source in
-      let fields, before, after = bind_fields ~source ~fields reads in
+      let fields, before = bind_fields ~source ~fields reads in
       before
       @ S.define_variable ~kind:Strict rest
           {rest_expr with expression_desc = Record_rest (fields, source)}
-        :: after
-      @ {statement with statement_desc = Return (E.var rest)}
+        :: {statement with statement_desc = Return (E.var rest)}
         :: block self [] tail
     | ({
          statement_desc =

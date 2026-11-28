@@ -181,6 +181,14 @@ let constantField = (a: xy) =>
 
 let wildcardField = ({x: _, ...onlyY as rest}: xy) => rest
 
+// `y` is read before the rest copies it, `x` becomes a binding of the rest
+let readsBeforeRest = (a: xy) => {
+  let x = a.x
+  let y = a.y
+  let {x: _, ...onlyY as rest} = a
+  (x, y, rest, x, y)
+}
+
 type optionalName = {maybeName: option<string>, other: int}
 
 let constructorField = (o: optionalName) =>
@@ -237,10 +245,21 @@ let countingXy: int => (xy, unit => int) = %raw(`(x) => {
   ];
 }`)
 
+// a getter named `y` that returns the number of its reads
+let countingY: unit => xy = %raw(`() => {
+  let reads = 0;
+  return { x: 1, get y() { reads = reads + 1; return reads; } };
+}`)
+
 let setInner: (outer, inner) => unit = %raw(`(o, inner) => { o.inner = inner; }`)
 let setName: (counter, string) => unit = %raw(`(c, name) => { c.name = name; }`)
 
 describe(__MODULE__, () => {
+  test("a read of another field before the rest", () => {
+    let (x, y, rest, _, _) = readsBeforeRest(countingY())
+    deepStrictEqual((x, y, rest), (1, 1, {y: 2}))
+  })
+
   test("a write after the rest", () => {
     let (rest, a) = writeAfterRest({x: 1, y: 2})
     deepStrictEqual((rest, a.x), ({y: 2}, 42))

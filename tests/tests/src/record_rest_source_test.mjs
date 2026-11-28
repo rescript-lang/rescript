@@ -251,6 +251,19 @@ function wildcardField(param) {
   return rest;
 }
 
+function readsBeforeRest(a) {
+  let x = a.x;
+  let y = a.y;
+  let {x: __unused0, ...rest} = a;
+  return [
+    x,
+    y,
+    rest,
+    x,
+    y
+  ];
+}
+
 function constructorField(o) {
   if (o.maybeName !== undefined) {
     let {maybeName: __unused0, ...rest} = o;
@@ -307,11 +320,30 @@ let countingXy = ((x) => {
   ];
 });
 
+let countingY = (() => {
+  let reads = 0;
+  return { x: 1, get y() { reads = reads + 1; return reads; } };
+});
+
 let setInner = ((o, inner) => { o.inner = inner; });
 
 let setName = ((c, name) => { c.name = name; });
 
 Mocha.describe("Record_rest_source_test", () => {
+  Mocha.test("a read of another field before the rest", () => {
+    let match = readsBeforeRest(countingY());
+    Nodeassert.deepStrictEqual([
+      match[0],
+      match[1],
+      match[2]
+    ], [
+      1,
+      1,
+      {
+        y: 2
+      }
+    ]);
+  });
   Mocha.test("a write after the rest", () => {
     let match = writeAfterRest({
       x: 1,
@@ -485,7 +517,7 @@ Mocha.describe("Record_rest_source_test", () => {
   });
   Mocha.test("a bound field next to an unused rest", () => {
     let c = makeCounter();
-    Test_utils.eq("File \"record_rest_source_test.res\", line 311, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
+    Test_utils.eq("File \"record_rest_source_test.res\", line 330, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
   });
   Mocha.test("a bound field in a switch case", () => {
     let c = makeCounter();
@@ -752,12 +784,14 @@ export {
   explicitAndBound,
   constantField,
   wildcardField,
+  readsBeforeRest,
   constructorField,
   countingCounter,
   innerWrittenByGetter,
   nestedGetter,
   thisCounter,
   countingXy,
+  countingY,
   setInner,
   setName,
 }
