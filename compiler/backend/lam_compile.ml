@@ -426,10 +426,13 @@ let set_field_name (fld_info : Lambda.set_field_dbg_info) =
     name
 
 (* Like [runs_no_code], but also looks into pure operations, literals and reads
-   of records and arrays, whose values other code may change *)
+   of record fields, whose values other code may change. An index read
+   [a[i]] can run code: [Dict.getUnsafe] and other [@get_index] externals
+   compile to one on any JS object, where it may run a getter. *)
 let rec can_run_code (e : J.expression) =
   match e.expression_desc with
   | Undefined _ | Null | Json_literal _ | Fun _ -> false
+  | Array_index _ -> true
   | Static_index (a, _, Some _)
   | Length a
   | Caml_block_tag (a, _)
@@ -439,8 +442,7 @@ let rec can_run_code (e : J.expression) =
   | Js_bnot a
   | Optional_block (a, _) ->
     can_run_code a
-  | Array_index (a, b) | Seq (a, b) | String_append (a, b) ->
-    can_run_code a || can_run_code b
+  | Seq (a, b) | String_append (a, b) -> can_run_code a || can_run_code b
   | Bin (_, a, b) ->
     (not (Js_analyzer.no_side_effect_expression e))
     || can_run_code a || can_run_code b

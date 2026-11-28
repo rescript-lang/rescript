@@ -140,8 +140,6 @@ let arrayPureConstants = (base, r) => [...base, Nullable.undefined, Nullable.nul
 
 let arrayPureFunction = (base: array<unit => unit>) => [...base, () => base->Array.push(() => ())]
 
-let arrayPureIndex = (base: array<int>, items) => [...base, items->Array.getUnsafe(0)]
-
 let arrayPureAppend = (base: array<string>, x) => [...base, x ++ "!"]
 
 let arrayPureTemplate = (base: array<string>, x) => [...base, `${x}-${x}`]
@@ -188,6 +186,21 @@ let dictHeldValue = (base: dict<int>, f, other, r: r) =>
     ...base,
     "x": f(),
     ...other,
+    "a": {
+      let a = r.a
+      a * a
+    },
+  }
+
+// An index read, such as `Dict.getUnsafe`, can run a getter
+let arrayIndexRead = (base: array<int>, d: dict<int>) => [...base, d->Dict.getUnsafe("x")]
+
+let arrayArrayIndexRead = (base: array<int>, items) => [...base, items->Array.getUnsafe(0)]
+
+let dictIndexRead = (base: dict<int>, d: dict<int>, r: r) =>
+  dict{
+    ...base,
+    "x": d->Dict.getUnsafe("x"),
     "a": {
       let a = r.a
       a * a
@@ -345,6 +358,16 @@ describe(__MODULE__, () => {
     eq(__LOC__, dictHeldValue(base, f, dict{"c": 2}, r), dict{"b": 1, "x": 5, "c": 2, "a": 9})
   })
 
+  test("a spread is copied before a later index read that runs a getter", () => {
+    let base = [1, 2]
+    let d: dict<int> = %raw(`(base => ({get x() { base.push(100); return 5; }}))`)(base)
+    eq(__LOC__, arrayIndexRead(base, d), [1, 2, 5])
+    eq(__LOC__, arrayArrayIndexRead([1, 2], [7]), [1, 2, 7])
+    let base = dict{"b": 1}
+    let d: dict<int> = %raw(`(base => ({get x() { base.z = 100; return 5; }}))`)(base)
+    eq(__LOC__, dictIndexRead(base, d, {a: 3, items: []}), dict{"b": 1, "x": 5, "a": 9})
+  })
+
   test("a later element that changes the spread where it stands", () => {
     let base = [(), ()]
     eq(__LOC__, arraySequence(base)->Array.length, 3)
@@ -358,7 +381,6 @@ describe(__MODULE__, () => {
     eq(__LOC__, arrayPureStatement(base, r), [1, 2, 9])
     eq(__LOC__, arrayNoElement(base, () => 0), [0, 1, 2])
     eq(__LOC__, arrayLiteral(() => 1), [1, 2, 1])
-    eq(__LOC__, arrayPureIndex(base, [7]), [1, 2, 7])
     eq(__LOC__, arrayPureAppend(["a"], "x"), ["a", "x!"])
     eq(__LOC__, arrayPureTemplate(["a"], "x"), ["a", "x-x"])
     eq(__LOC__, arrayPureDict([dict{"a": 1}], 2), [dict{"a": 1}, dict{"x": 2}])

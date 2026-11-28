@@ -307,13 +307,6 @@ function arrayPureFunction(base) {
   ]);
 }
 
-function arrayPureIndex(base, items) {
-  return Primitive_array.spread([
-    base,
-    [items[0]]
-  ]);
-}
-
 function arrayPureAppend(base, x) {
   return Primitive_array.spread([
     base,
@@ -418,6 +411,31 @@ function dictHeldValue(base, f, other, r) {
   };
 }
 
+function arrayIndexRead(base, d) {
+  return [
+    ...base,
+    d["x"]
+  ];
+}
+
+function arrayArrayIndexRead(base, items) {
+  return [
+    ...base,
+    items[0]
+  ];
+}
+
+function dictIndexRead(base, d, r) {
+  let tmp = {...base};
+  let tmp$1 = d["x"];
+  let a = r.a;
+  return {
+    ...tmp,
+    x: tmp$1,
+    a: a * a | 0
+  };
+}
+
 Mocha.describe("Dict_array_spread_order_test", () => {
   let base = [
     1,
@@ -428,7 +446,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
     return id(5);
   });
   Mocha.test("a dict spread is copied before later statements", () => {
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 206, characters 7-14", dictTry({
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 219, characters 7-14", dictTry({
       a: 1
     }), {
       a: 1,
@@ -439,7 +457,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
     }, () => ({
       c: 3
     }));
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 208, characters 7-14", dict, {
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 221, characters 7-14", dict, {
       first: 0,
       a: 100,
       c: 3
@@ -453,13 +471,13 @@ Mocha.describe("Dict_array_spread_order_test", () => {
         c: 3
       };
     });
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 217, characters 7-14", dict$1, {
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 230, characters 7-14", dict$1, {
       first: 0,
       a: 1,
       c: 3
     });
   });
-  Mocha.test("an array spread is copied before later statements", () => Test_utils.eq("File \"dict_array_spread_order_test.res\", line 221, characters 7-14", arrayTry([
+  Mocha.test("an array spread is copied before later statements", () => Test_utils.eq("File \"dict_array_spread_order_test.res\", line 234, characters 7-14", arrayTry([
     1,
     2
   ]), [
@@ -472,12 +490,12 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 226, characters 7-14", arrayCall(base, pushing(base)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 239, characters 7-14", arrayCall(base, pushing(base)), [
       1,
       2,
       5
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 227, characters 7-14", base, [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 240, characters 7-14", base, [
       1,
       2,
       100
@@ -490,7 +508,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       base$1.push(100);
       return base$1;
     });
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 237, characters 7-14", result, [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 250, characters 7-14", result, [
       0,
       1,
       2,
@@ -505,7 +523,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 240, characters 7-14", arrayCallThenTry(base$2, pushing(base$2)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 253, characters 7-14", arrayCallThenTry(base$2, pushing(base$2)), [
       1,
       2,
       5,
@@ -515,7 +533,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 243, characters 7-14", arrayNested(base$3, pushing(base$3)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 256, characters 7-14", arrayNested(base$3, pushing(base$3)), [
       [
         1,
         2,
@@ -527,7 +545,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 246, characters 7-14", variadicCall(base$4, pushing(base$4)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 259, characters 7-14", variadicCall(base$4, pushing(base$4)), [
       1,
       2,
       5
@@ -539,7 +557,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       2
     ];
     let obj = ((base => ({get x() { base.push(100); return 5; }})))(base);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 252, characters 7-14", arrayObjectRead(base, obj), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 265, characters 7-14", arrayObjectRead(base, obj), [
       1,
       2,
       5
@@ -550,7 +568,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    return Test_utils.eq("File \"dict_array_spread_order_test.res\", line 257, characters 7-14", await arrayAwait(base, async () => pushing(base)()), [
+    return Test_utils.eq("File \"dict_array_spread_order_test.res\", line 270, characters 7-14", await arrayAwait(base, async () => pushing(base)()), [
       1,
       2,
       5
@@ -561,7 +579,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 262, characters 7-14", arrayIndexedCall(base, () => [pushing(base)()]), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 275, characters 7-14", arrayIndexedCall(base, () => [pushing(base)()]), [
       1,
       2,
       5
@@ -570,7 +588,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 264, characters 7-14", arrayIndexCall(base$1, [7], () => pushing(base$1)() - 5 | 0), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 277, characters 7-14", arrayIndexCall(base$1, [7], () => pushing(base$1)() - 5 | 0), [
       1,
       2,
       7
@@ -579,7 +597,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 266, characters 7-14", arrayOperandCall(base$2, pushing(base$2)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 279, characters 7-14", arrayOperandCall(base$2, pushing(base$2)), [
       1,
       2,
       10
@@ -588,7 +606,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 268, characters 7-14", arrayCondTest(base$3, pushing(base$3)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 281, characters 7-14", arrayCondTest(base$3, pushing(base$3)), [
       1,
       2,
       1
@@ -597,7 +615,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 270, characters 7-14", arrayCondThen(base$4, true, pushing(base$4)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 283, characters 7-14", arrayCondThen(base$4, true, pushing(base$4)), [
       1,
       2,
       5
@@ -606,7 +624,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       1,
       2
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 272, characters 7-14", arrayCondElse(base$5, false, pushing(base$5)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 285, characters 7-14", arrayCondElse(base$5, false, pushing(base$5)), [
       1,
       2,
       5
@@ -616,7 +634,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       2
     ];
     let obj = ((base => ({get x() { base.push(100); return 5; }})))(base$6);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 275, characters 7-14", arrayOperandLeft(base$6, obj), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 288, characters 7-14", arrayOperandLeft(base$6, obj), [
       1,
       2,
       6
@@ -626,7 +644,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       2
     ];
     let obj$1 = ((base => ({get x() { base.push(100); return 5; }})))(base$7);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 278, characters 7-14", arrayOperandRight(base$7, obj$1), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 291, characters 7-14", arrayOperandRight(base$7, obj$1), [
       1,
       2,
       6
@@ -638,17 +656,17 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       return "y";
     });
     let base = ["a"];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 288, characters 7-14", arrayAppendLeft(base, pushingString(base)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 301, characters 7-14", arrayAppendLeft(base, pushingString(base)), [
       "a",
       "y!"
     ]);
     let base$1 = ["a"];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 290, characters 7-14", arrayAppendRight(base$1, pushingString(base$1)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 303, characters 7-14", arrayAppendRight(base$1, pushingString(base$1)), [
       "a",
       "!y"
     ]);
     let base$2 = ["a"];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 292, characters 7-14", arrayTemplate(base$2, "x", pushingString(base$2)), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 305, characters 7-14", arrayTemplate(base$2, "x", pushingString(base$2)), [
       "a",
       "x-y"
     ]);
@@ -663,7 +681,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       });
       return 2;
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 301, characters 7-14", arrayDictElement(base, f), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 314, characters 7-14", arrayDictElement(base, f), [
       {
         a: 1
       },
@@ -676,7 +694,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
         a: 1
       }];
     let other = ((base => ({get y() { base.push({}); return 2; }})))(base$1);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 304, characters 7-14", arrayDictSpreadElement(base$1, other), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 317, characters 7-14", arrayDictSpreadElement(base$1, other), [
       {
         a: 1
       },
@@ -699,7 +717,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
         items: [3]
       };
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 310, characters 7-14", arrayRecordSpreadCall(base$2, f$1), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 323, characters 7-14", arrayRecordSpreadCall(base$2, f$1), [
       {
         a: 0,
         items: []
@@ -724,7 +742,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       a: 5,
       items: [3]
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 317, characters 7-14", arrayRecordSpreadField(base$3, r, f$2), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 330, characters 7-14", arrayRecordSpreadField(base$3, r, f$2), [
       {
         a: 0,
         items: []
@@ -746,7 +764,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
         b: 3
       };
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 323, characters 7-14", arrayOptionalRecordSpreadCall(base$4, f$3), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 336, characters 7-14", arrayOptionalRecordSpreadCall(base$4, f$3), [
       {
         a: 0
       },
@@ -769,7 +787,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       base.push(100);
       return [7];
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 333, characters 7-14", arrayHeldCall(base, f, r), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 346, characters 7-14", arrayHeldCall(base, f, r), [
       1,
       2,
       7,
@@ -784,7 +802,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
         c: 2
       };
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 339, characters 7-14", dictHeldCall(base$1, f$1, r), {
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 352, characters 7-14", dictHeldCall(base$1, f$1, r), {
       b: 1,
       c: 2,
       a: 9
@@ -796,7 +814,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       base$2["z"] = 100;
       return 5;
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 345, characters 7-14", dictHeldValue(base$2, f$2, {
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 358, characters 7-14", dictHeldValue(base$2, f$2, {
       c: 2
     }, r), {
       b: 1,
@@ -805,31 +823,63 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       a: 9
     });
   });
+  Mocha.test("a spread is copied before a later index read that runs a getter", () => {
+    let base = [
+      1,
+      2
+    ];
+    let d = ((base => ({get x() { base.push(100); return 5; }})))(base);
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 364, characters 7-14", arrayIndexRead(base, d), [
+      1,
+      2,
+      5
+    ]);
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 365, characters 7-14", arrayArrayIndexRead([
+      1,
+      2
+    ], [7]), [
+      1,
+      2,
+      7
+    ]);
+    let base$1 = {
+      b: 1
+    };
+    let d$1 = ((base => ({get x() { base.z = 100; return 5; }})))(base$1);
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 368, characters 7-14", dictIndexRead(base$1, d$1, {
+      a: 3,
+      items: []
+    }), {
+      b: 1,
+      x: 5,
+      a: 9
+    });
+  });
   Mocha.test("a later element that changes the spread where it stands", () => {
     let base = [
       undefined,
       undefined
     ];
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 350, characters 7-14", arraySequence(base).length, 3);
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 373, characters 7-14", arraySequence(base).length, 3);
   });
   Mocha.test("elements that run no code", () => {
     let r = {
       a: 3,
       items: [7]
     };
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 355, characters 7-14", dictCall({
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 378, characters 7-14", dictCall({
       a: 1
     }, () => 5), {
       a: 1,
       b: 5
     });
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 356, characters 7-14", dictPure({
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 379, characters 7-14", dictPure({
       b: 1
     }, r), {
       b: 1,
       a: 9
     });
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 357, characters 7-14", arrayPure(base, r), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 380, characters 7-14", arrayPure(base, r), [
       1,
       2,
       4,
@@ -837,35 +887,30 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       2,
       1
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 358, characters 7-14", arrayPureStatement(base, r), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 381, characters 7-14", arrayPureStatement(base, r), [
       1,
       2,
       9
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 359, characters 7-14", arrayNoElement(base, () => 0), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 382, characters 7-14", arrayNoElement(base, () => 0), [
       0,
       1,
       2
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 360, characters 7-14", arrayLiteral(() => 1), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 383, characters 7-14", arrayLiteral(() => 1), [
       1,
       2,
       1
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 361, characters 7-14", arrayPureIndex(base, [7]), [
-      1,
-      2,
-      7
-    ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 362, characters 7-14", arrayPureAppend(["a"], "x"), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 384, characters 7-14", arrayPureAppend(["a"], "x"), [
       "a",
       "x!"
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 363, characters 7-14", arrayPureTemplate(["a"], "x"), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 385, characters 7-14", arrayPureTemplate(["a"], "x"), [
       "a",
       "x-x"
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 364, characters 7-14", arrayPureDict([{
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 386, characters 7-14", arrayPureDict([{
         a: 1
       }], 2), [
       {
@@ -875,22 +920,22 @@ Mocha.describe("Dict_array_spread_order_test", () => {
         x: 2
       }
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 365, characters 7-14", arrayPureRecordSpread([r], r, 1), [
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 387, characters 7-14", arrayPureRecordSpread([r], r, 1), [
       r,
       {
         a: 1,
         items: [7]
       }
     ]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 366, characters 7-14", arrayPureOptionalRecordSpread([], {
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 388, characters 7-14", arrayPureOptionalRecordSpread([], {
       a: 0,
       b: 2
     }, 1), [{
         a: 1,
         b: 2
       }]);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 367, characters 7-14", arrayPureFunction([]).length, 1);
-    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 368, characters 7-14", arrayPureConstants([], 1).length, 3);
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 389, characters 7-14", arrayPureFunction([]).length, 1);
+    Test_utils.eq("File \"dict_array_spread_order_test.res\", line 390, characters 7-14", arrayPureConstants([], 1).length, 3);
   });
 });
 
@@ -928,7 +973,6 @@ export {
   arrayPureStatement,
   arrayPureConstants,
   arrayPureFunction,
-  arrayPureIndex,
   arrayPureAppend,
   arrayPureTemplate,
   arrayPureDict,
@@ -940,5 +984,8 @@ export {
   arrayHeldCall,
   dictHeldCall,
   dictHeldValue,
+  arrayIndexRead,
+  arrayArrayIndexRead,
+  dictIndexRead,
 }
 /*  Not a pure module */
