@@ -13,6 +13,18 @@ let f1 = x => v1(x, x)
 let f2 = x => v2(x, x)
 let f3 = x => m1(x, x)
 
+type instance
+type reader = {read: unit => string}
+@new external makeInstance: instance = "Date"
+@new @scope("Intl") external makeLocale: instance = "Locale"
+@module @new external makeModInstance: instance = "m"
+@new external makeReader: reader = "FileReader"
+
+let newInstance = () => makeInstance
+let newLocale = () => makeLocale
+let newModInstance = () => makeModInstance
+let newReader = () => makeReader
+
 module FromTypeConstructor = {
   type fn<'props, 'return> = 'props => 'return
 
