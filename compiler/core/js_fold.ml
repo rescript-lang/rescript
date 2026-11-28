@@ -233,9 +233,7 @@ class fold =
         let _self = _self#block _x1 in
         _self
       | ForRange (_x0, _x1, _x2, _x3, _x4) ->
-        let _self =
-          option (fun _self -> _self#for_ident_expression) _self _x0
-        in
+        let _self = _self#for_ident_expression _x0 in
         let _self = _self#finish_ident_expression _x1 in
         let _self = _self#for_ident _x2 in
         let _self = _self#for_direction _x3 in

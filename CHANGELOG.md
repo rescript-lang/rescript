@@ -23,6 +23,7 @@
 - Fix invalid JavaScript for a `for` loop whose start or end uses the `in` operator, as from `Dict.has`. https://github.com/rescript-lang/rescript/pull/9423
 - Fix shadowed variables in generated JS colliding with identifiers or external names containing `$`. https://github.com/rescript-lang/rescript/pull/8778
 - Fix references to a `@val` global reading a binding with the same name, e.g. a toplevel `let` declared before them. https://github.com/rescript-lang/rescript/pull/8785
+- Fix `for` loops whose end needs statements, as in a `try` or `switch`. Closures no longer all see the loop variable's final value when the start is a call, and a start that reads mutable state is now read before those statements. https://github.com/rescript-lang/rescript/pull/9417
 
 #### :nail_care: Polish
 
