@@ -161,6 +161,39 @@ let arrayNoElement = (base: array<int>, f) => [f(), ...base]
 
 let arrayLiteral = f => [...[f(), 2], f()]
 
+// A later value that runs code is held in a temporary before the statements
+// after it, even pure ones, so a spread in front of it is copied first
+let arrayHeldCall = (base: array<int>, f, r: r) =>
+  [
+    ...base,
+    ...f(),
+    {
+      let a = r.a
+      a * a
+    },
+  ]
+
+let dictHeldCall = (base: dict<int>, f, r: r) =>
+  dict{
+    ...base,
+    ...f(),
+    "a": {
+      let a = r.a
+      a * a
+    },
+  }
+
+let dictHeldValue = (base: dict<int>, f, other, r: r) =>
+  dict{
+    ...base,
+    "x": f(),
+    ...other,
+    "a": {
+      let a = r.a
+      a * a
+    },
+  }
+
 describe(__MODULE__, () => {
   let base = [1, 2]
   let pushing = base =>
@@ -288,6 +321,28 @@ describe(__MODULE__, () => {
       {a: 5, b: 3}
     }
     eq(__LOC__, arrayOptionalRecordSpreadCall(base, f), [{a: 0}, {a: 1, b: 3}])
+  })
+
+  test("a spread is copied before a later value held before pure statements", () => {
+    let r = {a: 3, items: []}
+    let base = [1, 2]
+    let f = () => {
+      base->Array.push(100)
+      [7]
+    }
+    eq(__LOC__, arrayHeldCall(base, f, r), [1, 2, 7, 9])
+    let base = dict{"b": 1}
+    let f = () => {
+      base->Dict.set("z", 100)
+      dict{"c": 2}
+    }
+    eq(__LOC__, dictHeldCall(base, f, r), dict{"b": 1, "c": 2, "a": 9})
+    let base = dict{"b": 1}
+    let f = () => {
+      base->Dict.set("z", 100)
+      5
+    }
+    eq(__LOC__, dictHeldValue(base, f, dict{"c": 2}, r), dict{"b": 1, "x": 5, "c": 2, "a": 9})
   })
 
   test("a later element that changes the spread where it stands", () => {
