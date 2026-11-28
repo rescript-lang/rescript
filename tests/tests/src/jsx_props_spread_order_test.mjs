@@ -127,6 +127,23 @@ function freshLiteral(base) {
   });
 }
 
+function freshRecord(base) {
+  let tmp = base.a;
+  let tmp$1;
+  try {
+    base.a = 100;
+    tmp$1 = id(5);
+  } catch (exn) {
+    tmp$1 = 0;
+  }
+  return JsxRuntime.jsx(Jsx_props_spread_order_test$Foo, {
+    ...({
+      a: tmp
+    }),
+    b: tmp$1
+  });
+}
+
 function pureStatements(base, x) {
   let n = x.a;
   return JsxRuntime.jsx(Jsx_props_spread_order_test$Foo, {
@@ -166,7 +183,7 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
       c: 3
     };
     let res = mutateInProp(base).props;
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 140, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 153, characters 7-14", [
       res.a,
       res.b,
       res.c
@@ -175,13 +192,13 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
       5,
       3
     ]);
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 141, characters 7-14", base.a, 100);
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 154, characters 7-14", base.a, 100);
   });
   Mocha.test("a prop before the one that needs statements mutates the base", () => {
     let res = mutateInEarlierProp({
       a: 1
     }).props;
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 146, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 159, characters 7-14", [
       res.a,
       res.b,
       res.c
@@ -195,7 +212,7 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
     let res = mutateInChild({
       a: 1
     }).props;
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 151, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 164, characters 7-14", [
       res.a,
       res.children
     ], [
@@ -207,35 +224,35 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
     let res = mutateInKey({
       a: 1
     });
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 156, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 169, characters 7-14", [
       res.props.a,
       res.props.b
     ], [
       1,
       1
     ]);
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 157, characters 7-14", res.key, "k");
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 170, characters 7-14", res.key, "k");
   });
   Mocha.test("a key that mutates the base of a lone spread", () => {
     let base = {
       a: 1
     };
     let res = mutateInKeyOfLoneSpread(base);
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 163, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 176, characters 7-14", [
       res.props.a,
       res.key
     ], [
       1,
       "k"
     ]);
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 164, characters 7-14", base.a, 100);
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 177, characters 7-14", base.a, 100);
   });
   Mocha.test("evaluation order", () => {
     clearOrder();
     traced({
       a: 1
     });
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 170, characters 7-14", order, [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 183, characters 7-14", order, [
       "base",
       "b",
       "c"
@@ -245,7 +262,7 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
     let res = freshLiteral({
       a: 1
     }).props;
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 175, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 188, characters 7-14", [
       res.a,
       res.b,
       res.c
@@ -255,13 +272,25 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
       3
     ]);
   });
+  Mocha.test("a spread of a record literal", () => {
+    let res = freshRecord({
+      a: 1
+    }).props;
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 193, characters 7-14", [
+      res.a,
+      res.b
+    ], [
+      1,
+      5
+    ]);
+  });
   Mocha.test("a prop whose statements are pure", () => {
     let res = pureStatements({
       a: 1
     }, {
       a: 3
     }).props;
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 180, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 198, characters 7-14", [
       res.a,
       res.b
     ], [
@@ -273,7 +302,7 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
     let res = expression({
       a: 1
     }).props;
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 185, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 203, characters 7-14", [
       res.a,
       res.b
     ], [
@@ -285,7 +314,7 @@ Mocha.describe("Jsx_props_spread_order_test", () => {
     let res = loneSpread({
       a: 1
     });
-    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 190, characters 7-14", [
+    Test_utils.eq("File \"jsx_props_spread_order_test.res\", line 208, characters 7-14", [
       res.props.a,
       res.key
     ], [
@@ -310,6 +339,7 @@ export {
   mutateInKey,
   traced,
   freshLiteral,
+  freshRecord,
   pureStatements,
   expression,
   mutateInKeyOfLoneSpread,

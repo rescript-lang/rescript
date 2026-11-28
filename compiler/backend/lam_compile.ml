@@ -460,10 +460,10 @@ let rec can_run_code (e : J.expression) =
 
 (* The copy [{...e}] of an object, as [sequence_arguments] makes it of the
    spread of a [Pdict_spread] or a [Pjsx] before later statements that can
-   change it. An object literal is fresh and needs none. *)
+   change it. An object or record literal is fresh and needs none. *)
 let copy_object (e : J.expression) =
   match e.expression_desc with
-  | Object _ -> e
+  | Object _ | Caml_block _ -> e
   | _ -> E.obj_entries [Object_spread e]
 
 (* The copy of the argument at [index] of a [Pjsx] with a props spread. The

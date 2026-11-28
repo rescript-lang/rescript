@@ -104,6 +104,19 @@ let freshLiteral = (base: Foo.props) =>
     }}
   />
 
+/* A spread of a record literal is fresh too: no copy of it, but its fields
+ are read before the later statements */
+let freshRecord = (base: Foo.props) =>
+  <Foo
+    {...{Foo.a: base.a}}
+    b={try {
+      base.a = 100
+      id(5)
+    } catch {
+    | _ => 0
+    }}
+  />
+
 /* The statements only define pure values: no copy */
 let pureStatements = (base: Foo.props, x: Foo.props) =>
   <Foo
@@ -173,6 +186,11 @@ describe(__MODULE__, () => {
   test("a spread of an object literal", () => {
     let res = props(freshLiteral({a: 1}))
     eq(__LOC__, (res.a, res.b, res.c), (1, Some(5), Some(3)))
+  })
+
+  test("a spread of a record literal", () => {
+    let res = props(freshRecord({a: 1}))
+    eq(__LOC__, (res.a, res.b), (1, Some(5)))
   })
 
   test("a prop whose statements are pure", () => {
