@@ -30,8 +30,8 @@ type stamps = {next: int; stamps: string Map_int.t}
 (* [used] holds every printed name in scope. Identifiers may contain [$], so
    a suffixed name like [x$1] can equal another identifier's mangled name;
    new names are checked against [used] instead of being assumed fresh.
-   [reserved] holds the raw JS names the program refers to (see {!reserve}),
-   which a suffixed name must not capture. *)
+   [reserved] holds the raw JS names the program refers to and the words of
+   its raw code (see {!reserve}), which a suffixed name must not capture. *)
 type t = {
   names: stamps Map_string.t;
   used: Set_string.t;

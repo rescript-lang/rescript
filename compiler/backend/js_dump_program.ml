@@ -57,8 +57,22 @@ let extract_file_comments (x : J.deps_program) =
   let comments, new_block = extract_block_comments [] x.program.block in
   (comments, {x with program = {x.program with block = new_block}})
 
+(* Adds to [acc] every word of [code], every run of [[A-Za-z0-9_$]], wherever
+   it is: in a string, a comment or a property name too. This needs no JS
+   parser and reserves more than the names [code] refers to, which costs at
+   most a [$N] suffix on a name the compiler makes up. A name the compiler
+   makes up is ASCII, so the words of an identifier with other characters
+   need not be exact. An escape in an identifier, as in [\u0069_finish], is
+   not decoded either. *)
+let add_words (code : string) (acc : Set_string.t) =
+  List.fold_left
+    (fun acc word -> Set_string.add word acc)
+    acc
+    (Ext_string.split_by (fun c -> not (Ext_ident.no_escape c)) code)
+
 (* The initial scope for printing [x], reserving the raw JS names it refers
-   to so that renamed locals can't capture them. *)
+   to, and the words of its raw code, so that renamed locals can't capture
+   them. Raw code inlined from another module is in [x] as well. *)
 let initial_scope (x : J.program) =
   let names = ref Set_string.empty in
   let super = Js_record_iter.super in
@@ -68,6 +82,11 @@ let initial_scope (x : J.program) =
       ident =
         (fun _ id ->
           if Ext_ident.is_js id then names := Set_string.add id.name !names);
+      expression =
+        (fun self e ->
+          match e.expression_desc with
+          | Raw_js_code {code} -> names := add_words code !names
+          | _ -> super.expression self e);
     }
   in
   self.program self x;
