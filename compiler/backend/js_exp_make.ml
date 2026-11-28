@@ -1536,9 +1536,12 @@ let compare_int_aux (cmp : Lambda.comparison) (l : int) r =
 
 (* [compare] of these runtime modules agrees with the JS operators on
    well-typed values, so [compare a b <op> 0] is [a <op> b]. Not so for
-   [Primitive_float] (NaN) nor [Primitive_object] (structural). Values that
-   JS cannot order, such as [null] and [undefined] constructors or a NaN typed
-   as an int, compare as greater at runtime and as unordered when folded. *)
+   [Primitive_float] (NaN) nor [Primitive_object] (structural). Constant
+   variants use the int [compare] too, and fold wrongly where a value is
+   neither [<] nor [===] the other, for which the runtime [compare] returns 1:
+   an [@as(undefined)] constructor, a NaN typed as an int, or [@as] tags of
+   different JS types, such as a string against a number or [null] against
+   [0]. [null] against other numbers is safe, as JS orders it as [0]. *)
 let compare_agrees_with_js_operators (module_ident : Ident.t) =
   List.mem (Ident.name module_ident)
     Primitive_modules.[int; bool; string; bigint]

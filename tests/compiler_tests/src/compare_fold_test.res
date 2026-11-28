@@ -3,13 +3,17 @@ open Test_utils
 
 /***
 `compare(a, b) <op> 0` is folded to `a <op> b` only where JS operators agree
-with `compare` (int, bool, string, bigint); structural comparison of records,
+with `compare` (int, bool, string, bigint, constant variants); structural comparison of records,
 tuples, arrays, options and NaN floats keeps calling the runtime.
 */
 
 @inline(never) let id = x => x
 
 type point = {x: int}
+
+type letter = A | B | C
+type rank = | @as(1) Low | @as(2) High
+type level = | @as(null) Off | @as(1) Dim | @as(2) Bright
 
 describe(__MODULE__, () => {
   test("records", () => {
@@ -40,6 +44,16 @@ describe(__MODULE__, () => {
     eq(__LOC__, compare(id(2n), id(1n)) >= 0, true)
     eq(__LOC__, compare(id(1), id(1)) != 0, false)
     eq(__LOC__, compare(id(1), id(2)) <= 0, true)
+  })
+
+  test("constant variants, which fold", () => {
+    eq(__LOC__, compare(id(A), id(C)) < 0, true)
+    eq(__LOC__, compare(id(B), id(B)) == 0, true)
+    eq(__LOC__, compare(id(High), id(Low)) > 0, true)
+    eq(__LOC__, compare(id(Low), id(High)) >= 0, false)
+    eq(__LOC__, compare(id(Off), id(Dim)) < 0, true)
+    eq(__LOC__, compare(id(Bright), id(Off)) > 0, true)
+    eq(__LOC__, compare(id(Off), id(Off)) == 0, true)
   })
 
   test("negative int constants", () => {
