@@ -1,5 +1,6 @@
-@@warning("-23")
-@@config({flags: ["-bs-jsx", "4"]})
+// Every spread here has all its fields overridden, which warning 23 reports.
+// The warning stays on, but not as an error, since that spread is under test.
+@@config({flags: ["-bs-jsx", "4", "-warn-error", "-23"]})
 
 open Mocha
 open Test_utils

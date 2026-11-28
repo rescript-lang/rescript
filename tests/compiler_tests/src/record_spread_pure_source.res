@@ -2,8 +2,8 @@
 // leaves no trace in the output: `override` and `overrideJsx` are still small
 // enough to be inlined, and `overridden` is emitted before `base`, as a record
 // without the spread would be.
-@@warning("-23")
-@@config({flags: ["-bs-jsx", "4"]})
+// Warning 23 reports these spreads; it stays on, but not as an error.
+@@config({flags: ["-bs-jsx", "4", "-warn-error", "-23"]})
 
 type point = {x: int, y: int}
 
