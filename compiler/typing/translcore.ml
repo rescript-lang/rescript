@@ -1032,16 +1032,6 @@ let jsx_children ~multi (lbl : label_description) (child : expression) =
       Some children
     | _ -> None
 
-(* All labels of the record a [Texp_record] builds. Its [fields] hold only the
-   written ones. *)
-let all_labels
-    (fields : (label_description * Longident.t loc * expression) array) =
-  match fields with
-  | [||] -> [||]
-  | _ ->
-    let lbl, _, _ = fields.(0) in
-    lbl.lbl_all
-
 (* Each label of the record with the expression the literal writes for it, if
    any, in position order. A list rather than an array: [Array.map] over more
    than 256 labels (JSX props) forces a minor collection, which stops every

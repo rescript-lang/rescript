@@ -99,36 +99,30 @@ let with_block_source_loc lam block =
    any other expression reads one when it refers to a binding of the group. *)
 let block_after_effects ~(all_bindings : (Ident.t * Lambda.t) list)
     (lam : Lambda.t) =
-  let group = Set_ident.of_list (List.map fst all_bindings) in
-  let reads_binding (arg : Lambda.t) =
-    match arg with
-    | Lfunction _ -> false
-    | _ -> Lam_hit.hit_variables group arg
-  in
-  (* [prefix_reads]: an expression evaluated before [lam] reads a binding of the
-     group. [after_effects]: [lam] is evaluated after other expressions. A bare
-     block is compiled into a dummy by the caller already. *)
-  let rec block_tag ~prefix_reads ~after_effects (lam : Lambda.t) =
+  (* The tag of the block at the end of the chain, with the expressions
+     evaluated to build it: those before it and its fields. A bare block is
+     compiled into a dummy by the caller already. *)
+  let rec tail_block ~before (lam : Lambda.t) =
     match lam with
-    | Lprim {primitive = Pmakeblock tag_info; args} when after_effects ->
-      if prefix_reads || List.exists reads_binding args then Some tag_info
-      else None
-    | Lconst (Const_block (tag_info, _)) when after_effects ->
-      (* A constant reads nothing itself *)
-      if prefix_reads then Some tag_info else None
     | Lsequence (prefix, body) | Llet (_, _, prefix, body) ->
-      block_tag
-        ~prefix_reads:(prefix_reads || reads_binding prefix)
-        ~after_effects:true body
+      tail_block ~before:(prefix :: before) body
     | Lletrec (bindings, body) ->
-      block_tag
-        ~prefix_reads:
-          (prefix_reads
-          || List.exists (fun (_, binding) -> reads_binding binding) bindings)
-        ~after_effects:true body
+      tail_block ~before:(List.map snd bindings @ before) body
+    | Lprim {primitive = Pmakeblock tag_info; args} ->
+      Some (tag_info, args @ before)
+    | Lconst (Const_block (tag_info, _)) -> Some (tag_info, before)
     | _ -> None
   in
-  block_tag ~prefix_reads:false ~after_effects:false lam
+  match tail_block ~before:[] lam with
+  | Some (tag_info, evaluated) ->
+    let group = Set_ident.of_list (List.map fst all_bindings) in
+    let reads_binding (arg : Lambda.t) =
+      match arg with
+      | Lfunction _ -> false
+      | _ -> Lam_hit.hit_variables group arg
+    in
+    if List.exists reads_binding evaluated then Some tag_info else None
+  | None -> None
 
 let args_either_function_or_const (args : Lambda.t list) =
   List.for_all

@@ -603,6 +603,12 @@ val exp_warning_attributes : expression -> attributes
     [Builtin_attributes.warning_scope] takes them: its own, then those of the
     type constraints around it, which [exp_extra] holds outermost first. *)
 
+val all_labels :
+  (Types.label_description * Longident.t loc * expression) array ->
+  Types.label_description array
+(** All labels of the record a [Texp_record] builds. Its [fields] hold only the
+    written ones. *)
+
 val writes_all_labels :
   (Types.label_description * Longident.t loc * expression) array -> bool
 (** Whether the [fields] of a [Texp_record] hold every label of the record *)
