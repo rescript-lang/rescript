@@ -56,7 +56,8 @@ val inline_const_of_binding :
   (Parsetree.value_description
   * (Parsetree.attribute * External_ffi_types.inline_const))
   option
-(** For a structure's [@inline let x = constant], the declaration to type,
-    with the literal's type, and the [@inline] attribute and constant. A
-    recursive or annotated binding, or one with a pattern or a value that is
-    not a constant, is an ordinary [let]. *)
+(** For a structure's [@inline let x = constant] or
+    [@inline let x: t = constant], the declaration to type, with the
+    annotation or else the literal's type, and the [@inline] attribute and
+    constant. A recursive binding, a [type a.] annotation, or one with a
+    pattern or a value that is not a constant, is an ordinary [let]. *)

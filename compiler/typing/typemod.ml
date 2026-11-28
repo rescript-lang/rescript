@@ -1453,6 +1453,23 @@ and type_structure funct_body anchor env sstr =
           }
         in
         let desc, newenv = Typedecl.transl_value_decl ~inline env loc sdesc in
+        (* An annotation must be the literal's type, possibly through an
+           alias: the constant is inlined with the literal's representation. *)
+        let literal_type =
+          match snd inline with
+          | Const_string _ -> Predef.type_string ()
+          | Const_int _ -> Predef.type_int ()
+          | Const_float _ -> Predef.type_float ()
+          | Const_bool _ -> Predef.type_bool ()
+          | Const_bigint _ -> Predef.type_bigint ()
+        in
+        if not (Ctype.equal env false [desc.val_val.val_type] [literal_type])
+        then
+          Loc_report.raise_errorf ~loc:sdesc.pval_type.ptyp_loc
+            "This @inline constant has type %a, but it is annotated with type \
+             %a."
+            Printtyp.type_expr literal_type Printtyp.type_expr
+            desc.val_val.val_type;
         let desc =
           {
             desc with

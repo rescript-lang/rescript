@@ -6,9 +6,9 @@ let oldLimit = 10
 @inline let big = 12n
 @inline let ratio = 1.5
 @inline let enabled = true
-
-// Not inline constants: annotated, or not a literal.
 @inline let annotated: int = 3
+
+// Not an inline constant: the value is not a literal.
 @inline let double = x => x * 2
 
 module type S = {

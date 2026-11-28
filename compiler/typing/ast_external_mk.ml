@@ -82,15 +82,19 @@ let inline_const_of_attributes (attributes : Parsetree.attributes) =
     | None -> None)
   | Some _ | None -> None
 
-(* A structure's [@inline let x = constant]. A binding with a type annotation
-   is an ordinary value. *)
+(* A structure's [@inline let x = constant] or [@inline let x: t = constant].
+   The declaration's type is the annotation, or else the literal's type. *)
 let inline_const_of_binding (rec_flag : Asttypes.rec_flag)
     (bindings : Parsetree.value_binding list) =
   match (rec_flag, bindings) with
   | ( Nonrecursive,
       [
         {
-          pvb_pat = {ppat_desc = Ppat_var pval_name};
+          pvb_pat =
+            ( {ppat_desc = Ppat_var pval_name}
+            | {
+                ppat_desc = Ppat_constraint ({ppat_desc = Ppat_var pval_name}, _);
+              } ) as pvb_pat;
           pvb_expr;
           pvb_constraint = None;
           pvb_attributes;
@@ -104,12 +108,13 @@ let inline_const_of_binding (rec_flag : Asttypes.rec_flag)
       | None -> None
       | Some const ->
         let pval_type =
-          match const with
-          | Const_string _ -> Ast_literal.type_string ()
-          | Const_int _ -> Ast_literal.type_int ()
-          | Const_float _ -> Ast_literal.type_float
-          | Const_bool _ -> Ast_literal.type_bool ()
-          | Const_bigint _ -> Ast_literal.type_bigint
+          match (pvb_pat.ppat_desc, const) with
+          | Ppat_constraint (_, annotation), _ -> annotation
+          | _, Const_string _ -> Ast_literal.type_string ()
+          | _, Const_int _ -> Ast_literal.type_int ()
+          | _, Const_float _ -> Ast_literal.type_float
+          | _, Const_bool _ -> Ast_literal.type_bool ()
+          | _, Const_bigint _ -> Ast_literal.type_bigint
         in
         Some
           ( {

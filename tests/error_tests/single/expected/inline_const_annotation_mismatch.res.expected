@@ -1,0 +1,8 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/inline_const_annotation_mismatch.res[0m:[2m1:20-24[0m
+
+  [1;31m1[0m [2m│[0m @inline let ratio: [1;31mfloat[0m = 3
+  2 [2m│[0m 
+
+  This @inline constant has type int, but it is annotated with type float.
