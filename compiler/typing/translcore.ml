@@ -1059,20 +1059,29 @@ let fields_by_position fields =
    values are evaluated in position order, so a mutable field after an override
    that can assign it is bound first. *)
 let copied_fields fields ~transl ~read =
+  let fields = fields_by_position fields in
+  (* Only a mutable field the literal leaves out needs the overrides checked *)
+  let copies_mutable =
+    List.exists
+      (fun ((lbl : label_description), written) ->
+        lbl.lbl_mut = Mutable && Option.is_none written)
+      fields
+  in
   let may_assign = ref false in
   let defs = ref [] in
   let values =
     List.filter_map
       (fun ((lbl : label_description), written) ->
         match written with
-        | Some expr ->
-          let lam = transl lbl expr in
-          Option.iter
-            (fun lam ->
-              if not (Lambda_effects.no_side_effects lam) then
-                may_assign := true)
-            lam;
-          Option.map (fun lam -> (lbl, lam)) lam
+        | Some expr -> (
+          match transl lbl expr with
+          | None -> None
+          | Some lam ->
+            if
+              copies_mutable && (not !may_assign)
+              && not (Lambda_effects.no_side_effects lam)
+            then may_assign := true;
+            Some (lbl, lam))
         | None -> (
           let lam = read lbl in
           match lbl.lbl_mut with
@@ -1081,7 +1090,7 @@ let copied_fields fields ~transl ~read =
             defs := (id, lam) :: !defs;
             Some (lbl, var id)
           | Mutable | Immutable -> Some (lbl, lam)))
-      (fields_by_position fields)
+      fields
   in
   (values, !defs)
 
@@ -1634,7 +1643,6 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
       defs := (id, lam) :: !defs;
       var id
   in
-  let bind_protected defs body = bind_strict !defs body in
   let rec build_apply lam args = function
     | (None, optional) :: l ->
       let defs = ref [] in
@@ -1656,7 +1664,7 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
           function_ ~loc ~attr:default_function_attribute ~params:[id_arg]
             ~body:lam
       in
-      bind_protected defs body
+      bind_strict !defs body
     | (Some arg, optional) :: l -> build_apply lam ((arg, optional) :: args) l
     | [] -> lapply lam (List.rev_map fst args)
   in
@@ -1682,7 +1690,7 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
     let extra_args = List.map (fun id -> var id) extra_ids in
     let ap_args = args @ extra_args in
     let l0 = apply lam ap_args loc in
-    bind_protected defs
+    bind_strict !defs
       (function_ ~loc ~attr:default_function_attribute
          ~params:(List.rev_append !none_ids extra_ids)
          ~body:l0)
@@ -1759,7 +1767,7 @@ and transl_jsx_element loc
          unless it overrides a prop of the spread *)
       let has_spread = Option.is_some init && not copy_fields in
       let field (lbl : label_description) value =
-        Some (lbl.lbl_runtime_name, lbl.lbl_optional && not has_spread, value)
+        (lbl.lbl_runtime_name, lbl.lbl_optional && not has_spread, value)
       in
       let written (lbl : label_description) value =
         if lbl.lbl_name = "children" && Option.is_some children then None
@@ -1777,12 +1785,12 @@ and transl_jsx_element loc
               loc
           in
           let values, defs = copied_fields fields ~transl:written ~read in
-          (defs, List.filter_map (fun (lbl, value) -> field lbl value) values)
+          (defs, List.map (fun (lbl, value) -> field lbl value) values)
         | _ ->
           ( [],
             Array.to_list fields
             |> List.filter_map (fun (lbl, _, value) ->
-                Option.bind (written lbl value) (field lbl)) )
+                Option.map (field lbl) (written lbl value)) )
       in
       let children = Option.map transl_list children in
       let init, spread =
