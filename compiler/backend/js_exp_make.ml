@@ -1326,12 +1326,11 @@ let not_empty_branch (x : t) =
   | Number (Int {i = 0l}) | Undefined _ -> false
   | _ -> true
 
-let rec econd ?comment (pred : t) (ifso : t) (ifnot : t) : t =
+let rec econd ?comment ?source_loc (pred : t) (ifso : t) (ifnot : t) : t =
   let default () =
     if Js_analyzer.eq_expression ifso ifnot then
       if no_side_effect pred then ifso else seq ?comment pred ifso
-    else
-      {expression_desc = Cond (pred, ifso, ifnot); comment; source_loc = None}
+    else {expression_desc = Cond (pred, ifso, ifnot); comment; source_loc}
   in
   match (pred.expression_desc, ifso.expression_desc, ifnot.expression_desc) with
   | Bool false, _, _ -> ifnot
@@ -1351,21 +1350,22 @@ let rec econd ?comment (pred : t) (ifso : t) (ifnot : t) : t =
          if b && p1 then branch_code0 else branch_code1
        ]}
     *)
-    econd (and_ pred pred1) ifso1 ifnot
+    econd ?source_loc (and_ pred pred1) ifso1 ifnot
   | _, Cond (pred1, ifso1, ifnot1), _ when Js_analyzer.eq_expression ifso1 ifnot
     ->
-    econd (and_ pred (not pred1)) ifnot1 ifnot
+    econd ?source_loc (and_ pred (not pred1)) ifnot1 ifnot
   | _, _, Cond (pred1, ifso1, ifnot1) when Js_analyzer.eq_expression ifso ifso1
     ->
-    econd (or_ pred pred1) ifso ifnot1
+    econd ?source_loc (or_ pred pred1) ifso ifnot1
   | _, _, Cond (pred1, ifso1, ifnot1) when Js_analyzer.eq_expression ifso ifnot1
     ->
-    econd (or_ pred (not pred1)) ifso ifso1
-  | Js_not e, _, _ when not_empty_branch ifnot -> econd ?comment e ifnot ifso
+    econd ?source_loc (or_ pred (not pred1)) ifso ifso1
+  | Js_not e, _, _ when not_empty_branch ifnot ->
+    econd ?comment ?source_loc e ifnot ifso
   | ( _,
       Seq (a, {expression_desc = Undefined _}),
       Seq (b, {expression_desc = Undefined _}) ) ->
-    seq (econd ?comment pred a b) undefined
+    seq (econd ?comment ?source_loc pred a b) undefined
   | _, _, Bool false -> (
     match simplify_and pred ifso with
     | Some e -> e

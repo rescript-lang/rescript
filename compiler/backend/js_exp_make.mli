@@ -103,7 +103,7 @@ val method_ :
   J.block ->
   t
 
-val econd : ?comment:string -> t -> t -> t -> t
+val econd : ?comment:string -> ?source_loc:Location.t -> t -> t -> t -> t
 
 val int : ?comment:string -> ?c:int -> int32 -> t
 

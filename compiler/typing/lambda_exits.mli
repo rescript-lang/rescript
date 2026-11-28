@@ -31,6 +31,7 @@ val make_exit : int -> Lambda.t
 val as_simple_exit : Lambda.t -> int option
 (** The exit a term jumps to, when it is nothing but that jump. *)
 
-val make_catch_delayed : Lambda.t -> int * (Lambda.t -> Lambda.t)
+val make_catch_delayed :
+  ?loc:Lambda.branch_loc -> Lambda.t -> int * (Lambda.t -> Lambda.t)
 (** Exit number to raise to, and a wrapper that puts the catch around a body.
     A body that turns out to be exactly that raise gets the handler itself. *)

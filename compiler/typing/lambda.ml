@@ -365,12 +365,13 @@ type t =
   | Lletrec of (Ident.t * t) list * t
   | Lprim of prim_info
   | Lswitch of t * lambda_switch
-  | Lstringswitch of t * (string * t) list * t option
+  | Lstringswitch of
+      t * (string * t * branch_loc) list * (t * branch_loc) option * Location.t
   | Lstaticraise of int * t list
-  | Lstaticcatch of t * (int * Ident.t list) * t
+  | Lstaticcatch of t * (int * Ident.t list) * t * branch_loc
   | Ltrywith of t * Ident.t * t
   | Ltryfinally of t * t
-  | Lifthenelse of t * t * t
+  | Lifthenelse of t * t * t * if_locs
   | Lsequence of t * t
   | Lbreak
   | Lcontinue
@@ -400,6 +401,10 @@ and lambda_apply = {
          [Lam_beta_reduce.propagate_beta_reduce]) *)
 }
 
+and branch_loc = {pat_loc: Location.t; body_loc: Location.t}
+
+and if_locs = {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
+
 and switch_key =
   | Switch_int of int
   | Switch_constructor of Variant_runtime.constructor_case
@@ -410,14 +415,28 @@ and switch_dispatch =
 
 and 'a switch = {
   sw_consts_full: bool;
-  sw_consts: (switch_key * 'a) list;
+  sw_consts: (switch_key * 'a * branch_loc) list;
   sw_blocks_full: bool;
-  sw_blocks: (switch_key * 'a) list;
-  sw_failaction: 'a option;
+  sw_blocks: (switch_key * 'a * branch_loc) list;
+  sw_failaction: ('a * branch_loc) option;
   sw_dispatch: switch_dispatch;
+  sw_loc: Location.t;
 }
 
 and lambda_switch = t switch
+
+let has_loc (loc : Location.t) =
+  (not loc.loc_ghost) && loc.loc_start.pos_cnum >= 0
+
+let no_branch_loc = {pat_loc = Location.none; body_loc = Location.none}
+
+let branch_loc ?(pat_loc = Location.none) body_loc = {pat_loc; body_loc}
+
+let has_branch_loc ({pat_loc; body_loc} : branch_loc) =
+  has_loc pat_loc || has_loc body_loc
+
+let no_if_locs =
+  {if_loc = Location.none; then_loc = no_branch_loc; else_loc = no_branch_loc}
 
 (* This is actually a dummy value
     not necessary "()", it can be used as a place holder for module
@@ -710,7 +729,9 @@ let let_ kind id e body : t = Llet (kind, id, e, body)
 let letrec bindings body : t = Lletrec (bindings, body)
 
 let staticraise i args : t = Lstaticraise (i, args)
-let staticcatch body catch handler : t = Lstaticcatch (body, catch, handler)
+
+let staticcatch ?(loc = no_branch_loc) body catch handler : t =
+  Lstaticcatch (body, catch, handler, loc)
 let try_ body id handler : t = Ltrywith (body, id, handler)
 let try_finally body finally : t = Ltryfinally (body, finally)
 let break : t = Lbreak
@@ -812,9 +833,9 @@ let rec eq_approx (l1 : t) (l2 : t) =
       && eq_approx app1.ap_func app2.ap_func
       && eq_approx_list app1.ap_args app2.ap_args
     | _ -> false)
-  | Lifthenelse (a, b, c) -> (
+  | Lifthenelse (a, b, c, _) -> (
     match l2 with
-    | Lifthenelse (a0, b0, c0) ->
+    | Lifthenelse (a0, b0, c0, _) ->
       eq_approx a a0 && eq_approx b b0 && eq_approx c c0
     | _ -> false)
   | Lsequence (a, b) -> (
@@ -841,12 +862,13 @@ let rec eq_approx (l1 : t) (l2 : t) =
       eq_primitive_approx info1.primitive info2.primitive
       && eq_approx_list info1.args info2.args
     | _ -> false)
-  | Lstringswitch (arg, patterns, default) -> (
+  | Lstringswitch (arg, patterns, default, _) -> (
     match l2 with
-    | Lstringswitch (arg2, patterns2, default2) ->
-      eq_approx arg arg2 && eq_option default default2
+    | Lstringswitch (arg2, patterns2, default2, _) ->
+      eq_approx arg arg2
+      && eq_option (Option.map fst default) (Option.map fst default2)
       && Ext_list.for_all2_no_exn patterns patterns2
-           (fun ((k : string), v) (k2, v2) -> k = k2 && eq_approx v v2)
+           (fun ((k : string), v, _) (k2, v2, _) -> k = k2 && eq_approx v v2)
     | _ -> false)
   | Lfunction _
   | Llet (_, _, _, _)
@@ -909,16 +931,17 @@ let untagged_plan (sw : lambda_switch) =
     let exception Not_untagged in
     match
       ( List.map
-          (fun (key, action) ->
+          (fun (key, action, arm_loc) ->
             match key with
-            | Switch_constructor (Constant {literal}) -> (literal, action)
+            | Switch_constructor (Constant {literal}) ->
+              (literal, (action, arm_loc))
             | Switch_constructor (Block _) | Switch_int _ -> raise Not_untagged)
           sw.sw_consts,
         List.map
-          (fun (key, action) ->
+          (fun (key, action, arm_loc) ->
             match key with
             | Switch_constructor (Block (Untagged {block_type})) ->
-              (block_type, action)
+              (block_type, (action, arm_loc))
             | Switch_constructor (Constant _ | Block (Tagged _)) | Switch_int _
               ->
               raise Not_untagged)
@@ -926,7 +949,8 @@ let untagged_plan (sw : lambda_switch) =
     with
     | literal_arms, payload_arms ->
       Some
-        (Untagged_dispatch.plan ~same:eq_approx
+        (Untagged_dispatch.plan
+           ~same:(fun (a, _) (b, _) -> eq_approx a b)
            {
              facts;
              literal_arms;
@@ -943,7 +967,7 @@ let switch lam (lam_switch : lambda_switch) : t =
     | Some action -> action
     | None -> (
       match lam_switch.sw_failaction with
-      | Some action -> action
+      | Some (action, _) -> action
       | None -> Lswitch (lam, lam_switch))
   in
   let switch_on_int i =
@@ -951,7 +975,7 @@ let switch lam (lam_switch : lambda_switch) : t =
        e.g. an integer, so the const case might not be found *)
     let action =
       lam_switch.sw_consts
-      |> List.find_map (fun (key, action) ->
+      |> List.find_map (fun (key, action, _) ->
           match key with
           | Switch_int ordinal when ordinal = i -> Some action
           | Switch_constructor (Constant {literal})
@@ -970,7 +994,7 @@ let switch lam (lam_switch : lambda_switch) : t =
     match (untagged_plan lam_switch, untagged_value cst) with
     | Some plan, Some value -> (
       match Untagged_dispatch.select plan value with
-      | Arm action -> action
+      | Arm (action, _) -> action
       | Default -> action_or_switch None
       | Nothing -> Lswitch (lam, lam_switch))
     | (Some _ | None), _ -> Lswitch (lam, lam_switch))
@@ -978,7 +1002,7 @@ let switch lam (lam_switch : lambda_switch) : t =
     (* By runtime value: a coercion accepts [@as(1.)] for [@as(1.0)] *)
     let action =
       lam_switch.sw_consts
-      |> List.find_map (fun (key, action) ->
+      |> List.find_map (fun (key, action, _) ->
           match key with
           | Switch_constructor (Constant tag)
             when literal_denotes_same constant.literal tag.literal ->
@@ -1007,7 +1031,7 @@ let switch lam (lam_switch : lambda_switch) : t =
     in
     let action =
       lam_switch.sw_blocks
-      |> List.find_map (fun (key, action) ->
+      |> List.find_map (fun (key, action, _) ->
           match (key, runtime) with
           | Switch_constructor (Block case_runtime), Some runtime
             when same_runtime runtime case_runtime ->
@@ -1017,10 +1041,20 @@ let switch lam (lam_switch : lambda_switch) : t =
     action_or_switch action
   | _ -> Lswitch (lam, lam_switch)
 
-let stringswitch (lam : t) cases default : t =
+let stringswitch ?(loc = Location.none) (lam : t) cases default : t =
   match lam with
-  | Lconst (Const_string s) -> Ext_list.assoc_by_string cases s default
-  | _ -> Lstringswitch (lam, cases, default)
+  | Lconst (Const_string s) -> (
+    match
+      List.find_map
+        (fun (k, action, _) -> if k = s then Some action else None)
+        cases
+    with
+    | Some action -> action
+    | None -> (
+      match default with
+      | Some (action, _) -> action
+      | None -> assert false))
+  | _ -> Lstringswitch (lam, cases, default, loc)
 
 let rec seq (a : t) b : t =
   match a with
@@ -1247,29 +1281,31 @@ let rec eval_const_as_bool (v : structured_constant) : bool option =
     | Null | Undefined -> Some false
     | Float _ | BigInt _ -> None)
 
-let if_ (a : t) (b : t) (c : t) : t =
+let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
+    ?(else_loc = no_branch_loc) (a : t) (b : t) (c : t) : t =
+  let locs = {if_loc = loc; then_loc; else_loc} in
   match a with
   | Lconst v -> (
     match eval_const_as_bool v with
     | Some v -> if v then b else c
-    | None -> Lifthenelse (a, b, c))
+    | None -> Lifthenelse (a, b, c, locs))
   | _ -> (
     match (b, c) with
     | _, Lconst Const_assertfalse ->
       seq a b (* TODO: we could customize more cases *)
     | Lconst Const_assertfalse, _ -> seq a c
     | Lconst Const_js_true, Lconst Const_js_false ->
-      if has_boolean_type a != None then a else Lifthenelse (a, b, c)
+      if has_boolean_type a != None then a else Lifthenelse (a, b, c, locs)
     | Lconst Const_js_false, Lconst Const_js_true -> (
       match has_boolean_type a with
       | Some loc -> not_ loc a
-      | None -> Lifthenelse (a, b, c))
+      | None -> Lifthenelse (a, b, c, locs))
     (* [if a then raise e else c] could become [(if a then raise e else ()); c],
        but that is code motion, not normalization: it changes the shape that
        matching's own exit bookkeeping inspects after the term is assembled,
        and doing it here leaves static raises without their catch. It is
        {!Lam_pass_guard_raises} instead. *)
-    | _ -> Lifthenelse (a, b, c))
+    | _ -> Lifthenelse (a, b, c, locs))
 
 let sequor l r = if_ l lambda_true r
 

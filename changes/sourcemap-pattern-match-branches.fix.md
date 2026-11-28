@@ -1,0 +1,1 @@
+- Emit accurate source map mappings for pattern-match arms, branch dispatch tests, `if`/`else` expressions, and block boundaries, fixing missing mappings for constant- and variable-returning arms and improving coverage reporting through source maps.

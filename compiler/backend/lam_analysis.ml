@@ -33,7 +33,7 @@ let no_side_effects = Lambda_effects.no_side_effects
 let rec delay_safe (lam : Lambda.t) : bool =
   match lam with
   | Lconst _ | Lfunction _ | Lglobal_module _ | Lvar _ -> true
-  | Lifthenelse (a, b, c) -> delay_safe a && delay_safe b && delay_safe c
+  | Lifthenelse (a, b, c, _) -> delay_safe a && delay_safe b && delay_safe c
   | Lprim {primitive; args} -> (
     List.for_all delay_safe args
     &&
@@ -160,13 +160,13 @@ let size_upto ~limit (lam : Lambda.t) =
       List.iter size ap_args
     | Lfunction {body} -> size body
     | Lswitch _ -> add too_big
-    | Lstringswitch (_, _, _) -> add too_big
+    | Lstringswitch (_, _, _, _) -> add too_big
     | Lstaticraise (_i, ls) ->
       add 1;
       List.iter size ls
     | Lstaticcatch _ -> add too_big
     | Ltrywith _ | Ltryfinally _ -> add too_big
-    | Lifthenelse (l1, l2, l3) ->
+    | Lifthenelse (l1, l2, l3, _) ->
       add 1;
       size l1;
       size l2;
@@ -222,7 +222,7 @@ let destruct_pattern (body : Lambda.t) params args =
       size_upto ~limit:small_inline_size (Lambda.switch lam switch)
       < small_inline_size
     | Some _ | None -> false)
-  | Lifthenelse (Lvar v, then_, else_) -> (
+  | Lifthenelse (Lvar v, then_, else_, _) -> (
     (* -FIXME *)
     match aux v params args with
     | Some (Lconst _ as lam) ->

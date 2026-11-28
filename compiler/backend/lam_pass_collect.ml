@@ -105,21 +105,21 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
     | Lprim {args; _} -> List.iter collect args
     | Lswitch (l, {sw_failaction; sw_consts; sw_blocks}) ->
       collect l;
-      Ext_list.iter_snd sw_consts collect;
-      Ext_list.iter_snd sw_blocks collect;
-      Option.iter collect sw_failaction
-    | Lstringswitch (l, sw, d) ->
+      List.iter (fun (_, e, _) -> collect e) sw_consts;
+      List.iter (fun (_, e, _) -> collect e) sw_blocks;
+      Option.iter (fun (e, _) -> collect e) sw_failaction
+    | Lstringswitch (l, sw, d, _) ->
       collect l;
-      Ext_list.iter_snd sw collect;
-      Option.iter collect d
+      List.iter (fun (_, e, _) -> collect e) sw;
+      Option.iter (fun (e, _) -> collect e) d
     | Lstaticraise (_code, ls) -> List.iter collect ls
-    | Lstaticcatch (l1, (_, _), l2) ->
+    | Lstaticcatch (l1, (_, _), l2, _) ->
       collect l1;
       collect l2
     | Ltrywith (l1, _, l2) | Ltryfinally (l1, l2) ->
       collect l1;
       collect l2
-    | Lifthenelse (l1, l2, l3) ->
+    | Lifthenelse (l1, l2, l3, _) ->
       collect l1;
       collect l2;
       collect l3

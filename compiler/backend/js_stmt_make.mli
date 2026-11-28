@@ -29,6 +29,7 @@ type t = J.statement
 val throw_stmt : J.expression -> t
 
 val if_ :
+  ?source_loc:Location.t ->
   ?declaration:Lambda.let_kind * Ident.t ->
   (* when it's not None, we also need make a variable declaration in the
      begininnig, however, we can optmize such case
@@ -45,6 +46,7 @@ val block : J.block -> t
 *)
 
 val int_switch :
+  ?source_loc:Location.t ->
   ?declaration:Lambda.let_kind * Ident.t ->
   ?default:J.block ->
   J.expression ->
@@ -67,6 +69,7 @@ val int_switch :
 *)
 
 val string_switch :
+  ?source_loc:Location.t ->
   ?declaration:Lambda.let_kind * Ident.t ->
   ?default:J.block ->
   J.expression ->

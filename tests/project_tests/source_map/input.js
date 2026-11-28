@@ -2,6 +2,7 @@
 
 import * as assert from "node:assert";
 import { Buffer } from "node:buffer";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { setup } from "#dev/process";
@@ -145,7 +146,7 @@ function mapFromInlineComment(js, filename) {
   return JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
 }
 
-const moduleNames = ["Demo", "Helper"];
+const moduleNames = ["Demo", "Helper", "Branches"];
 const outputFilenames = moduleNames.flatMap(moduleName => [
   `${moduleName}.cjs`,
   `${moduleName}.mjs`,
@@ -155,6 +156,12 @@ const demoSourcePath = path.join(import.meta.dirname, "src", "Demo.res");
 const demoSource = await fs.readFile(demoSourcePath, "utf8");
 const helperSourcePath = path.join(import.meta.dirname, "src", "Helper.res");
 const helperSource = await fs.readFile(helperSourcePath, "utf8");
+const branchesSourcePath = path.join(
+  import.meta.dirname,
+  "src",
+  "Branches.res",
+);
+const branchesSource = await fs.readFile(branchesSourcePath, "utf8");
 const configPath = path.join(import.meta.dirname, "rescript.json");
 const originalConfig = await fs.readFile(configPath, "utf8");
 const originalDebuggerPositions = findTokenPositions(demoSource, "debugger()");
@@ -252,6 +259,16 @@ function sourceMapFixture(filename) {
         raiseErrorPositions: originalHelperRaiseErrorPositions,
         pipeCallPositions: originalHelperPipeCallPositions,
         patternBranchPositions: originalHelperPatternBranchPositions,
+        debuggerPositions: [],
+        fieldAssignmentPositions: [],
+      };
+    case "Branches":
+      return {
+        sourceName: "Branches.res",
+        sourceContentMarker: "let area = s =>",
+        raiseErrorPositions: [],
+        pipeCallPositions: [],
+        patternBranchPositions: [],
         debuggerPositions: [],
         fieldAssignmentPositions: [],
       };
@@ -399,9 +416,353 @@ function assertSourceMap(filename, js, map, options = {}) {
     ),
     `${filename}.map debugger mappings should point to ${fixture.sourceName}`,
   );
+
+  if (moduleNameFromFilename(filename) === "Branches") {
+    assertBranchesSourceMap(filename, js, map, decodedMappings);
+  }
 }
 
-async function assertLinkedOutput() {
+/**
+ * Look up the original position for a generated (0-based) line/column using
+ * greatest-lower-bound or least-upper-bound bias, matching source-map consumers.
+ * @param {Mapping[]} decodedMappings
+ * @param {number} generatedLine
+ * @param {number} generatedColumn
+ * @param {"glb" | "lub"} bias
+ * @returns {Mapping | undefined}
+ */
+function lookupOriginal(decodedMappings, generatedLine, generatedColumn, bias) {
+  const onLine = decodedMappings
+    .filter(m => m.generatedLine === generatedLine)
+    .sort((a, b) => a.generatedColumn - b.generatedColumn);
+  if (onLine.length === 0) {
+    return undefined;
+  }
+  if (bias === "glb") {
+    /** @type {Mapping | undefined} */
+    let best;
+    for (const m of onLine) {
+      if (m.generatedColumn <= generatedColumn) {
+        best = m;
+      } else {
+        break;
+      }
+    }
+    return best;
+  }
+  return onLine.find(m => m.generatedColumn >= generatedColumn);
+}
+
+/**
+ * @param {Mapping[]} decodedMappings
+ * @param {number} generatedLine
+ * @param {number} generatedColumn
+ * @returns {Mapping | undefined}
+ */
+function lookupOriginalTryBoth(
+  decodedMappings,
+  generatedLine,
+  generatedColumn,
+) {
+  let result = lookupOriginal(
+    decodedMappings,
+    generatedLine,
+    generatedColumn,
+    "glb",
+  );
+  if (!result) {
+    result = lookupOriginal(
+      decodedMappings,
+      generatedLine,
+      generatedColumn,
+      "lub",
+    );
+  }
+  const atZero = lookupOriginal(decodedMappings, generatedLine, 0, "glb");
+  if (atZero && result && atZero.originalLine > result.originalLine) {
+    result = atZero;
+  }
+  return result;
+}
+
+/**
+ * @param {string} filename
+ * @param {string} js
+ * @param {SourceMap} map
+ * @param {Mapping[]} decodedMappings
+ */
+function assertBranchesSourceMap(filename, js, map, decodedMappings) {
+  // 1. Round-trip markers: every constant/string arm marker resolves to its
+  // exact original line & column and reverse lookup includes the generated pos.
+  const armMarkers = [
+    '"arm_label_empty"',
+    '"arm_label_unknown"',
+    '"arm_label_circle"',
+    '"arm_label_polygon"',
+    '"arm_inter_empty"',
+    '"arm_inter_circle"',
+    '"arm_inter_rect"',
+    '"arm_inter_square"',
+    '"arm_inter_unknown"',
+    '"arm_classify_zero"',
+    '"arm_classify_neg"',
+    '"arm_classify_big"',
+    '"arm_classify_small"',
+    '"arm_lst_nil"',
+    '"arm_lst_one"',
+    '"arm_lst_pair"',
+    '"arm_lst_many"',
+    '"arm_str_a"',
+    '"arm_str_b"',
+    '"arm_str_default"',
+    '"arm_tup_tt"',
+    '"arm_tup_tf"',
+    '"arm_tup_f"',
+    '"arm_if_a"',
+    '"arm_if_b"',
+    '"arm_if_c"',
+    '"arm_ternary_t"',
+    '"arm_ternary_f"',
+    '"arm_or_none"',
+    '"arm_or_circle"',
+    '"arm_or_box"',
+  ];
+
+  // Folded multi-line let arms map to the arm body start (`let msg = ...`).
+  for (const marker of ['"arm_ml_empty"', '"arm_ml_unknown"']) {
+    const origLine = findSingleTokenPosition(branchesSource, marker).line;
+    const genPos = findSingleTokenPosition(js, marker);
+    const mapping = lookupOriginal(
+      decodedMappings,
+      genPos.line,
+      genPos.column,
+      "glb",
+    );
+    assert.ok(mapping, `${filename}.map should map ${marker}`);
+    assert.equal(
+      mapping.originalLine,
+      origLine,
+      `${filename}.map ${marker} should map to arm body line ${origLine}`,
+    );
+  }
+
+  for (const marker of armMarkers) {
+    const origPos = findSingleTokenPosition(branchesSource, marker);
+    const genPositions = findTokenPositions(js, marker);
+    assert.ok(
+      genPositions.length >= 1,
+      `${filename} should contain marker ${marker}`,
+    );
+    for (const genPos of genPositions) {
+      const mapping = lookupOriginal(
+        decodedMappings,
+        genPos.line,
+        genPos.column,
+        "glb",
+      );
+      assert.ok(
+        mapping,
+        `${filename}.map should map ${marker} at ${genPos.line}:${genPos.column}`,
+      );
+      assert.ok(
+        map.sources[mapping.sourceIndex].endsWith("Branches.res"),
+        `${filename}.map ${marker} should point to Branches.res`,
+      );
+      assert.equal(
+        mapping.originalLine,
+        origPos.line,
+        `${filename}.map ${marker} should map to original line ${origPos.line}, got ${mapping.originalLine}`,
+      );
+      assert.equal(
+        mapping.originalColumn,
+        origPos.column,
+        `${filename}.map ${marker} should map to original column ${origPos.column}, got ${mapping.originalColumn}`,
+      );
+
+      // Reverse lookup: original position must include this generated position.
+      const reverseMatches = decodedMappings.filter(
+        m =>
+          m.originalLine === origPos.line &&
+          m.originalColumn === origPos.column &&
+          map.sources[m.sourceIndex].endsWith("Branches.res"),
+      );
+      assert.ok(
+        reverseMatches.some(
+          m =>
+            m.generatedLine === genPos.line &&
+            m.generatedColumn === genPos.column,
+        ),
+        `${filename}.map reverse lookup for ${marker} (${origPos.line}:${origPos.column}) should include ${genPos.line}:${genPos.column}`,
+      );
+    }
+  }
+
+  // 2. Containment: dispatch tests & shared destructuring must point to the
+  // enclosing switch/if or guard, never into a sibling arm.
+  const optSwitchLine = findSingleTokenPosition(
+    branchesSource,
+    "switch o {",
+  ).line;
+  const optNoneLine = findSingleTokenPosition(
+    branchesSource,
+    "| None => -1",
+  ).line;
+  const optSomeNoneLine = findSingleTokenPosition(
+    branchesSource,
+    "| Some(None) => 0",
+  ).line;
+
+  const optUndefinedPos = findSingleTokenPosition(js, "if (o === undefined)");
+  const optUndefinedMapping = lookupOriginal(
+    decodedMappings,
+    optUndefinedPos.line,
+    optUndefinedPos.column,
+    "glb",
+  );
+  assert.ok(optUndefinedMapping);
+  assert.equal(
+    optUndefinedMapping.originalLine,
+    optSwitchLine,
+    `${filename}: opt dispatch "o === undefined" should map to switch o (line ${optSwitchLine}), not a sibling arm`,
+  );
+
+  const valFromOptionPos = findTokenPositions(
+    js,
+    "Primitive_option.valFromOption(o)",
+  );
+  assert.ok(valFromOptionPos.length >= 1);
+  for (const pos of valFromOptionPos) {
+    const m = lookupOriginal(decodedMappings, pos.line, pos.column, "glb");
+    assert.ok(m);
+    assert.equal(
+      m.originalLine,
+      optSwitchLine,
+      `${filename}: shared Primitive_option.valFromOption(o) should map to switch o (line ${optSwitchLine})`,
+    );
+  }
+
+  const optReturnNeg1 = findSingleTokenPosition(js, "return -1;");
+  const optReturnNeg1Map = lookupOriginal(
+    decodedMappings,
+    optReturnNeg1.line,
+    optReturnNeg1.column,
+    "glb",
+  );
+  assert.ok(optReturnNeg1Map);
+  assert.equal(
+    optReturnNeg1Map.originalLine,
+    optNoneLine,
+    `${filename}: "return -1;" should map to "| None => -1"`,
+  );
+
+  const optReturn0 = findSingleTokenPosition(js, "return 0;");
+  const optReturn0Map = lookupOriginal(
+    decodedMappings,
+    optReturn0.line,
+    optReturn0.column,
+    "glb",
+  );
+  assert.ok(optReturn0Map);
+  assert.equal(
+    optReturn0Map.originalLine,
+    optSomeNoneLine,
+    `${filename}: "return 0;" should map to "| Some(None) => 0"`,
+  );
+
+  // Variable-returning arm: `| None => fallback`
+  const fallbackArmLine = findSingleTokenPosition(
+    branchesSource,
+    "| None => fallback",
+  ).line;
+  const returnFallbackPos = findSingleTokenPosition(js, "return fallback;");
+  const returnFallbackMap = lookupOriginal(
+    decodedMappings,
+    returnFallbackPos.line,
+    returnFallbackPos.column,
+    "glb",
+  );
+  assert.ok(returnFallbackMap);
+  assert.equal(
+    returnFallbackMap.originalLine,
+    fallbackArmLine,
+    `${filename}: "return fallback;" should map to "| None => fallback"`,
+  );
+
+  // Guard expressions map to their own guard line, not sibling arms.
+  const guardNegLine = findSingleTokenPosition(
+    branchesSource,
+    "| n if n < 0 =>",
+  ).line;
+  const guardNegPos = findSingleTokenPosition(js, "if (n < 0)");
+  const guardNegMap = lookupOriginal(
+    decodedMappings,
+    guardNegPos.line,
+    guardNegPos.column,
+    "glb",
+  );
+  assert.ok(guardNegMap);
+  assert.equal(
+    guardNegMap.originalLine,
+    guardNegLine,
+    `${filename}: "if (n < 0)" should map to guard line ${guardNegLine}`,
+  );
+
+  const guardBigLine = findSingleTokenPosition(
+    branchesSource,
+    "| n if n > 100 =>",
+  ).line;
+  const guardBigPos = findSingleTokenPosition(js, "if (n > 100)");
+  const guardBigMap = lookupOriginal(
+    decodedMappings,
+    guardBigPos.line,
+    guardBigPos.column,
+    "glb",
+  );
+  assert.ok(guardBigMap);
+  assert.equal(
+    guardBigMap.originalLine,
+    guardBigLine,
+    `${filename}: "if (n > 100)" should map to guard line ${guardBigLine}`,
+  );
+
+  // 3. Completeness: every line inside branch functions (including dispatch,
+  // arms, returns, cases, default, break, and closing braces) is mapped.
+  const jsLines = js.split(/\r?\n/);
+  const mappedLines = new Set(decodedMappings.map(m => m.generatedLine));
+  let currentFn = "";
+  for (let lineIdx = 0; lineIdx < jsLines.length; lineIdx++) {
+    const line = jsLines[lineIdx];
+    const fnMatch = line.match(/^function (\w+)\(/);
+    if (fnMatch) {
+      currentFn = fnMatch[1];
+    }
+    if (currentFn !== "" && line.trim() !== "") {
+      // Outside branches, unboxed `let acc = 0.0;` / `return acc;` in
+      // `imperativeSwitch` are bare Llet/Lvar leaves; every line of its switch
+      // (and every line of every other function) must be mapped.
+      const isBareRefLeaf =
+        currentFn === "imperativeSwitch" &&
+        (line.trim() === "let acc = 0.0;" || line.trim() === "return acc;");
+      if (!isBareRefLeaf) {
+        assert.ok(
+          mappedLines.has(lineIdx),
+          `${filename}:${lineIdx + 1} (${currentFn}) should have at least one source map mapping: ${line}`,
+        );
+      }
+    }
+    if (currentFn !== "" && line === "}") {
+      currentFn = "";
+    }
+  }
+}
+
+/** @param {string} js */
+function stripSourceMappingUrl(js) {
+  return js.replace(/\/\/# sourceMappingURL=[^\n]*\n?$/, "");
+}
+
+/** @param {Map<string, string>} defaultOutput */
+async function assertLinkedOutput(defaultOutput) {
   await fs.writeFile(configPath, configWithMode("linked"));
   await execBuildOrThrow();
 
@@ -421,6 +782,11 @@ async function assertLinkedOutput() {
       js,
       new RegExp(`//# sourceMappingURL=${filename.replace(".", "\\.")}\\.map`),
     );
+    assert.equal(
+      stripSourceMappingUrl(js),
+      defaultOutput.get(filename),
+      `${filename} JS output should be byte-identical to source maps disabled`,
+    );
 
     assertSourceMap(
       filename,
@@ -430,6 +796,262 @@ async function assertLinkedOutput() {
   }
 
   await assertNodeStackTraceUsesSourceMap();
+  await assertNodeV8CoverageUsesSourceMap();
+}
+
+async function assertNodeV8CoverageUsesSourceMap() {
+  const covDir = path.join(import.meta.dirname, ".v8-coverage-tmp");
+  const driverPath = path.join(import.meta.dirname, ".v8-coverage-driver.mjs");
+  const branchesJsPath = path.join(import.meta.dirname, "src", "Branches.mjs");
+  const branchesMapPath = `${branchesJsPath}.map`;
+
+  await fs.rm(covDir, { recursive: true, force: true });
+  await fs.mkdir(covDir, { recursive: true });
+  await fs.writeFile(
+    driverPath,
+    `
+    import * as Branches from "./src/Branches.mjs";
+    Branches.area({ TAG: "Circle", _0: 2.0 });
+    Branches.label({ TAG: "Circle", _0: 2.0 });
+    Branches.interleaved({ TAG: "Circle", _0: 2.0 });
+    Branches.opt(5);
+    Branches.str("a");
+    Branches.ifChain(true, false);
+    Branches.imperativeSwitch({ TAG: "Circle", _0: 2.0 });
+    Branches.multilineSwitch({ TAG: "Circle", _0: 2.0 });
+  `,
+  );
+
+  try {
+    execFileSync(process.execPath, [driverPath], {
+      cwd: import.meta.dirname,
+      env: { ...process.env, NODE_V8_COVERAGE: covDir },
+      stdio: "pipe",
+    });
+
+    const covFiles = await fs.readdir(covDir);
+    assert.ok(
+      covFiles.length > 0,
+      "NODE_V8_COVERAGE should emit coverage JSON",
+    );
+    const covJson = JSON.parse(
+      await fs.readFile(path.join(covDir, covFiles[0]), "utf8"),
+    );
+    /** @type {{ url: string, functions: { functionName: string, ranges: { startOffset: number, endOffset: number, count: number }[] }[] } | undefined} */
+    const scriptCov = covJson.result.find(
+      /** @param {{ url: string }} entry */
+      entry => entry.url.endsWith("/Branches.mjs"),
+    );
+    assert.ok(scriptCov, "V8 coverage should include Branches.mjs");
+
+    const jsText = await fs.readFile(branchesJsPath, "utf8");
+    /** @type {SourceMap} */
+    const map = JSON.parse(await fs.readFile(branchesMapPath, "utf8"));
+    const decoded = decodeMappings(map.mappings);
+
+    /** @type {{ line: number, startCol: number, endCol: number }[]} */
+    const jsLineInfos = [];
+    let offset = 0;
+    for (const [idx, lineStr] of jsText.split(/(?<=\r?\n)/u).entries()) {
+      const nlMatch = lineStr.match(/\r?\n$/u);
+      const nlLen = nlMatch ? nlMatch[0].length : 0;
+      jsLineInfos.push({
+        line: idx,
+        startCol: offset,
+        endCol: offset + lineStr.length - nlLen,
+      });
+      offset += lineStr.length;
+    }
+
+    /** @param {number} off */
+    function offsetToGenLineCol(off) {
+      for (const info of jsLineInfos) {
+        if (off >= info.startCol && off <= info.endCol) {
+          return { line: info.line, column: off - info.startCol };
+        }
+      }
+      const last = jsLineInfos[jsLineInfos.length - 1];
+      return { line: last.line, column: last.endCol - last.startCol };
+    }
+
+    /** @type {{ line: number, startCol: number, endCol: number, count: number }[]} */
+    const resLineInfos = [];
+    let resOffset = 0;
+    for (const [idx, lineStr] of branchesSource
+      .split(/(?<=\r?\n)/u)
+      .entries()) {
+      const nlMatch = lineStr.match(/\r?\n$/u);
+      const nlLen = nlMatch ? nlMatch[0].length : 0;
+      resLineInfos.push({
+        line: idx,
+        startCol: resOffset,
+        endCol: resOffset + lineStr.length - nlLen,
+        count: 1,
+      });
+      resOffset += lineStr.length;
+    }
+
+    /** @type {Map<string, { startLine: number, endLine: number, count: number }[]>} */
+    const remappedByFn = new Map();
+    const exercisedFns = new Set([
+      "area",
+      "label",
+      "interleaved",
+      "opt",
+      "str",
+      "ifChain",
+      "imperativeSwitch",
+      "multilineSwitch",
+    ]);
+
+    for (const fn of scriptCov.functions) {
+      if (!exercisedFns.has(fn.functionName)) {
+        continue;
+      }
+      const fnRanges = [];
+      for (const range of fn.ranges) {
+        const startGen = offsetToGenLineCol(range.startOffset);
+        const endGen = offsetToGenLineCol(
+          Math.max(range.startOffset, range.endOffset - 1),
+        );
+        const origStart = lookupOriginalTryBoth(
+          decoded,
+          startGen.line,
+          startGen.column,
+        );
+        const origEnd = lookupOriginalTryBoth(
+          decoded,
+          endGen.line,
+          endGen.column,
+        );
+        assert.ok(
+          origStart && origEnd,
+          `V8 range in ${fn.functionName} (${startGen.line}:${startGen.column}..${endGen.line}:${endGen.column}) should not be dropped`,
+        );
+        assert.ok(
+          origStart.originalLine <= origEnd.originalLine,
+          `V8 range in ${fn.functionName} should not invert original lines (${origStart.originalLine} > ${origEnd.originalLine})`,
+        );
+        fnRanges.push({
+          startLine: origStart.originalLine,
+          endLine: origEnd.originalLine,
+          count: range.count,
+        });
+
+        // Apply v8-to-istanbul line-span rule to check multi-line arms & interleaved arms.
+        const startInfo = resLineInfos[origStart.originalLine];
+        const endInfo = resLineInfos[origEnd.originalLine];
+        const origStartOff = Math.min(
+          startInfo.startCol + origStart.originalColumn,
+          startInfo.endCol,
+        );
+        const origEndOff = endInfo.endCol;
+        for (const resLine of resLineInfos) {
+          if (
+            origStartOff <= resLine.startCol &&
+            origEndOff >= resLine.endCol
+          ) {
+            resLine.count = range.count;
+          }
+        }
+      }
+      remappedByFn.set(fn.functionName, fnRanges);
+    }
+
+    // Verify unexecuted branches were detected and mapped to their arms.
+    const optUncovered = (remappedByFn.get("opt") ?? []).filter(
+      r => r.count === 0,
+    );
+    const optSomeNoneLine = findSingleTokenPosition(
+      branchesSource,
+      "| Some(None) => 0",
+    ).line;
+    const optNoneLine = findSingleTokenPosition(
+      branchesSource,
+      "| None => -1",
+    ).line;
+    assert.ok(
+      optUncovered.some(r => r.startLine === optSomeNoneLine),
+      "V8 coverage should detect uncovered Some(None) branch in opt",
+    );
+    assert.ok(
+      optUncovered.some(r => r.startLine === optNoneLine),
+      "V8 coverage should detect uncovered None branch in opt",
+    );
+
+    const strUncovered = (remappedByFn.get("str") ?? []).filter(
+      r => r.count === 0,
+    );
+    const strBLine = findSingleTokenPosition(
+      branchesSource,
+      '"arm_str_b"',
+    ).line;
+    const strDefaultLine = findSingleTokenPosition(
+      branchesSource,
+      '"arm_str_default"',
+    ).line;
+    assert.ok(
+      strUncovered.some(r => r.startLine === strBLine),
+      'V8 coverage should detect uncovered "b" branch in str',
+    );
+    assert.ok(
+      strUncovered.some(r => r.startLine === strDefaultLine),
+      "V8 coverage should detect uncovered default branch in str",
+    );
+
+    const ifUncovered = (remappedByFn.get("ifChain") ?? []).filter(
+      r => r.count === 0,
+    );
+    assert.ok(
+      ifUncovered.length >= 1,
+      "V8 coverage should detect uncovered else branch in ifChain",
+    );
+
+    // Interleaved switch: executed Circle arm must NOT be marked uncovered by
+    // an unexecuted Empty/Unknown constant-tag dispatch block.
+    const interCircleLine = findSingleTokenPosition(
+      branchesSource,
+      '"arm_inter_circle"',
+    ).line;
+    assert.equal(
+      resLineInfos[interCircleLine].count,
+      1,
+      "Executed Circle arm in interleaved switch must stay covered",
+    );
+
+    // Multi-line switch: executed Circle body stays covered; unexecuted Rect &
+    // Square body lines are marked uncovered (count = 0).
+    const mlCircleLine = findSingleTokenPosition(
+      branchesSource,
+      '"arm_ml_circle:" ++ v',
+    ).line;
+    const mlRectLine = findSingleTokenPosition(
+      branchesSource,
+      "let a = w *. h",
+    ).line;
+    const mlSquareLine = findSingleTokenPosition(
+      branchesSource,
+      "let a = x *. x",
+    ).line;
+    assert.equal(
+      resLineInfos[mlCircleLine].count,
+      1,
+      "Executed multiline Circle body line must stay covered",
+    );
+    assert.equal(
+      resLineInfos[mlRectLine].count,
+      0,
+      "Unexecuted multiline Rect body line must be uncovered",
+    );
+    assert.equal(
+      resLineInfos[mlSquareLine].count,
+      0,
+      "Unexecuted multiline Square body line must be uncovered",
+    );
+  } finally {
+    await fs.rm(driverPath, { force: true });
+    await fs.rm(covDir, { recursive: true, force: true });
+  }
 }
 
 async function assertNodeStackTraceUsesSourceMap() {
@@ -484,7 +1106,7 @@ async function assertHiddenOutput(defaultOutput) {
     assert.equal(
       js,
       defaultOutput.get(filename),
-      `${filename} should be the same JS as without source maps`,
+      `${filename} JS output in hidden mode should be byte-identical to source maps disabled`,
     );
     assert.ok(await fileExists(mapPath), `${filename}.map should exist`);
     assertSourceMap(
@@ -557,7 +1179,8 @@ async function assertDisabledOutput(defaultOutput) {
   }
 }
 
-async function assertInlineOutput() {
+/** @param {Map<string, string>} defaultOutput */
+async function assertInlineOutput(defaultOutput) {
   await fs.writeFile(
     configPath,
     configWithSourceMap({ mode: "inline", sourcesContent: false }),
@@ -575,6 +1198,11 @@ async function assertInlineOutput() {
       `${filename} should include an inline source map`,
     );
     assert.equal(
+      stripSourceMappingUrl(js),
+      defaultOutput.get(filename),
+      `${filename} JS output in inline mode should be byte-identical to source maps disabled`,
+    );
+    assert.equal(
       await fileExists(mapPath),
       false,
       `${filename}.map should not exist in inline mode`,
@@ -588,10 +1216,10 @@ async function assertInlineOutput() {
 await execClean();
 try {
   const defaultOutput = await assertDefaultOutput();
-  await assertLinkedOutput();
+  await assertLinkedOutput(defaultOutput);
   await assertDisabledOutput(defaultOutput);
   await assertHiddenOutput(defaultOutput);
-  await assertInlineOutput();
+  await assertInlineOutput(defaultOutput);
 } finally {
   await fs.writeFile(configPath, originalConfig);
   await execClean();

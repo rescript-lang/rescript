@@ -53,7 +53,8 @@ let test_exit_is_renamed_per_copy _ =
   in
   let check_copy lam =
     match (lam : Lambda.t) with
-    | Lstaticcatch (Lstaticraise (raised, [_]), (caught, [x']), Lvar x_use) ->
+    | Lstaticcatch (Lstaticraise (raised, [_]), (caught, [x']), Lvar x_use, _)
+      ->
       assert_fresh_exit "the exit is renamed" exit caught;
       assert_exit "its raise follows" caught raised;
       OUnit.assert_bool "the handler's variable is renamed"
@@ -80,7 +81,8 @@ let test_outer_exit_is_kept _ =
   | Lstaticcatch
       ( Lsequence (Lstaticraise (in_body, []), Lstaticraise (raised, [])),
         (caught, []),
-        Lstaticraise (in_handler, []) ) ->
+        Lstaticraise (in_handler, []),
+        _ ) ->
     assert_fresh_exit "the caught exit is renamed" exit caught;
     assert_exit "its raise follows" caught raised;
     assert_exit "the outer exit is kept in the body" outer in_body;
@@ -99,9 +101,11 @@ let test_exit_scopes_over_the_body_only _ =
       ( Lstaticcatch
           ( Lstaticraise (in_inner_body, []),
             (inner_caught, []),
-            Lstaticraise (in_inner_handler, []) ),
+            Lstaticraise (in_inner_handler, []),
+            _ ),
         (outer_caught, []),
-        Lstaticraise (in_outer_handler, []) ) ->
+        Lstaticraise (in_outer_handler, []),
+        _ ) ->
     assert_fresh_exit "the inner exit is renamed" exit inner_caught;
     assert_fresh_exit "the outer exit is renamed" exit outer_caught;
     assert_fresh_exit "the two catches have different exits" inner_caught
@@ -121,7 +125,7 @@ let test_negative_exit_stays_negative _ =
     Lambda.staticcatch (Lambda.staticraise exit []) (exit, []) (int 1)
   in
   match rewrite lam with
-  | Lstaticcatch (Lstaticraise (raised, []), (caught, []), Lconst _) ->
+  | Lstaticcatch (Lstaticraise (raised, []), (caught, []), Lconst _, _) ->
     assert_fresh_exit "the exit is renamed" exit caught;
     assert_exit "its raise follows" caught raised;
     OUnit.assert_bool "the new id is negative" (caught < 0)
