@@ -776,6 +776,17 @@ let define_own_property (e : t) (name : string) (value : t) : t =
         ];
     ]
 
+let define_own_properties (e : t) (source : t) : t =
+  let object_ = js_global "Object" in
+  call ~info:Js_call_info.ml_full_call
+    (dot object_ "defineProperties")
+    [
+      e;
+      call ~info:Js_call_info.ml_full_call
+        (dot object_ "getOwnPropertyDescriptors")
+        [source];
+    ]
+
 let rec triple_equal ?comment (e0 : t) (e1 : t) : t =
   match (e0.expression_desc, e1.expression_desc) with
   | ( (Null | Undefined _),

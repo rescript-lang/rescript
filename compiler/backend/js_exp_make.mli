@@ -287,6 +287,11 @@ val define_own_property : t -> string -> t -> t
     data property of [e], as a property of an object literal does, where an
     assignment would run a setter that [e] inherits *)
 
+val define_own_properties : t -> t -> t
+(** [Object.defineProperties(e, Object.getOwnPropertyDescriptors(source))]:
+    copies the own properties of [source] to [e] as own data properties, where
+    [Object.assign] would run a setter that [e] inherits *)
+
 val true_ : t
 
 val false_ : t
