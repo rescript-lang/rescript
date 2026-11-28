@@ -9,8 +9,8 @@ open J
    between. *)
 
 (* The binding made by [statement] when it reads an excluded field of the
-   rest's source and nothing else. *)
-let field_binding ~source ~fields statement =
+   rest's source that is not [bound] yet, and nothing else. *)
+let field_binding ~source ~fields ~bound statement =
   match (statement, source.expression_desc) with
   | ( {
         statement_desc =
@@ -32,17 +32,10 @@ let field_binding ~source ~fields statement =
          && List.exists
               (fun {record_rest_label; record_rest_ident} ->
                 record_rest_label = label && record_rest_ident = None)
-              fields ->
-    Some (ident, label)
+              fields
+         && not (List.mem_assoc label bound) ->
+    Some (label, ident)
   | _ -> None
-
-let bind_field fields (ident, label) =
-  List.map
-    (fun field ->
-      if field.record_rest_label = label then
-        {field with record_rest_ident = Some ident}
-      else field)
-    fields
 
 (* An excluded field that isn't bound gets a placeholder name, so that the rest
    object leaves it out. *)
@@ -56,24 +49,6 @@ let name_unbound_fields fields =
         {field with record_rest_ident = Some ident})
     fields
 
-(* The destructuring reads its fields in the order it lists them, so the fields
-   whose reads it takes over come first, in the order of those reads, which is
-   that of [bound_labels]. The other fields follow in their order, as the
-   destructuring read them after those reads. *)
-let order_fields ~bound_labels fields =
-  let bound =
-    List.map
-      (fun label ->
-        List.find (fun field -> field.record_rest_label = label) fields)
-      bound_labels
-  in
-  let others =
-    List.filter
-      (fun field -> not (List.mem field.record_rest_label bound_labels))
-      fields
-  in
-  bound @ others
-
 (* [reads] are the declarations before a rest, last one first. Gives the fields
    of the rest with the bindings the declarations make, and the remaining
    declarations, which stay before the rest. Only the reads right before the
@@ -81,16 +56,30 @@ let order_fields ~bound_labels fields =
    source after any other read, which may run a getter itself, so a read
    cannot move past another one. *)
 let bind_fields ~source ~fields reads =
-  let rec bind fields bound_labels = function
+  let rec bind bound = function
     | read :: rest_reads as reads -> (
-      match field_binding ~source ~fields read with
-      | Some ((_, label) as binding) ->
-        bind (bind_field fields binding) (label :: bound_labels) rest_reads
-      | None -> (fields, bound_labels, List.rev reads))
-    | [] -> (fields, bound_labels, [])
+      match field_binding ~source ~fields ~bound read with
+      | Some binding -> bind (binding :: bound) rest_reads
+      | None -> (bound, List.rev reads))
+    | [] -> (bound, [])
   in
-  let fields, bound_labels, before = bind fields [] reads in
-  (name_unbound_fields (order_fields ~bound_labels fields), before)
+  let bound, before = bind [] reads in
+  (* The destructuring reads its fields in the order it lists them, so the
+     fields whose reads it takes over come first, in the order of those reads,
+     which is that of [bound]. The other fields follow in their order, as the
+     destructuring read them after those reads. *)
+  let bound_fields =
+    List.map
+      (fun (record_rest_label, ident) ->
+        {record_rest_label; record_rest_ident = Some ident})
+      bound
+  in
+  let others =
+    List.filter
+      (fun {record_rest_label} -> not (List.mem_assoc record_rest_label bound))
+      fields
+  in
+  (name_unbound_fields (bound_fields @ others), before)
 
 let pass =
   let super = Js_record_map.super in
@@ -117,19 +106,14 @@ let pass =
       @ {statement with statement_desc = Variable {variable with value}}
         :: block self [] tail
     | ({
-         statement_desc =
-           Return
-             ({expression_desc = Record_rest (fields, source)} as rest_expr);
+         statement_desc = Return ({expression_desc = Record_rest _} as rest_expr);
        } as statement)
       :: tail ->
       let rest = Ext_ident.create "rest" in
-      let source = self.expression self source in
-      let fields, before = bind_fields ~source ~fields reads in
-      before
-      @ S.define_variable ~kind:Strict rest
-          {rest_expr with expression_desc = Record_rest (fields, source)}
+      block self reads
+        (S.define_variable ~kind:Strict rest rest_expr
         :: {statement with statement_desc = Return (E.var rest)}
-        :: block self [] tail
+        :: tail)
     | ({
          statement_desc =
            Variable
@@ -139,10 +123,7 @@ let pass =
                  Some
                    {
                      expression_desc =
-                       ( Static_index ({expression_desc = Var _}, _, _)
-                       | Array_index
-                           ( {expression_desc = Var _},
-                             {expression_desc = Number _} ) );
+                       Static_index ({expression_desc = Var _}, _, _);
                    };
              };
        } as statement)

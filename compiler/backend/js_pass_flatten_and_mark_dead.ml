@@ -67,9 +67,7 @@ let mark_dead_code (js : J.program) : J.program =
             let field_idents =
               match value with
               | Some {expression_desc = Record_rest (fields, _)} ->
-                List.filter_map
-                  (fun (field : J.record_rest_field) -> field.record_rest_ident)
-                  fields
+                J.record_rest_field_idents fields
               | _ -> []
             in
             let pure =
