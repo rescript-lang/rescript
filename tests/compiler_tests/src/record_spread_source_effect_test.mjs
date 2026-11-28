@@ -183,6 +183,38 @@ function localPrefixRead(value) {
   return tree;
 }
 
+let constantPrefixRead = {};
+
+let source$1 = {};
+
+Primitive_object.updateDummy(source$1, {
+  lower: source$1,
+  upper: constantPrefixRead,
+  weight: logged("constantPrefixRead", id(16))
+});
+
+Primitive_object.updateDummy(constantPrefixRead, {
+  lower: undefined,
+  upper: undefined,
+  weight: 16
+});
+
+function localConstantPrefixRead(value) {
+  let branch = {};
+  let source = {};
+  Primitive_object.updateDummy(source, {
+    lower: source,
+    upper: branch,
+    weight: value
+  });
+  Primitive_object.updateDummy(branch, {
+    lower: undefined,
+    upper: undefined,
+    weight: 17
+  });
+  return branch;
+}
+
 function nextCount() {
   return counter.start + 1 | 0;
 }
@@ -233,12 +265,12 @@ Mocha.describe("Record_spread_source_effect_test", () => {
       x: point_x,
       y: point_y
     };
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 154, characters 7-14", takeCalls(), [
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 185, characters 7-14", takeCalls(), [
       "source",
       "x",
       "y"
     ]);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 155, characters 7-14", point, {
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 186, characters 7-14", point, {
       x: 1,
       y: 2
     });
@@ -251,12 +283,12 @@ Mocha.describe("Record_spread_source_effect_test", () => {
       width: 1,
       height: 2
     };
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 160, characters 7-14", takeCalls(), ["source"]);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 161, characters 7-14", options, {
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 191, characters 7-14", takeCalls(), ["source"]);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 192, characters 7-14", options, {
       width: 1,
       height: 2
     });
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 163, characters 7-14", JSON.stringify(options), `{"width":1,"height":2}`);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 194, characters 7-14", JSON.stringify(options), `{"width":1,"height":2}`);
   });
   Mocha.test("a source that raises stops the record from being built", () => {
     let result;
@@ -271,7 +303,7 @@ Mocha.describe("Record_spread_source_effect_test", () => {
         throw exn;
       }
     }
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 173, characters 7-14", result, -1);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 204, characters 7-14", result, -1);
   });
   Mocha.test("the source of a JSX element's props runs", () => {
     logged("props", {
@@ -281,10 +313,10 @@ Mocha.describe("Record_spread_source_effect_test", () => {
       a: 1,
       b: 2
     });
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 178, characters 7-14", takeCalls(), ["props"]);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 209, characters 7-14", takeCalls(), ["props"]);
   });
   Mocha.test("sources of module-level and recursive records run", () => {
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 184, characters 6-13", moduleCalls, [
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 215, characters 6-13", moduleCalls, [
       "polymorphic",
       "recursive",
       "cycle",
@@ -293,45 +325,56 @@ Mocha.describe("Record_spread_source_effect_test", () => {
       "sequenceCycle",
       "letRecCycle",
       "prefixRead",
+      "constantPrefixRead",
       "counter",
       "counterStart"
     ]);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 199, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 200, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 201, characters 7-14", recursive_self().value, 2);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 202, characters 7-14", selfSpread_self().value, 3);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 203, characters 7-14", singleCallback.run(), 4);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 204, characters 7-14", cycle.next === cycle, true);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 205, characters 7-14", cycle.next.value, 7);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 206, characters 7-14", letCycle.next === letCycle, true);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 207, characters 7-14", letCycle.next.value, 8);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 208, characters 7-14", sequenceCycle.next === sequenceCycle, true);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 209, characters 7-14", sequenceCycle.next.value, 9);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 210, characters 7-14", letRecCycle.next === letRecCycle, true);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 211, characters 7-14", letRecCycle.next.value, 12);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 231, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 232, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 233, characters 7-14", recursive_self().value, 2);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 234, characters 7-14", selfSpread_self().value, 3);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 235, characters 7-14", singleCallback.run(), 4);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 236, characters 7-14", cycle.next === cycle, true);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 237, characters 7-14", cycle.next.value, 7);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 238, characters 7-14", letCycle.next === letCycle, true);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 239, characters 7-14", letCycle.next.value, 8);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 240, characters 7-14", sequenceCycle.next === sequenceCycle, true);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 241, characters 7-14", sequenceCycle.next.value, 9);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 242, characters 7-14", letRecCycle.next === letRecCycle, true);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 243, characters 7-14", letRecCycle.next.value, 12);
     let local = localLetRecCycle(13);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 213, characters 7-14", local.next === local, true);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 214, characters 7-14", local.next.value, 13);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 245, characters 7-14", local.next === local, true);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 246, characters 7-14", local.next.value, 13);
     let localPrefix = localPrefixRead(15);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 216, characters 7-14", prefixRead.left === leaf, true);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 217, characters 7-14", prefixRead.value, 14);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 218, characters 7-14", localPrefix.value, 15);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 219, characters 7-14", counter_start, 10);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 220, characters 7-14", counter_step(), 11);
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 221, characters 7-14", fromOtherModule, {
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 248, characters 7-14", prefixRead.left === leaf, true);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 249, characters 7-14", prefixRead.value, 14);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 250, characters 7-14", localPrefix.value, 15);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 251, characters 7-14", constantPrefixRead, {
+      lower: undefined,
+      upper: undefined,
+      weight: 16
+    });
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 252, characters 7-14", localConstantPrefixRead(18), {
+      lower: undefined,
+      upper: undefined,
+      weight: 17
+    });
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 253, characters 7-14", counter_start, 10);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 254, characters 7-14", counter_step(), 11);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 255, characters 7-14", fromOtherModule, {
       x: 5,
       y: 6
     });
   });
   Mocha.test("a pure source is left out", () => {
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 225, characters 7-14", overridePure(id({
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 259, characters 7-14", overridePure(id({
       x: 0,
       y: 0
     })), {
       x: 1,
       y: 2
     });
-    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 226, characters 7-14", takeCalls(), ["y"]);
+    Test_utils.eq("File \"record_spread_source_effect_test.res\", line 260, characters 7-14", takeCalls(), ["y"]);
     id({
       a: 0
     });
@@ -370,6 +413,8 @@ export {
   leaf,
   prefixRead,
   localPrefixRead,
+  constantPrefixRead,
+  localConstantPrefixRead,
   nextCount,
   counter,
   moduleCalls,

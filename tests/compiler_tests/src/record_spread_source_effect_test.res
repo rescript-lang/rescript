@@ -13,6 +13,7 @@ type callback = {run: unit => int}
 type rec node = {next: node, value: int}
 type rec tree = {left: tree, right: tree, value: int}
 type counter = {start: int, step: unit => int}
+type rec branch = {lower: option<branch>, upper: option<branch>, weight: int}
 
 module Component = {
   @react.component
@@ -130,6 +131,36 @@ let localPrefixRead = value => {
   tree
 }
 
+// The same holds when the record's fields are all constants, so that the
+// record is a constant
+let rec constantPrefixRead = {
+  ...{
+    let rec source = {
+      lower: Some(source),
+      upper: Some(constantPrefixRead),
+      weight: logged("constantPrefixRead", id(16)),
+    }
+    source
+  },
+  lower: None,
+  upper: None,
+  weight: 16,
+}
+
+// The same holds for a record local to a function
+let localConstantPrefixRead = value => {
+  let rec branch = {
+    ...{
+      let rec source = {lower: Some(source), upper: Some(branch), weight: value}
+      source
+    },
+    lower: None,
+    upper: None,
+    weight: 17,
+  }
+  branch
+}
+
 // A record of a recursive group whose fields read none of the group's bindings
 // when it is built is declared directly, after the expressions before it
 let rec nextCount = () => counter.start + 1
@@ -192,6 +223,7 @@ describe(__MODULE__, () => {
         "sequenceCycle",
         "letRecCycle",
         "prefixRead",
+        "constantPrefixRead",
         "counter",
         "counterStart",
       ],
@@ -216,6 +248,8 @@ describe(__MODULE__, () => {
     eq(__LOC__, prefixRead.left === leaf, true)
     eq(__LOC__, prefixRead.value, 14)
     eq(__LOC__, localPrefix.value, 15)
+    eq(__LOC__, constantPrefixRead, {lower: None, upper: None, weight: 16})
+    eq(__LOC__, localConstantPrefixRead(18), {lower: None, upper: None, weight: 17})
     eq(__LOC__, counter.start, 10)
     eq(__LOC__, counter.step(), 11)
     eq(__LOC__, fromOtherModule, {x: 5, y: 6})

@@ -91,7 +91,9 @@ let with_block_source_loc lam block =
    [let rec r = {...{let rec s = {next: r}; s}, next: base}], whose source
    reads [r] while it is built. The block may follow any chain of sequences,
    lets and recursive lets, such as the one [Lam_pass_deep_flatten] leaves when
-   it hoists the bindings of a source out of it. Such a binding is declared as
+   it hoists the bindings of a source out of it. The block is built by
+   [Pmakeblock], or is a constant when its fields are all constants, as
+   [transl_record] makes [{...s, next: None}]. Such a binding is declared as
    a dummy before those expressions run, and the block is copied into it. A
    function reads none of the group when it is built, whatever it refers to;
    any other expression reads one when it refers to a binding of the group. *)
@@ -111,6 +113,9 @@ let block_after_effects ~(all_bindings : (Ident.t * Lambda.t) list)
     | Lprim {primitive = Pmakeblock tag_info; args} when after_effects ->
       if prefix_reads || List.exists reads_binding args then Some tag_info
       else None
+    | Lconst (Const_block (tag_info, _)) when after_effects ->
+      (* A constant reads nothing itself *)
+      if prefix_reads then Some tag_info else None
     | Lsequence (prefix, body) | Llet (_, _, prefix, body) ->
       block_tag
         ~prefix_reads:(prefix_reads || reads_binding prefix)
