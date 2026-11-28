@@ -39,24 +39,24 @@ val local_external_apply :
    ]}
 *)
 
-val inline_const_prim : string
-(** The primitive string of an [@inline] constant's declaration *)
-
 val inline_const_of_expression :
   Parsetree.expression -> External_ffi_types.inline_const option
 (** The constant an [@inline] literal denotes, if it is one an [@inline]
     value can carry *)
 
-val inline_const_declaration :
-  attr_loc:Location.t ->
-  Parsetree.value_description ->
-  Parsetree.expression ->
-  Parsetree.value_description
-(** [inline_const_declaration ~attr_loc value_desc literal] turns [value_desc]
-    into the [external] the type checker resolves to an inline constant: its
-    primitive is [inline_const_prim] and its only attribute is
-    [@inline(literal)]. *)
+val inline_const_of_attributes :
+  Parsetree.attributes ->
+  (Parsetree.attribute * External_ffi_types.inline_const) option
+(** The [@inline] attribute and constant of a signature's
+    [@inline(constant) let x: t] *)
 
-val inline_const_of_declaration :
-  Parsetree.value_description -> External_ffi_types.inline_const option
-(** The constant of a declaration built by [inline_const_declaration] *)
+val inline_const_of_binding :
+  Asttypes.rec_flag ->
+  Parsetree.value_binding list ->
+  (Parsetree.value_description
+  * (Parsetree.attribute * External_ffi_types.inline_const))
+  option
+(** For a structure's [@inline let x = constant], the declaration to type,
+    with the literal's type, and the [@inline] attribute and constant. A
+    recursive or annotated binding, or one with a pattern or a value that is
+    not a constant, is an ordinary [let]. *)

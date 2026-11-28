@@ -1,0 +1,1 @@
+- Keep `@deprecated` and doc comments on `@inline` constants, so uses from other modules warn and editors show the doc.

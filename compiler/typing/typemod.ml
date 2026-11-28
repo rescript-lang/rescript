@@ -1434,42 +1434,75 @@ and type_structure funct_body anchor env sstr =
             Typecore.type_expression ~context:None env sexpr)
       in
       (Tstr_eval (expr, attrs), [], env)
-    | Pstr_value (rec_flag, sdefs) ->
-      let defs, newenv =
-        Typecore.type_binding ~context:None env rec_flag sdefs
-      in
-      let () =
-        if rec_flag = Recursive then Rec_check.check_recursive_bindings defs
-      in
-      (* The environment keeps let-bound values without attributes, so uses
-         in this module do not warn. The signature carries their [deprecated]
-         attributes, so uses from other modules do. *)
-      let deprecated =
-        List.concat_map
-          (fun (vb : value_binding) ->
-            match Builtin_attributes.deprecated_attributes vb.vb_attributes with
-            | [] -> []
-            | attrs ->
-              List.map (fun id -> (id, attrs)) (pat_bound_idents vb.vb_pat))
-          defs
-      in
-      (* Note: Env.find_value does not trigger the value_used event. Values
-         will be marked as being used during the signature inclusion test. *)
-      ( Tstr_value (rec_flag, defs),
-        List.map
-          (fun id ->
-            let vd = Env.find_value (Pident id) newenv in
-            let vd =
+    | Pstr_value (rec_flag, sdefs) -> (
+      match Ast_external_mk.inline_const_of_binding rec_flag sdefs with
+      | Some (sdesc, inline) ->
+        (* [@inline let x = constant] is a primitive. As for a [let], uses in
+           this module do not warn about its [deprecated] attributes, and
+           uses from other modules do. *)
+        let deprecated =
+          Builtin_attributes.deprecated_attributes sdesc.pval_attributes
+        in
+        let sdesc =
+          {
+            sdesc with
+            pval_attributes =
+              List.filter
+                (fun a -> not (List.memq a deprecated))
+                sdesc.pval_attributes;
+          }
+        in
+        let desc, newenv = Typedecl.transl_value_decl ~inline env loc sdesc in
+        let desc =
+          {
+            desc with
+            val_attributes = deprecated @ desc.val_attributes;
+            val_val =
+              {
+                desc.val_val with
+                val_attributes = deprecated @ desc.val_val.val_attributes;
+              };
+          }
+        in
+        (Tstr_primitive desc, [Sig_value (desc.val_id, desc.val_val)], newenv)
+      | None ->
+        let defs, newenv =
+          Typecore.type_binding ~context:None env rec_flag sdefs
+        in
+        let () =
+          if rec_flag = Recursive then Rec_check.check_recursive_bindings defs
+        in
+        (* The environment keeps let-bound values without attributes, so uses
+           in this module do not warn. The signature carries their [deprecated]
+           attributes, so uses from other modules do. *)
+        let deprecated =
+          List.concat_map
+            (fun (vb : value_binding) ->
               match
-                List.find_opt (fun (id', _) -> Ident.same id id') deprecated
+                Builtin_attributes.deprecated_attributes vb.vb_attributes
               with
-              | None -> vd
-              | Some (_, attrs) ->
-                {vd with val_attributes = attrs @ vd.val_attributes}
-            in
-            Sig_value (id, vd))
-          (let_bound_idents defs),
-        newenv )
+              | [] -> []
+              | attrs ->
+                List.map (fun id -> (id, attrs)) (pat_bound_idents vb.vb_pat))
+            defs
+        in
+        (* Note: Env.find_value does not trigger the value_used event. Values
+           will be marked as being used during the signature inclusion test. *)
+        ( Tstr_value (rec_flag, defs),
+          List.map
+            (fun id ->
+              let vd = Env.find_value (Pident id) newenv in
+              let vd =
+                match
+                  List.find_opt (fun (id', _) -> Ident.same id id') deprecated
+                with
+                | None -> vd
+                | Some (_, attrs) ->
+                  {vd with val_attributes = attrs @ vd.val_attributes}
+              in
+              Sig_value (id, vd))
+            (let_bound_idents defs),
+          newenv ))
     | Pstr_primitive sdesc -> (
       let desc, newenv = Typedecl.transl_value_decl env loc sdesc in
       let item = Sig_value (desc.val_id, desc.val_val) in

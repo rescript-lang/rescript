@@ -45,8 +45,6 @@ let local_external_apply loc ~(pval_prim : string)
            {txt = Ldot (Lident local_module_name, local_fun_name); loc})
         (List.map (fun x -> (Asttypes.Nolabel, x)) args) )
 
-let inline_const_prim = "#rescript-inline"
-
 (* An inlined int constant is emitted as a 32-bit JS integer, so a literal
    outside that range cannot be inlined. *)
 let inline_int_of_literal ~loc s =
@@ -75,22 +73,52 @@ let inline_const_of_expression (expression : Parsetree.expression) :
     Some (Const_bool (txt = "true"))
   | _ -> None
 
-let inline_const_declaration ~(attr_loc : Location.t)
-    (value_desc : Parsetree.value_description)
-    (expression : Parsetree.expression) : Parsetree.value_description =
-  {
-    value_desc with
-    pval_prim = Some inline_const_prim;
-    pval_jsx_component = None;
-    pval_attributes =
-      [
-        ( {txt = "inline"; loc = attr_loc},
-          PStr [Ast_helper.Str.eval ~loc:expression.pexp_loc expression] );
-      ];
-  }
+(* A signature's [@inline(constant)] declaration *)
+let inline_const_of_attributes (attributes : Parsetree.attributes) =
+  match Ast_attributes.has_inline_payload attributes with
+  | Some ((_, PStr [{pstr_desc = Pstr_eval (expression, _)}]) as attr) -> (
+    match inline_const_of_expression expression with
+    | Some const -> Some (attr, const)
+    | None -> None)
+  | Some _ | None -> None
 
-let inline_const_of_declaration (value_desc : Parsetree.value_description) =
-  match value_desc.pval_attributes with
-  | [({txt = "inline"}, PStr [{pstr_desc = Pstr_eval (expression, _)}])] ->
-    inline_const_of_expression expression
+(* A structure's [@inline let x = constant]. A binding with a type annotation
+   is an ordinary value. *)
+let inline_const_of_binding (rec_flag : Asttypes.rec_flag)
+    (bindings : Parsetree.value_binding list) =
+  match (rec_flag, bindings) with
+  | ( Nonrecursive,
+      [
+        {
+          pvb_pat = {ppat_desc = Ppat_var pval_name};
+          pvb_expr;
+          pvb_constraint = None;
+          pvb_attributes;
+          pvb_loc;
+        };
+      ] ) -> (
+    match Ast_attributes.has_inline_payload pvb_attributes with
+    | None -> None
+    | Some attr -> (
+      match inline_const_of_expression pvb_expr with
+      | None -> None
+      | Some const ->
+        let pval_type =
+          match const with
+          | Const_string _ -> Ast_literal.type_string ()
+          | Const_int _ -> Ast_literal.type_int ()
+          | Const_float _ -> Ast_literal.type_float
+          | Const_bool _ -> Ast_literal.type_bool ()
+          | Const_bigint _ -> Ast_literal.type_bigint
+        in
+        Some
+          ( {
+              Parsetree.pval_name;
+              pval_type;
+              pval_prim = None;
+              pval_attributes = pvb_attributes;
+              pval_jsx_component = None;
+              pval_loc = pvb_loc;
+            },
+            (attr, const) )))
   | _ -> None

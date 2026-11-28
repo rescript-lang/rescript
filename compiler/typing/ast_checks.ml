@@ -96,6 +96,15 @@ let iterator : Ast_iterator.iterator =
             "built-in type `%s` can not be redefined " txt;
         super.type_declaration self ptyp);
     attribute = (fun _ attr -> warn_unused_attribute attr);
+    structure_item =
+      (fun self item ->
+        (match item.pstr_desc with
+        | Pstr_value (rec_flag, bindings) ->
+          (* Report an [@inline] constant's own errors, such as an int outside
+             the int range, before [expr] warns about its literal. *)
+          ignore (Ast_external_mk.inline_const_of_binding rec_flag bindings)
+        | _ -> ());
+        super.structure_item self item);
     extension =
       (fun self ext ->
         check_removed_ocaml_extension ext;

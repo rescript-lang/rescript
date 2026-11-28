@@ -47,13 +47,6 @@
    And if it is inlined some where
 *)
 
-let succeed attr attrs =
-  match attrs with
-  | [_] -> ()
-  | _ ->
-    Used_attributes.mark_used_attribute attr;
-    Ast_checks.warn_discarded_unused_attributes attrs
-
 type mapper = Ast_mapper.mapper
 
 let default_mapper = Ast_mapper.default_mapper
@@ -465,28 +458,6 @@ let signature_item_mapper (self : mapper) (sigi : Parsetree.signature_item) :
     Parsetree.signature_item =
   match sigi.psig_desc with
   | Psig_type (rf, tdcls) -> Ast_tdcls.handle_tdcls_in_sigi self sigi rf tdcls
-  | Psig_value {pval_prim = Some prim_name; pval_attributes}
-    when Ast_attributes.is_ffi_external pval_attributes prim_name ->
-    (* The type checker resolves it. *)
-    default_mapper.signature_item self sigi
-  | Psig_value ({pval_attributes} as value_desc) -> (
-    let pval_attributes = self.attributes self pval_attributes in
-    match Ast_attributes.has_inline_payload pval_attributes with
-    | Some
-        (({loc = attr_loc}, PStr [{pstr_desc = Pstr_eval (expression, _)}]) as
-         attr) -> (
-      match Ast_external_mk.inline_const_of_expression expression with
-      | Some _ ->
-        succeed attr pval_attributes;
-        {
-          sigi with
-          psig_desc =
-            Psig_value
-              (Ast_external_mk.inline_const_declaration ~attr_loc value_desc
-                 expression);
-        }
-      | None -> default_mapper.signature_item self sigi)
-    | Some _ | None -> default_mapper.signature_item self sigi)
   | _ -> default_mapper.signature_item self sigi
 
 let structure_item_mapper (self : mapper) (str : Parsetree.structure_item) :
@@ -512,74 +483,6 @@ let structure_item_mapper (self : mapper) (str : Parsetree.structure_item) :
         (LetUnwrap_not_supported_in_position `Toplevel)
   | Pstr_type (rf, tdcls) (* [ {ptype_attributes} as tdcl ] *) ->
     Ast_tdcls.handle_tdcls_in_stru self str rf tdcls
-  | Pstr_value
-      ( Nonrecursive,
-        [
-          {
-            pvb_pat = {ppat_desc = Ppat_var pval_name} as pvb_pat;
-            pvb_expr;
-            pvb_constraint = None;
-            pvb_jsx_component;
-            pvb_attributes;
-            pvb_loc;
-          };
-        ] ) -> (
-    let pvb_expr = self.expr self pvb_expr in
-    let pvb_attributes = self.attributes self pvb_attributes in
-    let has_inline_property =
-      Ast_attributes.has_inline_payload pvb_attributes
-    in
-    let inline_const =
-      match has_inline_property with
-      | None -> None
-      | Some attr -> (
-        match Ast_external_mk.inline_const_of_expression pvb_expr with
-        | None -> None
-        | Some c -> Some (attr, c))
-    in
-    match inline_const with
-    | Some ((({loc = attr_loc}, _) as attr), c) ->
-      succeed attr pvb_attributes;
-      let pval_type =
-        match c with
-        | Const_string _ -> Ast_literal.type_string ()
-        | Const_int _ -> Ast_literal.type_int ()
-        | Const_float _ -> Ast_literal.type_float
-        | Const_bool _ -> Ast_literal.type_bool ()
-        | Const_bigint _ -> Ast_literal.type_bigint
-      in
-      {
-        str with
-        pstr_desc =
-          Pstr_primitive
-            (Ast_external_mk.inline_const_declaration ~attr_loc
-               {
-                 pval_name;
-                 pval_type;
-                 pval_loc = pvb_loc;
-                 pval_jsx_component = None;
-                 pval_attributes = [];
-                 pval_prim = None;
-               }
-               pvb_expr);
-      }
-    | _ ->
-      {
-        str with
-        pstr_desc =
-          Pstr_value
-            ( Nonrecursive,
-              [
-                {
-                  pvb_pat;
-                  pvb_expr;
-                  pvb_constraint = None;
-                  pvb_jsx_component;
-                  pvb_attributes;
-                  pvb_loc;
-                };
-              ] );
-      })
   | Pstr_attribute ({txt = "config"}, _) -> str
   | Pstr_value (Nonrecursive, vbs) ->
     Ast_helper.Str.value ~loc:str.pstr_loc Nonrecursive

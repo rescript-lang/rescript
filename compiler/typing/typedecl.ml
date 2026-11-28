@@ -1936,12 +1936,29 @@ let parse_arity env _core_type ty =
     (arity, from_constructor)
   | None -> (0, false)
 
-(* Translate a value declaration *)
-let transl_value_decl env loc valdecl =
+(* An [@inline] constant is a primitive: each use is replaced with the
+   constant. The [@inline] attribute is consumed; the declaration keeps its
+   other attributes. *)
+let inline_const_prim valdecl attr const =
+  Used_attributes.mark_used_attribute attr;
+  ( valdecl.pval_type,
+    List.filter (fun a -> a != attr) valdecl.pval_attributes,
+    Some ("", Primitive.Kind_inline_const const) )
+
+(* Translate a value declaration. [inline] is the constant of an [@inline]
+   [let] in a structure; a signature gives the constant as the attribute's
+   payload. *)
+let transl_value_decl ?inline env loc valdecl =
   let pval_type, pval_attributes, prim =
-    match valdecl.pval_prim with
-    | None -> (valdecl.pval_type, valdecl.pval_attributes, None)
-    | Some txt ->
+    match (inline, valdecl.pval_prim) with
+    | Some (attr, const), _ -> inline_const_prim valdecl attr const
+    | None, None -> (
+      match
+        Ast_external_mk.inline_const_of_attributes valdecl.pval_attributes
+      with
+      | Some (attr, const) -> inline_const_prim valdecl attr const
+      | None -> (valdecl.pval_type, valdecl.pval_attributes, None))
+    | None, Some txt ->
       let {
         Primitive.resolved_type;
         resolved_attributes;
@@ -2014,9 +2031,9 @@ let transl_value_decl env loc valdecl =
   in
   (desc, newenv)
 
-let transl_value_decl env loc valdecl =
+let transl_value_decl ?inline env loc valdecl =
   Builtin_attributes.warning_scope valdecl.pval_attributes (fun () ->
-      transl_value_decl env loc valdecl)
+      transl_value_decl ?inline env loc valdecl)
 
 (* Translate a "with" constraint -- much simplified version of
     transl_type_decl. *)
