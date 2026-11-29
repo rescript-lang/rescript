@@ -72,25 +72,31 @@ let add_words (code : string) (acc : Set_string.t) =
 
 (* The initial scope for printing [x], reserving the raw JS names it refers
    to, and the words of its raw code, so that renamed locals can't capture
-   them. Raw code inlined from another module is in [x] as well. *)
+   them. Raw code inlined from another module is in [x] as well. The two sets
+   are collected separately so callers that only need the JS globals the
+   program reads (as opposed to words spelled in raw text) can distinguish
+   them. *)
 let initial_scope (x : J.program) =
-  let names = ref Set_string.empty in
+  let js_names = ref Set_string.empty in
+  let raw_words = ref Set_string.empty in
   let super = Js_record_iter.super in
   let self =
     {
       super with
       ident =
         (fun _ id ->
-          if Ext_ident.is_js id then names := Set_string.add id.name !names);
+          if Ext_ident.is_js id then
+            js_names := Set_string.add id.name !js_names);
       expression =
         (fun self e ->
           match e.expression_desc with
-          | Raw_js_code {code} -> names := add_words code !names
+          | Raw_js_code {code} -> raw_words := add_words code !raw_words
           | _ -> super.expression self e);
     }
   in
   self.program self x;
-  Ext_pp_scope.reserve Ext_pp_scope.empty !names
+  Ext_pp_scope.reserve Ext_pp_scope.empty
+    (Set_string.union !js_names !raw_words)
 
 let program f cxt (x : J.program) =
   P.at_least_two_lines f;
