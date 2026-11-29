@@ -109,16 +109,17 @@ module Event = struct
     if config.Dce_config.cli.debug then (
       Log_.item "@.";
       Log_.item "Events combine: #events %d@." (events |> List.length));
-    let exn_table = Hashtbl.create 1 in
+    let exn_table = Exn.Table.create 1 in
     let extend_exn_table exn loc =
-      match Hashtbl.find_opt exn_table exn with
-      | Some loc_set -> Hashtbl.replace exn_table exn (Loc_set.add loc loc_set)
-      | None -> Hashtbl.replace exn_table exn (Loc_set.add loc Loc_set.empty)
+      match Exn.Table.find_opt exn_table exn with
+      | Some loc_set ->
+        Exn.Table.replace exn_table exn (Loc_set.add loc loc_set)
+      | None -> Exn.Table.replace exn_table exn (Loc_set.add loc Loc_set.empty)
     in
     let shrink_exn_table exn loc =
-      match Hashtbl.find_opt exn_table exn with
+      match Exn.Table.find_opt exn_table exn with
       | Some loc_set ->
-        Hashtbl.replace exn_table exn (Loc_set.remove loc loc_set)
+        Exn.Table.replace exn_table exn (Loc_set.remove loc loc_set)
       | None -> ()
     in
     let rec loop exn_set events =
@@ -188,6 +189,8 @@ and check = {
   loc: Location.t;
   loc_full: Location.t;
   module_name: string;
+  scope: string list;
+      (** The module the check's code is in, as [[File; M; N]] for [File.M.N] *)
   exn_name: string;
   exceptions: Exceptions.t;
 }
@@ -195,21 +198,70 @@ and check = {
 let create_checks_builder () : checks_builder = ref []
 
 let checks_builder_add (builder : checks_builder) ~events ~exceptions ~loc
-    ?(loc_full = loc) ~module_name exn_name =
+    ?(loc_full = loc) ~module_name ~scope exn_name =
   builder :=
-    {events; exceptions; loc; loc_full; module_name; exn_name} :: !builder
+    {events; exceptions; loc; loc_full; module_name; scope; exn_name}
+    :: !builder
 
 let checks_builder_to_list (builder : checks_builder) : check list =
   !builder |> List.rev
 
 module Checks = struct
   let do_check ~(values_table : values_table) ~config
-      {events; exceptions; loc; loc_full; module_name; exn_name} =
+      {events; exceptions; loc; loc_full; module_name; scope; exn_name} =
     let throw_set, exn_table =
       events |> Event.combine ~values_table ~config ~module_name
     in
     let missing_annotations = Exceptions.diff throw_set exceptions in
     let redundant_annotations = Exceptions.diff exceptions throw_set in
+    (* The compiler names exceptions by their full path, as [Lib.M.E].
+       Messages name them as the code they are about would: [E] in [Lib.M],
+       [M.E] elsewhere in [Lib]. *)
+    let prefixes =
+      let rec go rev_scope =
+        match rev_scope with
+        | [] -> []
+        | _ :: outer ->
+          (String.concat "." (List.rev rev_scope) ^ ".") :: go outer
+      in
+      go (List.rev scope)
+    in
+    let shorten exn =
+      let name = Exn.to_string exn in
+      match
+        prefixes
+        |> List.find_opt (fun prefix -> String.starts_with ~prefix name)
+      with
+      | Some prefix ->
+        Exn.with_name
+          (String.sub name (String.length prefix)
+             (String.length name - String.length prefix))
+          exn
+      | None -> exn
+    in
+    (* Two different exceptions, as [M.E] and an inner [M.N.E], keep their
+       names within the file when shortening would give them the same one. *)
+    let shortened = ref [] in
+    Exceptions.union throw_set exceptions
+    |> Exceptions.iter (fun exn ->
+        shortened := Exn.to_string (shorten exn) :: !shortened);
+    let relative exn =
+      let short = shorten exn in
+      let name = Exn.to_string short in
+      if List.length (List.filter (String.equal name) !shortened) > 1 then
+        let name = Exn.to_string exn in
+        let prefix = module_name ^ "." in
+        if String.starts_with ~prefix name then
+          Exn.with_name
+            (String.sub name (String.length prefix)
+               (String.length name - String.length prefix))
+            exn
+        else exn
+      else short
+    in
+    let throw_set = Exceptions.map relative throw_set in
+    let missing_annotations = Exceptions.map relative missing_annotations in
+    let redundant_annotations = Exceptions.map relative redundant_annotations in
     (if not (Exceptions.is_empty missing_annotations) then
        let description =
          Issue.ExceptionAnalysisMissing
@@ -263,8 +315,8 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
     |> List.fold_left
          (fun acc desc ->
            match desc with
-           | Typedtree.Tpat_construct ({txt}, _, _) ->
-             Exceptions.add (Exn.from_lid txt) acc
+           | Typedtree.Tpat_construct ({txt}, cstr, _) ->
+             Exceptions.add (Exn.of_constructor txt cstr) acc
            | _ -> acc)
          Exceptions.empty
   in
@@ -308,8 +360,8 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
   in
   let throw_args args =
     match args with
-    | [(_, Some {Typedtree.exp_desc = Texp_construct ({txt}, _, _)})] ->
-      [Exn.from_lid txt] |> Exceptions.from_list
+    | [(_, Some {Typedtree.exp_desc = Texp_construct ({txt}, cstr, _)})] ->
+      [Exn.of_constructor txt cstr] |> Exceptions.from_list
     | [(_, Some {Typedtree.exp_desc = Texp_ident _})] ->
       [Exn.from_string "genericException"] |> Exceptions.from_list
     | _ -> [Exn.from_string "TODO_from_raise1"] |> Exceptions.from_list
@@ -319,29 +371,13 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
     |> Annotation.get_attribute_payload (fun s -> s = "doesNotThrow")
     <> None
   in
-  let get_exceptions_from_annotations attributes =
-    let throws_annotation_payload =
-      attributes |> Annotation.get_attribute_payload (fun s -> s = "throws")
-    in
-    let rec get_exceptions payload =
-      match payload with
-      | Annotation.StringPayload s ->
-        [Exn.from_string s] |> Exceptions.from_list
-      | Annotation.ConstructPayload s when s <> "::" ->
-        [Exn.from_string s] |> Exceptions.from_list
-      | Annotation.IdentPayload s ->
-        [Exn.from_string (s |> Longident.flatten |> String.concat ".")]
-        |> Exceptions.from_list
-      | Annotation.TuplePayload tuple ->
-        tuple
-        |> List.map (fun payload ->
-            payload |> get_exceptions |> Exceptions.to_list)
-        |> List.concat |> Exceptions.from_list
-      | _ -> Exceptions.empty
-    in
-    match throws_annotation_payload with
-    | None -> Exceptions.empty
-    | Some payload -> payload |> get_exceptions
+  (* The type checker resolves the names a [@throws] lists where they are
+     written, and records the exceptions with the declaration. *)
+  let exceptions_of_throws (throws : Types.throws list) =
+    throws
+    |> List.map (fun ({throws_name; throws_identity} : Types.throws) ->
+        Exn.make ~id:throws_identity ~name:throws_name)
+    |> Exceptions.from_list
   in
   let expr ~(module_path : Module_path.t) (self : Tast_mapper.mapper)
       (expr : Typedtree.expression) =
@@ -369,7 +405,7 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
          from other modules and packages. *)
       current_events :=
         {
-          Event.exceptions = get_exceptions_from_annotations vd.val_attributes;
+          Event.exceptions = exceptions_of_throws vd.val_throws;
           loc;
           kind = Call {callee; module_path = module_path.path};
         }
@@ -447,8 +483,8 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
          :: old_events);
     expr
   in
-  let toplevel_eval (self : Tast_mapper.mapper) (expr : Typedtree.expression)
-      attributes =
+  let toplevel_eval ~(module_path : Module_path.t) (self : Tast_mapper.mapper)
+      (expr : Typedtree.expression) throws =
     let old_id = !current_id in
     let old_events = !current_events in
     let name = "Toplevel expression" in
@@ -457,8 +493,10 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
     let module_name = file.File_context.module_name in
     self.expr self expr |> ignore;
     checks_builder_add checks_builder ~events:!current_events
-      ~exceptions:(get_exceptions_from_annotations attributes)
-      ~loc:expr.exp_loc ~module_name name;
+      ~exceptions:(exceptions_of_throws throws)
+      ~loc:expr.exp_loc ~module_name
+      ~scope:(module_name :: List.rev_map Name.to_string module_path.path)
+      name;
     current_id := old_id;
     current_events := old_events
   in
@@ -475,9 +513,7 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
     let process_binding name =
       current_id := name;
       current_events := [];
-      let exceptions_from_annotations =
-        get_exceptions_from_annotations vb.vb_attributes
-      in
+      let exceptions_from_annotations = exceptions_of_throws vb.vb_throws in
       values_builder_add values_builder ~module_path ~name
         exceptions_from_annotations;
       let res = super.value_binding self vb in
@@ -488,8 +524,9 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
         | Some exceptions -> exceptions
         | _ -> Exceptions.empty
       in
+      let scope = module_name :: List.rev_map Name.to_string module_path.path in
       checks_builder_add checks_builder ~events:!current_events ~exceptions
-        ~loc:vb.vb_pat.pat_loc ~loc_full:vb.vb_loc ~module_name name;
+        ~loc:vb.vb_pat.pat_loc ~loc_full:vb.vb_loc ~module_name ~scope name;
       current_id := old_id;
       current_events := old_events;
       res
@@ -536,8 +573,8 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
         let mapper = make_mapper mp in
         let mp' =
           match structure_item.str_desc with
-          | Tstr_eval (expr, attributes) ->
-            toplevel_eval mapper expr attributes;
+          | Tstr_eval (expr, _attributes, throws) ->
+            toplevel_eval ~module_path:mp mapper expr throws;
             mp
           | Tstr_module {mb_id; mb_loc; mb_expr} -> (
             let name = mb_id |> Ident.name |> Name.create in

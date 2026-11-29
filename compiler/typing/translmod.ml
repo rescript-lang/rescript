@@ -346,7 +346,7 @@ and transl_structure loc fields cc rootpath final_env = function
     | _ -> Misc.fatal_error "Translmod.transl_structure")
   | item :: rem -> (
     match item.str_desc with
-    | Tstr_eval (expr, attrs) ->
+    | Tstr_eval (expr, attrs, _) ->
       let body, size = transl_structure loc fields cc rootpath final_env rem in
       let lam =
         Builtin_attributes.replay_warning_scope attrs (fun () ->

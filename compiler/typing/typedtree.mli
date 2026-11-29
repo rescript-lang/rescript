@@ -345,7 +345,7 @@ and structure_item = {
 }
 
 and structure_item_desc =
-  | Tstr_eval of expression * attributes
+  | Tstr_eval of expression * attributes * Types.throws list
   | Tstr_value of rec_flag * value_binding list
   | Tstr_primitive of value_description
   | Tstr_type of rec_flag * type_declaration list
@@ -370,6 +370,7 @@ and value_binding = {
   vb_pat: pattern;
   vb_expr: expression;
   vb_attributes: attributes;
+  vb_throws: Types.throws list;  (** The exceptions its [@throws] names *)
   vb_loc: Location.t;
 }
 

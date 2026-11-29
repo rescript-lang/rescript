@@ -76,6 +76,7 @@ type t =
   | Bs_private_record_mutation of string (* 111 *)
   | Bs_record_rest_optional_overlap of string list (* 112 *)
   | Inline_not_stored of string * string (* 113 *)
+  | Throws_unbound of string (* 114 *)
 
 (* If you remove a warning, leave a hole in the numbering.  NEVER change
    the numbers of existing warnings.
@@ -130,8 +131,9 @@ let number = function
   | Bs_private_record_mutation _ -> 111
   | Bs_record_rest_optional_overlap _ -> 112
   | Inline_not_stored _ -> 113
+  | Throws_unbound _ -> 114
 
-let last_warning_number = 113
+let last_warning_number = 114
 
 let letter_all =
   let rec loop i = if i = 0 then [] else i :: loop (i - 1) in
@@ -471,6 +473,11 @@ let message = function
     ^ "."
   | Bs_private_record_mutation field_name ->
     Printf.sprintf "Mutation of private record field %S." field_name
+  | Throws_unbound name ->
+    Printf.sprintf
+      "@throws names %s, which is not an exception in scope here. Exception \
+       analysis cannot match it with the exceptions callers catch."
+      name
 
 let sub_locs = function
   | Deprecated (_, def, use, _) ->
@@ -570,6 +577,7 @@ let descriptions =
     (111, "Mutation of private record field");
     (112, "Record rest pattern will always be empty");
     (113, "@inline function inlined only in its own module");
+    (114, "@throws names something that is not an exception in scope");
   ]
 
 let help_warnings () =

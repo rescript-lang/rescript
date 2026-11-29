@@ -140,6 +140,7 @@ let value name =
         val_kind = Val_reg;
         val_loc = Location.none;
         val_attributes = [];
+        val_throws = [];
       } )
 
 let forged_crc = Digest.string "ounit_deferred_signature_tests forged crc"

@@ -4,7 +4,13 @@ let loc = Location.none
 let typ = Predef.type_unit ()
 
 let val_desc =
-  {Types.val_type = typ; val_kind = Val_reg; val_loc = loc; val_attributes = []}
+  {
+    Types.val_type = typ;
+    val_kind = Val_reg;
+    val_loc = loc;
+    val_attributes = [];
+    val_throws = [];
+  }
 
 let ident_expr id =
   {
@@ -41,7 +47,13 @@ let record_rest_pat rest_ident =
   }
 
 let value_binding ~pat ~expr =
-  {Typedtree.vb_pat = pat; vb_expr = expr; vb_attributes = []; vb_loc = loc}
+  {
+    Typedtree.vb_pat = pat;
+    vb_expr = expr;
+    vb_attributes = [];
+    vb_throws = [];
+    vb_loc = loc;
+  }
 
 let suites =
   __FILE__
