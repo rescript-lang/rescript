@@ -70,6 +70,16 @@ type rec untaggedPlain =
 
 let rec untaggedWithoutProto = UPlain({nextP: untaggedWithoutProto, value: id(9)})
 
+type rec arrayOptional = {@as("0") nextArr: arrayOptional, @as("1") valueArr?: int}
+
+let rec arrayOptionalNone = {nextArr: arrayOptionalNone, valueArr: ?None}
+
+let rec arrayOptionalComputed = {nextArr: arrayOptionalComputed, valueArr: ?Some(id(10))}
+
+type rec arrayLeadingOptional = {@as("0") firstArr?: int, @as("1") restArr: arrayLeadingOptional}
+
+let rec arrayLeadingNone = {firstArr: ?None, restArr: arrayLeadingNone}
+
 let isOrdinary = x => getPrototypeOf(x) === objectPrototype
 
 describe(__MODULE__, () => {
@@ -165,5 +175,24 @@ describe(__MODULE__, () => {
       eq(__LOC__, value, 9)
     | PStr(_) => ok(__LOC__, false)
     }
+  })
+
+  test("array-backed recursive records keep optional None slots", () => {
+    let arr: array<unknown> = Obj.magic(arrayOptionalNone)
+    eq(__LOC__, Array.length(arr), 2)
+    ok(__LOC__, hasOwn(arrayOptionalNone, "0"))
+    ok(__LOC__, hasOwn(arrayOptionalNone, "1"))
+    ok(__LOC__, id(arrayOptionalNone).nextArr === arrayOptionalNone)
+    eq(__LOC__, id(arrayOptionalNone).valueArr, None)
+
+    let leading: array<unknown> = Obj.magic(arrayLeadingNone)
+    eq(__LOC__, Array.length(leading), 2)
+    ok(__LOC__, hasOwn(arrayLeadingNone, "0"))
+    ok(__LOC__, hasOwn(arrayLeadingNone, "1"))
+    eq(__LOC__, id(arrayLeadingNone).firstArr, None)
+    ok(__LOC__, id(arrayLeadingNone).restArr === arrayLeadingNone)
+
+    ok(__LOC__, id(arrayOptionalComputed).nextArr === arrayOptionalComputed)
+    eq(__LOC__, id(arrayOptionalComputed).valueArr, Some(10))
   })
 })

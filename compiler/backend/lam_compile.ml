@@ -772,9 +772,9 @@ let compile output_prefix =
                   (fun i (x : Lambda.t) ->
                     let (fld_info : Lambda.set_field_dbg_info), optional =
                       match tag_info with
-                      | Blk_record {fields = xs} ->
+                      | Blk_record {fields = xs; array} ->
                         let name, optional = xs.(i) in
-                        (Fld_record_set name, optional)
+                        (Fld_record_set name, optional && not array)
                       | Blk_record_inlined xs ->
                         let name, optional = xs.fields.(i) in
                         (Fld_record_inline_set name, optional)
@@ -796,8 +796,9 @@ let compile output_prefix =
                       | _ -> assert false
                     in
                     match value.expression_desc with
-                    (* An optional field set to [None] is left out, as
-                       [Js_dump] leaves it out of a record literal *)
+                    (* An optional field of an object record set to [None] is
+                       left out, as [Js_dump] leaves it out of an object
+                       literal; array-backed records keep every slot. *)
                     | Undefined _ when optional -> []
                     | _ -> [S.exp (init_field fld_info (E.var id) i value)])
                   ls)),

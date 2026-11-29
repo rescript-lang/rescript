@@ -109,39 +109,58 @@ Primitive_object.updateDummy(untaggedWithoutProto, {
   value: id(9)
 });
 
+let arrayOptionalNone = [];
+
+arrayOptionalNone[0] = arrayOptionalNone;
+
+arrayOptionalNone[1] = undefined;
+
+let arrayOptionalComputed = [];
+
+Primitive_object.updateDummy(arrayOptionalComputed, [
+  arrayOptionalComputed,
+  id(10)
+]);
+
+let arrayLeadingNone = [];
+
+arrayLeadingNone[0] = undefined;
+
+arrayLeadingNone[1] = arrayLeadingNone;
+
 function isOrdinary(x) {
   return Object.getPrototypeOf(x) === Object.prototype;
 }
 
 Mocha.describe("Recursive_record_proto_field_test", () => {
   Mocha.test("a field set from a constant", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 77, characters 7-14", Object.hasOwn(constant, "__proto__"));
-    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 78, characters 7-14", id(constant).__proto__, 1);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 79, characters 7-14", Object.getPrototypeOf(constant) === Object.prototype);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 80, characters 7-14", id(constant).next === constant);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 87, characters 7-14", Object.hasOwn(constant, "__proto__"));
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 88, characters 7-14", id(constant).__proto__, 1);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 89, characters 7-14", Object.getPrototypeOf(constant) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 90, characters 7-14", id(constant).next === constant);
   });
   Mocha.test("a computed field", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 84, characters 7-14", Object.hasOwn(computed, "__proto__"));
-    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 85, characters 7-14", computed.__proto__, 2);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 86, characters 7-14", Object.getPrototypeOf(computed) === Object.prototype);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 87, characters 7-14", id(computed).next === computed);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 94, characters 7-14", Object.hasOwn(computed, "__proto__"));
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 95, characters 7-14", computed.__proto__, 2);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 96, characters 7-14", Object.getPrototypeOf(computed) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 97, characters 7-14", id(computed).next === computed);
   });
   Mocha.test("an object field does not become the prototype", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 91, characters 7-14", Object.hasOwn(withObject, "__proto__"));
-    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 92, characters 7-14", withObject.__proto__.x, 3);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 93, characters 7-14", Object.getPrototypeOf(withObject) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 101, characters 7-14", Object.hasOwn(withObject, "__proto__"));
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 102, characters 7-14", withObject.__proto__.x, 3);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 103, characters 7-14", Object.getPrototypeOf(withObject) === Object.prototype);
   });
   Mocha.test("a field holding the record itself", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 97, characters 7-14", Object.hasOwn(withSelf, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 98, characters 7-14", id(withSelf).__proto__ === withSelf);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 99, characters 7-14", Object.getPrototypeOf(withSelf) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 107, characters 7-14", Object.hasOwn(withSelf, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 108, characters 7-14", id(withSelf).__proto__ === withSelf);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 109, characters 7-14", Object.getPrototypeOf(withSelf) === Object.prototype);
   });
   Mocha.test("an inline record", () => {
     let match = id(inlineConstant);
     if (typeof match !== "object" || typeof inlineComputed !== "object") {
-      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 106, characters 14-21", false);
+      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 116, characters 14-21", false);
     } else {
-      Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 105, characters 9-16", [
+      Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 115, characters 9-16", [
         match.__proto__,
         inlineComputed.__proto__
       ], [
@@ -149,65 +168,79 @@ Mocha.describe("Recursive_record_proto_field_test", () => {
         5
       ]);
     }
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 108, characters 7-14", Object.hasOwn(inlineConstant, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 109, characters 7-14", Object.hasOwn(inlineComputed, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 110, characters 7-14", Object.getPrototypeOf(inlineConstant) === Object.prototype);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 111, characters 7-14", Object.getPrototypeOf(inlineComputed) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 118, characters 7-14", Object.hasOwn(inlineConstant, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 119, characters 7-14", Object.hasOwn(inlineComputed, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 120, characters 7-14", Object.getPrototypeOf(inlineConstant) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 121, characters 7-14", Object.getPrototypeOf(inlineComputed) === Object.prototype);
   });
   Mocha.test("a tag named __proto__", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 115, characters 7-14", Object.hasOwn(taggedFirst, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 116, characters 7-14", Object.getPrototypeOf(taggedFirst) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 125, characters 7-14", Object.hasOwn(taggedFirst, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 126, characters 7-14", Object.getPrototypeOf(taggedFirst) === Object.prototype);
     let match = id(taggedFirst);
     if (match.__proto__ === "First") {
-      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 118, characters 32-39", match.nextTagged === taggedFirst);
+      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 128, characters 32-39", match.nextTagged === taggedFirst);
     } else {
-      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 119, characters 22-29", false);
+      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 129, characters 22-29", false);
     }
   });
   Mocha.test("an optional field set to None", () => {
-    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 124, characters 7-14", Object.keys(optionalNone), ["nextOptional"]);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 125, characters 7-14", Object.getPrototypeOf(optionalNone) === Object.prototype);
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 126, characters 7-14", id(optionalNone).nextOptional === optionalNone);
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 134, characters 7-14", Object.keys(optionalNone), ["nextOptional"]);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 135, characters 7-14", Object.getPrototypeOf(optionalNone) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 136, characters 7-14", id(optionalNone).nextOptional === optionalNone);
   });
   Mocha.test("a constructor with a tag named __proto__", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 130, characters 7-14", Object.hasOwn(taggedPair, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 131, characters 7-14", Object.getPrototypeOf(taggedPair) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 140, characters 7-14", Object.hasOwn(taggedPair, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 141, characters 7-14", Object.getPrototypeOf(taggedPair) === Object.prototype);
     let match = id(taggedPair);
     if (typeof match !== "object") {
-      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 136, characters 17-24", false);
+      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 146, characters 17-24", false);
     }
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 134, characters 9-16", match._0 === taggedPair);
-    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 135, characters 9-16", match._1, 6);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 144, characters 9-16", match._0 === taggedPair);
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 145, characters 9-16", match._1, 6);
   });
   Mocha.test("an extension inline record", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 141, characters 7-14", Object.hasOwn(extValue, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 142, characters 7-14", Object.getPrototypeOf(extValue) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 151, characters 7-14", Object.hasOwn(extValue, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 152, characters 7-14", Object.getPrototypeOf(extValue) === Object.prototype);
     let match = id(extValue);
     if (match.RE_EXN_ID === Ext) {
-      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 145, characters 9-16", match.nextExt === extValue);
-      return Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 146, characters 9-16", match.__proto__, 7);
+      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 155, characters 9-16", match.nextExt === extValue);
+      return Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 156, characters 9-16", match.__proto__, 7);
     } else {
-      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 147, characters 14-21", false);
+      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 157, characters 14-21", false);
     }
   });
   Mocha.test("untagged inline records", () => {
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 152, characters 7-14", Object.hasOwn(untaggedWithProto, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 153, characters 7-14", Object.getPrototypeOf(untaggedWithProto) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 162, characters 7-14", Object.hasOwn(untaggedWithProto, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 163, characters 7-14", Object.getPrototypeOf(untaggedWithProto) === Object.prototype);
     let match = id(untaggedWithProto);
     if (typeof match === "string") {
-      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 158, characters 20-27", false);
+      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 168, characters 20-27", false);
     } else {
-      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 156, characters 9-16", match.nextU === untaggedWithProto);
-      Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 157, characters 9-16", match.__proto__, 8);
+      Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 166, characters 9-16", match.nextU === untaggedWithProto);
+      Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 167, characters 9-16", match.__proto__, 8);
     }
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 160, characters 7-14", !Object.hasOwn(untaggedWithoutProto, "__proto__"));
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 161, characters 7-14", Object.getPrototypeOf(untaggedWithoutProto) === Object.prototype);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 170, characters 7-14", !Object.hasOwn(untaggedWithoutProto, "__proto__"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 171, characters 7-14", Object.getPrototypeOf(untaggedWithoutProto) === Object.prototype);
     let match$1 = id(untaggedWithoutProto);
     if (typeof match$1 === "string") {
-      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 166, characters 20-27", false);
+      return Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 176, characters 20-27", false);
     }
-    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 164, characters 9-16", match$1.nextP === untaggedWithoutProto);
-    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 165, characters 9-16", match$1.value, 9);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 174, characters 9-16", match$1.nextP === untaggedWithoutProto);
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 175, characters 9-16", match$1.value, 9);
+  });
+  Mocha.test("array-backed recursive records keep optional None slots", () => {
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 182, characters 7-14", arrayOptionalNone.length, 2);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 183, characters 7-14", Object.hasOwn(arrayOptionalNone, "0"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 184, characters 7-14", Object.hasOwn(arrayOptionalNone, "1"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 185, characters 7-14", id(arrayOptionalNone)[0] === arrayOptionalNone);
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 186, characters 7-14", id(arrayOptionalNone)[1], undefined);
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 189, characters 7-14", arrayLeadingNone.length, 2);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 190, characters 7-14", Object.hasOwn(arrayLeadingNone, "0"));
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 191, characters 7-14", Object.hasOwn(arrayLeadingNone, "1"));
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 192, characters 7-14", id(arrayLeadingNone)[0], undefined);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 193, characters 7-14", id(arrayLeadingNone)[1] === arrayLeadingNone);
+    Test_utils.ok("File \"recursive_record_proto_field_test.res\", line 195, characters 7-14", id(arrayOptionalComputed)[0] === arrayOptionalComputed);
+    Test_utils.eq("File \"recursive_record_proto_field_test.res\", line 196, characters 7-14", id(arrayOptionalComputed)[1], 10);
   });
 });
 
@@ -226,6 +259,9 @@ export {
   extValue,
   untaggedWithProto,
   untaggedWithoutProto,
+  arrayOptionalNone,
+  arrayOptionalComputed,
+  arrayLeadingNone,
   isOrdinary,
 }
 /* computed Not a pure module */
