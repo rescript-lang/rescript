@@ -131,36 +131,50 @@ let block_after_effects ~(all_bindings : (Ident.t * Lambda.t) list)
     Some tag_info
   | Some _ | None -> None
 
-(* The bindings of [group] that building [lam] may read: those the
-   expressions evaluated to build its block read, or, for any other value,
-   those it reads. *)
-let reads_when_built group (lam : Lambda.t) =
+(* The expressions evaluated to build [lam] that may read a variable while
+   they are evaluated: those evaluated to build its block or, for any other
+   value, [lam] itself. A function reads none when it is built, so a group of
+   functions, the common [let rec], has none to look at. *)
+let evaluated_reads (lam : Lambda.t) =
   let evaluated =
     match tail_block lam with
     | Some (_, evaluated) -> evaluated
     | None -> [lam]
   in
-  Set_ident.filter
-    (fun id -> reads_any (Set_ident.singleton id) evaluated)
-    group
+  List.filter
+    (fun (arg : Lambda.t) ->
+      match arg with
+      | Lfunction _ -> false
+      | _ -> true)
+    evaluated
 
 (* The bindings of the recursive group [id_args], listed in the order they are
    built, that a binding built before them reads, as [a] in
    [let rec b = {next: Some(a), f: () => b} and a = {next: None, f: () => b}].
    Such a binding must be declared before that read, so it is built into a
-   dummy even when it could be declared directly where it is built. *)
+   dummy even when it could be declared directly where it is built. Only the
+   bindings built after a binding are looked for in what it reads, and only
+   when it evaluates something other than functions, so a group of functions
+   costs one walk over its bindings. *)
 let read_before_built (id_args : (Ident.t * Lambda.t) list) =
-  let group = Set_ident.of_list (List.map fst id_args) in
-  snd
-    (List.fold_left
-       (fun (read, read_before) (id, arg) ->
-         let read_before =
-           if Set_ident.mem id read then Set_ident.add id read_before
-           else read_before
-         in
-         (Set_ident.union read (reads_when_built group arg), read_before))
-       (Set_ident.empty, Set_ident.empty)
-       id_args)
+  let rec mark read_before (id_args : (Ident.t * Lambda.t) list) =
+    match id_args with
+    | [] -> read_before
+    | (_, arg) :: later -> (
+      match evaluated_reads arg with
+      | [] -> mark read_before later
+      | evaluated ->
+        let read_before =
+          List.fold_left
+            (fun read_before (id, _) ->
+              if List.exists (Lam_hit.hit_variable id) evaluated then
+                Set_ident.add id read_before
+              else read_before)
+            read_before later
+        in
+        mark read_before later)
+  in
+  mark Set_ident.empty id_args
 
 let args_either_function_or_const (args : Lambda.t list) =
   List.for_all
