@@ -245,6 +245,64 @@ let constructorField = (o: optionalName) =>
   | {maybeName: None, ...onlyOther as rest} => ("unnamed", rest)
   }
 
+// An alias over a tested or destructured field shares the read that was matched
+type onlyBC = {b: int, c: int}
+
+let aliasConstField = (r: abc) =>
+  switch r {
+  | {a: 1 as x, ...onlyBC as rest} => Some((x, rest))
+  | _ => None
+  }
+
+let aliasOptionField = (o: optionalName) =>
+  switch o {
+  | {maybeName: Some(v) as x, ...onlyOther as rest} => Some((v, x, rest))
+  | _ => None
+  }
+
+let aliasNestedRecord = (o: outer) =>
+  switch o {
+  | {inner: {i, ...onlyJ as innerRest} as inner, ...onlyZ as rest} => (i, innerRest, inner, rest)
+  }
+
+// A chain of aliases around a variable or wildcard is bound once, with the rest,
+// after tests of later fields
+let nestedAliasField = (r: abc) =>
+  switch r {
+  | {a: x as y, b: 0, ...onlyC as rest} => Some((x, y, rest))
+  | _ => None
+  }
+
+let nestedWildcardAliasField = (r: abc) =>
+  switch r {
+  | {a: (_ as x) as y, b: 0, ...onlyC as rest} => Some((x, y, rest))
+  | _ => None
+  }
+
+let countingAbc: int => (abc, unit => int) = %raw(`(b) => {
+  let reads = 0;
+  return [
+    { get a() { reads = reads + 1; return reads; }, b, c: 3 },
+    () => reads,
+  ];
+}`)
+
+let changingOptionName: unit => optionalName = %raw(`() => {
+  let reads = 0;
+  return { get maybeName() { reads = reads + 1; return reads === 1 ? "a" : undefined; }, other: 1 };
+}`)
+
+let changingInnerOuter: unit => outer = %raw(`() => {
+  let reads = 0;
+  return {
+    get inner() {
+      reads = reads + 1;
+      return reads === 1 ? { i: 1, j: 2 } : { i: 99, j: 99 };
+    },
+    z: 3,
+  };
+}`)
+
 @module("node:assert")
 external deepStrictEqual: ('a, 'a) => unit = "deepStrictEqual"
 
@@ -491,5 +549,23 @@ describe(__MODULE__, () => {
   test("a constructor without variables next to a rest", () => {
     deepStrictEqual(constructorField({maybeName: Some("a"), other: 1}), ("named", {other: 1}))
     deepStrictEqual(constructorField({maybeName: None, other: 1}), ("unnamed", {other: 1}))
+  })
+
+  test("an alias over a tested or destructured field next to a rest", () => {
+    let (r, _reads) = countingAbc(2)
+    deepStrictEqual(aliasConstField(r), Some((1, {b: 2, c: 3})))
+    deepStrictEqual(aliasOptionField(changingOptionName()), Some(("a", Some("a"), {other: 1})))
+    deepStrictEqual(aliasNestedRecord(changingInnerOuter()), (1, {j: 2}, {i: 1, j: 2}, {z: 3}))
+  })
+
+  test("nested aliases on a field next to a rest", () => {
+    let (r, reads) = testedFieldWrittenByGetter()
+    deepStrictEqual((nestedAliasField(r), reads()), (None, 0))
+    let (r, reads) = countingAbc(0)
+    deepStrictEqual((nestedAliasField(r), reads()), (Some((1, 1, {c: 3})), 1))
+    let (r, reads) = testedFieldWrittenByGetter()
+    deepStrictEqual((nestedWildcardAliasField(r), reads()), (None, 0))
+    let (r, reads) = countingAbc(0)
+    deepStrictEqual((nestedWildcardAliasField(r), reads()), (Some((1, 1, {c: 3})), 1))
   })
 })

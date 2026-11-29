@@ -1667,25 +1667,52 @@ let make_record_matching loc all_labels ~bound_next_to_rest def = function
     let def = make_default (matcher_record nfields) def in
     {cases = []; args = make_args 0; default = def}
 
+(* The variable(s) bound by [pat] when it matches unconditionally without
+   inspecting the value: a variable, or a chain of aliases around a variable
+   or wildcard. Returns [Some (id, aliases)] where [id] is bound to the field
+   access and each alias in [aliases] is aliased to [id], or [None] when [pat]
+   tests or destructures the field. *)
+let plain_field_vars pat =
+  let rec collect aliases pat =
+    match pat.pat_desc with
+    | Tpat_var (id, _) -> Some (id, aliases)
+    | Tpat_any -> (
+      match aliases with
+      | id :: rest -> Some (id, rest)
+      | [] -> None)
+    | Tpat_alias (inner, id, _) -> collect (id :: aliases) inner
+    | _ -> None
+  in
+  collect [] pat
+
 (* The case [patl, action] of a record pattern with a rest also binds the
-   variables of its fields when the rest is copied, after every test of the
-   match, in the order the fields are written: the copy is made by a
-   destructuring that reads them as well. Such a field's own pattern loses its
-   variable, so the match does not bind it again. *)
+   variables of its plain-variable fields when the rest is copied, after every
+   test of the match, in field-declaration order: the copy is made by a
+   destructuring that reads them as well. Such a field's own pattern becomes a
+   wildcard, so the match does not bind it again. A field with an alias over a
+   test or subpattern stays in the record pattern so the alias shares the read
+   that was matched. *)
 let bind_record_fields_and_rest arg ((patl, action) as case) =
   match patl with
   | ({pat_desc = Tpat_record (lbls, closed, Some rest)} as pat) :: patl ->
     let take_variable (bound, lbls) ((lid, lbl, field_pat, opt) as field) =
-      match field_pat.pat_desc with
-      | Tpat_var (id, _) -> ((id, lbl) :: bound, (lid, lbl, omega, opt) :: lbls)
-      | Tpat_alias (inner, id, _) ->
-        ((id, lbl) :: bound, (lid, lbl, inner, opt) :: lbls)
-      | _ -> (bound, field :: lbls)
+      match plain_field_vars field_pat with
+      | Some (id, aliases) ->
+        ((id, aliases, lbl) :: bound, (lid, lbl, omega, opt) :: lbls)
+      | None -> (bound, field :: lbls)
     in
     let bound, lbls = List.fold_left take_variable ([], []) lbls in
     let action =
       List.fold_left
-        (fun action (id, lbl) ->
+        (fun action (id, aliases, _) ->
+          List.fold_left
+            (fun action alias -> bind_action Alias alias (var id) action)
+            action aliases)
+        action bound
+    in
+    let action =
+      List.fold_left
+        (fun action (id, _, lbl) ->
           bind_action Strict id (record_field_access pat.pat_loc lbl arg) action)
         (bind_record_rest pat.pat_loc arg rest action)
         bound

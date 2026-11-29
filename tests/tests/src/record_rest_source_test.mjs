@@ -324,6 +324,91 @@ function constructorField(o) {
   ];
 }
 
+function aliasConstField(r) {
+  let x = r.a;
+  if (x !== 1) {
+    return;
+  }
+  let {a: __unused0, ...rest} = r;
+  return [
+    x,
+    rest
+  ];
+}
+
+function aliasOptionField(o) {
+  let x = o.maybeName;
+  if (x === undefined) {
+    return;
+  }
+  let {maybeName: __unused0, ...rest} = o;
+  return [
+    x,
+    x,
+    rest
+  ];
+}
+
+function aliasNestedRecord(o) {
+  let inner = o.inner;
+  let {i, ...innerRest} = inner;
+  let {inner: __unused0, ...rest} = o;
+  return [
+    i,
+    innerRest,
+    inner,
+    rest
+  ];
+}
+
+function nestedAliasField(r) {
+  if (r.b !== 0) {
+    return;
+  }
+  let {a: x, b: __unused1, ...rest} = r;
+  return [
+    x,
+    x,
+    rest
+  ];
+}
+
+function nestedWildcardAliasField(r) {
+  if (r.b !== 0) {
+    return;
+  }
+  let {a: x, b: __unused1, ...rest} = r;
+  return [
+    x,
+    x,
+    rest
+  ];
+}
+
+let countingAbc = ((b) => {
+  let reads = 0;
+  return [
+    { get a() { reads = reads + 1; return reads; }, b, c: 3 },
+    () => reads,
+  ];
+});
+
+let changingOptionName = (() => {
+  let reads = 0;
+  return { get maybeName() { reads = reads + 1; return reads === 1 ? "a" : undefined; }, other: 1 };
+});
+
+let changingInnerOuter = (() => {
+  let reads = 0;
+  return {
+    get inner() {
+      reads = reads + 1;
+      return reads === 1 ? { i: 1, j: 2 } : { i: 99, j: 99 };
+    },
+    z: 3,
+  };
+});
+
 let countingCounter = (() => {
   let reads = 0;
   return [
@@ -595,7 +680,7 @@ Mocha.describe("Record_rest_source_test", () => {
   });
   Mocha.test("a bound field next to an unused rest", () => {
     let c = makeCounter();
-    Test_utils.eq("File \"record_rest_source_test.res\", line 395, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
+    Test_utils.eq("File \"record_rest_source_test.res\", line 453, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
   });
   Mocha.test("a bound field in a switch case", () => {
     let c = makeCounter();
@@ -866,6 +951,82 @@ Mocha.describe("Record_rest_source_test", () => {
       }
     ]);
   });
+  Mocha.test("an alias over a tested or destructured field next to a rest", () => {
+    let match = countingAbc(2);
+    Nodeassert.deepStrictEqual(aliasConstField(match[0]), [
+      1,
+      {
+        b: 2,
+        c: 3
+      }
+    ]);
+    Nodeassert.deepStrictEqual(aliasOptionField(changingOptionName()), [
+      "a",
+      "a",
+      {
+        other: 1
+      }
+    ]);
+    Nodeassert.deepStrictEqual(aliasNestedRecord(changingInnerOuter()), [
+      1,
+      {
+        j: 2
+      },
+      {
+        i: 1,
+        j: 2
+      },
+      {
+        z: 3
+      }
+    ]);
+  });
+  Mocha.test("nested aliases on a field next to a rest", () => {
+    let match = testedFieldWrittenByGetter();
+    Nodeassert.deepStrictEqual([
+      nestedAliasField(match[0]),
+      match[1]()
+    ], [
+      undefined,
+      0
+    ]);
+    let match$1 = countingAbc(0);
+    Nodeassert.deepStrictEqual([
+      nestedAliasField(match$1[0]),
+      match$1[1]()
+    ], [
+      [
+        1,
+        1,
+        {
+          c: 3
+        }
+      ],
+      1
+    ]);
+    let match$2 = testedFieldWrittenByGetter();
+    Nodeassert.deepStrictEqual([
+      nestedWildcardAliasField(match$2[0]),
+      match$2[1]()
+    ], [
+      undefined,
+      0
+    ]);
+    let match$3 = countingAbc(0);
+    Nodeassert.deepStrictEqual([
+      nestedWildcardAliasField(match$3[0]),
+      match$3[1]()
+    ], [
+      [
+        1,
+        1,
+        {
+          c: 3
+        }
+      ],
+      1
+    ]);
+  });
 });
 
 let view = viewSource;
@@ -906,6 +1067,14 @@ export {
   reversedReadsBeforeRest,
   laterReadBeforeRest,
   constructorField,
+  aliasConstField,
+  aliasOptionField,
+  aliasNestedRecord,
+  nestedAliasField,
+  nestedWildcardAliasField,
+  countingAbc,
+  changingOptionName,
+  changingInnerOuter,
   countingCounter,
   innerWrittenByGetter,
   nestedGetter,
