@@ -6,4 +6,8 @@ type id = int
 @inline let label: string = "label"
 @inline let ratio: float = 1.5
 
-let uses = (annotated, aliased, label, ratio)
+// The literal fills in a type variable.
+@inline let inferred: _ = 9
+@inline let named: 'a = 10
+
+let uses = (annotated, aliased, label, ratio, inferred, named)

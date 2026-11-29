@@ -73,6 +73,14 @@ let inline_const_of_expression (expression : Parsetree.expression) :
     Some (Const_bool (txt = "true"))
   | _ -> None
 
+let inline_const_type (const : External_ffi_types.inline_const) =
+  match const with
+  | Const_string _ -> Ast_literal.type_string ()
+  | Const_int _ -> Ast_literal.type_int ()
+  | Const_float _ -> Ast_literal.type_float
+  | Const_bool _ -> Ast_literal.type_bool ()
+  | Const_bigint _ -> Ast_literal.type_bigint
+
 (* A signature's [@inline(constant)] declaration *)
 let inline_const_of_attributes (attributes : Parsetree.attributes) =
   match Ast_attributes.has_inline_payload attributes with
@@ -108,13 +116,9 @@ let inline_const_of_binding (rec_flag : Asttypes.rec_flag)
       | None -> None
       | Some const ->
         let pval_type =
-          match (pvb_pat.ppat_desc, const) with
-          | Ppat_constraint (_, annotation), _ -> annotation
-          | _, Const_string _ -> Ast_literal.type_string ()
-          | _, Const_int _ -> Ast_literal.type_int ()
-          | _, Const_float _ -> Ast_literal.type_float
-          | _, Const_bool _ -> Ast_literal.type_bool ()
-          | _, Const_bigint _ -> Ast_literal.type_bigint
+          match pvb_pat.ppat_desc with
+          | Ppat_constraint (_, annotation) -> annotation
+          | _ -> inline_const_type const
         in
         Some
           ( {

@@ -5,7 +5,9 @@ let uses = [
   7,
   8,
   "label",
-  1.5
+  1.5,
+  9,
+  10
 ];
 
 export {

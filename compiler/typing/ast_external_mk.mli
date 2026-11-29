@@ -44,6 +44,9 @@ val inline_const_of_expression :
 (** The constant an [@inline] literal denotes, if it is one an [@inline]
     value can carry *)
 
+val inline_const_type : External_ffi_types.inline_const -> Parsetree.core_type
+(** The built-in type of an [@inline] constant's literal *)
+
 val inline_const_of_attributes :
   Parsetree.attributes ->
   (Parsetree.attribute * External_ffi_types.inline_const) option

@@ -1454,28 +1454,45 @@ and type_structure funct_body anchor env sstr =
                   sdesc.pval_attributes;
             }
         in
+        (* An annotation must fit the literal's type, as it would for an
+           ordinary [let]: the constant is inlined with the literal's
+           representation. One with type variables, such as [_], is filled in
+           by the literal, so the declaration then gets the literal's type.
+           Without an annotation, it has that type already. *)
+        let sdesc =
+          match sdefs with
+          | [{pvb_pat = {ppat_desc = Ppat_constraint (_, annotation)}}] ->
+            let literal_type =
+              match snd inline with
+              | Const_string _ -> Predef.type_string ()
+              | Const_int _ -> Predef.type_int ()
+              | Const_float _ -> Predef.type_float ()
+              | Const_bool _ -> Predef.type_bool ()
+              | Const_bigint _ -> Predef.type_bigint ()
+            in
+            Typetexp.reset_type_variables ();
+            let annotated =
+              (Typetexp.transl_simple_type env false annotation).ctyp_type
+            in
+            let closed = Ctype.free_variables annotated = [] in
+            let annotated_text =
+              Format.asprintf "%a" Printtyp.type_expr annotated
+            in
+            (try Ctype.unify env annotated literal_type
+             with Ctype.Unify _ ->
+               Loc_report.raise_errorf ~loc:annotation.ptyp_loc
+                 "This @inline constant has type %a, but it is annotated with \
+                  type %s."
+                 Printtyp.type_expr literal_type annotated_text);
+            if closed then sdesc
+            else
+              {
+                sdesc with
+                pval_type = Ast_external_mk.inline_const_type (snd inline);
+              }
+          | _ -> sdesc
+        in
         let desc, newenv = Typedecl.transl_value_decl ~inline env loc sdesc in
-        (* An annotation must be the literal's type, possibly through an
-           alias: the constant is inlined with the literal's representation.
-           Without one, the declaration has the literal's type already. *)
-        (match sdefs with
-        | [{pvb_pat = {ppat_desc = Ppat_constraint _}}] ->
-          let literal_type =
-            match snd inline with
-            | Const_string _ -> Predef.type_string ()
-            | Const_int _ -> Predef.type_int ()
-            | Const_float _ -> Predef.type_float ()
-            | Const_bool _ -> Predef.type_bool ()
-            | Const_bigint _ -> Predef.type_bigint ()
-          in
-          if not (Ctype.equal env false [desc.val_val.val_type] [literal_type])
-          then
-            Loc_report.raise_errorf ~loc:sdesc.pval_type.ptyp_loc
-              "This @inline constant has type %a, but it is annotated with \
-               type %a."
-              Printtyp.type_expr literal_type Printtyp.type_expr
-              desc.val_val.val_type
-        | _ -> ());
         let desc =
           if deprecated = [] then desc
           else
