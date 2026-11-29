@@ -1437,76 +1437,34 @@ and type_structure funct_body anchor env sstr =
     | Pstr_value (rec_flag, sdefs) -> (
       match Ast_external_mk.inline_const_of_binding rec_flag sdefs with
       | Some (sdesc, inline) ->
-        (* [@inline let x = constant] is a primitive. As for a [let], uses in
-           this module do not warn about its [deprecated] attributes, and
-           uses from other modules do. *)
-        let deprecated =
-          Builtin_attributes.deprecated_attributes sdesc.pval_attributes
-        in
+        (* [@inline let x = constant] is a primitive. As for a [let], the
+           environment keeps it without its [deprecated] attributes, so uses
+           in this module do not warn, and the signature keeps only those, so
+           uses from other modules do. The typed tree keeps every attribute
+           but [@inline], in source order, for editors. *)
+        let attributes = sdesc.pval_attributes in
+        let deprecated = Builtin_attributes.deprecated_attributes attributes in
         let sdesc =
           if deprecated = [] then sdesc
           else
             {
               sdesc with
               pval_attributes =
-                List.filter
-                  (fun a -> not (List.memq a deprecated))
-                  sdesc.pval_attributes;
+                List.filter (fun a -> not (List.memq a deprecated)) attributes;
             }
-        in
-        (* An annotation must fit the literal's type, as it would for an
-           ordinary [let]: the constant is inlined with the literal's
-           representation. One with type variables, such as [_], is filled in
-           by the literal, so the declaration then gets the literal's type.
-           Without an annotation, it has that type already. *)
-        let sdesc =
-          match sdefs with
-          | [{pvb_pat = {ppat_desc = Ppat_constraint (_, annotation)}}] ->
-            let literal_type =
-              match snd inline with
-              | Const_string _ -> Predef.type_string ()
-              | Const_int _ -> Predef.type_int ()
-              | Const_float _ -> Predef.type_float ()
-              | Const_bool _ -> Predef.type_bool ()
-              | Const_bigint _ -> Predef.type_bigint ()
-            in
-            Typetexp.reset_type_variables ();
-            let annotated =
-              (Typetexp.transl_simple_type env false annotation).ctyp_type
-            in
-            let closed = Ctype.free_variables annotated = [] in
-            let annotated_text =
-              Format.asprintf "%a" Printtyp.type_expr annotated
-            in
-            (try Ctype.unify env annotated literal_type
-             with Ctype.Unify _ ->
-               Loc_report.raise_errorf ~loc:annotation.ptyp_loc
-                 "This @inline constant has type %a, but it is annotated with \
-                  type %s."
-                 Printtyp.type_expr literal_type annotated_text);
-            if closed then sdesc
-            else
-              {
-                sdesc with
-                pval_type = Ast_external_mk.inline_const_type (snd inline);
-              }
-          | _ -> sdesc
         in
         let desc, newenv = Typedecl.transl_value_decl ~inline env loc sdesc in
+        let signature_value = {desc.val_val with val_attributes = deprecated} in
         let desc =
-          if deprecated = [] then desc
-          else
-            {
-              desc with
-              val_attributes = deprecated @ desc.val_attributes;
-              val_val =
-                {
-                  desc.val_val with
-                  val_attributes = deprecated @ desc.val_val.val_attributes;
-                };
-            }
+          {
+            desc with
+            val_attributes =
+              (if deprecated = [] then desc.val_attributes
+               else List.filter (fun a -> a != fst inline) attributes);
+            val_val = signature_value;
+          }
         in
-        (Tstr_primitive desc, [Sig_value (desc.val_id, desc.val_val)], newenv)
+        (Tstr_primitive desc, [Sig_value (desc.val_id, signature_value)], newenv)
       | None ->
         let defs, newenv =
           Typecore.type_binding ~context:None env rec_flag sdefs

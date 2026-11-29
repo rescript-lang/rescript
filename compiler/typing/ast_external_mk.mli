@@ -44,14 +44,20 @@ val inline_const_of_expression :
 (** The constant an [@inline] literal denotes, if it is one an [@inline]
     value can carry *)
 
-val inline_const_type : External_ffi_types.inline_const -> Parsetree.core_type
-(** The built-in type of an [@inline] constant's literal *)
-
 val inline_const_of_attributes :
   Parsetree.attributes ->
   (Parsetree.attribute * External_ffi_types.inline_const) option
 (** The [@inline] attribute and constant of a signature's
     [@inline(constant) let x: t] *)
+
+val inline_const_literal :
+  Asttypes.rec_flag ->
+  Parsetree.value_binding list ->
+  Parsetree.expression option
+(** The right-hand side of a structure item shaped like an [@inline] constant,
+    [@inline let x = e] or [@inline let x: t = e], whether or not [e] is a
+    constant. A recursive binding, a pattern, or a [type a.] or ['a.]
+    annotation is an ordinary [let]. *)
 
 val inline_const_of_binding :
   Asttypes.rec_flag ->
@@ -62,5 +68,5 @@ val inline_const_of_binding :
 (** For a structure's [@inline let x = constant] or
     [@inline let x: t = constant], the declaration to type, with the
     annotation or else the literal's type, and the [@inline] attribute and
-    constant. A recursive binding, a [type a.] annotation, or one with a
-    pattern or a value that is not a constant, is an ordinary [let]. *)
+    constant. A recursive binding, a [type a.] or ['a.] annotation, or one
+    with a pattern or a value that is not a constant, is an ordinary [let]. *)

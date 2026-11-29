@@ -1969,7 +1969,40 @@ let transl_value_decl ?inline env loc valdecl =
       in
       (resolved_type, resolved_attributes, Some (resolved_name, resolved_kind))
   in
-  let cty = Typetexp.transl_type_scheme env pval_type in
+  let cty =
+    match inline with
+    | None -> Typetexp.transl_type_scheme env pval_type
+    | Some (_, const) ->
+      (* An [@inline let] in a structure. Its type, written or not, is
+         checked as for an ordinary [let]: [_] and type variables take the
+         literal's type, and an alias is kept. The literal's type is a fresh
+         node: unifying [Predef]'s shared one would change it for the rest of
+         the unit. *)
+      let literal_type =
+        Ctype.newconstr
+          (match const with
+          | Const_string _ -> Predef.path_string
+          | Const_int _ -> Predef.path_int
+          | Const_float _ -> Predef.path_float
+          | Const_bool _ -> Predef.path_bool
+          | Const_bigint _ -> Predef.path_bigint)
+          []
+      in
+      Typetexp.reset_type_variables ();
+      Ctype.begin_def ();
+      let cty = Typetexp.transl_simple_type env false pval_type in
+      let snapshot = Btype.snapshot () in
+      (try Ctype.unify env cty.ctyp_type literal_type
+       with Ctype.Unify _ ->
+         Btype.backtrack snapshot;
+         Loc_report.raise_errorf ~loc:pval_type.ptyp_loc
+           "This @inline constant has type %a, but it is annotated with type \
+            %a."
+           Printtyp.type_expr literal_type Printtyp.type_expr cty.ctyp_type);
+      Ctype.end_def ();
+      Ctype.generalize cty.ctyp_type;
+      cty
+  in
   let ty = cty.ctyp_type in
   (* The typed tree keeps the attributes as written: only the JSX transform
      reads the component annotation, and a declaration it leaves alone keeps

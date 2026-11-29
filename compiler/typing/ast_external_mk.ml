@@ -73,14 +73,6 @@ let inline_const_of_expression (expression : Parsetree.expression) :
     Some (Const_bool (txt = "true"))
   | _ -> None
 
-let inline_const_type (const : External_ffi_types.inline_const) =
-  match const with
-  | Const_string _ -> Ast_literal.type_string ()
-  | Const_int _ -> Ast_literal.type_int ()
-  | Const_float _ -> Ast_literal.type_float
-  | Const_bool _ -> Ast_literal.type_bool ()
-  | Const_bigint _ -> Ast_literal.type_bigint
-
 (* A signature's [@inline(constant)] declaration *)
 let inline_const_of_attributes (attributes : Parsetree.attributes) =
   match Ast_attributes.has_inline_payload attributes with
@@ -90,44 +82,59 @@ let inline_const_of_attributes (attributes : Parsetree.attributes) =
     | None -> None)
   | Some _ | None -> None
 
-(* A structure's [@inline let x = constant] or [@inline let x: t = constant].
-   The declaration's type is the annotation, or else the literal's type. *)
-let inline_const_of_binding (rec_flag : Asttypes.rec_flag)
+(* The shape of a structure's [@inline let x = e] or [@inline let x: t = e],
+   with its name, annotation and [@inline] attribute. [e] still has to be a
+   constant. A recursive binding, a pattern, or a [type a.] or ['a.]
+   annotation makes an ordinary [let]. *)
+let inline_binding (rec_flag : Asttypes.rec_flag)
     (bindings : Parsetree.value_binding list) =
   match (rec_flag, bindings) with
-  | ( Nonrecursive,
-      [
-        {
-          pvb_pat =
-            ( {ppat_desc = Ppat_var pval_name}
-            | {
-                ppat_desc = Ppat_constraint ({ppat_desc = Ppat_var pval_name}, _);
-              } ) as pvb_pat;
-          pvb_expr;
-          pvb_constraint = None;
-          pvb_attributes;
-          pvb_loc;
-        };
-      ] ) -> (
-    match Ast_attributes.has_inline_payload pvb_attributes with
-    | None -> None
-    | Some attr -> (
-      match inline_const_of_expression pvb_expr with
-      | None -> None
-      | Some const ->
-        let pval_type =
-          match pvb_pat.ppat_desc with
-          | Ppat_constraint (_, annotation) -> annotation
-          | _ -> inline_const_type const
-        in
-        Some
-          ( {
-              Parsetree.pval_name;
-              pval_type;
-              pval_prim = None;
-              pval_attributes = pvb_attributes;
-              pval_jsx_component = None;
-              pval_loc = pvb_loc;
-            },
-            (attr, const) )))
+  | Nonrecursive, [({pvb_pat; pvb_constraint = None; pvb_attributes} as vb)]
+    -> (
+    let shape =
+      match pvb_pat.ppat_desc with
+      | Ppat_var name -> Some (name, None)
+      | Ppat_constraint ({ppat_desc = Ppat_var _}, {ptyp_desc = Ptyp_poly _}) ->
+        None
+      | Ppat_constraint ({ppat_desc = Ppat_var name}, annotation) ->
+        Some (name, Some annotation)
+      | _ -> None
+    in
+    match (shape, Ast_attributes.has_inline_payload pvb_attributes) with
+    | Some (name, annotation), Some attr -> Some (vb, name, annotation, attr)
+    | _ -> None)
   | _ -> None
+
+let inline_const_literal rec_flag bindings =
+  match inline_binding rec_flag bindings with
+  | Some ({pvb_expr}, _, _, _) -> Some pvb_expr
+  | None -> None
+
+(* The declaration of a structure's [@inline] constant, typed as its
+   annotation, or else as its literal. *)
+let inline_const_of_binding rec_flag bindings =
+  match inline_binding rec_flag bindings with
+  | None -> None
+  | Some ({pvb_expr; pvb_attributes; pvb_loc}, pval_name, annotation, attr) -> (
+    match inline_const_of_expression pvb_expr with
+    | None -> None
+    | Some const ->
+      let pval_type =
+        match (annotation, const) with
+        | Some annotation, _ -> annotation
+        | None, Const_string _ -> Ast_literal.type_string ()
+        | None, Const_int _ -> Ast_literal.type_int ()
+        | None, Const_float _ -> Ast_literal.type_float
+        | None, Const_bool _ -> Ast_literal.type_bool ()
+        | None, Const_bigint _ -> Ast_literal.type_bigint
+      in
+      Some
+        ( {
+            Parsetree.pval_name;
+            pval_type;
+            pval_prim = None;
+            pval_attributes = pvb_attributes;
+            pval_jsx_component = None;
+            pval_loc = pvb_loc;
+          },
+          (attr, const) ))

@@ -99,12 +99,13 @@ let iterator : Ast_iterator.iterator =
     structure_item =
       (fun self item ->
         (match item.pstr_desc with
-        | Pstr_value
-            (Nonrecursive, [{pvb_expr; pvb_constraint = None; pvb_attributes}])
-          when Ast_attributes.has_inline_payload pvb_attributes <> None ->
+        | Pstr_value (rec_flag, bindings) -> (
           (* Report an [@inline] constant's own errors, such as an int outside
              the int range, before [expr] warns about its literal. *)
-          ignore (Ast_external_mk.inline_const_of_expression pvb_expr)
+          match Ast_external_mk.inline_const_literal rec_flag bindings with
+          | Some literal ->
+            ignore (Ast_external_mk.inline_const_of_expression literal)
+          | None -> ())
         | _ -> ());
         super.structure_item self item);
     extension =
