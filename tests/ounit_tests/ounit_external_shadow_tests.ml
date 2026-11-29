@@ -30,7 +30,31 @@ let switch_on_global () =
       export_set = Set_ident.empty;
     }
   in
-  Js_pass_external_shadow.program program
+  Js_pass_external_shadow.program ~imports:[] program
+
+(* [f(<global g>)] in a module that imports a module printed as [g], with
+   [dynamic_import] as given, which no expression names. *)
+let read_global_with_import ~dynamic_import =
+  let program : J.program =
+    {
+      block =
+        [
+          statement
+            (Exp
+               (E.call ~info:Js_call_info.na_full_call (E.js_global "f")
+                  [E.js_global "g"]));
+        ];
+      exports = [];
+      export_set = Set_ident.empty;
+    }
+  in
+  let import =
+    Lam_module_ident.of_ml ~dynamic_import (Ident.create_persistent "g")
+  in
+  match Js_pass_external_shadow.program ~imports:[import] program with
+  | {block = [{statement_desc = Exp {expression_desc = Call (_, [arg], _)}}]} ->
+    arg
+  | _ -> OUnit.assert_failure "unexpected program shape"
 
 let is_global_read (e : J.expression) =
   match e.expression_desc with
@@ -60,4 +84,11 @@ let suites =
                  (List.exists is_global_this_read args)
              | _ -> OUnit.assert_failure "unexpected case body")
            | _ -> OUnit.assert_failure "unexpected program shape" );
+         ( "a module imported only for its side effects is a binding in scope"
+         >:: fun _ ->
+           OUnit.assert_bool "the read goes through globalThis"
+             (is_global_this_read
+                (read_global_with_import ~dynamic_import:false));
+           OUnit.assert_bool "a dynamic import declares no binding"
+             (is_global_read (read_global_with_import ~dynamic_import:true)) );
        ]

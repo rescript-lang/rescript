@@ -86,3 +86,9 @@ val get_package_info_from_cmj :
 *)
 val populate_required_modules :
   unit Lam_module_ident.Hash_set.t -> unit Lam_module_ident.Hash_set.t -> unit
+
+(* The modules [populate_required_modules extras] adds: the ones with side
+   effects, which are imported even when the generated code names none of
+   their values, as when all uses were inlined. *)
+val side_effect_modules :
+  unit Lam_module_ident.Hash_set.t -> Lam_module_ident.t list
