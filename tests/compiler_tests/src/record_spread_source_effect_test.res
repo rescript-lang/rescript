@@ -197,6 +197,73 @@ let localSourceReadsLater = weight => {
   link
 }
 
+// A later binding built by a shallow-copy partial spread (record with an
+// optional field) is also declared as a dummy before an earlier source reads it
+type rec optLink = {
+  optNext: option<optLink>,
+  optBack: unit => optLink,
+  optWeight?: int,
+}
+
+let rec baseOptLink = {optNext: None, optBack: () => baseOptLink, optWeight: 25}
+
+let rec sourceReadsLaterCopy = {
+  ...{
+    let rec source = {
+      optNext: Some(laterCopy),
+      optBack: () => source,
+      optWeight: logged("sourceReadsLaterCopy", id(26)),
+    }
+    source
+  },
+  optNext: None,
+  optBack: () => sourceReadsLaterCopy,
+  optWeight: 26,
+}
+and laterCopy = {...baseOptLink, optBack: () => sourceReadsLaterCopy}
+
+let localSourceReadsLaterCopy = weight => {
+  let rec link = {
+    ...{
+      let rec source = {optNext: Some(later), optBack: () => source, optWeight: weight}
+      source
+    },
+    optNext: None,
+    optBack: () => link,
+    optWeight: weight,
+  }
+  and later = {...baseOptLink, optBack: () => link}
+  (link, later)
+}
+
+// A non-nesting Some wrapper around a recursive record with a prefix read
+let rec optionalPrefixRead = Some({
+  ...{
+    let rec source = {
+      lower: Some(source),
+      upper: optionalPrefixRead,
+      weight: logged("optionalPrefixRead", id(27)),
+    }
+    source
+  },
+  lower: None,
+  upper: None,
+  weight: 27,
+})
+
+let localOptionalPrefixRead = weight => {
+  let rec node = Some({
+    ...{
+      let rec source = {lower: Some(source), upper: node, weight}
+      source
+    },
+    lower: None,
+    upper: None,
+    weight: weight + 1,
+  })
+  node
+}
+
 // Each record of a mutually recursive group evaluates its own source
 let makeLink = weight => {
   let rec link = {next: None, back: () => link, weight}
@@ -293,6 +360,8 @@ describe(__MODULE__, () => {
         "prefixRead",
         "constantPrefixRead",
         "sourceReadsLater",
+        "sourceReadsLaterCopy",
+        "optionalPrefixRead",
         "mutualFirst",
         "mutualSecond",
         "wrapped",
@@ -327,6 +396,15 @@ describe(__MODULE__, () => {
     let localLink = localSourceReadsLater(21)
     eq(__LOC__, localLink.weight, 21)
     eq(__LOC__, localLink.back() === localLink, true)
+    eq(__LOC__, sourceReadsLaterCopy.optWeight, Some(26))
+    eq(__LOC__, laterCopy.optBack() === sourceReadsLaterCopy, true)
+    eq(__LOC__, laterCopy.optWeight, Some(25))
+    let (localCopyLink, localLaterCopy) = localSourceReadsLaterCopy(28)
+    eq(__LOC__, localCopyLink.optWeight, Some(28))
+    eq(__LOC__, localLaterCopy.optBack() === localCopyLink, true)
+    eq(__LOC__, localLaterCopy.optWeight, Some(25))
+    eq(__LOC__, optionalPrefixRead, Some({lower: None, upper: None, weight: 27}))
+    eq(__LOC__, localOptionalPrefixRead(29), Some({lower: None, upper: None, weight: 30}))
     eq(__LOC__, mutualFirst.next->Option.map(next => next === mutualSecond), Some(true))
     eq(__LOC__, mutualSecond.next->Option.map(next => next === mutualFirst), Some(true))
     eq(__LOC__, mutualFirst.back() === mutualSecond, true)

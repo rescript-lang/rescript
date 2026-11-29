@@ -85,24 +85,44 @@ let with_block_source_loc lam block =
     with_statement_source_loc (source_map_loc_of_lam lam) stmt :: rest
 
 (* The tag of the block that [lam] builds at the end of a chain of sequences,
-   lets and recursive lets, with the expressions evaluated to build it: those
-   before it and its fields. Such a chain is the one [Lam_pass_deep_flatten]
-   leaves when it hoists the bindings of a spread source out of a record. The
-   block is built by [Pmakeblock], or is a constant when its fields are all
-   constants, as [transl_record] makes [{...s, next: None}]. *)
+   lets, recursive lets and allocation-free [Psome_not_nest] option wrappers,
+   with the expressions evaluated to build it: those before it and its fields.
+   Such a chain is the one [Lam_pass_deep_flatten] leaves when it hoists the
+   bindings of a spread source out of a record. The block is built by
+   [Pmakeblock], is a constant when its fields are all constants (as
+   [transl_record] makes [{...s, next: None}]), or is a shallow copy built by
+   [Pduprecord] followed by field assignments and ending in the copy's
+   variable (as [transl_record] makes for a partial spread of a record with
+   optional fields). *)
 let tail_block (lam : Lambda.t) =
-  let rec find ~before (lam : Lambda.t) =
+  let rec find ~before ~dups (lam : Lambda.t) =
     match lam with
+    | Lprim {primitive = Psome_not_nest; args = [body]} ->
+      find ~before ~dups body
+    | Llet (_, id, Lprim {primitive = Pduprecord; args}, body) ->
+      find ~before:(args @ before) ~dups:(Set_ident.add id dups) body
+    | Llet
+        ( _,
+          id,
+          (Lvar src | Lprim {primitive = Psome_not_nest; args = [Lvar src]}),
+          body )
+      when Set_ident.mem src dups ->
+      find ~before ~dups:(Set_ident.add id dups) body
+    | Lsequence (Lprim {primitive = Psetfield _; args = [Lvar id; value]}, body)
+      when Set_ident.mem id dups ->
+      find ~before:(value :: before) ~dups body
     | Lsequence (prefix, body) | Llet (_, _, prefix, body) ->
-      find ~before:(prefix :: before) body
+      find ~before:(prefix :: before) ~dups body
     | Lletrec (bindings, body) ->
-      find ~before:(List.map snd bindings @ before) body
+      find ~before:(List.map snd bindings @ before) ~dups body
     | Lprim {primitive = Pmakeblock tag_info; args} ->
       Some (tag_info, args @ before)
     | Lconst (Const_block (tag_info, _)) -> Some (tag_info, before)
+    | Lvar id when Set_ident.mem id dups ->
+      Some (Lambda.blk_record [||] Immutable ~array:false, before)
     | _ -> None
   in
-  find ~before:[] lam
+  find ~before:[] ~dups:Set_ident.empty lam
 
 (* Whether evaluating the expressions [evaluated] may read a binding of
    [group]. A function reads none of them when it is built, whatever it refers
