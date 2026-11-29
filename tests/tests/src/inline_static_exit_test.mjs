@@ -12,17 +12,6 @@ function big(s) {
   return s + "!" + s;
 }
 
-function pick(x, y, flag) {
-  if (x !== 0 && y !== 0) {
-    return "other";
-  }
-  if (flag) {
-    return "t";
-  } else {
-    return big("a") + big("b");
-  }
-}
-
 let constant = "t";
 
 let x = id(0);
@@ -83,36 +72,6 @@ if (x$2 !== 0 && y$2 !== 0) {
 
 if (exit$2 === 1) {
   computedLast = flag$2 ? "t" : big("a") + big("b");
-}
-
-function nested(x, y, z, w, flag) {
-  let exit = 0;
-  if (x !== 0) {
-    if (y !== 0) {
-      return "outer";
-    }
-    exit = 1;
-  } else {
-    exit = 1;
-  }
-  if (exit === 1) {
-    let exit$1 = 0;
-    if (z !== 0) {
-      if (w !== 0) {
-        return "inner";
-      }
-      exit$1 = 2;
-    } else {
-      exit$1 = 2;
-    }
-    if (exit$1 === 2) {
-      if (flag) {
-        return "t";
-      } else {
-        return big("a") + big("b");
-      }
-    }
-  }
 }
 
 let nestedConstant = "t";
@@ -291,28 +250,6 @@ if (exit$10 === 1) {
   safeRaised = flag$7 ? "t" : big("a") + big("b");
 }
 
-function bound(x, y, flag) {
-  let exit = 0;
-  let v;
-  if (x !== 0) {
-    if (y === 5) {
-      v = x;
-      exit = 2;
-    }
-  } else {
-    v = y;
-    exit = 2;
-  }
-  if (exit === 2 && flag) {
-    return big(v.toString());
-  }
-  if (x !== 0 && y !== 0) {
-    return "other";
-  } else {
-    return "zero";
-  }
-}
-
 let boundConstant = big((5).toString());
 
 let x$8 = id(0);
@@ -429,27 +366,7 @@ if (exit$15 === 1) {
   boundLast = x$10 !== 0 && y$8 !== 0 ? "other" : "zero";
 }
 
-function Make(X) {
-  let r;
-  let exit = 0;
-  if (X.v !== 0 && X.w !== 0) {
-    r = "other";
-  } else {
-    exit = 1;
-  }
-  if (exit === 1) {
-    r = X.flag ? "t" : big("a") + big("b");
-  }
-  return {
-    r: r
-  };
-}
-
 let r = "t";
-
-let First = {
-  r: r
-};
 
 let v$3 = id(0);
 
@@ -471,65 +388,34 @@ if (exit$17 === 1) {
   r$1 = flag$11 ? "t" : big("a") + big("b");
 }
 
-let Second = {
-  r: r$1
-};
-
 Mocha.describe("Inline_static_exit_test", () => {
   Mocha.test("two inlined copies", () => {
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 124, characters 7-14", constant, "t");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 125, characters 7-14", computed, "a!ab!b");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 126, characters 7-14", computedOther, "other");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 127, characters 7-14", computedLast, "t");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 127, characters 7-14", constant, "t");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 128, characters 7-14", computed, "a!ab!b");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 129, characters 7-14", computedOther, "other");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 130, characters 7-14", computedLast, "t");
   });
   Mocha.test("nested exits in inlined copies", () => {
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 131, characters 7-14", nestedConstant, "t");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 132, characters 7-14", nestedComputed, "a!ab!b");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 133, characters 7-14", nestedInner, "inner");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 134, characters 7-14", nestedOuter, "outer");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 134, characters 7-14", nestedConstant, "t");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 135, characters 7-14", nestedComputed, "a!ab!b");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 136, characters 7-14", nestedInner, "inner");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 137, characters 7-14", nestedOuter, "outer");
   });
   Mocha.test("inlined copies with an exception case", () => {
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 138, characters 7-14", safeConstant, "t");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 139, characters 7-14", safeComputed, "a!ab!b");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 140, characters 7-14", safeRaised, "foo");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 141, characters 7-14", safeConstant, "t");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 142, characters 7-14", safeComputed, "a!ab!b");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 143, characters 7-14", safeRaised, "foo");
   });
   Mocha.test("inlined copies of an or-pattern binding a variable", () => {
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 144, characters 7-14", boundConstant, "5!5");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 145, characters 7-14", boundComputed, "zero");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 146, characters 7-14", boundOther, "3!3");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 147, characters 7-14", boundLast, "other");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 147, characters 7-14", boundConstant, "5!5");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 148, characters 7-14", boundComputed, "zero");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 149, characters 7-14", boundOther, "3!3");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 150, characters 7-14", boundLast, "other");
   });
   Mocha.test("functor applied twice", () => {
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 151, characters 7-14", r, "t");
-    Test_utils.eq("File \"inline_static_exit_test.res\", line 152, characters 7-14", r$1, "a!ab!b");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 154, characters 7-14", r, "t");
+    Test_utils.eq("File \"inline_static_exit_test.res\", line 155, characters 7-14", r$1, "a!ab!b");
   });
 });
 
-export {
-  id,
-  big,
-  pick,
-  constant,
-  computed,
-  computedOther,
-  computedLast,
-  nested,
-  nestedConstant,
-  nestedComputed,
-  nestedInner,
-  nestedOuter,
-  Foo,
-  g,
-  safeConstant,
-  safeComputed,
-  safeRaised,
-  bound,
-  boundConstant,
-  boundComputed,
-  boundOther,
-  boundLast,
-  Make,
-  First,
-  Second,
-}
 /* x Not a pure module */

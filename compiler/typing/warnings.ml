@@ -75,6 +75,7 @@ type t =
   | Bs_todo of string option (* 110 *)
   | Bs_private_record_mutation of string (* 111 *)
   | Bs_record_rest_optional_overlap of string list (* 112 *)
+  | Inline_not_stored of string * string (* 113 *)
 
 (* If you remove a warning, leave a hole in the numbering.  NEVER change
    the numbers of existing warnings.
@@ -128,8 +129,9 @@ let number = function
   | Bs_todo _ -> 110
   | Bs_private_record_mutation _ -> 111
   | Bs_record_rest_optional_overlap _ -> 112
+  | Inline_not_stored _ -> 113
 
-let last_warning_number = 112
+let last_warning_number = 113
 
 let letter_all =
   let rec loop i = if i = 0 then [] else i :: loop (i - 1) in
@@ -463,6 +465,10 @@ let message = function
     ^ "\n\n\
       \  This code is not implemented yet and will crash at runtime. Make sure \
        you implement this before running the code."
+  | Inline_not_stored (kind, reason) ->
+    "This @inline " ^ kind
+    ^ " is inlined only in this module, not in modules that use it: " ^ reason
+    ^ "."
   | Bs_private_record_mutation field_name ->
     Printf.sprintf "Mutation of private record field %S." field_name
 
@@ -563,6 +569,7 @@ let descriptions =
     (110, "Todo found");
     (111, "Mutation of private record field");
     (112, "Record rest pattern will always be empty");
+    (113, "@inline function inlined only in its own module");
   ]
 
 let help_warnings () =

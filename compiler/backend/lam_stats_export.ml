@@ -73,42 +73,69 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
         | None ->
           optlam
         | Some lambda -> (
-          if calls_relative_external lambda then None
-          else
-            match lambda with
-            | Lfunction ({attr = {inline = Always_inline}} as fn) ->
-              (* An [@inline] function or functor: other modules inline its
-                 body too, with or without -bs-cross-module-opt, when they
-                 can. It must be closed, since the body is copied without
-                 its environment. *)
-              if
-                Lambda.lfunction_can_be_inlined fn
-                && Lam_closure.is_closed lambda
-              then optlam
-              else None
-            | _ when not !((Js_config.current ()).cross_module_inline) -> None
-            | _ when not (Lam_analysis.safe_to_inline lambda) ->
-              (* when inlining a non function, we have to be very careful,
+          match lambda with
+          | Lfunction
+              {
+                attr = {inline = Always_inline; async; directive; is_a_functor};
+                loc;
+              } -> (
+            (* An [@inline] function or functor: other modules inline its
+               body too, when they can. It must be closed, since the body is
+               copied without its environment. *)
+            let not_stored =
+              if async then Some "it is async"
+              else if Option.is_some directive then Some "it has a directive"
+              else if calls_relative_external lambda then
+                Some "it calls an external with a path relative to this file"
+              else if Lam_closure.is_closed lambda then None
+              else
+                (* The first variable that [Lam_closure.is_closed] objects
+                   to: other modules are global and fine to name. *)
+                match
+                  Map_ident.fold
+                    (fun id _ found ->
+                      match found with
+                      | None when not (Ident.global id) -> Some id
+                      | _ -> found)
+                    (Lam_closure.free_variables Set_ident.empty Map_ident.empty
+                       lambda)
+                    None
+                with
+                | Some id ->
+                  Some ("it uses " ^ Ident.name id ^ ", a value of this module")
+                | None -> None
+            in
+            match not_stored with
+            | None -> optlam
+            | Some reason ->
+              Inline_not_stored.report x (fun () ->
+                  Loc_report.prerr_warning loc
+                    (Warnings.Inline_not_stored
+                       ((if is_a_functor then "functor" else "function"), reason)));
+              None)
+          | _ when calls_relative_external lambda -> None
+          | _ when not !((Js_config.current ()).cross_module_inline) -> None
+          | _ when not (Lam_analysis.safe_to_inline lambda) ->
+            (* when inlining a non function, we have to be very careful,
                  only truly immutable values can be inlined *)
-              None
-            | Lfunction {attr = {is_a_functor = true}} ->
-              if Lam_closure.is_closed lambda then optlam else None
-            | _ ->
-              let lam_size =
-                Lam_analysis.size_upto ~limit:Lam_analysis.small_inline_size
-                  lambda
-              in
-              let free_variables =
-                Lam_closure.free_variables Set_ident.empty Map_ident.empty
-                  lambda
-              in
-              if
-                lam_size < Lam_analysis.small_inline_size
-                && Map_ident.is_empty free_variables
-              then (
-                Ir_log.dwarn ~__POS__ "%s recorded for inlining @." x.name;
-                optlam)
-              else None)
+            None
+          | Lfunction {attr = {is_a_functor = true}} ->
+            if Lam_closure.is_closed lambda then optlam else None
+          | _ ->
+            let lam_size =
+              Lam_analysis.size_upto ~limit:Lam_analysis.small_inline_size
+                lambda
+            in
+            let free_variables =
+              Lam_closure.free_variables Set_ident.empty Map_ident.empty lambda
+            in
+            if
+              lam_size < Lam_analysis.small_inline_size
+              && Map_ident.is_empty free_variables
+            then (
+              Ir_log.dwarn ~__POS__ "%s recorded for inlining @." x.name;
+              optlam)
+            else None)
       in
       match (arity, persistent_closed_lambda) with
       | Single Arity_na, (None | Some (Lconst Const_module_alias)) -> acc

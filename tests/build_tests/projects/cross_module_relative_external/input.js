@@ -7,11 +7,19 @@
 import * as assert from "node:assert";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { setup } from "#dev/process";
 
 const { execBuildOrThrow, execClean } = setup(import.meta.dirname);
 
-await execBuildOrThrow();
+const { stdout, stderr } = await execBuildOrThrow();
+const output = stripVTControlCharacters(stdout + stderr);
+
+assert.match(
+  output,
+  /Warning number 113.*Hidden\.res.*calls an external with a path relative to this file/s,
+  "warning 113 reports that Hidden.wrapped stays in its module",
+);
 
 const app = await fs.readFile(
   path.join(import.meta.dirname, "src", "app", "App.mjs"),

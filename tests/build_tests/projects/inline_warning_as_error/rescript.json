@@ -1,0 +1,6 @@
+{
+  "name": "inline_warning_as_error",
+  "sources": ["src"],
+  "package-specs": { "module": "esmodule", "in-source": true },
+  "suffix": ".mjs"
+}
