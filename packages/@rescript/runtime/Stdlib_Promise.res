@@ -97,6 +97,7 @@ external allSettled6: (
 @send
 external _catch: (t<'a>, unknown => t<'a>) => t<'a> = "catch"
 
+@inline
 let catch = (promise: promise<'a>, callback: exn => promise<'a>): promise<'a> => {
   _catch(promise, err => {
     callback(Primitive_exceptions.internalToException(err))

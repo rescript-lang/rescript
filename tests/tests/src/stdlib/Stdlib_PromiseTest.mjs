@@ -3,7 +3,6 @@
 import * as Test from "./Test.mjs";
 import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.mjs";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.mjs";
-import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.mjs";
 
@@ -112,10 +111,12 @@ let ThenChaining = {
 };
 
 function testExnRejection() {
-  Stdlib_Promise.$$catch(Promise.reject({
+  let promise = Promise.reject({
     RE_EXN_ID: TestError,
     _1: "oops"
-  }), e => {
+  });
+  promise.catch(err => {
+    let e = Primitive_exceptions.internalToException(err);
     Test.run([
       [
         "Stdlib_PromiseTest.res",
@@ -149,7 +150,9 @@ let asyncParseFail = (function() {
   });
 
 function testExternalPromiseThrow() {
-  return Stdlib_Promise.$$catch(asyncParseFail().then(param => Promise.resolve()), e => {
+  let promise = asyncParseFail().then(param => Promise.resolve());
+  return promise.catch(err => {
+    let e = Primitive_exceptions.internalToException(err);
     let success = e.RE_EXN_ID === "JsExn" ? Primitive_object.equal(Stdlib_JsExn.name(e._1), "SyntaxError") : false;
     Test.run([
       [
@@ -165,13 +168,15 @@ function testExternalPromiseThrow() {
 }
 
 function testExnThrow() {
-  return Stdlib_Promise.$$catch(Promise.resolve().then(() => {
+  let promise = Promise.resolve().then(() => {
     throw {
       RE_EXN_ID: TestError,
       _1: "Thrown exn",
       Error: new Error()
     };
-  }), e => {
+  });
+  return promise.catch(err => {
+    let e = Primitive_exceptions.internalToException(err);
     let isTestErr = e.RE_EXN_ID === TestError ? e._1 === "Thrown exn" : false;
     Test.run([
       [
@@ -187,7 +192,9 @@ function testExnThrow() {
 }
 
 function testRaiseErrorThrow() {
-  return Stdlib_Promise.$$catch(Promise.resolve().then(() => Stdlib_JsError.throwWithMessage("Some JS error")), e => {
+  let promise = Promise.resolve().then(() => Stdlib_JsError.throwWithMessage("Some JS error"));
+  return promise.catch(err => {
+    let e = Primitive_exceptions.internalToException(err);
     let isTestErr = e.RE_EXN_ID === "JsExn" ? Primitive_object.equal(Stdlib_JsExn.message(e._1), "Some JS error") : false;
     Test.run([
       [
@@ -203,10 +210,12 @@ function testRaiseErrorThrow() {
 }
 
 function thenAfterCatch() {
-  return Stdlib_Promise.$$catch(Promise.resolve().then(() => Promise.reject({
+  let promise = Promise.resolve().then(() => Promise.reject({
     RE_EXN_ID: TestError,
     _1: "some rejected value"
-  })), e => {
+  }));
+  return promise.catch(err => {
+    let e = Primitive_exceptions.internalToException(err);
     let s = e.RE_EXN_ID === TestError && e._1 === "some rejected value" ? "success" : "not a test error";
     return Promise.resolve(s);
   }).then(msg => {
@@ -225,10 +234,14 @@ function thenAfterCatch() {
 
 function testCatchFinally() {
   let wasCalled = false;
-  Stdlib_Promise.$$catch(Promise.resolve(5).then(param => Promise.reject({
+  let promise = Promise.resolve(5).then(param => Promise.reject({
     RE_EXN_ID: TestError,
     _1: "test"
-  })).then(v => Promise.resolve(v)), param => Promise.resolve()).finally(() => {
+  })).then(v => Promise.resolve(v));
+  promise.catch(err => {
+    Primitive_exceptions.internalToException(err);
+    return Promise.resolve();
+  }).finally(() => {
     wasCalled = true;
   }).then(v => {
     Test.run([

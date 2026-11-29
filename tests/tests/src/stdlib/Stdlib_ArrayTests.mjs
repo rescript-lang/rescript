@@ -74,11 +74,11 @@ Test.run([
     28
   ],
   "reduce"
-], Stdlib_Array.reduce([
+], [
   1,
   2,
   3
-], /* [] */0, Stdlib_List.add), eq, {hd: 3, tl: {hd: 2, tl: {hd: 1, tl: /* [] */0}}});
+].reduce(Stdlib_List.add, /* [] */0), eq, {hd: 3, tl: {hd: 2, tl: {hd: 1, tl: /* [] */0}}});
 
 Test.run([
   [
@@ -88,7 +88,7 @@ Test.run([
     36
   ],
   "reduce - empty"
-], Stdlib_Array.reduce([], /* [] */0, Stdlib_List.add), eq, /* [] */0);
+], [].reduce(Stdlib_List.add, /* [] */0), eq, /* [] */0);
 
 Test.run([
   [
@@ -98,11 +98,11 @@ Test.run([
     30
   ],
   "reduceWithIndex"
-], Stdlib_Array.reduceWithIndex([
+], [
   1,
   2,
   3
-], /* [] */0, (acc, v, i) => ({hd: v + i | 0, tl: acc})), eq, {hd: 5, tl: {hd: 3, tl: {hd: 1, tl: /* [] */0}}});
+].reduce((acc, v, i) => ({hd: v + i | 0, tl: acc}), /* [] */0), eq, {hd: 5, tl: {hd: 3, tl: {hd: 1, tl: /* [] */0}}});
 
 Test.run([
   [
@@ -112,7 +112,7 @@ Test.run([
     38
   ],
   "reduceWithIndex - empty"
-], Stdlib_Array.reduceWithIndex([], /* [] */0, (acc, v, i) => ({hd: v + i | 0, tl: acc})), eq, /* [] */0);
+], [].reduce((acc, v, i) => ({hd: v + i | 0, tl: acc}), /* [] */0), eq, /* [] */0);
 
 Test.run([
   [
@@ -122,11 +122,11 @@ Test.run([
     26
   ],
   "reduceRight"
-], Stdlib_Array.reduceRight([
+], [
   1,
   2,
   3
-], /* [] */0, Stdlib_List.add), eq, {hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}});
+].reduceRight(Stdlib_List.add, /* [] */0), eq, {hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}});
 
 Test.run([
   [
@@ -136,7 +136,7 @@ Test.run([
     41
   ],
   "reduceRight - empty"
-], Stdlib_Array.reduceRight([], /* [] */0, Stdlib_List.add), eq, /* [] */0);
+], [].reduceRight(Stdlib_List.add, /* [] */0), eq, /* [] */0);
 
 Test.run([
   [
@@ -146,11 +146,11 @@ Test.run([
     35
   ],
   "reduceEightWithIndex"
-], Stdlib_Array.reduceRightWithIndex([
+], [
   1,
   2,
   3
-], /* [] */0, (acc, v, i) => ({hd: v + i | 0, tl: acc})), eq, {hd: 1, tl: {hd: 3, tl: {hd: 5, tl: /* [] */0}}});
+].reduceRight((acc, v, i) => ({hd: v + i | 0, tl: acc}), /* [] */0), eq, {hd: 1, tl: {hd: 3, tl: {hd: 5, tl: /* [] */0}}});
 
 Test.run([
   [
@@ -160,7 +160,7 @@ Test.run([
     38
   ],
   "reduceWithIndex - empty"
-], Stdlib_Array.reduceRightWithIndex([], /* [] */0, (acc, v, i) => ({hd: v + i | 0, tl: acc})), eq, /* [] */0);
+], [].reduceRight((acc, v, i) => ({hd: v + i | 0, tl: acc}), /* [] */0), eq, /* [] */0);
 
 Test.run([
   [
@@ -407,7 +407,7 @@ let arrays = [
   ]
 ];
 
-let result = Stdlib_Array.concatAll(arrays);
+let result = [].concat(...arrays);
 
 Test.run([
   [
@@ -445,6 +445,8 @@ Test.run([
   ]
 ]);
 
+let arrays$1 = [];
+
 Test.run([
   [
     "Stdlib_ArrayTests.res",
@@ -453,7 +455,7 @@ Test.run([
     39
   ],
   "concatAll - empty"
-], Stdlib_Array.concatAll([]), eq, []);
+], [].concat(...arrays$1), eq, []);
 
 Test.run([
   [
@@ -533,6 +535,12 @@ Test.run([
   2
 ]);
 
+let a = [
+  1,
+  2,
+  3
+];
+
 Test.run([
   [
     "Stdlib_ArrayTests.res",
@@ -541,11 +549,9 @@ Test.run([
     39
   ],
   "last - with items"
-], Stdlib_Array.last([
-  1,
-  2,
-  3
-]), eq, 3);
+], a[a.length - 1 | 0], eq, 3);
+
+let a$1 = [];
 
 Test.run([
   [
@@ -555,7 +561,7 @@ Test.run([
     34
   ],
   "last - empty"
-], Stdlib_Array.last([]), eq, undefined);
+], a$1[a$1.length - 1 | 0], eq, undefined);
 
 let array = [];
 

@@ -48,7 +48,7 @@ function fold_left(f, x, a) {
 function f2() {
   let arr = init(30000000, i => i);
   let b = arr.map(i => i + i - 1);
-  let v = Stdlib_Array.reduceRight(b, 0, (prim0, prim1) => prim0 + prim1);
+  let v = b.reduceRight((prim0, prim1) => prim0 + prim1, 0);
   console.log(v.toString());
 }
 

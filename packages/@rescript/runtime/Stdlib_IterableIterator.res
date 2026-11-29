@@ -18,8 +18,10 @@ external asIterator: t<'yield, 'return, 'next> => Stdlib_Iterator.t<'yield, 'ret
 
 external asIterable: t<'yield, 'return, 'next> => Stdlib_Iterable.t<'yield> = "%identity"
 
+@inline
 let next = iterator => iterator->asIterator->Stdlib_Iterator.next
 
+@inline
 let nextValue = (iterator, value) => iterator->asIterator->Stdlib_Iterator.nextValue(value)
 
 @val

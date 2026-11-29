@@ -5,10 +5,8 @@ import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.mjs";
 import * as Primitive_array from "@rescript/runtime/lib/es6/Primitive_array.mjs";
 import * as Stdlib_Iterator from "@rescript/runtime/lib/es6/Stdlib_Iterator.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
-import * as Stdlib_Generator from "@rescript/runtime/lib/es6/Stdlib_Generator.mjs";
 import * as Stdlib_AsyncIterator from "@rescript/runtime/lib/es6/Stdlib_AsyncIterator.mjs";
 import * as Stdlib_AsyncGenerator from "@rescript/runtime/lib/es6/Stdlib_AsyncGenerator.mjs";
-import * as Stdlib_IteratorObject from "@rescript/runtime/lib/es6/Stdlib_IteratorObject.mjs";
 import * as Stdlib_IterableIterator from "@rescript/runtime/lib/es6/Stdlib_IterableIterator.mjs";
 import * as Stdlib_AsyncIterableIterator from "@rescript/runtime/lib/es6/Stdlib_AsyncIterableIterator.mjs";
 
@@ -184,9 +182,9 @@ let syncResult = {
   contents: undefined
 };
 
-Stdlib_IterableIterator.next(iterator);
+Stdlib_Iterator.next(iterator);
 
-let match = Stdlib_IterableIterator.next(iterator);
+let match = Stdlib_Iterator.next(iterator);
 
 if (match.done === false && match.value === "b") {
   syncResult.contents = "b";
@@ -311,9 +309,9 @@ let createdIterableResult = {
   contents: undefined
 };
 
-Stdlib_IterableIterator.next(createdIterableIterator);
+Stdlib_Iterator.next(createdIterableIterator);
 
-let match$4 = Stdlib_IterableIterator.next(createdIterableIterator);
+let match$4 = Stdlib_Iterator.next(createdIterableIterator);
 
 if (match$4.done === false) {
   if (match$4.value === 1) {
@@ -395,12 +393,12 @@ let generatorWithNext = ((function* () {
       yield injected + 1
     })());
 
-let match$6 = Stdlib_Generator.next(generatorWithNext);
+let match$6 = Stdlib_Iterator.next(generatorWithNext);
 
 let tmp;
 
 if (match$6.done === false && match$6.value === 1) {
-  let match$7 = Stdlib_IteratorObject.nextValue(generatorWithNext, 41);
+  let match$7 = Stdlib_Iterator.nextValue(generatorWithNext, 41);
   tmp = match$7.done === false && match$7.value === 42 ? "nextValue" : undefined;
 } else {
   tmp = undefined;
@@ -425,9 +423,9 @@ let generatorReturnValue = ((function* () {
   return "done"
 })());
 
-Stdlib_Generator.next(generatorReturnValue);
+Stdlib_Iterator.next(generatorReturnValue);
 
-let match$8 = Stdlib_Generator.returnValue(generatorReturnValue, "stopped");
+let match$8 = Stdlib_Iterator.normalizeResult(generatorReturnValue.return("stopped"));
 
 if (match$8.done !== false && match$8.value === "stopped") {
   generatorReturnValueResult.contents = "returnValue";
@@ -456,9 +454,11 @@ let generatorThrowError = ((function* () {
   }
 })());
 
-Stdlib_Generator.next(generatorThrowError);
+Stdlib_Iterator.next(generatorThrowError);
 
-let match$9 = Stdlib_Generator.throwError(generatorThrowError, Stdlib_JsExn.anyToExnInternal(new Error("boom")));
+let error = Stdlib_JsExn.anyToExnInternal(new Error("boom"));
+
+let match$9 = Stdlib_Iterator.normalizeResult(generatorThrowError.throw(error));
 
 if (match$9.done !== false) {
   generatorThrowErrorResult.contents = "throwError";
@@ -483,7 +483,7 @@ let asyncResult = {
   contents: undefined
 };
 
-await Stdlib_AsyncIterableIterator.next(asyncIterableIterator);
+await Stdlib_AsyncIterator.next(asyncIterableIterator);
 
 await Stdlib_AsyncIterableIterator.forEach(asyncIterableIterator, param => {
   if (param[0] === "second") {
@@ -580,7 +580,7 @@ let asyncGeneratorNextValueResult = {
 
 await Stdlib_AsyncIterator.nextValue(asyncGeneratorNextValue, undefined);
 
-let match$10 = await Stdlib_AsyncGenerator.nextValue(asyncGeneratorNextValue, 4);
+let match$10 = await Stdlib_AsyncIterator.nextValue(asyncGeneratorNextValue, 4);
 
 if (match$10.done !== false && match$10.value === "5") {
   asyncGeneratorNextValueResult.contents = "nextValue";
@@ -744,7 +744,7 @@ let asyncGeneratorReturnValue = ((async function* () {
   return "done"
 })());
 
-await Stdlib_AsyncGenerator.next(asyncGeneratorReturnValue);
+await Stdlib_AsyncIterator.next(asyncGeneratorReturnValue);
 
 let match$11 = await Stdlib_AsyncGenerator.returnValue(asyncGeneratorReturnValue, "stopped");
 
@@ -775,7 +775,7 @@ let asyncGeneratorThrowError = ((async function* () {
   }
 })());
 
-await Stdlib_AsyncGenerator.next(asyncGeneratorThrowError);
+await Stdlib_AsyncIterator.next(asyncGeneratorThrowError);
 
 let match$12 = await Stdlib_AsyncGenerator.throwError(asyncGeneratorThrowError, Stdlib_JsExn.anyToExnInternal(new Error("boom")));
 

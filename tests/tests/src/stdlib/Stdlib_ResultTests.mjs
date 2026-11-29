@@ -8,12 +8,10 @@ let eq = Primitive_object.equal;
 
 function forEachIfOkCallFunction() {
   let called = [];
-  Stdlib_Result.forEach({
-    TAG: "Ok",
-    _0: 3
-  }, i => {
+  let f = i => {
     called.push(i);
-  });
+  };
+  f(3);
   Test.run([
     [
       "Stdlib_ResultTests.res",
@@ -29,12 +27,6 @@ forEachIfOkCallFunction();
 
 function forEachIfErrorDoNotCallFunction() {
   let called = [];
-  Stdlib_Result.forEach({
-    TAG: "Error",
-    _0: 3
-  }, i => {
-    called.push(i);
-  });
   Test.run([
     [
       "Stdlib_ResultTests.res",
@@ -56,10 +48,10 @@ Test.run([
     48
   ],
   "mapError: if ok, return it"
-], Stdlib_Result.mapError({
+], {
   TAG: "Ok",
   _0: 5
-}, i => i * 3 | 0), eq, {
+}, eq, {
   TAG: "Ok",
   _0: 5
 });
@@ -72,10 +64,10 @@ Test.run([
     42
   ],
   "mapError: if error, apply f"
-], Stdlib_Result.mapError({
+], {
   TAG: "Error",
-  _0: 5
-}, i => i * 3 | 0), eq, {
+  _0: 15
+}, eq, {
   TAG: "Error",
   _0: 15
 });

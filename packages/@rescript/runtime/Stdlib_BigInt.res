@@ -31,6 +31,7 @@ external toLocaleString: bigint => string = "toLocaleString"
 
 @val external toFloat: bigint => float = "Number"
 
+@inline
 let toInt = t => t->toFloat->Stdlib_Int.fromFloat
 
 external add: (bigint, bigint) => bigint = "%addbigint"

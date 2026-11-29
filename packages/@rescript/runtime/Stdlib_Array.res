@@ -44,6 +44,7 @@ let fromInitializer = (~length, f) =>
 
 external length: array<'a> => int = "%array_length"
 
+@inline
 let isEmpty = arr => arr->length === 0
 
 let rec equalFromIndex = (a, b, i, eq, len) =>
@@ -118,6 +119,8 @@ external removeInPlace: (array<'a>, int, @as(1) _) => unit = "splice"
 
 @send external concat: (array<'a>, array<'a>) => array<'a> = "concat"
 @variadic @send external concatMany: (array<'a>, array<array<'a>>) => array<'a> = "concat"
+
+@inline
 let concatAll = arrays => concatMany([], arrays)
 
 @send external flat: array<array<'a>> => array<'a> = "flat"
@@ -126,6 +129,7 @@ let concatAll = arrays => concatMany([], arrays)
 
 @send external indexOf: (array<'a>, 'a, ~from: int=?) => int = "indexOf"
 
+@inline
 let indexOfOpt = (arr, item) =>
   switch arr->indexOf(item) {
   | -1 => None
@@ -138,6 +142,7 @@ let indexOfOpt = (arr, item) =>
 
 @send external lastIndexOf: (array<'a>, 'a, ~from: int=?) => int = "lastIndexOf"
 
+@inline
 let lastIndexOfOpt = (arr, item) =>
   switch arr->lastIndexOf(item) {
   | -1 => None
@@ -179,18 +184,25 @@ let lastIndexOfOpt = (arr, item) =>
 @send external mapWithIndex: (array<'a>, ('a, int) => 'b) => array<'b> = "map"
 
 @send external reduce: (array<'b>, ('a, 'b) => 'a, 'a) => 'a = "reduce"
+
+@inline
 let reduce = (arr, init, f) => reduce(arr, f, init)
+
 @send external reduceWithIndex: (array<'b>, ('a, 'b, int) => 'a, 'a) => 'a = "reduce"
+
+@inline
 let reduceWithIndex = (arr, init, f) => reduceWithIndex(arr, f, init)
 
 @send
 external reduceRight: (array<'b>, ('a, 'b) => 'a, 'a) => 'a = "reduceRight"
 
+@inline
 let reduceRight = (arr, init, f) => reduceRight(arr, f, init)
 
 @send
 external reduceRightWithIndex: (array<'b>, ('a, 'b, int) => 'a, 'a) => 'a = "reduceRight"
 
+@inline
 let reduceRightWithIndex = (arr, init, f) => reduceRightWithIndex(arr, f, init)
 
 @send external some: (array<'a>, 'a => bool) => bool = "some"
@@ -203,12 +215,14 @@ let reduceRightWithIndex = (arr, init, f) => reduceRightWithIndex(arr, f, init)
 @get_index external getSymbolUnsafe: (array<'a>, Stdlib_Symbol.t) => 'b = ""
 @set_index external setSymbol: (array<'a>, Stdlib_Symbol.t, 'b) => unit = ""
 
+@inline
 let findIndexOpt = (array: array<'a>, finder: 'a => bool): option<int> =>
   switch findIndex(array, finder) {
   | -1 => None
   | index => Some(index)
   }
 
+@inline
 let findLastIndexOpt = (array: array<'a>, finder: 'a => bool): option<int> =>
   switch findLastIndex(array, finder) {
   | -1 => None
@@ -352,6 +366,7 @@ let unzip = a => {
 
 @send external at: (array<'a>, int) => option<'a> = "at"
 
+@inline
 let last = a => a->get(a->length - 1)
 
 external ignore: array<'a> => unit = "%ignore"

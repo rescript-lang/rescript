@@ -11,6 +11,7 @@ external fromIterable: Stdlib_Iterable.t<('k, 'v)> => t<'k, 'v> = "Map"
 
 @get external size: t<'k, 'v> => int = "size"
 
+@inline
 let isEmpty = map => map->size === 0
 
 @send external clear: t<'k, 'v> => unit = "clear"

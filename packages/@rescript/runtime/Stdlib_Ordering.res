@@ -46,6 +46,7 @@ Ordering.isLess(Ordering.less) == true
 Ordering.isLess(Ordering.equal) == false
 ```
 */
+@inline
 let isLess = ord => ord < equal
 
 /**
@@ -58,6 +59,7 @@ Ordering.isEqual(Ordering.equal) == true
 Ordering.isEqual(Ordering.greater) == false
 ```
 */
+@inline
 let isEqual = ord => ord == equal
 
 /**
@@ -70,6 +72,7 @@ Ordering.isGreater(Ordering.greater) == true
 Ordering.isGreater(Ordering.less) == false
 ```
 */
+@inline
 let isGreater = ord => ord > equal
 
 /**
@@ -82,6 +85,7 @@ Ordering.invert(Ordering.less) == Ordering.greater
 Ordering.invert(Ordering.equal) == Ordering.equal
 ```
 */
+@inline
 let invert = ord => -.ord
 
 /**
@@ -95,6 +99,7 @@ Ordering.fromInt(0) == Ordering.equal
 Ordering.fromInt(3) == Ordering.greater
 ```
 */
+@inline
 let fromInt = n => n < 0 ? less : n > 0 ? greater : equal
 
 /**
