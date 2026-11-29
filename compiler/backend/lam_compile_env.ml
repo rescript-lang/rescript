@@ -48,6 +48,13 @@ let cached_tbl_key =
 
 let cached_tbl () = Domain.DLS.get cached_tbl_key
 
+(* Whether this compile found a module's .cmj on the load path, by module
+   name, so each one is looked up once. *)
+let loadable_tbl_key =
+  Request_local.new_key (fun () : (string, bool) Hashtbl.t -> Hashtbl.create 7)
+
+let loadable_tbl () = Domain.DLS.get loadable_tbl_key
+
 let ( +> ) id value = Lam_module_ident.Hash.add (cached_tbl ()) id value
 
 (* For each compilation we need reset to make it re-entrant *)
@@ -56,7 +63,8 @@ let reset () =
   (* This is needed in the playground since one no_export can make it true
      In the payground, it seems we need reset more states
   *)
-  Lam_module_ident.Hash.clear (cached_tbl ())
+  Lam_module_ident.Hash.clear (cached_tbl ());
+  Hashtbl.clear (loadable_tbl ())
 
 (** We should not provide "#moduleid" as output
     since when we print it in the end, it will 
@@ -101,9 +109,38 @@ let cmj_table_of_module_id ~dynamic_import (module_id : Ident.t) =
 let register_ml_module ~dynamic_import (module_id : Ident.t) : unit =
   ignore (cmj_table_of_module_id ~dynamic_import module_id)
 
+(* Whether this compile can load a module that a stored body names: it is
+   cached already, or its .cmj is on the load path. Looking it up must not
+   register it, since registered modules with side effects get imported. *)
+let can_load (id : Ident.t) =
+  Lam_module_ident.Hash.mem (cached_tbl ())
+    (Lam_module_ident.of_ml ~dynamic_import:false id)
+  ||
+  match Hashtbl.find_opt (loadable_tbl ()) id.name with
+  | Some loadable -> loadable
+  | None ->
+    let loadable =
+      Config_util.find_opt (id.name ^ Literals.suffix_cmj) <> None
+    in
+    Hashtbl.replace (loadable_tbl ()) id.name loadable;
+    loadable
+
+let rec names_unloadable_module (lam : Lambda.t) =
+  (match lam with
+    | Lglobal_module id -> not (can_load id)
+    | _ -> false)
+  || Lambda_traverse.shallow_exists names_unloadable_module lam
+
+(* A stored body can name modules of packages this one does not depend on,
+   which are not on its load path. Inlining it would fail, so the caller
+   calls the value instead, as without a stored body. *)
 let query_external_id_info (module_id : Ident.t) (name : string) : ident_info =
   let cmj_table = cmj_table_of_module_id ~dynamic_import:false module_id in
-  Js_cmj_format.query_by_name cmj_table name
+  let info = Js_cmj_format.query_by_name cmj_table name in
+  match info.persistent_closed_lambda with
+  | Some lam when names_unloadable_module lam ->
+    {info with persistent_closed_lambda = None}
+  | Some _ | None -> info
 
 let get_package_info_from_cmj (id : Lam_module_ident.t) :
     Js_packages_info.t * Ext_js_file_kind.case =
