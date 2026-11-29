@@ -188,8 +188,13 @@ type compiler_artifact = Cmi | Cmj | Typed_tree of string
 (* Publishes a held interface or .cmj only when it changed, and tells whether
    it did. The compiler does not write one identical to the file on disk
    (Cmi_format.create_cmi, Js_cmj_format.to_file). *)
-let publish_if_changed path =
-  try Build_file_store.publish_held ~if_changed:true ~write:write_held path
+let publish_if_changed ?(before_write = ignore) path =
+  try
+    Build_file_store.publish_held ~if_changed:true
+      ~write:(fun path contents ->
+        before_write ();
+        write_held path contents)
+      path
   with Not_found ->
     if Build_file_store.exists path then false
     else raise (Unix.Unix_error (Unix.ENOENT, "open", path))
@@ -226,19 +231,26 @@ let publish_compiler_artifacts ~artifact_dir ~basename artifacts =
              arities they call with, and whether the module has side effects,
              which decides whether they import it. All of these can change
              without the interface. The interface's modification time then
-             records the change too, which a later build compares with. *)
+             records the change too, which a later build compares with. It is
+             dated before the .cmj is written, so a build killed in between
+             still compiles the dependents next time. *)
+          let date_interface () =
+            if !cmi_change <> Compiler_scheduler.Cmi_changed then (
+              Unix.utimes
+                (Filename.concat artifact_dir (basename ^ ".cmi"))
+                0. 0.;
+              cmi_change := Compiler_scheduler.Cmi_changed)
+          in
           match
-            ( publish_if_changed
-                (Filename.concat artifact_dir (basename ^ ".cmj")),
-              !cmi_change )
+            publish_if_changed ~before_write:date_interface
+              (Filename.concat artifact_dir (basename ^ ".cmj"))
           with
-          | true, Compiler_scheduler.Cmi_changed -> ()
-          | true, (Compiler_scheduler.Cmi_unchanged | Cmi_change_unknown) ->
-            Unix.utimes (Filename.concat artifact_dir (basename ^ ".cmi")) 0. 0.;
-            cmi_change := Compiler_scheduler.Cmi_changed
-          | false, Compiler_scheduler.Cmi_change_unknown ->
-            cmi_change := Compiler_scheduler.Cmi_unchanged
-          | false, (Compiler_scheduler.Cmi_changed | Cmi_unchanged) -> ())
+          | true -> ()
+          | false -> (
+            match !cmi_change with
+            | Compiler_scheduler.Cmi_change_unknown ->
+              cmi_change := Compiler_scheduler.Cmi_unchanged
+            | Cmi_changed | Cmi_unchanged -> ()))
         | Typed_tree extension ->
           publish_typed_tree
             (Filename.concat artifact_dir (basename ^ "." ^ extension)))

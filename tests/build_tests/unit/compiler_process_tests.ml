@@ -118,6 +118,9 @@ let publication_releases_files_tests _context =
       Test_support.write_file (artifact "Hidden.cmi") "interface of Hidden.resi";
       Test_support.write_file (artifact "Hidden.cmj") "pure";
       Unix.utimes (artifact "Hidden.cmi") 1_000_000_000. 1_000_000_000.;
+      Test_support.write_file (artifact "Stuck.cmi") "stuck interface";
+      Unix.utimes (artifact "Stuck.cmi") 1_000_000_000. 1_000_000_000.;
+      Test_support.write_file (artifact "Stuck.cmj") "old code";
       Test_support.write_file (artifact "Failed.cmi") "previous interface";
       Test_support.write_file (artifact "Failed.cmj") "previous code";
       in_build (fun () ->
@@ -199,6 +202,33 @@ let publication_releases_files_tests _context =
           check
             ((Unix.stat (artifact "Hidden.cmi")).st_mtime > 1_000_000_000.)
             "a changed .cmj behind an interface dates the interface";
+          (* The interface is dated before the .cmj is written, so a build
+             that stops in between still compiles the dependents next time.
+             Permissions don't stop root, so the case needs another user. *)
+          if Unix.geteuid () <> 0 then begin
+            Build_file_store.write (artifact "Stuck.cmj") "new code";
+            (* Comparing still works, but writing the .cmj fails: neither
+               renaming into the directory nor writing the file in place is
+               allowed. *)
+            Unix.chmod (artifact "Stuck.cmj") 0o444;
+            Unix.chmod artifact_dir 0o555;
+            let outcome =
+              match publish "src/Stuck.res" with
+              | exception
+                  Compiler_scheduler.Publication_failure
+                    (_, Compiler_scheduler.Cmi_changed) ->
+                true
+              | exception _ -> false
+              | _ -> false
+            in
+            Unix.chmod artifact_dir 0o755;
+            Unix.chmod (artifact "Stuck.cmj") 0o644;
+            check outcome
+              "a .cmj that cannot be written is reported as a changed interface";
+            check
+              ((Unix.stat (artifact "Stuck.cmi")).st_mtime > 1_000_000_000.)
+              "a .cmj that cannot be written has dated the interface already"
+          end;
           Test_support.write_file (artifact "Failed.ast") "ast";
           Build_file_store.write (artifact "Failed.cmi") "failed interface";
           Build_file_store.write (artifact "Failed.cmj") "failed code";
