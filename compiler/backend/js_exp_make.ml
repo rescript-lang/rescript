@@ -290,9 +290,11 @@ module L = Literals
 (* ATTENTION: this is relevant to how we encode string, boolean *)
 let typeof (e : t) : t =
   match e.expression_desc with
-  | Number _ | Length _ -> str L.js_type_number
+  (* Folding to a constant drops [e], so it must not run code, such as a call
+     in an array element or the operand of [.length] *)
+  | (Number _ | Length _) when no_side_effect e -> str L.js_type_number
   | Str _ | Template_literal _ -> str L.js_type_string
-  | Array _ -> str L.js_type_object
+  | Array _ when no_side_effect e -> str L.js_type_object
   | Bool _ -> str L.js_type_boolean
   | _ -> {expression_desc = Typeof e; comment = None; source_loc = None}
 
@@ -1799,7 +1801,8 @@ let is_null_undefined_constant (x : t) =
 let is_null_undefined (x : t) : t =
   match x.expression_desc with
   | Null | Undefined _ -> true_
-  | Number _ | Array _ | Caml_block _ -> false_
+  (* Folding to [false] drops [x], so a literal whose elements run code is kept *)
+  | (Number _ | Array _ | Caml_block _) when no_side_effect x -> false_
   | _ ->
     {
       comment = None;
