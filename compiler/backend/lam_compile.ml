@@ -379,14 +379,15 @@ let defines_pure_values (block : J.block) =
    the other.
 
    A value that statements after it can change, such as a spread of a
-   literal, is turned into a copy with [copy] before it is held, so the
-   literal still reads it where it stands.
+   literal, is turned into a copy with [copy], given its index among [args],
+   before it is held, so the literal still reads it where it stands.
 
    With [~method_callee:true], the first argument is a JS method read
    [obj.m] being called: the object is held and the property read stays in
    the call, so the call still passes the object as [this]. *)
-let sequence_arguments ?(method_callee = false) ?(copy = Fun.id) ~assignable
-    (args : (J.block * J.expression) list) : J.block * J.expression list =
+let sequence_arguments ?(method_callee = false) ?(copy = fun _ value -> value)
+    ~assignable (args : (J.block * J.expression) list) :
+    J.block * J.expression list =
   let later_statements =
     match args with
     | [] -> false
@@ -403,7 +404,7 @@ let sequence_arguments ?(method_callee = false) ?(copy = Fun.id) ~assignable
             then ([], value)
             else
               let value =
-                if defines_pure_values code then value else copy value
+                if defines_pure_values code then value else copy i value
               in
               match value.expression_desc with
               | Static_index (obj, name, pos) when method_callee && i = 0 ->
@@ -457,13 +458,19 @@ let rec can_run_code (e : J.expression) =
       entries
   | _ -> not (runs_no_code e)
 
-(* A spread of a [Pdict_spread], as [sequence_arguments] copies it before
-   later statements that can change it. An object literal is a fresh value
-   already. *)
-let copy_dict_spread (e : J.expression) =
+(* The copy [{...e}] of an object, as [sequence_arguments] makes it of the
+   spread of a [Pdict_spread] or a [Pjsx] before later statements that can
+   change it. An object or record literal is fresh and needs none. *)
+let copy_object (e : J.expression) =
   match e.expression_desc with
-  | Object _ -> e
+  | Object _ | Caml_block _ -> e
   | _ -> E.obj_entries [Object_spread e]
+
+(* The copy of the argument at [index] of a [Pjsx] with a props spread. The
+   spread comes right after the tag; the later arguments, the props, children
+   and key, are no spreads and are not copied. *)
+let copy_jsx_spread index (e : J.expression) =
+  if index = 1 then copy_object e else e
 
 (* The elements a part of a [Parray_spread] stands for. A part that is an array
    literal is a group of elements, or a spread that needs no copy; any other
@@ -2088,7 +2095,8 @@ let compile output_prefix =
      loc;
     } ->
       let parts_code, parts =
-        sequence_arguments ~copy:copy_array_spread
+        sequence_arguments
+          ~copy:(fun _ -> copy_array_spread)
           ~assignable:lambda_cxt.meta.assignable
           (compile_argument_values lambda_cxt parts)
       in
@@ -2109,7 +2117,9 @@ let compile output_prefix =
       Js_output.output_of_block_and_expression lambda_cxt.continuation
         parts_code exp
     | {primitive = Pdict_spread as primitive; args; loc} ->
-      compile_primitive_default ~copy:copy_dict_spread primitive args loc
+      compile_primitive_default ~copy:(fun _ -> copy_object) primitive args loc
+    | {primitive = Pjsx {jsx_spread = true} as primitive; args; loc} ->
+      compile_primitive_default ~copy:copy_jsx_spread primitive args loc
     | {primitive; args; loc} -> compile_primitive_default primitive args loc
   (* The fields set on the copy [copy_id] of a record right after it is made, in
      the order they are set: the overrides of a spread, and then the fields
