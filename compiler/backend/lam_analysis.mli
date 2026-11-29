@@ -57,5 +57,3 @@ val ok_to_inline_fun_when_app : Lambda.lfunction -> Lambda.t list -> bool
 val small_inline_size : int
 
 val exit_inline_size : int
-
-val safe_to_inline : Lambda.t -> bool

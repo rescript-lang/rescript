@@ -2,6 +2,7 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
+import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.mjs";
 
 function id(x) {
   return x;
@@ -85,7 +86,7 @@ function caught() {
   }
   let tmp$1;
   try {
-    throw new Error("boom");
+    tmp$1 = Stdlib_JsError.throwWithMessage("boom");
   } catch (exn$1) {
     tmp$1 = 2;
   }
@@ -96,8 +97,8 @@ function caught() {
 }
 
 Mocha.describe("Inline_assign_cross_module_test", () => {
-  Mocha.test("a variable the inlined function assigns, twice in a function", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 39, characters 7-14", 14, addBumped(id(3), id(4))));
-  Mocha.test("a variable the inlined function assigns, with a constant argument", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 43, characters 7-14", [
+  Mocha.test("a variable the inlined function assigns, twice in a function", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 37, characters 7-14", 14, addBumped(id(3), id(4))));
+  Mocha.test("a variable the inlined function assigns, with a constant argument", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 41, characters 7-14", [
     12,
     4
   ], bumpConstants()));
@@ -105,28 +106,28 @@ Mocha.describe("Inline_assign_cross_module_test", () => {
     let r = 5;
     let p = r;
     r = 10;
-    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 47, characters 7-14", 15, p + r | 0);
+    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 45, characters 7-14", 15, p + r | 0);
   });
   Mocha.test("a copy of an assigned variable, made before the assignment", () => {
     let r = 1;
     let s = r;
     r = s + 1 | 0;
-    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 51, characters 7-14", 3, s + r | 0);
+    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 49, characters 7-14", 3, s + r | 0);
   });
-  Mocha.test("a read of an assigned variable, passed to a bound closure before the assignment", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 55, characters 7-14", 15, readBeforeAssignBound()));
+  Mocha.test("a read of an assigned variable, passed to a bound closure before the assignment", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 53, characters 7-14", 15, readBeforeAssignBound()));
   Mocha.test("a condition on an assigned variable bound to a constant", () => {
     let r = true;
     r = !r;
-    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 59, characters 7-14", 2, r ? 1 : 2);
+    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 57, characters 7-14", 2, r ? 1 : 2);
   });
   Mocha.test("a switch on an assigned variable bound to a constant", () => {
     let r = "a";
     r = "b";
     let match = r;
     let tmp = match === "a" ? 1 : 2;
-    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 63, characters 7-14", 2, tmp);
+    Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 61, characters 7-14", 2, tmp);
   });
-  Mocha.test("a function with a try handler, inlined twice in a function", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 67, characters 7-14", [
+  Mocha.test("a function with a try handler, inlined twice in a function", () => Test_utils.eq("File \"inline_assign_cross_module_test.res\", line 65, characters 7-14", [
     1,
     2
   ], caught()));

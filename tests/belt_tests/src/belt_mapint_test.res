@@ -1,5 +1,3 @@
-@@config({flags: ["-bs-no-cross-module-opt"]})
-
 open Mocha
 open Test_utils
 

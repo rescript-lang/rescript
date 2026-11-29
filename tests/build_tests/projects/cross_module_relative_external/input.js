@@ -1,6 +1,6 @@
 // @ts-check
 
-// With -bs-cross-module-opt, a body that calls an external with a path
+// An @inline body that calls an external with a path
 // relative to its own file must not be inlined into a module in another
 // directory, where that path would point elsewhere.
 

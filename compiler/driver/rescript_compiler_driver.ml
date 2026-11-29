@@ -418,12 +418,6 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
     ( "-bs-no-builtin-ppx",
       set (Js_config.current ()).no_builtin_ppx,
       "*internal* Disable built-in ppx" );
-    ( "-bs-cross-module-opt",
-      set (Js_config.current ()).cross_module_inline,
-      "*internal* Enable cross module inlining(experimental), default(false)" );
-    ( "-bs-no-cross-module-opt",
-      clear (Js_config.current ()).cross_module_inline,
-      "*internal* Disable cross module inlining(experimental)" );
     ( "-debug-ir",
       set (Js_config.current ()).debug_ir,
       "*internal* Dump compiler IR and enable Lambda invariant checks" );

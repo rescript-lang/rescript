@@ -103,37 +103,23 @@ let key_comp a b = Ext_string.compare a b.name
 let not_found key =
   {name = key; arity = single_na; persistent_closed_lambda = None}
 
-let get_result mid_val =
-  match mid_val.persistent_closed_lambda with
-  | Some
-      (Lconst
-         (Const_js_null | Const_js_undefined _ | Const_js_true | Const_js_false))
-  | None ->
-    mid_val
-  (* Stored because the function is [@inline]: inlined with or without
-     -bs-cross-module-opt. *)
-  | Some (Lfunction {attr = {inline = Always_inline; _}; _}) -> mid_val
-  | Some _ ->
-    if !((Js_config.current ()).cross_module_inline) then mid_val
-    else {mid_val with persistent_closed_lambda = None}
-
 let rec binary_search_aux arr lo hi (key : string) =
   let mid = (lo + hi) / 2 in
   let mid_val = Array.unsafe_get arr mid in
   let c = key_comp key mid_val in
-  if c = 0 then get_result mid_val
+  if c = 0 then mid_val
   else if c < 0 then
     (*  a[lo] =< key < a[mid] <= a[hi] *)
     if hi = mid then
       let lo_val = Array.unsafe_get arr lo in
-      if lo_val.name = key then get_result lo_val else not_found key
+      if lo_val.name = key then lo_val else not_found key
     else binary_search_aux arr lo mid key
   else if
     (*  a[lo] =< a[mid] < key <= a[hi] *)
     lo = mid
   then
     let hi_val = Array.unsafe_get arr hi in
-    if hi_val.name = key then get_result hi_val else not_found key
+    if hi_val.name = key then hi_val else not_found key
   else binary_search_aux arr mid hi key
 
 let binary_search (sorted : keyed_cmj_values) (key : string) : keyed_cmj_value =

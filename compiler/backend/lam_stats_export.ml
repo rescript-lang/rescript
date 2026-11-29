@@ -81,7 +81,8 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
               } -> (
             (* An [@inline] function or functor: other modules inline its
                body too, when they can. It must be closed, since the body is
-               copied without its environment. *)
+               copied without its environment. Other values keep only the
+               constants above. *)
             let not_stored =
               if async then Some "it is async"
               else if Option.is_some directive then Some "it has a directive"
@@ -113,29 +114,7 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
                     (Warnings.Inline_not_stored
                        ((if is_a_functor then "functor" else "function"), reason)));
               None)
-          | _ when calls_relative_external lambda -> None
-          | _ when not !((Js_config.current ()).cross_module_inline) -> None
-          | _ when not (Lam_analysis.safe_to_inline lambda) ->
-            (* when inlining a non function, we have to be very careful,
-                 only truly immutable values can be inlined *)
-            None
-          | Lfunction {attr = {is_a_functor = true}} ->
-            if Lam_closure.is_closed lambda then optlam else None
-          | _ ->
-            let lam_size =
-              Lam_analysis.size_upto ~limit:Lam_analysis.small_inline_size
-                lambda
-            in
-            let free_variables =
-              Lam_closure.free_variables Set_ident.empty Map_ident.empty lambda
-            in
-            if
-              lam_size < Lam_analysis.small_inline_size
-              && Map_ident.is_empty free_variables
-            then (
-              Ir_log.dwarn ~__POS__ "%s recorded for inlining @." x.name;
-              optlam)
-            else None)
+          | _ -> None)
       in
       match (arity, persistent_closed_lambda) with
       | Single Arity_na, (None | Some (Lconst Const_module_alias)) -> acc
