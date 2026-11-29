@@ -1945,6 +1945,44 @@ let inline_const_prim valdecl attr const =
     List.filter (fun a -> a != attr) valdecl.pval_attributes,
     Some ("", Primitive.Kind_inline_const const) )
 
+let inline_const_path (const : External_ffi_types.inline_const) =
+  match const with
+  | Const_string _ -> Predef.path_string
+  | Const_int _ -> Predef.path_int
+  | Const_float _ -> Predef.path_float
+  | Const_bool _ -> Predef.path_bool
+  | Const_bigint _ -> Predef.path_bigint
+
+(* A signature's [@inline(constant)] declaration may give the constant its own
+   type, possibly through an alias, private or not, or an abstract type that the
+   implementation defines. Another built-in type, a type variable or a
+   concrete type cannot hold the constant. *)
+let check_signature_inline_const env (pval_type : Parsetree.core_type) ty const
+    =
+  let literal_path = inline_const_path const in
+  let is_builtin = function
+    | Path.Pident id ->
+      List.exists (fun (_, id') -> Ident.same id id') Predef.builtin_idents
+    | _ -> false
+  in
+  let fits =
+    match (Ctype.expand_head_opt env ty).desc with
+    | Tconstr (path, _, _) when Path.same path literal_path -> true
+    | Tconstr (path, _, _) when is_builtin path -> false
+    | Tconstr (path, _, _) -> (
+      match Env.find_type path env with
+      | {type_kind = Type_abstract; type_manifest = None} -> true
+      | _ -> false
+      | exception Not_found -> false)
+    | _ -> false
+  in
+  if not fits then
+    Loc_report.raise_errorf ~loc:pval_type.ptyp_loc
+      "This @inline constant has type %a, but it is declared with type %a."
+      Printtyp.type_expr
+      (Ctype.newconstr literal_path [])
+      Printtyp.type_expr ty
+
 (* Translate a value declaration. [inline] is the constant of an [@inline]
    [let] in a structure; a signature gives the constant as the attribute's
    payload. *)
@@ -1957,7 +1995,17 @@ let transl_value_decl ?inline env loc valdecl =
         Ast_external_mk.inline_const_of_attributes valdecl.pval_attributes
       with
       | Some (attr, const) -> inline_const_prim valdecl attr const
-      | None -> (valdecl.pval_type, valdecl.pval_attributes, None))
+      | None ->
+        (match Ast_attributes.has_inline_payload valdecl.pval_attributes with
+        | Some ({loc}, _) ->
+          (* In a signature, [@inline] only declares a constant. *)
+          Loc_report.prerr_warning loc
+            (Warnings.Attribute_payload
+               ( "inline",
+                 "In a signature, it must be a string, int, float, bool or \
+                  bigint literal, such as @inline(3)" ))
+        | None -> ());
+        (valdecl.pval_type, valdecl.pval_attributes, None))
     | None, Some txt ->
       let {
         Primitive.resolved_type;
@@ -1978,16 +2026,7 @@ let transl_value_decl ?inline env loc valdecl =
          literal's type, and an alias is kept. The literal's type is a fresh
          node: unifying [Predef]'s shared one would change it for the rest of
          the unit. *)
-      let literal_type =
-        Ctype.newconstr
-          (match const with
-          | Const_string _ -> Predef.path_string
-          | Const_int _ -> Predef.path_int
-          | Const_float _ -> Predef.path_float
-          | Const_bool _ -> Predef.path_bool
-          | Const_bigint _ -> Predef.path_bigint)
-          []
-      in
+      let literal_type = Ctype.newconstr (inline_const_path const) [] in
       Typetexp.reset_type_variables ();
       Ctype.begin_def ();
       let cty = Typetexp.transl_simple_type env false pval_type in
@@ -2004,6 +2043,10 @@ let transl_value_decl ?inline env loc valdecl =
       cty
   in
   let ty = cty.ctyp_type in
+  (match (inline, prim) with
+  | None, Some (_, Primitive.Kind_inline_const const) ->
+    check_signature_inline_const env pval_type ty const
+  | _ -> ());
   (* The typed tree keeps the attributes as written: only the JSX transform
      reads the component annotation, and a declaration it leaves alone keeps
      the attribute, as it always has. *)

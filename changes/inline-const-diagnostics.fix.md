@@ -1,0 +1,3 @@
+- Report an `@inline` constant in a signature whose declared type can't hold it, such as `@inline("x") let x: int`. Code using such a signature compiled to wrong JavaScript. The constant's own type, an alias of it (private or not) and an abstract type are still accepted.
+- Warn about an `@inline` value in a signature without a constant it can inline, such as `@inline let x: int`, which had no effect.
+- Treat `@inline(never)` on a constant like on a function: the value is no longer inlined, and the attribute is reported as misplaced. A payload that is neither a constant nor `always` is reported as an illegal payload, and so is a constant payload that differs from the value, as in `@inline(3) let x = 4`.
