@@ -48,6 +48,11 @@ let rec exp ?comment (e : E.t) : t =
   match e.expression_desc with
   | Seq ({expression_desc = Number _ | Undefined _}, b)
   | Seq (b, {expression_desc = Number _ | Undefined _}) ->
+    let b =
+      match (e.source_loc, b.source_loc) with
+      | Some _, None -> {b with source_loc = e.source_loc}
+      | _ -> b
+    in
     exp ?comment b
   | Number _ | Undefined _ -> block []
   (* TODO: we can do more *)

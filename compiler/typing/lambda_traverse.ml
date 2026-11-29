@@ -276,6 +276,16 @@ let make_key e =
 
   try Some (tr_rec Ident.empty e) with Not_simple -> None
 
+let rec exists_cases cases f =
+  match cases with
+  | [] -> false
+  | (_, e, _) :: tl -> f e || exists_cases tl f
+
+let exists_opt_branch opt f =
+  match opt with
+  | None -> false
+  | Some (e, _) -> f e
+
 (* Does any immediate child satisfy [f]? Short-circuits. *)
 let shallow_exists (f : t -> bool) (lam : t) : bool =
   match lam with
@@ -286,14 +296,10 @@ let shallow_exists (f : t -> bool) (lam : t) : bool =
   | Lletrec (decl, body) -> f body || Ext_list.exists_snd decl f
   | Lprim {args} -> List.exists f args
   | Lswitch (arg, {sw_consts; sw_blocks; sw_failaction}) ->
-    f arg
-    || List.exists (fun (_, e, _) -> f e) sw_consts
-    || List.exists (fun (_, e, _) -> f e) sw_blocks
-    || Option.fold ~none:false ~some:(fun (e, _) -> f e) sw_failaction
+    f arg || exists_cases sw_consts f || exists_cases sw_blocks f
+    || exists_opt_branch sw_failaction f
   | Lstringswitch (arg, cases, default, _) ->
-    f arg
-    || List.exists (fun (_, e, _) -> f e) cases
-    || Option.fold ~none:false ~some:(fun (e, _) -> f e) default
+    f arg || exists_cases cases f || exists_opt_branch default f
   | Lstaticraise (_, args) -> List.exists f args
   | Lstaticcatch (e1, _, e2, _) -> f e1 || f e2
   | Ltrywith (e1, _, e2) | Ltryfinally (e1, e2) -> f e1 || f e2

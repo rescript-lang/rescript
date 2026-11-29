@@ -92,7 +92,15 @@ let collect_occurs lam : occ_tbl =
         ())
   in
 
-  let rec count (bv : local_tbl) (lam : Lambda.t) =
+  let rec count_cases :
+      'a. local_tbl -> ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+   fun bv cases ->
+    match cases with
+    | [] -> ()
+    | (_, l, _) :: tl ->
+      count bv l;
+      count_cases bv tl
+  and count (bv : local_tbl) (lam : Lambda.t) =
     match lam with
     | Lfunction {body = l} -> count Map_ident.empty l
     (* when entering a function local [bv]
@@ -146,11 +154,11 @@ let collect_occurs lam : occ_tbl =
     | Lswitch (l, sw) ->
       count_default bv sw;
       count bv l;
-      List.iter (fun (_, l, _) -> count bv l) sw.sw_consts;
-      List.iter (fun (_, l, _) -> count bv l) sw.sw_blocks
+      count_cases bv sw.sw_consts;
+      count_cases bv sw.sw_blocks
     | Lstringswitch (l, sw, d, _) -> (
       count bv l;
-      List.iter (fun (_, l, _) -> count bv l) sw;
+      count_cases bv sw;
       match d with
       | Some (d, _) -> count bv d
       | None -> ())

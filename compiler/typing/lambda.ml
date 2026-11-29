@@ -868,7 +868,10 @@ let rec eq_approx (l1 : t) (l2 : t) =
     match l2 with
     | Lstringswitch (arg2, patterns2, default2, _) ->
       eq_approx arg arg2
-      && eq_option (Option.map fst default) (Option.map fst default2)
+      && (match (default, default2) with
+        | None, None -> true
+        | Some (a, _), Some (b, _) -> eq_approx a b
+        | _ -> false)
       && Ext_list.for_all2_no_exn patterns patterns2
            (fun ((k : string), v, _) (k2, v2, _) -> k = k2 && eq_approx v v2)
     | _ -> false)
@@ -879,14 +882,6 @@ let rec eq_approx (l1 : t) (l2 : t) =
   | Lfor_of (_, _, _)
   | Lfor_await_of (_, _, _) ->
     false
-
-and eq_option l1 l2 =
-  match l1 with
-  | None -> l2 = None
-  | Some l1 -> (
-    match l2 with
-    | Some l2 -> eq_approx l1 l2
-    | None -> false)
 
 and eq_approx_list ls ls1 = Ext_list.for_all2_no_exn ls ls1 eq_approx
 
@@ -1283,40 +1278,41 @@ let rec eval_const_as_bool (v : structured_constant) : bool option =
     | Null | Undefined -> Some false
     | Float _ | BigInt _ -> None)
 
+let make_if ~loc ~then_loc ~else_loc (a : t) (b : t) (c : t) : t =
+  let locs =
+    if
+      loc == Location.none && then_loc == no_branch_loc
+      && else_loc == no_branch_loc
+    then no_if_locs
+    else {if_loc = loc; then_loc; else_loc}
+  in
+  Lifthenelse (a, b, c, locs)
+
 let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
     ?(else_loc = no_branch_loc) (a : t) (b : t) (c : t) : t =
-  let make_if a b c =
-    let locs =
-      if
-        loc == Location.none && then_loc == no_branch_loc
-        && else_loc == no_branch_loc
-      then no_if_locs
-      else {if_loc = loc; then_loc; else_loc}
-    in
-    Lifthenelse (a, b, c, locs)
-  in
   match a with
   | Lconst v -> (
     match eval_const_as_bool v with
     | Some v -> if v then b else c
-    | None -> make_if a b c)
+    | None -> make_if ~loc ~then_loc ~else_loc a b c)
   | _ -> (
     match (b, c) with
     | _, Lconst Const_assertfalse ->
       seq a b (* TODO: we could customize more cases *)
     | Lconst Const_assertfalse, _ -> seq a c
     | Lconst Const_js_true, Lconst Const_js_false ->
-      if has_boolean_type a != None then a else make_if a b c
+      if has_boolean_type a != None then a
+      else make_if ~loc ~then_loc ~else_loc a b c
     | Lconst Const_js_false, Lconst Const_js_true -> (
       match has_boolean_type a with
       | Some loc -> not_ loc a
-      | None -> make_if a b c)
+      | None -> make_if ~loc ~then_loc ~else_loc a b c)
     (* [if a then raise e else c] could become [(if a then raise e else ()); c],
        but that is code motion, not normalization: it changes the shape that
        matching's own exit bookkeeping inspects after the term is assembled,
        and doing it here leaves static raises without their catch. It is
        {!Lam_pass_guard_raises} instead. *)
-    | _ -> make_if a b c)
+    | _ -> make_if ~loc ~then_loc ~else_loc a b c)
 
 let sequor l r = if_ l lambda_true r
 

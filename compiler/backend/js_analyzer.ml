@@ -333,7 +333,13 @@ and eq_statement ({statement_desc = x0} : J.statement)
 let rev_flatten_seq (x : J.expression) =
   let rec aux acc (x : J.expression) : J.block =
     match x.expression_desc with
-    | Seq (a, b) -> aux (aux acc a) b
+    | Seq (a, b) ->
+      let a =
+        match (x.source_loc, a.source_loc) with
+        | Some _, None -> {a with source_loc = x.source_loc}
+        | _ -> a
+      in
+      aux (aux acc a) b
     | _ -> {statement_desc = Exp x; comment = None; source_loc = None} :: acc
   in
   aux [] x

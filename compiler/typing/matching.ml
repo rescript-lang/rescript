@@ -1461,16 +1461,16 @@ let make_constr_matching p def ctx = function
       pat = normalize_pat p;
     }
 
+let rec all_same_pat_loc loc = function
+  | [] -> true
+  | (_, act') :: rest -> act'.loc.pat_loc = loc && all_same_pat_loc loc rest
+
 let single_arm_loc cases fallback =
   match cases with
   | [] -> fallback
   | (_, act) :: rest ->
     let loc = act.loc.pat_loc in
-    if
-      loc <> Location.none
-      && List.for_all (fun (_, act') -> act'.loc.pat_loc = loc) rest
-    then loc
-    else fallback
+    if loc <> Location.none && all_same_pat_loc loc rest then loc else fallback
 
 let relocate_cell_args ~switch_loc ~orig_args (cell : cell) =
   if cell.pm.args == orig_args then cell
@@ -1493,6 +1493,14 @@ let relocate_cell_args ~switch_loc ~orig_args (cell : cell) =
     if args' == cell.pm.args then cell
     else {cell with pm = {cell.pm with args = args'}}
 
+let rec relocate_cells ~switch_loc ~orig_args = function
+  | [] as xs -> xs
+  | ((key, cell) as pair) :: rest as xs ->
+    let cell' = relocate_cell_args ~switch_loc ~orig_args cell in
+    let rest' = relocate_cells ~switch_loc ~orig_args rest in
+    if cell' == cell && rest' == rest then xs
+    else (if cell' == cell then pair else (key, cell')) :: rest'
+
 let divide_constructor ~switch_loc ctx pm =
   let orig_args =
     match pm.args with
@@ -1503,9 +1511,7 @@ let divide_constructor ~switch_loc ctx pm =
     divide make_constr_matching Types.same_constructor get_key_constr
       get_args_constr ctx pm
   in
-  Ext_list.map_sharing cells (fun ((cstr, cell) as pair) ->
-      let cell' = relocate_cell_args ~switch_loc ~orig_args cell in
-      if cell' == cell then pair else (cstr, cell'))
+  relocate_cells ~switch_loc ~orig_args cells
 
 (* Matching against a variant *)
 
@@ -1585,9 +1591,7 @@ let divide_variant ~switch_loc row ctx {cases = cl; args = al; default = def} =
     | _ -> []
   in
   let variants = divide cl in
-  Ext_list.map_sharing variants (fun ((key, cell) as pair) ->
-      let cell' = relocate_cell_args ~switch_loc ~orig_args cell in
-      if cell' == cell then pair else (key, cell'))
+  relocate_cells ~switch_loc ~orig_args variants
 
 (*
   Three ``no-test'' cases

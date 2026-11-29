@@ -68,7 +68,15 @@ let free_variables (export_idents : Set_ident.t) (params : stats Map_ident.t)
     if not (Set_ident.mem v !local_set) then fv := adjust !fv cur_pos v
   in
 
-  let rec iter (top : position) (lam : Lambda.t) =
+  let rec iter_cases :
+      'a. position -> ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+   fun top cases ->
+    match cases with
+    | [] -> ()
+    | (_, case, _) :: tl ->
+      iter top case;
+      iter_cases top tl
+  and iter (top : position) (lam : Lambda.t) =
     match lam with
     | Lvar v -> used top v
     | Lconst _ -> ()
@@ -98,8 +106,8 @@ let free_variables (export_idents : Set_ident.t) (params : stats Map_ident.t)
         ) -> (
       iter top arg;
       let top = Lam_var_stats.new_position_after_lam arg top in
-      List.iter (fun (_, case, _) -> iter top case) sw_consts;
-      List.iter (fun (_, case, _) -> iter top case) sw_blocks;
+      iter_cases top sw_consts;
+      iter_cases top sw_blocks;
       match sw_failaction with
       | None -> ()
       | Some (x, _) ->
@@ -108,7 +116,7 @@ let free_variables (export_idents : Set_ident.t) (params : stats Map_ident.t)
     | Lstringswitch (arg, cases, default, _) -> (
       iter top arg;
       let top = Lam_var_stats.new_position_after_lam arg top in
-      List.iter (fun (_, act, _) -> iter top act) cases;
+      iter_cases top cases;
       match default with
       | None -> ()
       | Some (x, _) -> iter top x)

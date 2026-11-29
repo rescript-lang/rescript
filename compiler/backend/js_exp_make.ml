@@ -33,6 +33,11 @@ type t = J.expression
   (modulo return value)
   It will return None if  [x] is pure
  *)
+let preserve_source_loc (parent : t) (child : t) =
+  match (parent.source_loc, child.source_loc) with
+  | Some _, None -> {child with source_loc = parent.source_loc}
+  | _ -> child
+
 let rec remove_pure_sub_exp (x : t) : t option =
   match x.expression_desc with
   | Var _ | Str _ | Template_literal _ | Json_literal _ | Number _ ->
@@ -45,8 +50,8 @@ let rec remove_pure_sub_exp (x : t) : t option =
     | None, None -> None
     | Some u, Some v -> Some {x with expression_desc = Seq (u, v)}
     (* may still have some simplification*)
-    | None, (Some _ as v) -> v
-    | (Some _ as u), None -> u)
+    | None, Some v -> Some (preserve_source_loc x v)
+    | Some u, None -> Some (preserve_source_loc x u))
   | _ -> Some x
 
 and is_pure_sub_exp (x : t) = remove_pure_sub_exp x = None
@@ -1365,7 +1370,11 @@ let rec econd ?comment ?source_loc (pred : t) (ifso : t) (ifnot : t) : t =
   | ( _,
       Seq (a, {expression_desc = Undefined _}),
       Seq (b, {expression_desc = Undefined _}) ) ->
-    seq (econd ?comment ?source_loc pred a b) undefined
+    seq
+      (econd ?comment ?source_loc pred
+         (preserve_source_loc ifso a)
+         (preserve_source_loc ifnot b))
+      undefined
   | _, _, Bool false -> (
     match simplify_and pred ifso with
     | Some e -> e
