@@ -26,6 +26,19 @@
 
 let single_na = Js_cmj_format.single_na
 
+(* An external with a package-relative path, such as [@module("./x.js")], is
+   imported relative to its own file, so a body that calls one breaks when
+   inlined in a module in another directory. The type checker keeps such an
+   external itself out of other modules (Primitive.no_cross_module_inline);
+   this keeps out the functions that call it, including the wrapper it
+   exports the external through. *)
+let rec calls_relative_external (lam : Lambda.t) =
+  (match lam with
+    | Lprim {primitive = Pjs_call {prim_name; ffi}} ->
+      External_ffi_types.is_relative ffi ~prim_name
+    | _ -> false)
+  || Lambda_traverse.shallow_exists calls_relative_external lam
+
 let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
     Js_cmj_format.cmj_value Map_string.t =
   List.fold_left
@@ -61,6 +74,7 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
           optlam
         | Some lambda ->
           if not !((Js_config.current ()).cross_module_inline) then None
+          else if calls_relative_external lambda then None
           else if
             Lam_analysis.safe_to_inline lambda
             (* when inlning a non function, we have to be very careful,

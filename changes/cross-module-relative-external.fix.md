@@ -1,0 +1,1 @@
+- When inlining functions from other modules (until now only with `-bs-cross-module-opt`), leave out those that call an external with a relative path, such as `@module("./helper.js")`. Inlined into a module in another directory, their import path pointed to the wrong file.
