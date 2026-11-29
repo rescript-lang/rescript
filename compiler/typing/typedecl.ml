@@ -1936,12 +1936,29 @@ let parse_arity env _core_type ty =
     (arity, from_constructor)
   | None -> (0, false)
 
-(* Translate a value declaration *)
-let transl_value_decl env loc valdecl =
+(* An [@inline] constant is a primitive: each use is replaced with the
+   constant. The [@inline] attribute is consumed; the declaration keeps its
+   other attributes. *)
+let inline_const_prim valdecl attr const =
+  Used_attributes.mark_used_attribute attr;
+  ( valdecl.pval_type,
+    List.filter (fun a -> a != attr) valdecl.pval_attributes,
+    Some ("", Primitive.Kind_inline_const const) )
+
+(* Translate a value declaration. [inline] is the constant of an [@inline]
+   [let] in a structure; a signature gives the constant as the attribute's
+   payload. *)
+let transl_value_decl ?inline env loc valdecl =
   let pval_type, pval_attributes, prim =
-    match valdecl.pval_prim with
-    | None -> (valdecl.pval_type, valdecl.pval_attributes, None)
-    | Some txt ->
+    match (inline, valdecl.pval_prim) with
+    | Some (attr, const), _ -> inline_const_prim valdecl attr const
+    | None, None -> (
+      match
+        Ast_external_mk.inline_const_of_attributes valdecl.pval_attributes
+      with
+      | Some (attr, const) -> inline_const_prim valdecl attr const
+      | None -> (valdecl.pval_type, valdecl.pval_attributes, None))
+    | None, Some txt ->
       let {
         Primitive.resolved_type;
         resolved_attributes;
@@ -1952,7 +1969,40 @@ let transl_value_decl env loc valdecl =
       in
       (resolved_type, resolved_attributes, Some (resolved_name, resolved_kind))
   in
-  let cty = Typetexp.transl_type_scheme env pval_type in
+  let cty =
+    match inline with
+    | None -> Typetexp.transl_type_scheme env pval_type
+    | Some (_, const) ->
+      (* An [@inline let] in a structure. Its type, written or not, is
+         checked as for an ordinary [let]: [_] and type variables take the
+         literal's type, and an alias is kept. The literal's type is a fresh
+         node: unifying [Predef]'s shared one would change it for the rest of
+         the unit. *)
+      let literal_type =
+        Ctype.newconstr
+          (match const with
+          | Const_string _ -> Predef.path_string
+          | Const_int _ -> Predef.path_int
+          | Const_float _ -> Predef.path_float
+          | Const_bool _ -> Predef.path_bool
+          | Const_bigint _ -> Predef.path_bigint)
+          []
+      in
+      Typetexp.reset_type_variables ();
+      Ctype.begin_def ();
+      let cty = Typetexp.transl_simple_type env false pval_type in
+      let snapshot = Btype.snapshot () in
+      (try Ctype.unify env cty.ctyp_type literal_type
+       with Ctype.Unify _ ->
+         Btype.backtrack snapshot;
+         Loc_report.raise_errorf ~loc:pval_type.ptyp_loc
+           "This @inline constant has type %a, but it is annotated with type \
+            %a."
+           Printtyp.type_expr literal_type Printtyp.type_expr cty.ctyp_type);
+      Ctype.end_def ();
+      Ctype.generalize cty.ctyp_type;
+      cty
+  in
   let ty = cty.ctyp_type in
   (* The typed tree keeps the attributes as written: only the JSX transform
      reads the component annotation, and a declaration it leaves alone keeps
@@ -2026,9 +2076,9 @@ let transl_value_decl env loc valdecl =
   in
   (desc, newenv)
 
-let transl_value_decl env loc valdecl =
+let transl_value_decl ?inline env loc valdecl =
   Builtin_attributes.warning_scope valdecl.pval_attributes (fun () ->
-      transl_value_decl env loc valdecl)
+      transl_value_decl ?inline env loc valdecl)
 
 (* Translate a "with" constraint -- much simplified version of
     transl_type_decl. *)

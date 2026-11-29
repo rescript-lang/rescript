@@ -1,0 +1,2 @@
+- Keep `@deprecated` and doc comments on `@inline` constants, so uses from other modules warn and editors show the doc.
+- Inline `@inline` constants with a type annotation, such as `@inline let x: int = 3`, instead of ignoring the attribute with warning 53. Like other `@inline` constants, they are no longer exported to JavaScript or by genType.
