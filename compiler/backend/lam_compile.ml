@@ -25,25 +25,10 @@
 module E = Js_exp_make
 module S = Js_stmt_make
 
-let source_map_loc = Js_source_map.source_loc_of_loc
-
 let with_exp_source_loc_opt source_loc (exp : J.expression) =
   match (source_loc, exp.source_loc) with
   | Some _, None -> {exp with source_loc}
   | _ -> exp
-
-let with_source_loc loc (exp : J.expression) =
-  with_exp_source_loc_opt (source_map_loc loc) exp
-
-let source_map_body_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
-  match source_map_loc body_loc with
-  | Some _ as loc -> loc
-  | None -> source_map_loc pat_loc
-
-let source_map_case_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
-  match source_map_loc pat_loc with
-  | Some _ as loc -> loc
-  | None -> source_map_loc body_loc
 
 let loc_if_valid (loc : Location.t) =
   if (not loc.loc_ghost) && loc.loc_start.pos_cnum >= 0 then Some loc else None
@@ -74,11 +59,6 @@ let rec source_loc_of_lam (lam : Lambda.t) =
     source_loc_of_lam body
   | Lassign (_, body) -> source_loc_of_lam body
   | Lvar _ | Lglobal_module _ | Lconst _ | Lbreak | Lcontinue -> None
-
-let source_map_loc_of_lam lam =
-  match source_loc_of_lam lam with
-  | Some loc -> source_map_loc loc
-  | None -> None
 
 let with_statement_source_loc source_loc (stmt : J.statement) =
   match source_loc with
@@ -122,16 +102,6 @@ let with_statement_source_loc source_loc (stmt : J.statement) =
         | Some _ -> stmt.source_loc
         | None -> inner_loc);
     }
-
-let with_branch_block_source_loc (arm_loc : Lambda.branch_loc) lam block =
-  let loc =
-    match source_map_body_loc arm_loc with
-    | Some _ as loc -> loc
-    | None -> source_map_loc_of_lam lam
-  in
-  match block with
-  | [] -> []
-  | stmt :: rest -> with_statement_source_loc loc stmt :: rest
 
 let args_either_function_or_const (args : Lambda.t list) =
   List.for_all
@@ -560,6 +530,52 @@ let spreads_in_place (parts : J.expression list) =
   in_place
 
 let compile output_prefix =
+  let has_source_map = Js_source_map.enabled () in
+  let source_map_loc loc =
+    if has_source_map then Js_source_map.source_loc_of_loc loc else None
+  in
+  let with_source_loc loc (exp : J.expression) =
+    if has_source_map then with_exp_source_loc_opt (loc_if_valid loc) exp
+    else exp
+  in
+  let source_map_body_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
+    if not has_source_map then None
+    else
+      match loc_if_valid body_loc with
+      | Some _ as loc -> loc
+      | None -> loc_if_valid pat_loc
+  in
+  let source_map_case_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
+    if not has_source_map then None
+    else
+      match loc_if_valid pat_loc with
+      | Some _ as loc -> loc
+      | None -> loc_if_valid body_loc
+  in
+  let source_map_loc_of_lam lam =
+    if not has_source_map then None
+    else
+      match source_loc_of_lam lam with
+      | Some loc -> loc_if_valid loc
+      | None -> None
+  in
+  let with_branch_block_source_loc (arm_loc : Lambda.branch_loc) lam block =
+    if not has_source_map then block
+    else
+      match block with
+      | [] -> []
+      | stmt :: rest -> (
+        let loc =
+          match source_map_body_loc arm_loc with
+          | Some _ as loc -> loc
+          | None -> source_map_loc_of_lam lam
+        in
+        match loc with
+        | None -> block
+        | Some _ ->
+          let stmt' = with_statement_source_loc loc stmt in
+          if stmt' == stmt then block else stmt' :: rest)
+  in
   (* When compiling a read from another module, a nested source path like
      Other.A.B.make reaches this point as nested module-field reads:
 

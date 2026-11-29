@@ -36,6 +36,10 @@ val subst_lambda : Lambda.t Ident.tbl -> Lambda.t -> Lambda.t
     Assumes the substitution's image is out of reach of the term's bound
     variables, so no capture can occur. *)
 
+val strip_branch_locs : Lambda.t -> Lambda.t
+(** Drop branch, switch, and handler source locations while preserving term
+    structure and sharing subterms that already carry none. *)
+
 val make_key : Lambda.t -> Lambda.t option
 (** A canonical form for comparing two terms: locations are dropped, alias
     bindings are substituted away, and remaining binders are renumbered. Only

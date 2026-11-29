@@ -103,6 +103,9 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
       | Single Arity_na, (None | Some (Lconst Const_module_alias)) -> acc
       | Submodule [||], None -> acc
       | _ ->
+        let persistent_closed_lambda =
+          Option.map Lambda_traverse.strip_branch_locs persistent_closed_lambda
+        in
         let cmj_value : Js_cmj_format.cmj_value =
           {arity; persistent_closed_lambda}
         in

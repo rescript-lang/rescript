@@ -284,3 +284,60 @@ let subst_lambda s lam =
     | _ -> shallow_map_sharing subst l
   in
   subst lam
+
+let rec strip_cases_sharing :
+    'a. ('a * t * branch_loc) list -> ('a * t * branch_loc) list = function
+  | [] as cases -> cases
+  | (key, value, loc) :: tl as cases ->
+    let value' = strip_branch_locs value in
+    let tl' = strip_cases_sharing tl in
+    if value' == value && loc == no_branch_loc && tl' == tl then cases
+    else (key, value', no_branch_loc) :: tl'
+
+and strip_opt_branch_sharing = function
+  | None as opt -> opt
+  | Some (value, loc) as opt ->
+    let value' = strip_branch_locs value in
+    if value' == value && loc == no_branch_loc then opt
+    else Some (value', no_branch_loc)
+
+and strip_branch_locs (lam : t) : t =
+  match lam with
+  | Lifthenelse (a, b, c, {if_loc; then_loc; else_loc}) ->
+    let a' = strip_branch_locs a
+    and b' = strip_branch_locs b
+    and c' = strip_branch_locs c in
+    if
+      a' == a && b' == b && c' == c && if_loc == Location.none
+      && then_loc == no_branch_loc && else_loc == no_branch_loc
+    then lam
+    else if_ a' b' c'
+  | Lswitch (e, sw) ->
+    let e' = strip_branch_locs e in
+    let consts = strip_cases_sharing sw.sw_consts in
+    let blocks = strip_cases_sharing sw.sw_blocks in
+    let fail = strip_opt_branch_sharing sw.sw_failaction in
+    if
+      e' == e && consts == sw.sw_consts && blocks == sw.sw_blocks
+      && fail == sw.sw_failaction && sw.sw_loc == Location.none
+    then lam
+    else
+      switch e'
+        {
+          sw with
+          sw_consts = consts;
+          sw_blocks = blocks;
+          sw_failaction = fail;
+          sw_loc = Location.none;
+        }
+  | Lstringswitch (e, cases, d, loc) ->
+    let e' = strip_branch_locs e in
+    let cases' = strip_cases_sharing cases in
+    let d' = strip_opt_branch_sharing d in
+    if e' == e && cases' == cases && d' == d && loc == Location.none then lam
+    else stringswitch e' cases' d'
+  | Lstaticcatch (b, h, hd, loc) ->
+    let b' = strip_branch_locs b and hd' = strip_branch_locs hd in
+    if b' == b && hd' == hd && loc == no_branch_loc then lam
+    else staticcatch b' h hd'
+  | _ -> shallow_map_sharing strip_branch_locs lam

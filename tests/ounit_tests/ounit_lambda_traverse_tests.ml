@@ -139,6 +139,13 @@ let suites =
                  ~msg:(name ^ " make_key should ignore locations")
                  (Lambda_traverse.make_key a)
                  (Lambda_traverse.make_key b);
+               assert_equal
+                 ~msg:(name ^ " strip_branch_locs should drop locations")
+                 (Lambda_traverse.strip_branch_locs a)
+                 b;
+               assert_bool
+                 (name ^ " strip_branch_locs should share clean terms")
+                 (Lambda_traverse.strip_branch_locs b == b);
                if check_eq_approx then
                  assert_bool
                    (name ^ " eq_approx should ignore locations")

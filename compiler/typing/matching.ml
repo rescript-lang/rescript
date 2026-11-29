@@ -1473,17 +1473,25 @@ let single_arm_loc cases fallback =
     else fallback
 
 let relocate_cell_args ~switch_loc ~orig_args (cell : cell) =
-  let loc = single_arm_loc cell.pm.cases switch_loc in
-  let rec relocate args =
-    if args == orig_args then args
-    else
-      match args with
-      | [] -> []
-      | (Lprim {primitive; args = pargs; loc = _}, str) :: rest ->
-        (prim ~primitive ~args:pargs loc, str) :: relocate rest
-      | hd :: rest -> hd :: relocate rest
-  in
-  {cell with pm = {cell.pm with args = relocate cell.pm.args}}
+  if cell.pm.args == orig_args then cell
+  else
+    let loc = single_arm_loc cell.pm.cases switch_loc in
+    let rec relocate args =
+      if args == orig_args then args
+      else
+        match args with
+        | [] -> []
+        | (Lprim {primitive; args = pargs; loc = pr_loc}, str) :: rest ->
+          let rest' = relocate rest in
+          if pr_loc == loc && rest' == rest then args
+          else (prim ~primitive ~args:pargs loc, str) :: rest'
+        | hd :: rest ->
+          let rest' = relocate rest in
+          if rest' == rest then args else hd :: rest'
+    in
+    let args' = relocate cell.pm.args in
+    if args' == cell.pm.args then cell
+    else {cell with pm = {cell.pm with args = args'}}
 
 let divide_constructor ~switch_loc ctx pm =
   let orig_args =
@@ -1491,10 +1499,13 @@ let divide_constructor ~switch_loc ctx pm =
     | _ :: argl -> argl
     | [] -> []
   in
-  divide make_constr_matching Types.same_constructor get_key_constr
-    get_args_constr ctx pm
-  |> List.map (fun (cstr, cell) ->
-      (cstr, relocate_cell_args ~switch_loc ~orig_args cell))
+  let cells =
+    divide make_constr_matching Types.same_constructor get_key_constr
+      get_args_constr ctx pm
+  in
+  Ext_list.map_sharing cells (fun ((cstr, cell) as pair) ->
+      let cell' = relocate_cell_args ~switch_loc ~orig_args cell in
+      if cell' == cell then pair else (cstr, cell'))
 
 (* Matching against a variant *)
 
@@ -1573,9 +1584,10 @@ let divide_variant ~switch_loc row ctx {cases = cl; args = al; default = def} =
             al)
     | _ -> []
   in
-  divide cl
-  |> List.map (fun (key, cell) ->
-      (key, relocate_cell_args ~switch_loc ~orig_args cell))
+  let variants = divide cl in
+  Ext_list.map_sharing variants (fun ((key, cell) as pair) ->
+      let cell' = relocate_cell_args ~switch_loc ~orig_args cell in
+      if cell' == cell then pair else (key, cell'))
 
 (*
   Three ``no-test'' cases
