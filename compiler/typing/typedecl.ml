@@ -1978,6 +1978,18 @@ let transl_value_decl env loc valdecl =
       assert false
     | Some (name, kind) ->
       let arity, from_constructor = parse_arity env pval_type ty in
+      (* A [@new] external without declared argument specs is compiled as a
+         zero-argument [new X()] value. That is valid for a non-function type
+         (arity 0), but for a function type alias (arity > 0) direct calls
+         would crash and partial application or first-class uses would call
+         the constructed instance as a function. *)
+      (match kind with
+      | Primitive.Kind_external
+          (External_ffi_types.Ffi_bs ([], _, {kind = Decl_new _}))
+        when arity > 0 ->
+        Loc_report.raise_errorf ~loc
+          "%@new needs an explicit function type, not a type alias"
+      | _ -> ());
       let prim = Primitive.make ~name ~kind ~arity ~from_constructor in
       if
         prim.prim_arity = 0

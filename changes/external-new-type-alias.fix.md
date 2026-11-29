@@ -1,0 +1,1 @@
+- Reject `@new` on an external whose type is a function type alias with an error instead of crashing or emitting invalid JS.
