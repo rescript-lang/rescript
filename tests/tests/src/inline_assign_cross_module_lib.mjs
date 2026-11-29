@@ -45,11 +45,20 @@ function matchAfterAssign(x) {
   }
 }
 
+function orDefault(f, $$default) {
+  try {
+    return f();
+  } catch (exn) {
+    return $$default;
+  }
+}
+
 export {
   bumpTwice,
   readThenAssign,
   copyThenAssign,
   negated,
   matchAfterAssign,
+  orDefault,
 }
 /* No side effect */
