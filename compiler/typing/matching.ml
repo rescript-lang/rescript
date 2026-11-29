@@ -1607,8 +1607,9 @@ let matcher_record num_fields p rem =
     record_matching_line num_fields lbl_pat_list @ rem
   | _ -> raise NoMatch
 
-(* The positions of the fields a record pattern takes variables from next to a
-   rest. *)
+(* The positions of the fields whose patterns bind variables next to a rest
+   in a record pattern of [cases]. A field bound to a plain variable is not
+   among them: [bind_record_fields_and_rest] binds it with the rest. *)
 let fields_bound_next_to_rest cases =
   let add_bound positions (_, lbl, pat, _) =
     if Set_ident.is_empty (extract_vars Set_ident.empty pat) then positions
@@ -1622,6 +1623,26 @@ let fields_bound_next_to_rest cases =
       | _ -> positions)
     [] cases
 
+(* The read of the field [lbl] of the record [arg] *)
+let record_field_access loc lbl arg =
+  match lbl.lbl_repres with
+  | Record_regular | Record_array ->
+    prim
+      ~primitive:(Pfield (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name))
+      ~args:[arg] loc
+  | Record_inlined _ ->
+    prim
+      ~primitive:
+        (Pfield (lbl.lbl_pos, Lambda.fld_record_inline lbl.lbl_runtime_name))
+      ~args:[arg] loc
+  | Record_unboxed _ -> arg
+  | Record_extension ->
+    prim
+      ~primitive:
+        (Pfield
+           (lbl.lbl_pos + 1, Lambda.fld_record_extension lbl.lbl_runtime_name))
+      ~args:[arg] loc
+
 let make_record_matching loc all_labels ~bound_next_to_rest def = function
   | [] -> fatal_error "Matching.make_record_matching"
   | (arg, _mut) :: argl ->
@@ -1629,35 +1650,15 @@ let make_record_matching loc all_labels ~bound_next_to_rest def = function
       if pos >= Array.length all_labels then argl
       else
         let lbl = all_labels.(pos) in
-        let access =
-          match lbl.lbl_repres with
-          | Record_regular | Record_array ->
-            prim
-              ~primitive:
-                (Pfield (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name))
-              ~args:[arg] loc
-          | Record_inlined _ ->
-            prim
-              ~primitive:
-                (Pfield
-                   (lbl.lbl_pos, Lambda.fld_record_inline lbl.lbl_runtime_name))
-              ~args:[arg] loc
-          | Record_unboxed _ -> arg
-          | Record_extension ->
-            prim
-              ~primitive:
-                (Pfield
-                   ( lbl.lbl_pos + 1,
-                     Lambda.fld_record_extension lbl.lbl_runtime_name ))
-              ~args:[arg] loc
-        in
+        let access = record_field_access loc lbl arg in
         let str =
           match lbl.lbl_mut with
           | Mutable -> StrictOpt
           | Immutable ->
-            (* The rest is a copy made at the destructuring, and the fields
-               bound next to it are read then too: the record may be another
-               view of a mutable one, or be written by JavaScript. *)
+            (* The rest is a copy made at the destructuring, and a field whose
+               pattern binds variables next to it is read when the record is
+               matched: the record may be another view of a mutable one, or be
+               written by JavaScript. *)
             if List.mem pos bound_next_to_rest then StrictOpt else Alias
         in
         (access, str) :: make_args (pos + 1)
@@ -1666,19 +1667,45 @@ let make_record_matching loc all_labels ~bound_next_to_rest def = function
     let def = make_default (matcher_record nfields) def in
     {cases = []; args = make_args 0; default = def}
 
+(* The case [patl, action] of a record pattern with a rest also binds the
+   variables of its fields when the rest is copied, after every test of the
+   match, in the order the fields are written: the copy is made by a
+   destructuring that reads them as well. Such a field's own pattern loses its
+   variable, so the match does not bind it again. *)
+let bind_record_fields_and_rest arg ((patl, action) as case) =
+  match patl with
+  | ({pat_desc = Tpat_record (lbls, closed, Some rest)} as pat) :: patl ->
+    let take_variable (bound, lbls) ((lid, lbl, field_pat, opt) as field) =
+      match field_pat.pat_desc with
+      | Tpat_var (id, _) -> ((id, lbl) :: bound, (lid, lbl, omega, opt) :: lbls)
+      | Tpat_alias (inner, id, _) ->
+        ((id, lbl) :: bound, (lid, lbl, inner, opt) :: lbls)
+      | _ -> (bound, field :: lbls)
+    in
+    let bound, lbls = List.fold_left take_variable ([], []) lbls in
+    let action =
+      List.fold_left
+        (fun action (id, lbl) ->
+          bind_action Strict id (record_field_access pat.pat_loc lbl arg) action)
+        (bind_record_rest pat.pat_loc arg rest action)
+        bound
+    in
+    ( {pat with pat_desc = Tpat_record (List.rev lbls, closed, Some rest)}
+      :: patl,
+      action )
+  | _ -> case
+
 let divide_record all_labels p ctx pm =
-  let bind_rest ((patl, action) as case) =
-    match (patl, pm.args) with
-    | ({pat_desc = Tpat_record (_, _, Some rest)} as pat) :: _, (arg, _) :: _ ->
-      (patl, bind_record_rest pat.pat_loc arg rest action)
-    | _ -> case
+  let cases =
+    match pm.args with
+    | (arg, _) :: _ -> List.map (bind_record_fields_and_rest arg) pm.cases
+    | [] -> pm.cases
   in
   let get_args = get_args_record (Array.length all_labels) in
   divide_line (filter_ctx p)
     (make_record_matching p.pat_loc all_labels
-       ~bound_next_to_rest:(fields_bound_next_to_rest pm.cases))
-    get_args p ctx
-    {pm with cases = List.map bind_rest pm.cases}
+       ~bound_next_to_rest:(fields_bound_next_to_rest cases))
+    get_args p ctx {pm with cases}
 
 (* Matching against an array pattern *)
 

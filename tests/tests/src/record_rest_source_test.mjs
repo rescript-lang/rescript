@@ -156,20 +156,46 @@ function boundInCase(c, f) {
 }
 
 function boundAfterTest(c, f) {
-  let name = c.name;
-  if (name === "none") {
+  if (c.name === "none") {
     let {name: __unused0, bump: __unused1, ...rest} = c;
     return [
       rest,
       "nothing"
     ];
   }
-  let {name: __unused0$1, bump: __unused1$1, ...rest$1} = c;
+  let {name, bump: __unused1$1, ...rest$1} = c;
   f();
   return [
     rest$1,
     name
   ];
+}
+
+function boundBeforeTest(r) {
+  if (r.b !== 0) {
+    return;
+  }
+  let {a, b: __unused1, ...rest} = r;
+  return [
+    a,
+    rest
+  ];
+}
+
+let testedFieldWrittenByGetter = (() => {
+  let reads = 0;
+  return [
+    { get a() { reads = reads + 1; this.b = 0; return 1; }, b: 5, c: 3 },
+    () => reads,
+  ];
+});
+
+function restInOneCase(r) {
+  if (r.tag === 1) {
+    return r.a + r.b | 0;
+  }
+  let {a, tag: __unused1, ...rest} = r;
+  return a - rest.b | 0;
 }
 
 function callBound(c) {
@@ -211,11 +237,10 @@ function nestedRests(o, f) {
 }
 
 function restsInTuple(param, f) {
-  let match = param[0];
-  let a = match.x;
-  let match$1 = param[1];
-  let {x: b, ...rest2} = match$1;
-  let {x: __unused0, ...rest1} = match;
+  let match = param[1];
+  let match$1 = param[0];
+  let {x: b, ...rest2} = match;
+  let {x: a, ...rest1} = match$1;
   f();
   return [
     a,
@@ -570,7 +595,7 @@ Mocha.describe("Record_rest_source_test", () => {
   });
   Mocha.test("a bound field next to an unused rest", () => {
     let c = makeCounter();
-    Test_utils.eq("File \"record_rest_source_test.res\", line 366, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
+    Test_utils.eq("File \"record_rest_source_test.res\", line 395, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
   });
   Mocha.test("a bound field in a switch case", () => {
     let c = makeCounter();
@@ -590,6 +615,43 @@ Mocha.describe("Record_rest_source_test", () => {
         other: 1
       },
       "old"
+    ]);
+  });
+  Mocha.test("a field bound next to a rest is read after the test of a later field", () => {
+    Nodeassert.deepStrictEqual(boundBeforeTest({
+      a: 1,
+      b: 0,
+      c: 3
+    }), [
+      1,
+      {
+        c: 3
+      }
+    ]);
+    let match = testedFieldWrittenByGetter();
+    Nodeassert.deepStrictEqual([
+      boundBeforeTest(match[0]),
+      match[1]()
+    ], [
+      undefined,
+      0
+    ]);
+  });
+  Mocha.test("a case without a rest next to one with a rest", () => {
+    Nodeassert.deepStrictEqual([
+      restInOneCase({
+        tag: 1,
+        a: 2,
+        b: 3
+      }),
+      restInOneCase({
+        tag: 0,
+        a: 5,
+        b: 1
+      })
+    ], [
+      5,
+      4
     ]);
   });
   Mocha.test("a call of a bound function has no this", () => {
@@ -829,6 +891,9 @@ export {
   boundWithoutRest,
   boundInCase,
   boundAfterTest,
+  boundBeforeTest,
+  testedFieldWrittenByGetter,
+  restInOneCase,
   callBound,
   callSourceAndBound,
   boundFieldOfField,

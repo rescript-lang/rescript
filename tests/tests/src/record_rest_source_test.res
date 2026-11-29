@@ -126,6 +126,35 @@ let boundAfterTest = (c: counter, f: unit => unit) =>
     (rest, name)
   }
 
+type abc = {a: int, b: int, c: int}
+type onlyC = {c: int}
+
+// A field bound next to a rest is read with the rest, after the test of a
+// field written after it
+let boundBeforeTest = (r: abc) =>
+  switch r {
+  | {a, b: 0, ...onlyC as rest} => Some((a, rest))
+  | _ => None
+  }
+
+let testedFieldWrittenByGetter: unit => (abc, unit => int) = %raw(`() => {
+  let reads = 0;
+  return [
+    { get a() { reads = reads + 1; this.b = 0; return 1; }, b: 5, c: 3 },
+    () => reads,
+  ];
+}`)
+
+type tagged = {tag: int, a: int, b: int}
+type onlyB = {b: int}
+
+// A case without a rest reads its fields where it uses them
+let restInOneCase = (r: tagged) =>
+  switch r {
+  | {tag: 1, a, b} => a + b
+  | {tag: _, a, ...onlyB as rest} => a - rest.b
+  }
+
 let callBound = (c: counter) => {
   let {name: _, bump, ...onlyOther as rest} = c
   bump()
@@ -376,6 +405,19 @@ describe(__MODULE__, () => {
     let c = makeCounter()
     let result = boundAfterTest(c, () => setName(c, "new"))
     deepStrictEqual(result, ({other: 1}, "old"))
+  })
+
+  test("a field bound next to a rest is read after the test of a later field", () => {
+    deepStrictEqual(boundBeforeTest({a: 1, b: 0, c: 3}), Some((1, {c: 3})))
+    let (r, reads) = testedFieldWrittenByGetter()
+    deepStrictEqual((boundBeforeTest(r), reads()), (None, 0))
+  })
+
+  test("a case without a rest next to one with a rest", () => {
+    deepStrictEqual(
+      (restInOneCase({tag: 1, a: 2, b: 3}), restInOneCase({tag: 0, a: 5, b: 1})),
+      (5, 4),
+    )
   })
 
   test("a call of a bound function has no this", () => {
