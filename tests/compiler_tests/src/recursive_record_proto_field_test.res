@@ -46,6 +46,30 @@ type rec optionalProto = {nextOptional: optionalProto, @as("__proto__") pOptiona
 // An optional field set to None is left out, as it is of a record literal
 let rec optionalNone = {nextOptional: optionalNone, pOptional: ?None}
 
+@tag("__proto__")
+type rec taggedCtor = Pair(taggedCtor, int) | Stop
+
+let rec taggedPair = Pair(taggedPair, id(6))
+
+type ext = ..
+type ext += Ext({nextExt: ext, @as("__proto__") pExt: int})
+
+let rec extValue = Ext({nextExt: extValue, pExt: id(7)})
+
+@unboxed
+type rec untaggedProto =
+  | UProto({nextU: untaggedProto, @as("__proto__") pU: int})
+  | UStr(string)
+
+let rec untaggedWithProto = UProto({nextU: untaggedWithProto, pU: id(8)})
+
+@unboxed
+type rec untaggedPlain =
+  | UPlain({nextP: untaggedPlain, value: int})
+  | PStr(string)
+
+let rec untaggedWithoutProto = UPlain({nextP: untaggedWithoutProto, value: id(9)})
+
 let isOrdinary = x => getPrototypeOf(x) === objectPrototype
 
 describe(__MODULE__, () => {
@@ -100,5 +124,46 @@ describe(__MODULE__, () => {
     eq(__LOC__, Object.keysToArray(Obj.magic(optionalNone)), ["nextOptional"])
     ok(__LOC__, isOrdinary(optionalNone))
     ok(__LOC__, id(optionalNone).nextOptional === optionalNone)
+  })
+
+  test("a constructor with a tag named __proto__", () => {
+    ok(__LOC__, hasOwn(taggedPair, "__proto__"))
+    ok(__LOC__, isOrdinary(taggedPair))
+    switch id(taggedPair) {
+    | Pair(next, v) =>
+      ok(__LOC__, next === taggedPair)
+      eq(__LOC__, v, 6)
+    | Stop => ok(__LOC__, false)
+    }
+  })
+
+  test("an extension inline record", () => {
+    ok(__LOC__, hasOwn(extValue, "__proto__"))
+    ok(__LOC__, isOrdinary(extValue))
+    switch id(extValue) {
+    | Ext({nextExt, pExt}) =>
+      ok(__LOC__, nextExt === extValue)
+      eq(__LOC__, pExt, 7)
+    | _ => ok(__LOC__, false)
+    }
+  })
+
+  test("untagged inline records", () => {
+    ok(__LOC__, hasOwn(untaggedWithProto, "__proto__"))
+    ok(__LOC__, isOrdinary(untaggedWithProto))
+    switch id(untaggedWithProto) {
+    | UProto({nextU, pU}) =>
+      ok(__LOC__, nextU === untaggedWithProto)
+      eq(__LOC__, pU, 8)
+    | UStr(_) => ok(__LOC__, false)
+    }
+    ok(__LOC__, !hasOwn(untaggedWithoutProto, "__proto__"))
+    ok(__LOC__, isOrdinary(untaggedWithoutProto))
+    switch id(untaggedWithoutProto) {
+    | UPlain({nextP, value}) =>
+      ok(__LOC__, nextP === untaggedWithoutProto)
+      eq(__LOC__, value, 9)
+    | PStr(_) => ok(__LOC__, false)
+    }
   })
 })
