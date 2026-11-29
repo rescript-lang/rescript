@@ -1,1 +1,1 @@
-- Fix a `let rec` record that refers to itself and is built after other expressions, as in `let rec r = {...f(), next: r}` or `let rec r = {log(); {next: r}}`, reading itself before it is initialized.
+- Fix a `let rec` record that refers to itself and is built after other expressions, as in `let rec r = {...f(), next: r}` or `let rec r = {log(); {next: r}}`, reading itself before it is initialized, and a record of a `let rec` group being read by a record built before it, as `a` in `let rec b = {next: a, v: 1} and a = {f: () => b, w: 2}`, before it is declared (#9466).

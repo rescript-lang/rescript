@@ -60,6 +60,15 @@ let localPair = () => {
   first
 }
 
+type rec holder = {held: held, size: int}
+and held = {holder: unit => holder, weight: int}
+
+// The same holds when the record built after it reads nothing of the group
+// while it is built, as its only reference to the group is in a function
+// (#9466)
+let rec holder = {held, size: 1}
+and held = {holder: () => holder, weight: 2}
+
 let pointsBack = pair =>
   switch pair.other {
   | Some(other) => other.back() === pair
@@ -87,6 +96,8 @@ describe(__MODULE__, () => {
     eq(__LOC__, pointsBack(first), true)
     eq(__LOC__, second.back() === first, true)
     eq(__LOC__, pointsBack(localPair()), true)
+    eq(__LOC__, held.holder().held === held, true)
+    eq(__LOC__, held.holder() === holder, true)
   })
 
   test("recursive variant list operations", () => {

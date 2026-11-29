@@ -16,6 +16,9 @@ type counter = {start: int, step: unit => int}
 type rec branch = {lower: option<branch>, upper: option<branch>, weight: int}
 type rec link = {next: option<link>, back: unit => link, weight: int}
 
+type rec shape = Shape(shapeRecord) | NoShape
+and shapeRecord = {around: shape, size: int}
+
 module Component = {
   @react.component
   let make = (~a: int, ~b: int=2) => React.int(a + b)
@@ -194,6 +197,38 @@ let localSourceReadsLater = weight => {
   link
 }
 
+// Each record of a mutually recursive group evaluates its own source
+let makeLink = weight => {
+  let rec link = {next: None, back: () => link, weight}
+  link
+}
+
+let rec mutualFirst = {
+  ...logged("mutualFirst", makeLink(0)),
+  next: Some(mutualSecond),
+  back: () => mutualSecond,
+  weight: 22,
+}
+and mutualSecond = {
+  ...logged("mutualSecond", makeLink(0)),
+  next: Some(mutualFirst),
+  back: () => mutualFirst,
+  weight: 23,
+}
+
+// The same holds for a record inside a variant
+let rec wrapped = Shape({
+  ...logged("wrapped", id({around: NoShape, size: 0})),
+  around: wrapped,
+  size: 24,
+})
+
+let isWrapped = shape =>
+  switch shape {
+  | Shape({around}) => around === shape
+  | NoShape => false
+  }
+
 // A record of a recursive group whose fields read none of the group's bindings
 // when it is built is declared directly, after the expressions before it
 let rec nextCount = () => counter.start + 1
@@ -258,6 +293,9 @@ describe(__MODULE__, () => {
         "prefixRead",
         "constantPrefixRead",
         "sourceReadsLater",
+        "mutualFirst",
+        "mutualSecond",
+        "wrapped",
         "counter",
         "counterStart",
       ],
@@ -289,6 +327,11 @@ describe(__MODULE__, () => {
     let localLink = localSourceReadsLater(21)
     eq(__LOC__, localLink.weight, 21)
     eq(__LOC__, localLink.back() === localLink, true)
+    eq(__LOC__, mutualFirst.next->Option.map(next => next === mutualSecond), Some(true))
+    eq(__LOC__, mutualSecond.next->Option.map(next => next === mutualFirst), Some(true))
+    eq(__LOC__, mutualFirst.back() === mutualSecond, true)
+    eq(__LOC__, mutualSecond.weight, 23)
+    eq(__LOC__, isWrapped(wrapped), true)
     eq(__LOC__, counter.start, 10)
     eq(__LOC__, counter.step(), 11)
     eq(__LOC__, fromOtherModule, {x: 5, y: 6})

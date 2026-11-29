@@ -3175,8 +3175,14 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       lbl_repres
     in
     let fields = record_fields lbl_exp_list in
-    if writes_all_labels fields then
-      Loc_report.prerr_warning loc Warnings.Useless_record_with;
+    (if writes_all_labels fields then
+       let source_is_variable =
+         match exp.exp_desc with
+         | Texp_ident _ -> true
+         | _ -> false
+       in
+       Loc_report.prerr_warning loc
+         (Warnings.Useless_record_with {source_is_variable}));
     re
       {
         exp_desc =
