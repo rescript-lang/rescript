@@ -517,21 +517,42 @@ let ensure_ordered_locs start_loc end_loc =
     (Some s, Some s)
   | _ -> (start_loc, end_loc)
 
-let rec is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
-  match (outer_loc, b) with
-  | Some _, [{statement_desc = Block b}] -> is_same_dispatch_block outer_loc b
-  | ( Some outer,
-      [
-        {
+let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
+  match outer_loc with
+  | None -> false
+  | Some outer ->
+    let rec check (b : J.block) =
+      match b with
+      | {statement_desc = Block bs} :: rest -> check (bs @ rest)
+      | {
           statement_desc = If _ | Int_switch _ | String_switch _;
           source_loc = Some inner;
-        };
-      ] ) ->
-    outer = inner
-  | _ -> false
+        }
+        :: _ ->
+        outer = inner
+      | {statement_desc = Variable {value = None}; source_loc} :: rest -> (
+        match source_loc with
+        | None -> check rest
+        | Some loc when loc = outer -> check rest
+        | Some _ -> false)
+      | {statement_desc = Variable {value = Some e}; source_loc} :: rest -> (
+        let loc =
+          match source_loc with
+          | Some _ as loc -> loc
+          | None -> e.source_loc
+        in
+        match loc with
+        | None -> check rest
+        | Some loc when loc = outer -> check rest
+        | Some _ -> false)
+      | _ -> false
+    in
+    check b
 
 let brace_vgroup_mapped f ?start_loc ?end_loc ?(end_at_start = false) n action =
-  Option.iter (fun loc -> Js_source_map.mark_source_loc f (Some loc)) start_loc;
+  (match start_loc with
+  | None -> ()
+  | Some _ -> Js_source_map.mark_source_loc f start_loc);
   P.string f "{";
   let v =
     P.vgroup f n (fun _ ->
@@ -539,11 +560,11 @@ let brace_vgroup_mapped f ?start_loc ?end_loc ?(end_at_start = false) n action =
         action ())
   in
   P.force_newline f;
-  Option.iter
-    (fun loc ->
-      if end_at_start then Js_source_map.mark_source_loc f (Some loc)
-      else Js_source_map.mark_source_loc_end f (Some loc))
-    end_loc;
+  (match end_loc with
+  | None -> ()
+  | Some _ ->
+    if end_at_start then Js_source_map.mark_source_loc f end_loc
+    else Js_source_map.mark_source_loc_end f end_loc);
   P.string f "}";
   v
 

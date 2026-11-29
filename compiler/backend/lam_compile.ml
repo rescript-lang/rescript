@@ -576,6 +576,24 @@ let compile output_prefix =
           let stmt' = with_statement_source_loc loc stmt in
           if stmt' == stmt then block else stmt' :: rest)
   in
+  let branch_block arm_loc lam out =
+    Js_output.output_as_block out |> with_branch_block_source_loc arm_loc lam
+  in
+  let case_source_loc arm_loc lam =
+    if not has_source_map then None
+    else
+      match source_map_case_loc arm_loc with
+      | Some _ as loc -> loc
+      | None -> source_map_loc_of_lam lam
+  in
+  let econd_with_locs if_source_loc then_source_loc else_source_loc e out1 out2
+      =
+    if not has_source_map then E.econd e out1 out2
+    else
+      E.econd ?source_loc:if_source_loc e
+        (with_exp_source_loc_opt then_source_loc out1)
+        (with_exp_source_loc_opt else_source_loc out2)
+  in
   (* When compiling a read from another module, a nested source path like
      Other.A.B.make reaches this point as nested module-field reads:
 
@@ -916,17 +934,9 @@ let compile output_prefix =
        ~(default : default_case)
        (cases : (a * Lambda.t * Lambda.branch_loc) list) ->
     let sw_source_loc = source_map_loc sw_loc in
-    let output_block_with_source_loc cxt arm_loc lam =
-      compile_lambda cxt lam |> Js_output.output_as_block
-      |> with_branch_block_source_loc arm_loc lam
-    in
-    let case_source_loc arm_loc lam =
-      match source_map_case_loc arm_loc with
-      | Some _ as loc -> loc
-      | None -> source_map_loc_of_lam lam
-    in
     let output_default cxt = function
-      | Default (lam, arm_loc) -> output_block_with_source_loc cxt arm_loc lam
+      | Default (lam, arm_loc) ->
+        branch_block arm_loc lam (compile_lambda cxt lam)
       | Complete | NonComplete -> []
     in
     match (cases, default) with
@@ -939,19 +949,19 @@ let compile output_prefix =
           otherwise the compiler engine would think that
           it's also complete
       *)
-      output_block_with_source_loc cxt arm_loc lam
+      branch_block arm_loc lam (compile_lambda cxt lam)
     | [(id, lam, arm_loc)], NonComplete ->
       morph_declare_to_assign cxt (fun cxt define ->
           [
             S.if_ ?source_loc:sw_source_loc ?declaration:define
               (eq_exp None switch_exp (Some id) (make_exp id))
-              (output_block_with_source_loc cxt arm_loc lam);
+              (branch_block arm_loc lam (compile_lambda cxt lam));
           ])
     | [(id, lam, arm_loc)], Default (x, x_loc)
     | [(id, lam, arm_loc); (_, x, x_loc)], Complete ->
       morph_declare_to_assign cxt (fun cxt define ->
-          let else_block = output_block_with_source_loc cxt x_loc x in
-          let then_block = output_block_with_source_loc cxt arm_loc lam in
+          let else_block = branch_block x_loc x (compile_lambda cxt x) in
+          let then_block = branch_block arm_loc lam (compile_lambda cxt lam) in
           [
             S.if_ ?source_loc:sw_source_loc ?declaration:define
               (eq_exp None switch_exp (Some id) (make_exp id))
@@ -1186,14 +1196,9 @@ let compile output_prefix =
       | Or (test1, test2) -> E.or_ (test_exp test1) (test_exp test2)
     in
     let output_block cxt (lam, arm_loc) =
-      compile_lambda cxt lam |> Js_output.output_as_block
-      |> with_branch_block_source_loc arm_loc lam
+      branch_block arm_loc lam (compile_lambda cxt lam)
     in
-    let case_source_loc (lam, arm_loc) =
-      match source_map_case_loc arm_loc with
-      | Some _ as loc -> loc
-      | None -> source_map_loc_of_lam lam
-    in
+    let plan_case_source_loc (lam, arm_loc) = case_source_loc arm_loc lam in
     (* The default action is compiled once and shared by every path to it *)
     let fallback_blocks = ref [] in
     let fallback_block (cxt : Lam_compile_context.t) =
@@ -1267,7 +1272,7 @@ let compile output_prefix =
           switch_body = [];
           should_break = false;
           comment = None;
-          source_loc = Option.bind arm case_source_loc;
+          source_loc = Option.bind arm plan_case_source_loc;
         }
       | Body (Run (lam, arm_loc)) ->
         let switch_body, should_break =
@@ -1282,7 +1287,7 @@ let compile output_prefix =
           switch_body = with_branch_block_source_loc arm_loc lam switch_body;
           should_break;
           comment = None;
-          source_loc = case_source_loc (lam, arm_loc);
+          source_loc = case_source_loc arm_loc lam;
         }
       | Body Fallback ->
         let block = fallback_block cxt in
@@ -1290,7 +1295,7 @@ let compile output_prefix =
           switch_body = block;
           should_break = not (S.block_last_is_return_throw_or_continue block);
           comment = None;
-          source_loc = Option.bind fallback case_source_loc;
+          source_loc = Option.bind fallback plan_case_source_loc;
         }
       | Body (Skip | If _ | Block _ | Switch_value _ | Switch_typeof _) ->
         assert false
@@ -1794,14 +1799,6 @@ let compile output_prefix =
     let if_source_loc = source_map_loc if_loc in
     let then_source_loc = source_map_body_loc then_loc in
     let else_source_loc = source_map_body_loc else_loc in
-    let branch_block arm_loc lam out =
-      Js_output.output_as_block out |> with_branch_block_source_loc arm_loc lam
-    in
-    let econd_with_locs e out1 out2 =
-      E.econd ?source_loc:if_source_loc e
-        (with_exp_source_loc_opt then_source_loc out1)
-        (with_exp_source_loc_opt else_source_loc out2)
-    in
     match
       compile_lambda
         {lambda_cxt with continuation = NeedValue Not_tail}
@@ -1817,7 +1814,10 @@ let compile output_prefix =
         with
         | {block = []; value = Some out1}, {block = []; value = Some out2} ->
           (* speical optimization *)
-          Js_output.make b ~value:(econd_with_locs e out1 out2)
+          Js_output.make b
+            ~value:
+              (econd_with_locs if_source_loc then_source_loc else_source_loc e
+                 out1 out2)
         | _, _ -> (
           (* we can not reuse -- here we need they have the same name,
                  TODO: could be optimized by inspecting assigment statement *)
@@ -1849,7 +1849,9 @@ let compile output_prefix =
             (b
             @ [
                 with_statement_source_loc if_source_loc
-                  (S.define_variable ~kind id (econd_with_locs e out1 out2));
+                  (S.define_variable ~kind id
+                     (econd_with_locs if_source_loc then_source_loc
+                        else_source_loc e out1 out2));
               ])
         | _, _ ->
           Js_output.make
@@ -1897,7 +1899,10 @@ let compile output_prefix =
             Js_output.make (b @ [S.if_ ?source_loc:if_source_loc e []])
           (* FIX #1762 *)
           | Some out1, Some out2 ->
-            Js_output.make b ~value:(econd_with_locs e out1 out2)
+            Js_output.make b
+              ~value:
+                (econd_with_locs if_source_loc then_source_loc else_source_loc e
+                   out1 out2)
           | Some out1, None ->
             Js_output.make
               (b
@@ -1955,15 +1960,17 @@ let compile output_prefix =
         | ( Maybe_tail_is_return _,
             {block = []; value = Some out1},
             {block = []; value = Some out2} ) ->
-          Js_output.make
-            (b
-            @ [
-                {
-                  (S.return_stmt (econd_with_locs e out1 out2)) with
-                  source_loc = if_source_loc;
-                };
-              ])
-            ~output_finished:True
+          let stmt =
+            S.return_stmt
+              (econd_with_locs if_source_loc then_source_loc else_source_loc e
+                 out1 out2)
+          in
+          let stmt =
+            match if_source_loc with
+            | None -> stmt
+            | Some _ -> {stmt with source_loc = if_source_loc}
+          in
+          Js_output.make (b @ [stmt]) ~output_finished:True
         | _, _, _ ->
           let then_output =
             branch_block then_loc t_branch (compile_lambda lambda_cxt t_branch)

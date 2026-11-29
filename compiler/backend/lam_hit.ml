@@ -28,6 +28,12 @@ let hit_variables (fv : Set_ident.t) (l : t) : bool =
   let rec hit_var (id : Ident.t) = Set_ident.mem id fv
   and hit_list_snd : 'a. ('a * t) list -> bool =
    fun x -> Ext_list.exists_snd x hit
+  and hit_cases : 'a. ('a * t * Lambda.branch_loc) list -> bool = function
+    | [] -> false
+    | (_, e, _) :: tl -> hit e || hit_cases tl
+  and hit_opt = function
+    | None -> false
+    | Some (e, _) -> hit e
   and hit_list xs = List.exists hit xs
   and hit (l : t) =
     match (l : t) with
@@ -45,14 +51,10 @@ let hit_variables (fv : Set_ident.t) (l : t) : bool =
     | Lglobal_module _ (* global persistent module, play safe *) -> false
     | Lprim {args; _} -> hit_list args
     | Lswitch (arg, sw) ->
-      hit arg
-      || List.exists (fun (_, e, _) -> hit e) sw.sw_consts
-      || List.exists (fun (_, e, _) -> hit e) sw.sw_blocks
-      || Option.fold ~none:false ~some:(fun (e, _) -> hit e) sw.sw_failaction
+      hit arg || hit_cases sw.sw_consts || hit_cases sw.sw_blocks
+      || hit_opt sw.sw_failaction
     | Lstringswitch (arg, cases, default, _) ->
-      hit arg
-      || List.exists (fun (_, e, _) -> hit e) cases
-      || Option.fold ~none:false ~some:(fun (e, _) -> hit e) default
+      hit arg || hit_cases cases || hit_opt default
     | Lstaticraise (_, args) -> hit_list args
     | Lifthenelse (e1, e2, e3, _) -> hit e1 || hit e2 || hit e3
     | Lsequence (e1, e2) -> hit e1 || hit e2
@@ -65,6 +67,12 @@ let hit_variable (fv : Ident.t) (l : t) : bool =
   let rec hit_var (id : Ident.t) = Ident.same id fv
   and hit_list_snd : 'a. ('a * t) list -> bool =
    fun x -> Ext_list.exists_snd x hit
+  and hit_cases : 'a. ('a * t * Lambda.branch_loc) list -> bool = function
+    | [] -> false
+    | (_, e, _) :: tl -> hit e || hit_cases tl
+  and hit_opt = function
+    | None -> false
+    | Some (e, _) -> hit e
   and hit_list xs = List.exists hit xs
   and hit (l : t) =
     match (l : t) with
@@ -82,14 +90,10 @@ let hit_variable (fv : Ident.t) (l : t) : bool =
     | Lglobal_module _ (* global persistent module, play safe *) -> false
     | Lprim {args; _} -> hit_list args
     | Lswitch (arg, sw) ->
-      hit arg
-      || List.exists (fun (_, e, _) -> hit e) sw.sw_consts
-      || List.exists (fun (_, e, _) -> hit e) sw.sw_blocks
-      || Option.fold ~none:false ~some:(fun (e, _) -> hit e) sw.sw_failaction
+      hit arg || hit_cases sw.sw_consts || hit_cases sw.sw_blocks
+      || hit_opt sw.sw_failaction
     | Lstringswitch (arg, cases, default, _) ->
-      hit arg
-      || List.exists (fun (_, e, _) -> hit e) cases
-      || Option.fold ~none:false ~some:(fun (e, _) -> hit e) default
+      hit arg || hit_cases cases || hit_opt default
     | Lstaticraise (_, args) -> hit_list args
     | Lifthenelse (e1, e2, e3, _) -> hit e1 || hit e2 || hit e3
     | Lsequence (e1, e2) -> hit e1 || hit e2

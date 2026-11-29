@@ -129,3 +129,23 @@ let multilineSwitch = s =>
     let msg = "arm_ml_unknown"
     msg
   }
+
+let lstRef = (l: list<int>, out: ref<int>) => {
+  switch l {
+  | list{} => out := 0
+  | list{x} => out := x
+  | list{x, y} => out := x + y
+  | list{_, _, ..._} => out := 99
+  }
+  out.contents
+}
+
+let lstRefPair = (l: list<int>, out: ref<int>) => {
+  switch l {
+  | list{} => out := 100
+  | list{x} => out := x + 100
+  | list{x, y} => out := x + y + 100
+  | list{_, _, ..._} => out := 199
+  }
+  out.contents
+}

@@ -51,6 +51,13 @@ let check ~file ~pass lam =
     List.iter (fun x -> check_staticfails x cxt) xs
   and check_list_snd : 'a. ('a * Lambda.t) list -> _ -> unit =
    fun xs cxt -> Ext_list.iter_snd xs (fun x -> check_staticfails x cxt)
+  and check_cases : 'a. ('a * Lambda.t * Lambda.branch_loc) list -> _ -> unit =
+   fun xs cxt ->
+    match xs with
+    | [] -> ()
+    | (_, x, _) :: tl ->
+      check_staticfails x cxt;
+      check_cases tl cxt
   and check_staticfails (l : Lambda.t) (cxt : Set_int.t) =
     match l with
     | Lvar _ | Lconst _ | Lglobal_module _ -> ()
@@ -76,15 +83,19 @@ let check ~file ~pass lam =
     | Lletrec (decl, body) ->
       check_list_snd decl cxt;
       check_staticfails body cxt
-    | Lswitch (arg, sw) ->
+    | Lswitch (arg, sw) -> (
       check_staticfails arg cxt;
-      List.iter (fun (_, x, _) -> check_staticfails x cxt) sw.sw_consts;
-      List.iter (fun (_, x, _) -> check_staticfails x cxt) sw.sw_blocks;
-      Option.iter (fun (x, _) -> check_staticfails x cxt) sw.sw_failaction
-    | Lstringswitch (arg, cases, default, _) ->
+      check_cases sw.sw_consts cxt;
+      check_cases sw.sw_blocks cxt;
+      match sw.sw_failaction with
+      | None -> ()
+      | Some (x, _) -> check_staticfails x cxt)
+    | Lstringswitch (arg, cases, default, _) -> (
       check_staticfails arg cxt;
-      List.iter (fun (_, x, _) -> check_staticfails x cxt) cases;
-      Option.iter (fun (x, _) -> check_staticfails x cxt) default
+      check_cases cases cxt;
+      match default with
+      | None -> ()
+      | Some (x, _) -> check_staticfails x cxt)
     | Lstaticraise (i, args) ->
       if Set_int.mem i cxt then check_list args cxt
       else
@@ -102,6 +113,12 @@ let check ~file ~pass lam =
   let rec iter_list xs = List.iter iter xs
   and iter_list_snd : 'a. ('a * Lambda.t) list -> unit =
    fun xs -> Ext_list.iter_snd xs iter
+  and iter_cases : 'a. ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+    function
+    | [] -> ()
+    | (_, x, _) :: tl ->
+      iter x;
+      iter_cases tl
   and iter (l : Lambda.t) =
     match l with
     | Lvar id -> use id
@@ -124,15 +141,19 @@ let check ~file ~pass lam =
       iter body
     | Lswitch (arg, sw) ->
       iter arg;
-      List.iter (fun (_, x, _) -> iter x) sw.sw_consts;
-      List.iter (fun (_, x, _) -> iter x) sw.sw_blocks;
-      Option.iter (fun (x, _) -> iter x) sw.sw_failaction;
+      iter_cases sw.sw_consts;
+      iter_cases sw.sw_blocks;
+      (match sw.sw_failaction with
+      | None -> ()
+      | Some (x, _) -> iter x);
       assert (
         not (sw.sw_failaction <> None && sw.sw_consts_full && sw.sw_blocks_full))
-    | Lstringswitch (arg, cases, default, _) ->
+    | Lstringswitch (arg, cases, default, _) -> (
       iter arg;
-      List.iter (fun (_, x, _) -> iter x) cases;
-      Option.iter (fun (x, _) -> iter x) default
+      iter_cases cases;
+      match default with
+      | None -> ()
+      | Some (x, _) -> iter x)
     | Lstaticraise (_i, args) -> iter_list args
     | Lstaticcatch (e1, (_, vars), e2, _) ->
       iter e1;

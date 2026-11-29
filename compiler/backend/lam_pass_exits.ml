@@ -79,13 +79,7 @@ and no_bounded_variables (l : Lambda.t) =
    ]}
 *)
 
-type lam_subst = {lam: Lambda.t; loc: Lambda.branch_loc}
-(** The third argument is its occurrence,
-    when do the substitution, if its occurence is > 1,
-    we should refresh
-*)
-
-type subst_tbl = (Ident.t list * lam_subst) Hash_int.t
+type subst_tbl = (Ident.t list * Lambda.t * Lambda.branch_loc) Hash_int.t
 
 let pick_branch_loc (existing : Lambda.branch_loc) (inlined : Lambda.branch_loc)
     =
@@ -155,6 +149,7 @@ let pick_branch_loc (existing : Lambda.branch_loc) (inlined : Lambda.branch_loc)
 
 let subst_helper (subst : subst_tbl) (query : int -> int) (lam : Lambda.t) :
     Lambda.t =
+  let inlined_loc = ref Lambda.no_branch_loc in
   let rec simplif_cases :
       'a.
       ('a * Lambda.t * Lambda.branch_loc) list ->
@@ -163,37 +158,44 @@ let subst_helper (subst : subst_tbl) (query : int -> int) (lam : Lambda.t) :
     match cases with
     | [] -> cases
     | (k, arm, loc) :: tl ->
-      let arm', inlined_loc = simplif_with_loc arm in
-      let loc' = pick_branch_loc loc inlined_loc in
+      inlined_loc := Lambda.no_branch_loc;
+      let arm' = simplif arm in
+      let loc' = pick_branch_loc loc !inlined_loc in
       let tl' = simplif_cases tl in
       if arm' == arm && loc' == loc && tl' == tl then cases
       else (k, arm', loc') :: tl'
   and simplif_opt_branch = function
     | None -> None
     | Some (arm, loc) as opt ->
-      let arm', inlined_loc = simplif_with_loc arm in
-      let loc' = pick_branch_loc loc inlined_loc in
+      inlined_loc := Lambda.no_branch_loc;
+      let arm' = simplif arm in
+      let loc' = pick_branch_loc loc !inlined_loc in
       if arm' == arm && loc' == loc then opt else Some (arm', loc')
-  and simplif_with_loc (lam : Lambda.t) : Lambda.t * Lambda.branch_loc =
+  and simplif (lam : Lambda.t) : Lambda.t =
     match lam with
     | Lstaticcatch (l1, (i, xs), l2, handler_loc) -> (
       let i_occur = query i in
       match (i_occur, l2) with
-      | 0, _ -> simplif_with_loc l1
+      | 0, _ -> simplif l1
       | _, Lvar _ | _, Lconst _ (* when i >= 0  # 2316 *) ->
-        let l2', inlined_loc = simplif_with_loc l2 in
-        let loc = pick_branch_loc handler_loc inlined_loc in
-        Hash_int.add subst i (xs, {lam = l2'; loc});
-        simplif_with_loc l1 (* l1 will inline *)
+        inlined_loc := Lambda.no_branch_loc;
+        let l2' = simplif l2 in
+        let loc = pick_branch_loc handler_loc !inlined_loc in
+        Hash_int.add subst i (xs, l2', loc);
+        inlined_loc := Lambda.no_branch_loc;
+        simplif l1 (* l1 will inline *)
       | 1, _ when i >= 0 ->
         (* Ask: Note that we have predicate i >=0 *)
-        let l2', inlined_loc = simplif_with_loc l2 in
-        let loc = pick_branch_loc handler_loc inlined_loc in
-        Hash_int.add subst i (xs, {lam = l2'; loc});
-        simplif_with_loc l1 (* l1 will inline *)
+        inlined_loc := Lambda.no_branch_loc;
+        let l2' = simplif l2 in
+        let loc = pick_branch_loc handler_loc !inlined_loc in
+        Hash_int.add subst i (xs, l2', loc);
+        inlined_loc := Lambda.no_branch_loc;
+        simplif l1 (* l1 will inline *)
       | _ ->
-        let l2', inlined_loc = simplif_with_loc l2 in
-        let handler_loc' = pick_branch_loc handler_loc inlined_loc in
+        inlined_loc := Lambda.no_branch_loc;
+        let l2' = simplif l2 in
+        let handler_loc' = pick_branch_loc handler_loc !inlined_loc in
         (* we only inline when [l2] does not contain bound variables
            no need to refresh
         *)
@@ -207,81 +209,87 @@ let subst_helper (subst : subst_tbl) (query : int -> int) (lam : Lambda.t) :
           || lam_size < 5
         in
         if ok_to_inline then (
-          Hash_int.add subst i (xs, {lam = l2'; loc = handler_loc'});
-          simplif_with_loc l1)
-        else
-          let l1', loc1 = simplif_with_loc l1 in
-          if l1' == l1 && l2' == l2 && handler_loc' == handler_loc then
-            (lam, loc1)
-          else (Lambda.staticcatch ~loc:handler_loc' l1' (i, xs) l2', loc1))
+          Hash_int.add subst i (xs, l2', handler_loc');
+          inlined_loc := Lambda.no_branch_loc;
+          simplif l1)
+        else (
+          inlined_loc := Lambda.no_branch_loc;
+          let l1' = simplif l1 in
+          if l1' == l1 && l2' == l2 && handler_loc' == handler_loc then lam
+          else Lambda.staticcatch ~loc:handler_loc' l1' (i, xs) l2'))
     | Lstaticraise (i, []) -> (
       match Hash_int.find_opt subst i with
-      | Some (_, {lam = handler; loc}) -> (handler, loc)
-      | None -> (lam, Lambda.no_branch_loc))
+      | Some (_, handler, loc) ->
+        inlined_loc := loc;
+        handler
+      | None ->
+        inlined_loc := Lambda.no_branch_loc;
+        lam)
     | Lstaticraise (i, ls) -> (
-      let ls' = Ext_list.map_sharing ls simplif in
+      let ls' = Ext_list.map_sharing ls simplif_sub in
       match Hash_int.find_opt subst i with
-      | Some (xs, {lam = handler; loc}) ->
+      | Some (xs, handler, loc) ->
         let ys = List.map Ident.rename xs in
         let env =
           List.fold_right2
             (fun x y t -> Ident.add x (Lambda.var y) t)
             xs ys Ident.empty
         in
-        ( List.fold_right2
-            (fun y l r -> Lambda.let_ Strict y l r)
-            ys ls'
-            (Lambda_traverse.subst_lambda env handler),
-          loc )
+        inlined_loc := loc;
+        List.fold_right2
+          (fun y l r -> Lambda.let_ Strict y l r)
+          ys ls'
+          (Lambda_traverse.subst_lambda env handler)
       | None ->
-        ( (if ls' == ls then lam else Lambda.staticraise i ls'),
-          Lambda.no_branch_loc ))
+        inlined_loc := Lambda.no_branch_loc;
+        if ls' == ls then lam else Lambda.staticraise i ls')
     | Llet (kind, id, e, body) ->
-      let e' = simplif e in
-      let body', loc = simplif_with_loc body in
-      if e' == e && body' == body then (lam, loc)
-      else (Lambda.let_ kind id e' body', loc)
+      let e' = simplif_sub e in
+      inlined_loc := Lambda.no_branch_loc;
+      let body' = simplif body in
+      if e' == e && body' == body then lam else Lambda.let_ kind id e' body'
     | Lifthenelse (a, b, c, {if_loc; then_loc; else_loc}) ->
-      let a' = simplif a in
-      let b', inlined_then = simplif_with_loc b in
-      let c', inlined_else = simplif_with_loc c in
-      let then_loc' = pick_branch_loc then_loc inlined_then in
-      let else_loc' = pick_branch_loc else_loc inlined_else in
-      let res =
-        if
-          a' == a && b' == b && c' == c && then_loc' == then_loc
-          && else_loc' == else_loc
-        then lam
-        else
-          Lambda.if_ ~loc:if_loc ~then_loc:then_loc' ~else_loc:else_loc' a' b'
-            c'
-      in
-      (res, Lambda.no_branch_loc)
+      let a' = simplif_sub a in
+      inlined_loc := Lambda.no_branch_loc;
+      let b' = simplif b in
+      let then_loc' = pick_branch_loc then_loc !inlined_loc in
+      inlined_loc := Lambda.no_branch_loc;
+      let c' = simplif c in
+      let else_loc' = pick_branch_loc else_loc !inlined_loc in
+      inlined_loc := Lambda.no_branch_loc;
+      if
+        a' == a && b' == b && c' == c && then_loc' == then_loc
+        && else_loc' == else_loc
+      then lam
+      else
+        Lambda.if_ ~loc:if_loc ~then_loc:then_loc' ~else_loc:else_loc' a' b' c'
     | Lswitch (arg, sw) ->
-      let arg' = simplif arg in
+      let arg' = simplif_sub arg in
       let sw_consts = simplif_cases sw.sw_consts in
       let sw_blocks = simplif_cases sw.sw_blocks in
       let sw_failaction = simplif_opt_branch sw.sw_failaction in
-      let res =
-        if
-          arg' == arg && sw_consts == sw.sw_consts && sw_blocks == sw.sw_blocks
-          && sw_failaction == sw.sw_failaction
-        then lam
-        else Lambda.switch arg' {sw with sw_consts; sw_blocks; sw_failaction}
-      in
-      (res, Lambda.no_branch_loc)
+      inlined_loc := Lambda.no_branch_loc;
+      if
+        arg' == arg && sw_consts == sw.sw_consts && sw_blocks == sw.sw_blocks
+        && sw_failaction == sw.sw_failaction
+      then lam
+      else Lambda.switch arg' {sw with sw_consts; sw_blocks; sw_failaction}
     | Lstringswitch (arg, cases, default, loc) ->
-      let arg' = simplif arg in
+      let arg' = simplif_sub arg in
       let cases' = simplif_cases cases in
       let default' = simplif_opt_branch default in
-      let res =
-        if arg' == arg && cases' == cases && default' == default then lam
-        else Lambda.stringswitch ~loc arg' cases' default'
-      in
-      (res, Lambda.no_branch_loc)
+      inlined_loc := Lambda.no_branch_loc;
+      if arg' == arg && cases' == cases && default' == default then lam
+      else Lambda.stringswitch ~loc arg' cases' default'
     | _ ->
-      (Lambda_traverse.shallow_map_sharing simplif lam, Lambda.no_branch_loc)
-  and simplif (lam : Lambda.t) = fst (simplif_with_loc lam) in
+      let res = Lambda_traverse.shallow_map_sharing simplif_sub lam in
+      inlined_loc := Lambda.no_branch_loc;
+      res
+  and simplif_sub (lam : Lambda.t) : Lambda.t =
+    let res = simplif lam in
+    inlined_loc := Lambda.no_branch_loc;
+    res
+  in
   simplif lam
 
 let simplify_exits (lam : Lambda.t) =

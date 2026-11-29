@@ -819,6 +819,8 @@ async function assertNodeV8CoverageUsesSourceMap() {
     Branches.ifChain(true, false);
     Branches.imperativeSwitch({ TAG: "Circle", _0: 2.0 });
     Branches.multilineSwitch({ TAG: "Circle", _0: 2.0 });
+    Branches.lstRef(0, { contents: -1 });
+    Branches.lstRefPair({ hd: 1, tl: { hd: 2, tl: 0 } }, { contents: -1 });
   `,
   );
 
@@ -902,6 +904,8 @@ async function assertNodeV8CoverageUsesSourceMap() {
       "ifChain",
       "imperativeSwitch",
       "multilineSwitch",
+      "lstRef",
+      "lstRefPair",
     ]);
 
     for (const fn of scriptCov.functions) {
@@ -1048,6 +1052,56 @@ async function assertNodeV8CoverageUsesSourceMap() {
       0,
       "Unexecuted multiline Square body line must be uncovered",
     );
+
+    // Non-tail list match with shared destructuring prologue (`let match = l.tl`):
+    // executing only `list{}` must NOT mark the executed `list{}` arm uncovered.
+    const lstRefNilLine = findSingleTokenPosition(
+      branchesSource,
+      "| list{} => out := 0",
+    ).line;
+    assert.equal(
+      resLineInfos[lstRefNilLine].count,
+      1,
+      "Executed empty-list arm in non-tail lstRef must stay covered",
+    );
+
+    // Executing only the `list{x, y}` arm in `lstRefPair` must keep that arm
+    // covered while reporting the unexecuted `list{}`, `list{x}`, and fallback
+    // ref-assignment arms as uncovered (preserving Seq(_, Undefined) source_loc).
+    const lstRefPairNilLine = findSingleTokenPosition(
+      branchesSource,
+      "| list{} => out := 100",
+    ).line;
+    const lstRefPairOneLine = findSingleTokenPosition(
+      branchesSource,
+      "| list{x} => out := x + 100",
+    ).line;
+    const lstRefPairTwoLine = findSingleTokenPosition(
+      branchesSource,
+      "| list{x, y} => out := x + y + 100",
+    ).line;
+    const lstRefPairManyLine = findSingleTokenPosition(
+      branchesSource,
+      "| list{_, _, ..._} => out := 199",
+    ).line;
+    assert.equal(
+      resLineInfos[lstRefPairTwoLine].count,
+      1,
+      "Executed pair arm in lstRefPair must stay covered",
+    );
+    const lstRefPairUncovered = (remappedByFn.get("lstRefPair") ?? []).filter(
+      r => r.count === 0,
+    );
+    for (const [label, line] of [
+      ["list{}", lstRefPairNilLine],
+      ["list{x}", lstRefPairOneLine],
+      ["list{_, _, ..._}", lstRefPairManyLine],
+    ]) {
+      assert.ok(
+        lstRefPairUncovered.some(r => r.startLine === line),
+        `V8 coverage should detect uncovered ${label} ref-assignment arm in lstRefPair`,
+      );
+    }
   } finally {
     await fs.rm(driverPath, { force: true });
     await fs.rm(covDir, { recursive: true, force: true });
