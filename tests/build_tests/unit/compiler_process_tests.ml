@@ -109,8 +109,20 @@ let publication_releases_files_tests _context =
       in
       Test_support.write_file (artifact "Same.cmi") "same interface";
       Unix.utimes (artifact "Same.cmi") 1_000_000_000. 1_000_000_000.;
+      Test_support.write_file (artifact "Same.cmj") "code";
       Test_support.write_file (artifact "Kept.cmi") "kept interface";
+      Test_support.write_file (artifact "Kept.cmj") "code";
+      Test_support.write_file (artifact "Inlined.cmi") "inlined interface";
+      Test_support.write_file (artifact "Inlined.cmj") "old body";
+      Unix.utimes (artifact "Inlined.cmi") 1_000_000_000. 1_000_000_000.;
+      Test_support.write_file (artifact "Hidden.cmi") "interface of Hidden.resi";
+      Test_support.write_file (artifact "Hidden.cmj") "pure";
+      Unix.utimes (artifact "Hidden.cmi") 1_000_000_000. 1_000_000_000.;
+      Test_support.write_file (artifact "Stuck.cmi") "stuck interface";
+      Unix.utimes (artifact "Stuck.cmi") 1_000_000_000. 1_000_000_000.;
+      Test_support.write_file (artifact "Stuck.cmj") "old code";
       Test_support.write_file (artifact "Failed.cmi") "previous interface";
+      Test_support.write_file (artifact "Failed.cmj") "previous code";
       in_build (fun () ->
           List.iter
             (fun name ->
@@ -163,8 +175,63 @@ let publication_releases_files_tests _context =
             ((publish "src/Kept.res").cmi_change
            = Compiler_scheduler.Cmi_unchanged)
             "an interface the compiler did not rewrite is no change";
+          (* Dependents read the .cmj too: inlined values, arities, and
+             whether the module has side effects. *)
+          Build_file_store.write (artifact "Inlined.cmj") "new body";
+          check
+            ((publish "src/Inlined.res").cmi_change
+           = Compiler_scheduler.Cmi_changed)
+            "a changed .cmj is a change even when the interface is not";
+          assert_equal "new body" (File_util.read_file (artifact "Inlined.cmj"));
+          check
+            ((Unix.stat (artifact "Inlined.cmi")).st_mtime > 1_000_000_000.)
+            "a changed .cmj dates the interface, which the next build compares \
+             with";
+          (* The implementation of a module with an interface publishes no
+             .cmi, so only its .cmj can tell dependents that it changed. *)
+          Build_file_store.write (artifact "Hidden.cmj") "has side effects";
+          check
+            ((Compiler_process.publish ~artifact_dir ~is_local:true ~config
+                ~has_interface:true ~source_kind:Source.Implementation
+                "src/Hidden.res" succeeded)
+               .cmi_change = Compiler_scheduler.Cmi_changed)
+            "a changed .cmj behind an interface is a change";
+          assert_equal "interface of Hidden.resi"
+            (File_util.read_file (artifact "Hidden.cmi"))
+            ~msg:"the interface's contents stay those of the .resi";
+          check
+            ((Unix.stat (artifact "Hidden.cmi")).st_mtime > 1_000_000_000.)
+            "a changed .cmj behind an interface dates the interface";
+          (* The interface is dated before the .cmj is written, so a build
+             that stops in between still compiles the dependents next time.
+             Permissions don't stop root, so the case needs another user. *)
+          if Unix.geteuid () <> 0 then begin
+            Build_file_store.write (artifact "Stuck.cmj") "new code";
+            (* Comparing still works, but writing the .cmj fails: neither
+               renaming into the directory nor writing the file in place is
+               allowed. *)
+            Unix.chmod (artifact "Stuck.cmj") 0o444;
+            Unix.chmod artifact_dir 0o555;
+            let outcome =
+              match publish "src/Stuck.res" with
+              | exception
+                  Compiler_scheduler.Publication_failure
+                    (_, Compiler_scheduler.Cmi_changed) ->
+                true
+              | exception _ -> false
+              | _ -> false
+            in
+            Unix.chmod artifact_dir 0o755;
+            Unix.chmod (artifact "Stuck.cmj") 0o644;
+            check outcome
+              "a .cmj that cannot be written is reported as a changed interface";
+            check
+              ((Unix.stat (artifact "Stuck.cmi")).st_mtime > 1_000_000_000.)
+              "a .cmj that cannot be written has dated the interface already"
+          end;
           Test_support.write_file (artifact "Failed.ast") "ast";
           Build_file_store.write (artifact "Failed.cmi") "failed interface";
+          Build_file_store.write (artifact "Failed.cmj") "failed code";
           Build_file_store.write (artifact "Failed.cmt") "partial typed tree";
           Compiler_process.discard_compile ~artifact_dir ~config
             "src/Failed.res";
@@ -172,6 +239,10 @@ let publication_releases_files_tests _context =
             (Build_file_store.read (artifact "Failed.cmi")
             = Some "previous interface")
             "a failed compile leaves the previous interface";
+          check
+            (Build_file_store.read (artifact "Failed.cmj")
+            = Some "previous code")
+            "a failed compile leaves the previous .cmj";
           check
             ((Unix.stat (artifact "Failed.ast")).st_mtime < 2.)
             "a failed compile dates its AST back, so the next build compiles \

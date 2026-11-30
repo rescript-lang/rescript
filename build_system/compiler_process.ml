@@ -121,8 +121,8 @@ let run_tasks ?trace_label ?poll ?on_complete tasks =
 
 let run_requests requests = requests |> List.map task |> run_tasks
 
-(* A request writes its ASTs, interfaces and typed trees into the artifact
-   directory that later requests and builds read. They are held in memory
+(* A request writes its ASTs, interfaces, .cmj files and typed trees into the
+   artifact directory that later requests and builds read. They are held in memory
    until the request finished (Build_file_store.set_held_writes, which the
    build installs with this predicate), so a failed request leaves the
    previous AST and interface on disk, and a build killed before it published
@@ -130,7 +130,7 @@ let run_requests requests = requests |> List.map task |> run_tasks
 let is_held path =
   List.exists
     (Filename.check_suffix path)
-    [".ast"; ".iast"; ".cmi"; ".cmt"; ".cmti"]
+    [".ast"; ".iast"; ".cmi"; ".cmj"; ".cmt"; ".cmti"]
 
 (* Renamed into place, so that neither a reader nor a build killed while
    writing sees part of a file. On Windows the rename fails while another
@@ -183,7 +183,21 @@ let run_parses ?poll ?on_complete parses =
           result))
   |> run_tasks ~trace_label:"parse" ?poll ?on_complete
 
-type compiler_artifact = Cmi | Required of string | Typed_tree of string
+type compiler_artifact = Cmi | Cmj | Typed_tree of string
+
+(* Publishes a held interface or .cmj only when it changed, and tells whether
+   it did. The compiler does not write one identical to the file on disk
+   (Cmi_format.create_cmi, Js_cmj_format.to_file). *)
+let publish_if_changed ?(before_write = ignore) path =
+  try
+    Build_file_store.publish_held ~if_changed:true
+      ~write:(fun path contents ->
+        before_write ();
+        write_held path contents)
+      path
+  with Not_found ->
+    if Build_file_store.exists path then false
+    else raise (Unix.Unix_error (Unix.ENOENT, "open", path))
 
 (* A typed tree marks its module compiled, so it is published last. Not every
    compile writes one (-bs-no-bin-annot). *)
@@ -206,26 +220,37 @@ let publish_compiler_artifacts ~artifact_dir ~basename artifacts =
       (fun artifact ->
         match artifact with
         | Cmi ->
-          let path = Filename.concat artifact_dir (basename ^ ".cmi") in
-          let changed =
-            try
-              Build_file_store.publish_held ~if_changed:true ~write:write_held
-                path
-            with Not_found ->
-              (* The compiler does not write an interface identical to the
-                 one on disk (Cmi_format.create_cmi). *)
-              if Build_file_store.exists path then false
-              else raise (Unix.Unix_error (Unix.ENOENT, "open", path))
-          in
           cmi_change :=
-            if changed then Compiler_scheduler.Cmi_changed
+            if
+              publish_if_changed
+                (Filename.concat artifact_dir (basename ^ ".cmi"))
+            then Compiler_scheduler.Cmi_changed
             else Compiler_scheduler.Cmi_unchanged
-        | Required extension ->
-          let path =
-            Filename.concat artifact_dir (basename ^ "." ^ extension)
+        | Cmj -> (
+          (* Dependents read the .cmj too: the values they inline, the
+             arities they call with, and whether the module has side effects,
+             which decides whether they import it. All of these can change
+             without the interface. The interface's modification time then
+             records the change too, which a later build compares with. It is
+             dated before the .cmj is written, so a build killed in between
+             still compiles the dependents next time. *)
+          let date_interface () =
+            if !cmi_change <> Compiler_scheduler.Cmi_changed then (
+              Unix.utimes
+                (Filename.concat artifact_dir (basename ^ ".cmi"))
+                0. 0.;
+              cmi_change := Compiler_scheduler.Cmi_changed)
           in
-          if not (Build_file_store.exists path) then
-            raise (Unix.Unix_error (Unix.ENOENT, "open", path))
+          match
+            publish_if_changed ~before_write:date_interface
+              (Filename.concat artifact_dir (basename ^ ".cmj"))
+          with
+          | true -> ()
+          | false -> (
+            match !cmi_change with
+            | Compiler_scheduler.Cmi_change_unknown ->
+              cmi_change := Compiler_scheduler.Cmi_unchanged
+            | Cmi_changed | Cmi_unchanged -> ()))
         | Typed_tree extension ->
           publish_typed_tree
             (Filename.concat artifact_dir (basename ^ "." ^ extension)))
@@ -294,13 +319,13 @@ let namespace_task ~runtime ~artifact_dir ~entry ~package_dirty ~force namespace
                   (fun extension ->
                     Build_file_store.forget
                       (Filename.concat artifact_dir (namespace ^ extension)))
-                  [".cmi"; ".cmt"];
+                  [".cmi"; ".cmj"; ".cmt"];
                 raise
                   (Compiler_scheduler.Build_failure
                      (result.Process.stderr ^ result.stdout)));
               let cmi_change =
                 publish_compiler_artifacts ~artifact_dir ~basename:namespace
-                  [Cmi; Required "cmj"; Typed_tree "cmt"]
+                  [Cmi; Cmj; Typed_tree "cmt"]
               in
               Compiler_scheduler.{stderr = result.stderr; cmi_change});
         })
@@ -349,6 +374,7 @@ let discard_compile ~artifact_dir ~(config : Config.t) path =
       (Source.compiler_asset_basename config path ^ extension)
   in
   Build_file_store.forget (artifact ".cmi");
+  Build_file_store.forget (artifact ".cmj");
   (try
      Build_artifacts.invalidate_ast
        (Build_artifacts.ast_path ~artifact_dir path)
@@ -375,14 +401,13 @@ let publish ~artifact_dir ~is_local ~(config : Config.t) ~has_interface
            [Cmi; Typed_tree "cmti"]
        | Source.Implementation when has_interface ->
          (* The implementation is compiled with -bs-read-cmi, so its .cmi is
-           the one published after compiling the interface. *)
-         ignore
-           (publish_compiler_artifacts ~artifact_dir ~basename
-              [Required "cmj"; Typed_tree "cmt"]);
-         Compiler_scheduler.Cmi_unchanged
+           the one published after compiling the interface. Its .cmj can
+           still change. *)
+         publish_compiler_artifacts ~artifact_dir ~basename
+           [Cmj; Typed_tree "cmt"]
        | Source.Implementation ->
          publish_compiler_artifacts ~artifact_dir ~basename
-           [Cmi; Required "cmj"; Typed_tree "cmt"]);
+           [Cmi; Cmj; Typed_tree "cmt"]);
     (* The parse and the typed tree's source digest read the source through
        the store. *)
     List.iter Build_file_store.evict
