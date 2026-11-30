@@ -1,0 +1,1 @@
+- When inlining functions from other modules (until now only with `-bs-cross-module-opt`), call a function from another package instead of inlining it when its body names a module of a package the caller doesn't depend on. The build used to fail with "not found, it means either the module does not exist or it is a namespace".
