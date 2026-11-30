@@ -432,6 +432,9 @@ let compile ?on_optimized_lambda (output_prefix : string)
   (* After the passes that add bindings, so that a JS global read in one of
      them, as in [let t_0 = t_0], is not captured by the binding *)
   |> Js_pass_external_shadow.program
+       ~imports:
+         (if !((Js_config.current ()).all_module_aliases) then []
+          else Lam_compile_env.side_effect_modules may_required_modules)
   |> j "external_shadow"
   |> (fun js ->
   ignore @@ Js_pass_scope.program js;

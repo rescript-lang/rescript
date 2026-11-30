@@ -180,11 +180,16 @@ let is_pure_module (oid : Lam_module_ident.t) =
     | Some (Ml {cmj_table}) -> cmj_table.pure
     | Some (External _) -> false)
 
-let populate_required_modules extras
-    (hard_dependencies : unit Lam_module_ident.Hash_set.t) =
+let side_effect_modules extras =
+  let modules = ref [] in
   Lam_module_ident.Hash.iter
-    (fun id _ -> if not (is_pure_module id) then add hard_dependencies id)
+    (fun id _ -> if not (is_pure_module id) then modules := id :: !modules)
     (cached_tbl ());
   Lam_module_ident.Hash_set.iter
-    (fun id () -> if not (is_pure_module id) then add hard_dependencies id)
-    extras
+    (fun id () -> if not (is_pure_module id) then modules := id :: !modules)
+    extras;
+  !modules
+
+let populate_required_modules extras
+    (hard_dependencies : unit Lam_module_ident.Hash_set.t) =
+  List.iter (add hard_dependencies) (side_effect_modules extras)

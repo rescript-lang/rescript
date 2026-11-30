@@ -110,6 +110,9 @@ let get_result mid_val =
          (Const_js_null | Const_js_undefined _ | Const_js_true | Const_js_false))
   | None ->
     mid_val
+  (* Stored because the function is [@inline]: inlined with or without
+     -bs-cross-module-opt. *)
+  | Some (Lfunction {attr = {inline = Always_inline; _}; _}) -> mid_val
   | Some _ ->
     if !((Js_config.current ()).cross_module_inline) then mid_val
     else {mid_val with persistent_closed_lambda = None}

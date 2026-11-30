@@ -1,0 +1,1 @@
+- Inline `@inline` functions in the modules that use them too, not only in their own module, and mark `Option.map`, `flatMap`, `getOr`, `mapOr`, `orElse`, `filter`, `forEach`, `isSome` and `isNone` as `@inline`, so calls to them compile to the code they run. This applies to functions defined at the top level of a module.

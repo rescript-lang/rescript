@@ -87,9 +87,17 @@ let imported_modules (js : J.program) =
   self.program self js;
   !names
 
-let program (js : J.program) : J.program =
-  (* printed names of the bindings in scope at the current point *)
-  let in_scope = ref (imported_modules js) in
+let program ~(imports : J.module_id list) (js : J.program) : J.program =
+  (* printed names of the bindings in scope at the current point. [imports]
+     are the modules imported for their side effects, which the program may
+     name nowhere, as when every use of them was inlined. *)
+  let in_scope =
+    ref
+      (List.fold_left
+         (fun names (m : J.module_id) ->
+           if m.dynamic_import then names else add_binding m.id names)
+         (imported_modules js) imports)
+  in
   let with_bindings add f =
     let outer = !in_scope in
     in_scope := add outer;
