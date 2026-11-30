@@ -1,0 +1,1 @@
+- Remove the internal `-bs-cross-module-opt` and `-bs-no-cross-module-opt` flags: other modules inline exactly the functions marked `@inline`. With the first flag, small functions and functors used to be inlined into other modules automatically; mark the ones that should be with `@inline`, and drop the flags from `compiler-flags`.

@@ -1,5 +1,5 @@
 // @inline functions from other modules: Option helpers from the runtime and
-// Inline_export, compiled without -bs-cross-module-opt.
+// Inline_export.
 open Mocha
 open Test_utils
 

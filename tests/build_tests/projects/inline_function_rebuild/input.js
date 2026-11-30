@@ -1,6 +1,6 @@
 // @ts-check
 
-// Without -bs-cross-module-opt, B inlines A's @inline function, and is
+// B inlines A's @inline function, and is
 // compiled again when that body changes although A's interface does not.
 
 import * as assert from "node:assert";

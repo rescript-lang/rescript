@@ -10,7 +10,6 @@ import * as Stdlib_Int from "@rescript/runtime/lib/es6/Stdlib_Int.mjs";
 import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.mjs";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.mjs";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.mjs";
-import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.mjs";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.mjs";
 import * as Promises from "node:fs/promises";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.mjs";
@@ -59,7 +58,8 @@ async function extractDocFromFile(file) {
     let e = Primitive_exceptions.internalToException(raw_e);
     if (e.RE_EXN_ID === "JsExn") {
       console.error(e._1);
-      return Stdlib_JsError.panic(`Failed to extract code blocks from ${file}`);
+      let msg = `Failed to extract code blocks from ${file}`;
+      throw new Error(`Panic! ${msg}`);
     }
     throw e;
   }

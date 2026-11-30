@@ -31,7 +31,6 @@ let tool_name = "ReScript"
 type t = {
   no_version_header: bool ref;
   directives: string list ref;
-  cross_module_inline: bool ref;
   debug_ir: bool ref;
   check_lam: bool ref;
   no_builtin_ppx: bool ref;
@@ -60,7 +59,6 @@ let create () =
   {
     no_version_header = ref false;
     directives = ref [];
-    cross_module_inline = ref false;
     debug_ir = ref false;
     check_lam = ref false;
     no_builtin_ppx = ref false;

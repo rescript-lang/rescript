@@ -1,6 +1,6 @@
 // @ts-check
 
-// With -bs-cross-module-opt, a stored body that names a module of a package
+// A stored @inline body that names a module of a package
 // the caller does not depend on cannot be inlined there: that module is not
 // on the caller's load path. The caller calls the value instead.
 

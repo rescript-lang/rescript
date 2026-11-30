@@ -9,8 +9,6 @@ module Int = Stdlib_Int
 module Obj = Primitive_object_extern
 module String = Primitive_string_extern
 
-// Note: this only works as intended as long as the runtime is compiled
-// with -bs-cross-module-opt.
 let typeof = Primitive_js_extern.typeof
 
 @send external charCodeAt: (string, int) => int = "charCodeAt"

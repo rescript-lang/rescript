@@ -1,5 +1,3 @@
-@@config({flags: ["-bs-cross-module-opt"]})
-
 // Two copies of another module's function, or of its functor's body, each have
 // their own static exits, so each runs its own handler.
 open Mocha

@@ -1,5 +1,3 @@
-@@config({flags: ["-bs-cross-module-opt"]})
-
 // Inlined by inline_assign_cross_module_test.res
 @inline
 let bumpTwice = (x: int) => {

@@ -11,12 +11,12 @@ Mocha.describe("Belt_mapint_test", () => {
       m = Belt_MapInt.set(m, i, i);
     }
     for (let i$1 = 0; i$1 <= 999999; ++i$1) {
-      Test_utils.ok("File \"belt_mapint_test.res\", line 17, characters 9-16", Belt_MapInt.get(m, i$1) !== undefined);
+      Test_utils.ok("File \"belt_mapint_test.res\", line 15, characters 9-16", Belt_MapInt.get(m, i$1) !== undefined);
     }
     for (let i$2 = 0; i$2 <= 999999; ++i$2) {
       m = Belt_MapInt.remove(m, i$2);
     }
-    Test_utils.ok("File \"belt_mapint_test.res\", line 23, characters 7-14", Belt_MapInt.isEmpty(m));
+    Test_utils.ok("File \"belt_mapint_test.res\", line 21, characters 7-14", Belt_MapInt.isEmpty(m));
   });
 });
 

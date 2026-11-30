@@ -1,5 +1,3 @@
-@@config({flags: ["-bs-cross-module-opt"]})
-
 // Inlined by inline_static_exit_cross_module_test.res. Only closed functions
 // are inlined in other modules, so the handlers call no function of this one.
 @inline
@@ -20,6 +18,7 @@ module type S = {
   let flag: bool
 }
 
+@inline
 module Make = (X: S) => {
   let r = switch (X.v, X.w) {
   | (0, _) | (_, 0) =>

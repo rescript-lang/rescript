@@ -483,6 +483,7 @@ typed array module includes them, so `Int8Array.get(view, 0)` works on an
 `Int8Array.t`. A typed array reaches the functions above with a coercion,
 such as `(view :> TypedArray.t<int>)`.
 */
+@inline
 module Impl = (
   T: {
     type t

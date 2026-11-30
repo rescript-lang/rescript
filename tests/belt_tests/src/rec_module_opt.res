@@ -1,12 +1,3 @@
-@@config({
-  flags: [
-    /* "-drawlambda"; */
-    /* "-dlambda"; */
-    /* "-dtypedtree"; */
-    "-bs-no-cross-module-opt",
-  ],
-})
-
 module rec A: {
   type t = Leaf(string) | Node(AComparable.t)
   let cmp: (t, t) => int

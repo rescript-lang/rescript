@@ -1,5 +1,4 @@
-// Used from inline_export_test.res: other modules inline @inline functions,
-// without -bs-cross-module-opt.
+// Used from inline_export_test.res: other modules inline @inline functions.
 @inline
 let apply = (value, f) => f(value)
 

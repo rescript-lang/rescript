@@ -1,5 +1,3 @@
-@@config({flags: ["-bs-cross-module-opt"]})
-
 // Inlining another module's function renames its local variables. An
 // assignment to one used to keep the old name, a variable this module doesn't
 // declare.

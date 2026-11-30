@@ -9,6 +9,5 @@
     "in-source": true
   },
   "suffix": ".mjs",
-  "compiler-flags": ["-bs-cross-module-opt"],
   "warnings": { "error": "A-113" }
 }

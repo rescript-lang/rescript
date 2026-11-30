@@ -105,17 +105,17 @@ let Second = {
 
 Mocha.describe("Inline_static_exit_cross_module_test", () => {
   Mocha.test("two inlined copies", () => {
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 34, characters 7-14", constant, "t");
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 35, characters 7-14", computed, "a05");
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 36, characters 7-14", computedOther, "other");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 32, characters 7-14", constant, "t");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 33, characters 7-14", computed, "a05");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 34, characters 7-14", computedOther, "other");
   });
   Mocha.test("two inlined copies in a function", () => {
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 40, characters 7-14", both(0, 5, false), "t a05");
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 41, characters 7-14", both(1, 5, false), "other other");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 38, characters 7-14", both(0, 5, false), "t a05");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 39, characters 7-14", both(1, 5, false), "other other");
   });
   Mocha.test("functor applied twice", () => {
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 45, characters 7-14", r, "t");
-    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 46, characters 7-14", r$1, "a05");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 43, characters 7-14", r, "t");
+    Test_utils.eq("File \"inline_static_exit_cross_module_test.res\", line 44, characters 7-14", r$1, "a05");
   });
 });
 
