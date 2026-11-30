@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/inline_const_signature_variant.res[0m:[2m3:21[0m
+
+  1 [2m│[0m module type S = {
+  2 [2m│[0m   type t = A | B
+  [1;31m3[0m [2m│[0m   @inline(1) let x: [1;31mt[0m
+  4 [2m│[0m }
+  5 [2m│[0m 
+
+  This @inline constant has type int, but it is declared with type t.

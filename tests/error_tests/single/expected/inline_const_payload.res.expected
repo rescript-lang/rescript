@@ -1,0 +1,37 @@
+
+  [1;33mWarning number 47[0m
+  [36m/.../fixtures/inline_const_payload.res[0m:[2m2:1-7[0m
+
+  1 [2m│[0m // A constant payload that differs from the value: a constant, with a wa
+    [2m│[0m rning.
+  [1;33m2[0m [2m│[0m [1;33m@inline[0m(3) let x = 4
+  3 [2m│[0m // `never`: an ordinary value.
+  4 [2m│[0m @inline(never) let y = 5
+
+  illegal payload for attribute @inline.
+It differs from the value, which is used instead
+
+
+  [1;33mWarning number 47[0m
+  [36m/.../fixtures/inline_const_payload.res[0m:[2m6:1-7[0m
+
+  4 [2m│[0m @inline(never) let y = 5
+  5 [2m│[0m // Not a constant: an ordinary value.
+  [1;33m6[0m [2m│[0m [1;33m@inline[0m(sometimes) let z = 6
+  7 [2m│[0m // The value repeated as the payload: a constant, without a warning.
+  8 [2m│[0m @inline(7) let w = 7
+
+  illegal payload for attribute @inline.
+It must be either empty, 'always' or 'never'
+
+
+  [1;33mWarning number 53[0m
+  [36m/.../fixtures/inline_const_payload.res[0m:[2m4:1-24[0m
+
+  2 [2m│[0m @inline(3) let x = 4
+  3 [2m│[0m // `never`: an ordinary value.
+  [1;33m4[0m [2m│[0m [1;33m@inline(never) let y = 5[0m
+  5 [2m│[0m // Not a constant: an ordinary value.
+  6 [2m│[0m @inline(sometimes) let z = 6
+
+  the @inline attribute cannot appear in this context

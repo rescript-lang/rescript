@@ -73,6 +73,16 @@ let inline_const_of_expression (expression : Parsetree.expression) :
     Some (Const_bool (txt = "true"))
   | _ -> None
 
+(* Whether two constants are the same value, whatever their spelling:
+   [1.0] and [1.00], or [0x10n] and [16n]. *)
+let same_inline_const (a : External_ffi_types.inline_const)
+    (b : External_ffi_types.inline_const) =
+  match (a, b) with
+  | Const_float a, Const_float b -> float_of_string a = float_of_string b
+  | Const_bigint a, Const_bigint b ->
+    Bigint_utils.compare (a.positive, a.digits) (b.positive, b.digits) = 0
+  | _ -> a = b
+
 (* A signature's [@inline(constant)] declaration *)
 let inline_const_of_attributes (attributes : Parsetree.attributes) =
   match Ast_attributes.has_inline_payload attributes with
@@ -81,6 +91,20 @@ let inline_const_of_attributes (attributes : Parsetree.attributes) =
     | Some const -> Some (attr, const)
     | None -> None)
   | Some _ | None -> None
+
+(* In a structure, [@inline] and [@inline(always)] make a constant, as they
+   make a function always inlined, and so does a constant payload, which
+   repeats the value as a signature writes it: [@inline("x") let x = "x"].
+   Any other payload, [never] included, leaves an ordinary value, which
+   Translattribute then reports as for a function. *)
+let constant_payload ((_, payload) : Parsetree.attribute) =
+  match payload with
+  | PStr [] -> true
+  | PStr [{pstr_desc = Pstr_eval (expression, [])}] -> (
+    match (Ast_payload.unwrap_braces expression).pexp_desc with
+    | Pexp_ident {txt = Lident "always"} -> true
+    | _ -> Option.is_some (inline_const_of_expression expression))
+  | _ -> false
 
 (* The shape of a structure's [@inline let x = e] or [@inline let x: t = e],
    with its name, annotation and [@inline] attribute. [e] still has to be a
@@ -101,7 +125,8 @@ let inline_binding (rec_flag : Asttypes.rec_flag)
       | _ -> None
     in
     match (shape, Ast_attributes.has_inline_payload pvb_attributes) with
-    | Some (name, annotation), Some attr -> Some (vb, name, annotation, attr)
+    | Some (name, annotation), Some attr when constant_payload attr ->
+      Some (vb, name, annotation, attr)
     | _ -> None)
   | _ -> None
 
@@ -119,6 +144,15 @@ let inline_const_of_binding rec_flag bindings =
     match inline_const_of_expression pvb_expr with
     | None -> None
     | Some const ->
+      (match attr with
+      | {loc}, PStr [{pstr_desc = Pstr_eval (payload, [])}] -> (
+        match inline_const_of_expression payload with
+        | Some payload_const when not (same_inline_const payload_const const) ->
+          Loc_report.prerr_warning loc
+            (Warnings.Attribute_payload
+               ("inline", "It differs from the value, which is used instead"))
+        | Some _ | None -> ())
+      | _ -> ());
       let pval_type =
         match (annotation, const) with
         | Some annotation, _ -> annotation
