@@ -29,6 +29,11 @@ let negatedTrue = () => Inline_assign_cross_module_lib.negated(true)
 
 let matchAfterAssignA = () => Inline_assign_cross_module_lib.matchAfterAssign("a")
 
+let caught = () => (
+  Inline_assign_cross_module_lib.orDefault(() => 1, 0),
+  Inline_assign_cross_module_lib.orDefault(() => JsError.throwWithMessage("boom"), 2),
+)
+
 describe(__MODULE__, () => {
   test("a variable the inlined function assigns, twice in a function", () => {
     eq(__LOC__, 14, addBumped(id(3), id(4)))
@@ -56,5 +61,9 @@ describe(__MODULE__, () => {
 
   test("a switch on an assigned variable bound to a constant", () => {
     eq(__LOC__, 2, matchAfterAssignA())
+  })
+
+  test("a function with a try handler, inlined twice in a function", () => {
+    eq(__LOC__, (1, 2), caught())
   })
 })
