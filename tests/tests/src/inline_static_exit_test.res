@@ -1,3 +1,6 @@
+// Inlining within this module only: the @inline functions below use `big`,
+// which keeps them out of other modules, so the interface exports nothing.
+
 open Mocha
 open Test_utils
 

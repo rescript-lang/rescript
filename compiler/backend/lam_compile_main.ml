@@ -459,7 +459,6 @@ let compile ?on_optimized_lambda (output_prefix : string)
           | 0 -> Lam_module_ident.compare_same_name id1 id2
           | c -> c)
   in
-  Warnings.check_fatal ();
   let effect_ =
     Lam_stats_export.get_dependent_module_effect maybe_pure external_module_ids
   in
@@ -467,6 +466,8 @@ let compile ?on_optimized_lambda (output_prefix : string)
     Lam_stats_export.export_to_cmj meta effect_ export_map
       (Ext_filename.case output_prefix)
   in
+  (* After the export, which reports warning 113. *)
+  Warnings.check_fatal ();
   if not !((Clflags.current ()).dont_write_files) then
     Js_cmj_format.to_file
       ~check_exists:(not !((Js_config.current ()).force_cmj))

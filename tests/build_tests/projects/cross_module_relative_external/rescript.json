@@ -10,5 +10,5 @@
   },
   "suffix": ".mjs",
   "compiler-flags": ["-bs-cross-module-opt"],
-  "warnings": { "error": true }
+  "warnings": { "error": "A-113" }
 }

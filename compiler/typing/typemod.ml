@@ -1469,6 +1469,24 @@ and type_structure funct_body anchor env sstr =
         let defs, newenv =
           Typecore.type_binding ~context:None env rec_flag sdefs
         in
+        (* Warning 113 is reported after type checking, outside the warning
+           scopes of the binding and of a [@@warning] above it, so record the
+           warning state of [@inline] bindings here. *)
+        List.iter
+          (fun (vb : value_binding) ->
+            (* A type constraint keeps its attributes in [exp_extra], the
+               outermost first. [warning_scope] applies a list from its end,
+               so the innermost attributes go first. *)
+            let expression_attributes =
+              match vb.vb_expr.exp_extra with
+              | [] -> vb.vb_expr.exp_attributes
+              | extra ->
+                vb.vb_expr.exp_attributes
+                @ List.concat_map (fun (_, _, attrs) -> attrs) (List.rev extra)
+            in
+            Inline_not_stored.record_binding vb.vb_attributes
+              expression_attributes (fun () -> pat_bound_idents vb.vb_pat))
+          defs;
         let () =
           if rec_flag = Recursive then Rec_check.check_recursive_bindings defs
         in
@@ -1582,6 +1600,17 @@ and type_structure funct_body anchor env sstr =
       check_name check_module names name;
       let id = Ident.create name.txt in
       (* create early for PR#6752 *)
+      (* An [@inline] functor gets warning 113 like a function. Its [@inline]
+         may be below module type constraints. *)
+      let rec module_attributes (smod : Parsetree.module_expr) =
+        match smod.pmod_desc with
+        | Pmod_constraint (inner, _) ->
+          (* The innermost first, as for expressions. *)
+          module_attributes inner @ smod.pmod_attributes
+        | _ -> smod.pmod_attributes
+      in
+      Inline_not_stored.record_binding attrs (module_attributes smodl)
+        (fun () -> [id]);
       let modl =
         Builtin_attributes.warning_scope attrs (fun () ->
             type_module ~alias:true true funct_body

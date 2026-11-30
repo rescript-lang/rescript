@@ -1,0 +1,59 @@
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m3:26-43[0m
+
+  1 [2m│[0m // Exported @inline functions that other modules cannot inline.
+  2 [2m│[0m let rec helper = x => x > 10 ? x : helper(x + 1)
+  [1;33m3[0m [2m│[0m @inline let usesHelper = [1;33mx => helper(x) + 1[0m
+  4 [2m│[0m @inline let asyncOne = async x => x
+  5 [2m│[0m @inline let withDirective = @directive("'use memo'") x => x
+
+  This @inline function is inlined only in this module, not in modules that use it: it uses helper, a value of this module.
+
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m4:30-35[0m
+
+  2 [2m│[0m let rec helper = x => x > 10 ? x : helper(x + 1)
+  3 [2m│[0m @inline let usesHelper = x => helper(x) + 1
+  [1;33m4[0m [2m│[0m @inline let asyncOne = async [1;33mx => x[0m
+  5 [2m│[0m @inline let withDirective = @directive("'use memo'") x => x
+  6 [2m│[0m @module("./h.js") external raw: int => int = "raw"
+
+  This @inline function is inlined only in this module, not in modules that use it: it is async.
+
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m5:54-59[0m
+
+  3 [2m│[0m @inline let usesHelper = x => helper(x) + 1
+  4 [2m│[0m @inline let asyncOne = async x => x
+  [1;33m5[0m [2m│[0m @inline let withDirective = @directive("'use memo'") [1;33mx => x[0m
+  6 [2m│[0m @module("./h.js") external raw: int => int = "raw"
+  7 [2m│[0m @inline let relative = x => raw(x)
+
+  This @inline function is inlined only in this module, not in modules that use it: it has a directive.
+
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m7:24-34[0m
+
+  5 [2m│[0m @inline let withDirective = @directive("'use memo'") x => x
+  6 [2m│[0m @module("./h.js") external raw: int => int = "raw"
+  [1;33m7[0m [2m│[0m @inline let relative = [1;33mx => raw(x)[0m
+  8 [2m│[0m 
+  9 [2m│[0m // Silenced where it is bound: no warning.
+
+  This @inline function is inlined only in this module, not in modules that use it: it calls an external with a path relative to this file.
+
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m26:24-41[0m
+
+  24 [2m│[0m }
+  25 [2m│[0m 
+  [1;33m26[0m [2m│[0m @inline let shadowed = [1;33mx => helper(x) - 1[0m
+  27 [2m│[0m 
+  28 [2m│[0m // A functor silenced where it is bound: no warning.
+
+  This @inline function is inlined only in this module, not in modules that use it: it uses helper, a value of this module.
