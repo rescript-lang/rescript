@@ -22,6 +22,7 @@ external compare: (string, string) => Stdlib_Ordering.t = "%compare"
 @val @scope("Number") external isNaN: float => bool = "isNaN"
 @send external charCodeAt: (string, int) => float = "charCodeAt"
 
+@inline
 let charCodeAt = (s, i) => {
   let c = charCodeAt(s, i)
   isNaN(c) ? None : Some(c->Stdlib_Int.fromFloat)
@@ -40,6 +41,7 @@ let charCodeAt = (s, i) => {
 
 @send external indexOf: (string, string) => int = "indexOf"
 
+@inline
 let indexOfOpt = (s, search) =>
   switch indexOf(s, search) {
   | -1 => None
@@ -50,6 +52,7 @@ let indexOfOpt = (s, search) =>
 
 @send external lastIndexOf: (string, string) => int = "lastIndexOf"
 
+@inline
 let lastIndexOfOpt = (s, search) =>
   switch lastIndexOf(s, search) {
   | -1 => None
@@ -109,6 +112,7 @@ external replaceRegExpBy3Unsafe: (
 
 @send external search: (string, Stdlib_RegExp.t) => int = "search"
 
+@inline
 let searchOpt = (s, re) =>
   switch search(s, re) {
   | -1 => None
@@ -150,6 +154,7 @@ external localeCompare: (
   ~options: Stdlib_Intl_Collator.options=?,
 ) => float = "localeCompare"
 
+@inline
 let isEmpty = s => length(s) == 0
 
 let capitalize = s =>

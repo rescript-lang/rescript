@@ -2,7 +2,6 @@
 
 import * as Set_gen from "./set_gen.mjs";
 import * as Stdlib_List from "@rescript/runtime/lib/es6/Stdlib_List.mjs";
-import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.mjs";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.mjs";
 
 function compare_elt(a, b) {
@@ -273,7 +272,7 @@ function of_list(l) {
 }
 
 function of_array(l) {
-  return Stdlib_Array.reduceRight(l, Set_gen.empty, (acc, x) => add(x, acc));
+  return l.reduceRight((acc, x) => add(x, acc), Set_gen.empty);
 }
 
 function invariant(t) {

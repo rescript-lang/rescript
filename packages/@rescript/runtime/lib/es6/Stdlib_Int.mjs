@@ -3,6 +3,8 @@
 import * as Stdlib_Array from "./Stdlib_Array.mjs";
 import * as Stdlib_Float from "./Stdlib_Float.mjs";
 
+let Constants = {};
+
 function fromString(str) {
   let num = Stdlib_Float.fromString(str);
   if (num !== undefined) {
@@ -62,11 +64,6 @@ function clamp(min, max, value) {
     return value$1;
   }
 }
-
-let Constants = {
-  minValue: -2147483648,
-  maxValue: 2147483647
-};
 
 export {
   Constants,

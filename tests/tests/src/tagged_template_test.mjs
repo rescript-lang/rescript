@@ -2,7 +2,6 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.mjs";
 import TaggedTemplatePg from "#tagged-template-pg";
 import * as Stdlib_TaggedTemplate from "@rescript/runtime/lib/es6/Stdlib_TaggedTemplate.mjs";
 import * as Tagged_template_binding from "./tagged_template_binding.mjs";
@@ -49,12 +48,12 @@ function runQuery(tag) {
 
 let paramQuery = sql`SELECT id = ${id}`;
 
-let s = Stdlib_TaggedTemplate.make((strings, parameters) => Stdlib_Array.reduceWithIndex(parameters, strings[0], (acc, param, i) => {
+let s = Stdlib_TaggedTemplate.make((strings, parameters) => parameters.reduce((acc, param, i) => {
   let suffix = strings[i + 1 | 0];
   let p;
   p = param.TAG === "I" ? param._0.toString() : param._0;
   return acc + p + suffix;
-}));
+}, strings[0]));
 
 let greeting = s`hello ${{
   TAG: "S",

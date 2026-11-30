@@ -2,7 +2,6 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.mjs";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 import * as JsxRuntime from "react/jsx-runtime";
 
@@ -298,7 +297,7 @@ Mocha.describe("Optional_external_arg_once_test", () => {
     let tmp = d["k"];
     let tmp$1 = {
       mode: call(() => {
-        Stdlib_Dict.$$delete(d, "k");
+        delete(d["k"]);
         return "dict";
       })
     };

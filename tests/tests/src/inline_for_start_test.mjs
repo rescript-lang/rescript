@@ -2,7 +2,6 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.mjs";
 
 function fromBlock(x) {
   let acc = 0;
@@ -15,7 +14,7 @@ function fromBlock(x) {
 
 function fromCallback(xs, x) {
   let acc = 0;
-  for (let i = Stdlib_Array.reduce(xs, 0, (a, b) => a + b | 0); i <= x; ++i) {
+  for (let i = xs.reduce((a, b) => a + b | 0, 0); i <= x; ++i) {
     acc = acc + i | 0;
   }
   return acc;

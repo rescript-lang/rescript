@@ -2,7 +2,6 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.mjs";
 import * as Primitive_array from "@rescript/runtime/lib/es6/Primitive_array.mjs";
 
 function id(x) {
@@ -466,7 +465,7 @@ Mocha.describe("Dict_array_spread_order_test", () => {
       a: 1
     };
     let dict$1 = dictLaterSpread(base, () => {
-      Stdlib_Dict.$$delete(base, "a");
+      delete(base["a"]);
       return {
         c: 3
       };

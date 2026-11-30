@@ -9,6 +9,7 @@ external asIterable: t<'a> => Stdlib_Iterable.t<'a> = "%identity"
 
 @get external size: t<'a> => int = "size"
 
+@inline
 let isEmpty = set => set->size === 0
 
 @send external clear: t<'a> => unit = "clear"
