@@ -24,6 +24,11 @@ val shallow_map_sharing : (Lambda.t -> Lambda.t) -> Lambda.t -> Lambda.t
     physically unchanged is returned as-is, so a traversal that rewrites
     nothing allocates nothing. *)
 
+val drop_locations : Lambda.t -> Lambda.t
+(** The term with [Location.none] for every location. A body stored in a
+    [.cmj] for other modules to inline goes through it, so the [.cmj] does not
+    change when only source positions do, and holds no build paths. *)
+
 val iter : (Lambda.t -> unit) -> Lambda.t -> unit
 
 val free_variables : Lambda.t -> Set_ident.t

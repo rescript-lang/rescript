@@ -105,6 +105,17 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
     let b' = f b in
     if b' == b then lam else assign id b'
 
+let rec drop_locations (lam : t) : t =
+  let loc = Location.none in
+  match lam with
+  | Lapply {ap_func; ap_args} ->
+    apply (drop_locations ap_func) (List.map drop_locations ap_args) loc
+  | Lfunction {params; body; attr} ->
+    function_ ~loc ~attr ~params ~body:(drop_locations body)
+  | Lprim {primitive; args} ->
+    prim ~primitive ~args:(List.map drop_locations args) loc
+  | _ -> shallow_map_sharing drop_locations lam
+
 (*
    Those keys are later compared with Stdlib.compare.
    For that reason, they should not include cycles.
