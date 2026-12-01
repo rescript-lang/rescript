@@ -12,6 +12,11 @@ let expr_with_coercion_kind coercion_kind expr =
        Pexp_constraint ({pexp_desc = Pexp_pack _}, {ptyp_desc = Ptyp_package _});
     } ->
       Nothing
+    (* With attributes, the printer puts the constraint or coercion in
+       parentheses itself, inside the attributes. *)
+    | {pexp_desc = Pexp_constraint _ | Pexp_coerce _; pexp_attributes = _ :: _}
+      ->
+      Nothing
     | {pexp_desc = Pexp_coerce _} -> coercion_kind
     | {pexp_desc = Pexp_constraint _} -> Parenthesized
     | _ -> Nothing)
