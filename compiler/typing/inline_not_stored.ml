@@ -15,15 +15,12 @@ let has_inline (attributes : Parsetree.attributes) =
 let record_binding (attributes : Parsetree.attributes)
     (inner_attributes : Parsetree.attributes) ids =
   if has_inline attributes || has_inline inner_attributes then
-    (* Type checking applied these scopes already and reported what they
-       report, such as [@ppwarning] or a malformed [@warning]; here they are
+    (* Type checking reported what these attributes report; here they are
        only read. *)
     let state =
-      Warnings.without_warnings (fun () ->
-          Builtin_attributes.warning_scope ~ppwarning:false attributes
-            (fun () ->
-              Builtin_attributes.warning_scope ~ppwarning:false inner_attributes
-                Warnings.backup))
+      Builtin_attributes.replay_warning_scope attributes (fun () ->
+          Builtin_attributes.replay_warning_scope inner_attributes
+            Warnings.backup)
     in
     List.iter
       (fun id -> Hashtbl.replace (Domain.DLS.get states_key) id state)

@@ -249,8 +249,7 @@ let rec compile_functor mexp coercion root_path loc =
 (* Compile a module expression, in the warning scope of its attributes like
    [Translcore.transl_exp] *)
 and transl_module cc rootpath mexp =
-  Builtin_attributes.warning_scope ~ppwarning:false mexp.mod_attributes
-    (fun () ->
+  Builtin_attributes.replay_warning_scope mexp.mod_attributes (fun () ->
       List.iter
         (Translattribute.check_attribute_on_module mexp)
         mexp.mod_attributes;
@@ -347,9 +346,13 @@ and transl_structure loc fields cc rootpath final_env = function
     | _ -> Misc.fatal_error "Translmod.transl_structure")
   | item :: rem -> (
     match item.str_desc with
-    | Tstr_eval (expr, _) ->
+    | Tstr_eval (expr, attrs) ->
       let body, size = transl_structure loc fields cc rootpath final_env rem in
-      (Lambda.seq (Translcore.transl_exp expr) body, size)
+      let lam =
+        Builtin_attributes.replay_warning_scope attrs (fun () ->
+            Translcore.transl_exp expr)
+      in
+      (Lambda.seq lam body, size)
     | Tstr_value (rec_flag, pat_expr_list) ->
       let ext_fields = rev_let_bound_idents pat_expr_list @ fields in
       let body, size =
@@ -392,11 +395,10 @@ and transl_structure loc fields cc rootpath final_env = function
           cc rootpath final_env rem
       in
       let module_body =
-        transl_module Tcoerce_none (field_path rootpath id) mb.mb_expr
-      in
-      let module_body =
-        Translattribute.add_inline_attribute module_body mb.mb_loc
-          mb.mb_attributes
+        Builtin_attributes.replay_warning_scope mb.mb_attributes (fun () ->
+            Translattribute.add_inline_attribute
+              (transl_module Tcoerce_none (field_path rootpath id) mb.mb_expr)
+              mb.mb_loc mb.mb_attributes)
       in
       (Lambda.let_ (pure_module mb.mb_expr) id module_body body, size)
     | Tstr_recmodule bindings ->
@@ -409,7 +411,9 @@ and transl_structure loc fields cc rootpath final_env = function
       let lam =
         Transl_recmodule.compile_recmodule
           (fun id modl _loc ->
-            transl_module Tcoerce_none (field_path rootpath id) modl)
+            let mb = List.find (fun mb -> Ident.same mb.mb_id id) bindings in
+            Builtin_attributes.replay_warning_scope mb.mb_attributes (fun () ->
+                transl_module Tcoerce_none (field_path rootpath id) modl))
           bindings body
       in
       (lam, size)
@@ -431,11 +435,15 @@ and transl_structure loc fields cc rootpath final_env = function
       in
       let body, size = rebind_idents 0 fields ids in
       ( Lambda.let_ (pure_module modl) mid
-          (transl_module Tcoerce_none None modl)
+          (Builtin_attributes.replay_warning_scope incl.incl_attributes
+             (fun () -> transl_module Tcoerce_none None modl))
           body,
         size )
-    | Tstr_primitive _ | Tstr_type _ | Tstr_modtype _ | Tstr_open _
-    | Tstr_attribute _ ->
+    | Tstr_attribute attr ->
+      (* A floating attribute applies to the rest of the structure *)
+      Builtin_attributes.replay_warning_scope [attr] (fun () ->
+          transl_structure loc fields cc rootpath final_env rem)
+    | Tstr_primitive _ | Tstr_type _ | Tstr_modtype _ | Tstr_open _ ->
       transl_structure loc fields cc rootpath final_env rem)
 
 (* Update forward declaration in Translcore *)
