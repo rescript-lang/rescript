@@ -17,6 +17,16 @@ let bigintFromRight = x => x + 2n
 // Neither operand has a known type: int
 let intByDefault = (x, y) => x + y
 
+// The operand's type is int only inside the GADT branch, so it is typed
+// again against int, which succeeds
+type rec intWitness<_> = IsInt: intWitness<int>
+
+let intInBranch = (type a, w: intWitness<a>, x: a) =>
+  1 +
+  switch w {
+  | IsInt => x
+  }
+
 // Nested operators take the type through each level
 let nestedFloat = x => 1.5 + (x + (x + 0.5))
 let nestedFromRight = x => x - (x - 1.5)
@@ -34,6 +44,10 @@ describe(__MODULE__, () => {
 
   test("without a known type the operator is on ints", () => {
     eq(__LOC__, intByDefault(1, 2), 3)
+  })
+
+  test("an operand whose type is int only in a GADT branch", () => {
+    eq(__LOC__, intInBranch(IsInt, 2), 3)
   })
 
   test("nested operands", () => {

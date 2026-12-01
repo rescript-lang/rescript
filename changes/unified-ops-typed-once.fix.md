@@ -1,1 +1,1 @@
-- Type check the operands of arithmetic operators once instead of once per nesting level, which also reported their diagnostics again.
+- Fix the operands of arithmetic operators being type checked twice, and twice as often at each level of nesting, which slowed down nested expressions and repeated their diagnostics.
