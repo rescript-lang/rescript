@@ -75,22 +75,37 @@ let define_variable ~kind (v : Ident.t) (exp : J.expression) : t =
       source_loc = None;
     }
 
+(* The statements a switch on a constant runs. A case with an empty body
+   that does not break shares the body of the case after it, as
+   [Lam_compile] groups cases with the same action. Falling off the last case
+   runs the default, which is printed after the cases. *)
+let constant_switch_body ~(default : J.block option) ~matches
+    (clauses : ('a * J.case_clause) list) : J.block =
+  let rec from_clause = function
+    | (_, {J.switch_body = []; should_break = false}) :: rest ->
+      from_clause rest
+    | (_, (x : J.case_clause)) :: _ -> x.switch_body
+    | [] -> Option.value default ~default:[]
+  in
+  let rec find = function
+    | (key, _) :: _ as clauses when matches key -> from_clause clauses
+    | _ :: rest -> find rest
+    | [] -> (
+      match default with
+      | Some x -> x
+      | None -> assert false)
+  in
+  find clauses
+
 let int_switch ?(declaration : (J.property * Ident.t) option)
     ?(default : J.block option) (e : J.expression)
     (clauses : (int * J.case_clause) list) : t =
   match e.expression_desc with
   | Number (Int {i; _}) -> (
     let continuation =
-      match
+      constant_switch_body ~default
+        ~matches:(fun switch_case -> switch_case = Int32.to_int i)
         clauses
-        |> List.find_map (fun (switch_case, (x : J.case_clause)) ->
-            if switch_case = Int32.to_int i then Some x.switch_body else None)
-      with
-      | Some case -> case
-      | None -> (
-        match default with
-        | Some x -> x
-        | None -> assert false)
     in
     match (declaration, continuation) with
     | ( Some (kind, did),
@@ -135,22 +150,12 @@ let string_switch ?(declaration : (J.property * Ident.t) option)
   match e.expression_desc with
   | Str txt -> (
     let continuation =
-      match
+      constant_switch_body ~default
+        ~matches:(fun (switch_case : Variant_runtime.tag_type) ->
+          match switch_case with
+          | Literal (String s) -> s = txt
+          | Literal _ | Payload_shape _ -> false)
         clauses
-        |> List.find_map
-             (fun
-               ((switch_case : Variant_runtime.tag_type), (x : J.case_clause))
-             ->
-               match switch_case with
-               | Literal (String s) ->
-                 if s = txt then Some x.switch_body else None
-               | Literal _ | Payload_shape _ -> None)
-      with
-      | Some case -> case
-      | None -> (
-        match default with
-        | Some x -> x
-        | None -> assert false)
     in
     match (declaration, continuation) with
     | ( Some (kind, did),
