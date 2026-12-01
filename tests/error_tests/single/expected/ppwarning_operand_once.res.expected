@@ -1,0 +1,34 @@
+
+  [1;33mWarning number 22[0m
+  [36m/.../fixtures/ppwarning_operand_once.res[0m:[2m3:37-49[0m
+
+  1 [2m│[0m // The operands of an arithmetic operator are type checked once, so a
+  2 [2m│[0m // @ppwarning on one is reported once, however deeply it is nested.
+  [1;33m3[0m [2m│[0m let int = 1 + (1 + (1 + (@ppwarning([1;33m"int operand"[0m) 2)))
+  4 [2m│[0m let float = 1.5 + (@ppwarning("float operand") 2.5)
+  5 [2m│[0m let left = (@ppwarning("left operand") 1) + 2
+
+  int operand
+
+
+  [1;33mWarning number 22[0m
+  [36m/.../fixtures/ppwarning_operand_once.res[0m:[2m4:31-45[0m
+
+  2 [2m│[0m // @ppwarning on one is reported once, however deeply it is nested.
+  3 [2m│[0m let int = 1 + (1 + (1 + (@ppwarning("int operand") 2)))
+  [1;33m4[0m [2m│[0m let float = 1.5 + (@ppwarning([1;33m"float operand"[0m) 2.5)
+  5 [2m│[0m let left = (@ppwarning("left operand") 1) + 2
+  6 [2m│[0m 
+
+  float operand
+
+
+  [1;33mWarning number 22[0m
+  [36m/.../fixtures/ppwarning_operand_once.res[0m:[2m5:24-37[0m
+
+  3 [2m│[0m let int = 1 + (1 + (1 + (@ppwarning("int operand") 2)))
+  4 [2m│[0m let float = 1.5 + (@ppwarning("float operand") 2.5)
+  [1;33m5[0m [2m│[0m let left = (@ppwarning([1;33m"left operand"[0m) 1) + 2
+  6 [2m│[0m 
+
+  left operand

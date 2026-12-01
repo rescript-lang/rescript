@@ -1,0 +1,1 @@
+- Type check the operands of arithmetic operators once instead of once per nesting level, which also reported their diagnostics again.
