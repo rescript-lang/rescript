@@ -249,8 +249,7 @@ let rec compile_functor mexp coercion root_path loc =
 (* Compile a module expression, in the warning scope of its attributes like
    [Translcore.transl_exp] *)
 and transl_module cc rootpath mexp =
-  Builtin_attributes.warning_scope ~ppwarning:false mexp.mod_attributes
-    (fun () ->
+  Builtin_attributes.replay_warning_scope mexp.mod_attributes (fun () ->
       List.iter
         (Translattribute.check_attribute_on_module mexp)
         mexp.mod_attributes;

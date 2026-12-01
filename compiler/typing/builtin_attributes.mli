@@ -57,25 +57,25 @@ val error_of_extension : Parsetree.extension -> Loc_report.error
 val uninterpreted_extension : loc:Location.t -> string -> Loc_report.error
 (** The error for an extension that nothing interpreted. *)
 
-val warning_attribute : ?ppwarning:bool -> Parsetree.attribute -> unit
-(** Apply warning settings from the specified attribute.
-      "warning" and "warnerror" are processed and other attributes are
-      ignored.
+val warning_attribute : Parsetree.attribute -> unit
+(** Apply the warning settings of a [@warning] or [@warnerror] attribute, and
+    report a malformed payload and a [@ppwarning]. Other attributes are
+    ignored. Each attribute is reported once, by the type checker; other
+    passes over it use [replay_warning_attribute]. *)
 
-      Also implement ppwarning (unless ~ppwarning:false is passed).
-  *)
+val replay_warning_attribute : Parsetree.attribute -> unit
+(** Apply the warning settings of an attribute that has been or will be
+    reported elsewhere, without reporting anything. *)
 
-val warning_scope :
-  ?ppwarning:bool -> Parsetree.attributes -> (unit -> 'a) -> 'a
-(** Execute a function in a new scope for warning settings.  This
-      means that the effect of any call to [warning_attribute] during
-      the execution of this function will be discarded after
-      execution.
+val warning_scope : Parsetree.attributes -> (unit -> 'a) -> 'a
+(** Run a function in a new scope for warning settings: the warning state is
+    restored when it returns. The attributes are applied with
+    [warning_attribute] first. The list is applied from its end. *)
 
-      The function also takes a list of attributes which are processed
-      with [warning_attribute] in the fresh scope before the function
-      is executed.
-  *)
+val replay_warning_scope : Parsetree.attributes -> (unit -> 'a) -> 'a
+(** Like [warning_scope], but applies the attributes with
+    [replay_warning_attribute]: for a scope entered again for attributes that
+    another scope reports, such as a later pass over the same node. *)
 
 val warn_on_literal_pattern : Parsetree.attributes -> bool
 

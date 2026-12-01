@@ -1,0 +1,1 @@
+- Report a malformed `@warning` or `@warnerror` payload and `@@ppwarning` only once.
