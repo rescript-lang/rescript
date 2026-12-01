@@ -142,7 +142,10 @@ let make = (type value identity, ~hintSize, ~id: id<value, identity>) => {
 }
 
 let clear = C.clear
+
+@inline
 let size = h => h.C.size
+
 let forEach = N.forEach
 let reduce = N.reduce
 let logStats = N.logStats

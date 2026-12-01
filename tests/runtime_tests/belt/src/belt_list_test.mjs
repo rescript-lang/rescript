@@ -6,6 +6,7 @@ import * as Belt_Array from "@rescript/belt/src/Belt_Array.mjs";
 import * as Test_utils from "./test_utils.mjs";
 import * as Primitive_int from "@rescript/runtime/lib/es6/Primitive_int.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 function sum(xs) {
   let v = 0;
@@ -475,13 +476,13 @@ Mocha.describe("Belt_list_test", () => {
   Mocha.test("head/tail etc.", () => {
     let succx = x => x + 1 | 0;
     Test_utils.eq("File \"belt_list_test.res\", line 230, characters 7-14", [
-      Belt_List.head(length_10_id),
-      Belt_List.tail(length_10_id)
+      length_10_id !== 0 ? Primitive_option.some(length_10_id.hd) : undefined,
+      length_10_id !== 0 ? length_10_id.tl : undefined
     ], [
       0,
       Belt_List.drop(length_10_id, 1)
     ]);
-    Test_utils.eq("File \"belt_list_test.res\", line 231, characters 7-14", Belt_List.head(/* [] */0), undefined);
+    Test_utils.eq("File \"belt_list_test.res\", line 231, characters 7-14", /* [] */0 !== 0 ? Primitive_option.some(/* [] */(0).hd) : undefined, undefined);
     Test_utils.throws("File \"belt_list_test.res\", line 232, characters 11-18", () => Belt_List.headExn(/* [] */0));
     Test_utils.throws("File \"belt_list_test.res\", line 233, characters 11-18", () => {
       Belt_List.tailExn(/* [] */0);
@@ -496,7 +497,7 @@ Mocha.describe("Belt_list_test", () => {
     Test_utils.eq("File \"belt_list_test.res\", line 237, characters 7-14", Belt_List.headExn({hd: 1, tl: /* [] */0}), 1);
     Test_utils.eq("File \"belt_list_test.res\", line 238, characters 7-14", Belt_List.tailExn({hd: 1, tl: /* [] */0}), /* [] */0);
     Belt_List.forEachWithIndex(length_10_id, (i, x) => Test_utils.eq("File \"belt_list_test.res\", line 239, characters 50-57", Belt_List.get(length_10_id, i), x));
-    Test_utils.eq("File \"belt_list_test.res\", line 240, characters 7-14", Belt_List.tail(/* [] */0), undefined);
+    Test_utils.eq("File \"belt_list_test.res\", line 240, characters 7-14", /* [] */0 !== 0 ? /* [] */(0).tl : undefined, undefined);
     Test_utils.eq("File \"belt_list_test.res\", line 241, characters 7-14", Belt_List.drop(/* [] */0, 3), undefined);
     Test_utils.eq("File \"belt_list_test.res\", line 242, characters 7-14", Belt_List.mapWithIndex(/* [] */0, (i, x) => i + x | 0), /* [] */0);
     Test_utils.eq("File \"belt_list_test.res\", line 243, characters 7-14", Belt_List.get(length_10_id, -1), undefined);
@@ -553,7 +554,7 @@ Mocha.describe("Belt_list_test", () => {
     Test_utils.eq("File \"belt_list_test.res\", line 302, characters 7-14", Belt_List.some2({hd: 0, tl: {hd: 3, tl: /* [] */0}}, {hd: 3, tl: {hd: 2, tl: /* [] */0}}, (x, y) => x > y), true);
     Test_utils.eq("File \"belt_list_test.res\", line 303, characters 7-14", Belt_List.some2({hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}}, {hd: -1, tl: {hd: -2, tl: /* [] */0}}, (x, y) => x === y), false);
   });
-  Mocha.test("add", () => Test_utils.eq("File \"belt_list_test.res\", line 307, characters 7-14", Belt_List.add(Belt_List.add(/* [] */0, 3), 2), {hd: 2, tl: {hd: 3, tl: /* [] */0}}));
+  Mocha.test("add", () => Test_utils.eq("File \"belt_list_test.res\", line 307, characters 7-14", {hd: 2, tl: {hd: 3, tl: /* [] */0}}, {hd: 2, tl: {hd: 3, tl: /* [] */0}}));
   Mocha.test("cmp", () => {
     Test_utils.ok("File \"belt_list_test.res\", line 311, characters 7-14", Belt_List.cmp({hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}}, {hd: 0, tl: {hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}}}, Primitive_int.compare) > 0);
     Test_utils.ok("File \"belt_list_test.res\", line 312, characters 7-14", Belt_List.cmp({hd: 1, tl: {hd: 2, tl: {hd: 3, tl: {hd: 4, tl: /* [] */0}}}}, {hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}}, Primitive_int.compare) > 0);

@@ -4,12 +4,14 @@
  * SPDX-License-Identifier: MIT
  */
 
+@inline
 let keep = (opt, p) =>
   switch opt {
   | Some(x) as some if p(x) => some
   | _ => None
   }
 
+@inline
 let forEach = (opt, f) =>
   switch opt {
   | Some(x) => f(x)
@@ -26,42 +28,49 @@ let getExn = getOrThrow
 
 external getUnsafe: option<'a> => 'a = "%identity"
 
+@inline
 let mapWithDefault = (opt, default, f) =>
   switch opt {
   | Some(x) => f(x)
   | None => default
   }
 
+@inline
 let map = (opt, f) =>
   switch opt {
   | Some(x) => Some(f(x))
   | None => None
   }
 
+@inline
 let flatMap = (opt, f) =>
   switch opt {
   | Some(x) => f(x)
   | None => None
   }
 
+@inline
 let getWithDefault = (opt, default) =>
   switch opt {
   | Some(x) => x
   | None => default
   }
 
+@inline
 let orElse = (opt, other) =>
   switch opt {
   | Some(_) as some => some
   | None => other
   }
 
+@inline
 let isSome = x =>
   switch x {
   | Some(_) => true
   | None => false
   }
 
+@inline
 let isNone = x => x == None
 
 let eq = (a, b, f) =>

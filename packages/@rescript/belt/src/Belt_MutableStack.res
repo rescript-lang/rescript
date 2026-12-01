@@ -19,12 +19,14 @@ let copy = (s: t<_>): t<_> => {root: s.root}
 
 let push = (s, x) => s.root = Some({head: x, tail: s.root})
 
+@inline
 let top = s =>
   switch s.root {
   | None => None
   | Some(x) => Some(x.head)
   }
 
+@inline
 let isEmpty = s => s.root == None
 
 let pop = s =>

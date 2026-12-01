@@ -16,6 +16,7 @@ external getUnsafe: (t<'a>, int) => 'a = "%array_unsafe_get"
 external setUnsafe: (t<'a>, int, 'a) => unit = "%array_unsafe_set"
 
 /* external get: 'a t -> int -> 'a = "%array_safe_get" */
+@inline
 let get = (arr, i) =>
   if i >= 0 && i < length(arr) {
     Some(getUnsafe(arr, i))
@@ -30,6 +31,7 @@ let getOrThrow = (arr, i) => {
 
 let getExn = getOrThrow
 
+@inline
 let set = (arr, i, v) =>
   if i >= 0 && i < length(arr) {
     setUnsafe(arr, i, v)
