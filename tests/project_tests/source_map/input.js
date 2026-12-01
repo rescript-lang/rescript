@@ -461,7 +461,8 @@ async function assertNodeStackTraceUsesSourceMap() {
   }
 }
 
-async function assertHiddenOutput() {
+/** @param {Map<string, string>} defaultOutput */
+async function assertHiddenOutput(defaultOutput) {
   const sourceRoot = "rescript://source-map-test/";
   await removeGeneratedMapFiles();
   await fs.writeFile(
@@ -479,6 +480,11 @@ async function assertHiddenOutput() {
       js,
       /\/\/# sourceMappingURL=/,
       `${filename} should not include a sourceMappingURL comment in hidden mode`,
+    );
+    assert.equal(
+      js,
+      defaultOutput.get(filename),
+      `${filename} should be the same JS as without source maps`,
     );
     assert.ok(await fileExists(mapPath), `${filename}.map should exist`);
     assertSourceMap(
@@ -510,6 +516,13 @@ async function assertDefaultOutput() {
       false,
       `${filename}.map should not exist by default`,
     );
+    if (filename.startsWith("Helper.")) {
+      assert.match(
+        js,
+        /value\.label == null/,
+        `${filename} should merge the null and undefined checks`,
+      );
+    }
     output.set(filename, js);
   }
 
@@ -577,7 +590,7 @@ try {
   const defaultOutput = await assertDefaultOutput();
   await assertLinkedOutput();
   await assertDisabledOutput(defaultOutput);
-  await assertHiddenOutput();
+  await assertHiddenOutput(defaultOutput);
   await assertInlineOutput();
 } finally {
   await fs.writeFile(configPath, originalConfig);
