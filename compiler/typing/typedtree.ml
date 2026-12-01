@@ -510,6 +510,15 @@ let rec bound_idents pat =
     iter_pattern_desc bound_idents pat.pat_desc
   | d -> iter_pattern_desc bound_idents d
 
+let exp_warning_attributes e =
+  match e.exp_extra with
+  | [] -> e.exp_attributes
+  | extra ->
+    (* [warning_scope] applies a list from its end, so the innermost
+       attributes go first *)
+    e.exp_attributes
+    @ List.concat_map (fun (_, _, attrs) -> attrs) (List.rev extra)
+
 let pat_bound_idents pat =
   idents () := [];
   bound_idents pat;

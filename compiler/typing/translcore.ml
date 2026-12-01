@@ -1233,7 +1233,7 @@ let check_callee_attributes (funct : expression) =
       List.iter (Translattribute.check_attribute funct) funct.exp_attributes)
 
 let rec transl_exp e =
-  Builtin_attributes.replay_warning_scope e.exp_attributes (fun () ->
+  Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
       transl_exp0 e)
 

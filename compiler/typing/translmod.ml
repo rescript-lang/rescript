@@ -391,11 +391,10 @@ and transl_structure loc fields cc rootpath final_env = function
           cc rootpath final_env rem
       in
       let module_body =
-        transl_module Tcoerce_none (field_path rootpath id) mb.mb_expr
-      in
-      let module_body =
-        Translattribute.add_inline_attribute module_body mb.mb_loc
-          mb.mb_attributes
+        Builtin_attributes.replay_warning_scope mb.mb_attributes (fun () ->
+            Translattribute.add_inline_attribute
+              (transl_module Tcoerce_none (field_path rootpath id) mb.mb_expr)
+              mb.mb_loc mb.mb_attributes)
       in
       (Lambda.let_ (pure_module mb.mb_expr) id module_body body, size)
     | Tstr_recmodule bindings ->
@@ -408,7 +407,9 @@ and transl_structure loc fields cc rootpath final_env = function
       let lam =
         Transl_recmodule.compile_recmodule
           (fun id modl _loc ->
-            transl_module Tcoerce_none (field_path rootpath id) modl)
+            let mb = List.find (fun mb -> Ident.same mb.mb_id id) bindings in
+            Builtin_attributes.replay_warning_scope mb.mb_attributes (fun () ->
+                transl_module Tcoerce_none (field_path rootpath id) modl))
           bindings body
       in
       (lam, size)
@@ -430,11 +431,15 @@ and transl_structure loc fields cc rootpath final_env = function
       in
       let body, size = rebind_idents 0 fields ids in
       ( Lambda.let_ (pure_module modl) mid
-          (transl_module Tcoerce_none None modl)
+          (Builtin_attributes.replay_warning_scope incl.incl_attributes
+             (fun () -> transl_module Tcoerce_none None modl))
           body,
         size )
-    | Tstr_primitive _ | Tstr_type _ | Tstr_modtype _ | Tstr_open _
-    | Tstr_attribute _ ->
+    | Tstr_attribute attr ->
+      (* A floating attribute applies to the rest of the structure *)
+      Builtin_attributes.replay_warning_scope [attr] (fun () ->
+          transl_structure loc fields cc rootpath final_env rem)
+    | Tstr_primitive _ | Tstr_type _ | Tstr_modtype _ | Tstr_open _ ->
       transl_structure loc fields cc rootpath final_env rem)
 
 (* Update forward declaration in Translcore *)

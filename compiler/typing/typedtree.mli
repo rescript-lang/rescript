@@ -594,3 +594,8 @@ val mknoloc : 'a -> 'a Asttypes.loc
 val mkloc : 'a -> Location.t -> 'a Asttypes.loc
 
 val pat_bound_idents : pattern -> Ident.t list
+
+val exp_warning_attributes : expression -> attributes
+(** The attributes whose warning settings apply to an expression, in the order
+    [Builtin_attributes.warning_scope] takes them: its own, then those of the
+    type constraints around it, which [exp_extra] holds outermost first. *)

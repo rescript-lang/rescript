@@ -1474,18 +1474,9 @@ and type_structure funct_body anchor env sstr =
            warning state of [@inline] bindings here. *)
         List.iter
           (fun (vb : value_binding) ->
-            (* A type constraint keeps its attributes in [exp_extra], the
-               outermost first. [warning_scope] applies a list from its end,
-               so the innermost attributes go first. *)
-            let expression_attributes =
-              match vb.vb_expr.exp_extra with
-              | [] -> vb.vb_expr.exp_attributes
-              | extra ->
-                vb.vb_expr.exp_attributes
-                @ List.concat_map (fun (_, _, attrs) -> attrs) (List.rev extra)
-            in
             Inline_not_stored.record_binding vb.vb_attributes
-              expression_attributes (fun () -> pat_bound_idents vb.vb_pat))
+              (exp_warning_attributes vb.vb_expr) (fun () ->
+                pat_bound_idents vb.vb_pat))
           defs;
         let () =
           if rec_flag = Recursive then Rec_check.check_recursive_bindings defs

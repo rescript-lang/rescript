@@ -1,0 +1,1 @@
+- Apply `@warning` and `@@warning` to warnings reported during translation, such as warning 102, wherever they apply during type checking.

@@ -1,0 +1,23 @@
+
+  [1;33mWarning number 102[0m
+  [36m/.../fixtures/warning_102_attribute_scopes.res[0m:[2m32:19-28[0m
+
+  30 [2m│[0m module Inner = {
+  31 [2m│[0m   @@warning("+102")
+  [1;33m32[0m [2m│[0m   let reported2 = [1;33m[1] == [2][0m
+  33 [2m│[0m }
+  34 [2m│[0m 
+
+  Polymorphic comparison introduced (maybe unsafe)
+
+
+  [1;33mWarning number 102[0m
+  [36m/.../fixtures/warning_102_attribute_scopes.res[0m:[2m24:17-26[0m
+
+  22 [2m│[0m let silencedConstraint = @warning("-102") ([1] == [2]: bool)
+  23 [2m│[0m 
+  [1;33m24[0m [2m│[0m let reported1 = [1;33m[1] == [2][0m
+  25 [2m│[0m 
+  26 [2m│[0m @@warning("-102")
+
+  Polymorphic comparison introduced (maybe unsafe)
