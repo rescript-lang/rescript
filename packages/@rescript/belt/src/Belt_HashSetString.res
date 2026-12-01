@@ -125,7 +125,10 @@ let has = (h, key) => {
 let make = (~hintSize) => C.make(~hintSize, ~hash=(), ~eq=())
 
 let clear = C.clear
+
+@inline
 let size = h => h.C.size
+
 let forEach = N.forEach
 let reduce = N.reduce
 let logStats = N.logStats

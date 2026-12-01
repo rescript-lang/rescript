@@ -8,6 +8,7 @@ import * as Belt_Array from "@rescript/belt/src/Belt_Array.mjs";
 import * as Test_utils from "./test_utils.mjs";
 import * as Belt_Option from "@rescript/belt/src/Belt_Option.mjs";
 import * as Primitive_int from "@rescript/runtime/lib/es6/Primitive_int.mjs";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 let C = {
   D: undefined
@@ -39,7 +40,11 @@ let set = Belt_Set.fromArray([
 ], IntCmp);
 
 function orZero(x) {
-  return Belt_Option.getWithDefault(x, 0);
+  if (x !== undefined) {
+    return Primitive_option.valFromOption(x);
+  } else {
+    return 0;
+  }
 }
 
 let Extended = {
@@ -103,7 +108,7 @@ Mocha.describe("Belt_deferred_signature_copy_test", () => {
     Test_utils.eq("File \"belt_deferred_signature_copy_test.res\", line 59, characters 7-14", 2, 2);
   });
   Mocha.test("include and recursive modules", () => {
-    Test_utils.eq("File \"belt_deferred_signature_copy_test.res\", line 62, characters 7-14", 0, Belt_Option.getWithDefault(undefined, 0));
+    Test_utils.eq("File \"belt_deferred_signature_copy_test.res\", line 62, characters 7-14", 0, 0);
     Test_utils.eq("File \"belt_deferred_signature_copy_test.res\", line 63, characters 7-14", 3, Tree.size({
       TAG: "Node",
       _0: [
