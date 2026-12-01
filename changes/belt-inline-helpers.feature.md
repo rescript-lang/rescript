@@ -1,0 +1,1 @@
+- Mark small Belt functions `@inline`, so calls to them compile to the code they run: the `Belt.Option` and `Belt.Result` combinators such as `map` and `getWithDefault`, `Belt.Result.eq` and `cmp`, `Belt.Array.get` and `set`, `Belt.List.head`, `tail` and `add`, and the `size`, `isEmpty`, `peek` and `top` accessors of the hash maps and sets, `MutableQueue` and `MutableStack`.
