@@ -279,6 +279,17 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
           (Ext_list.map_snd sw simpl)
           (Option.map simpl d)
       | None -> Lambda_traverse.shallow_map_sharing simpl lam)
+    | Lswitch (Lvar s, sw) -> (
+      (* Take the case for the constant the scrutinee is bound to. When no
+         case is chosen, keep the variable: a block constant would be built
+         again. *)
+      match Hash_ident.find_opt meta.ident_tbl s with
+      | Some (Constant c) -> (
+        match Lambda.switch (Lambda.const c) sw with
+        | Lswitch (_, sw') when sw' == sw ->
+          Lambda_traverse.shallow_map_sharing simpl lam
+        | action -> simpl action)
+      | Some _ | None -> Lambda_traverse.shallow_map_sharing simpl lam)
     | _ -> Lambda_traverse.shallow_map_sharing simpl lam
   in
   simpl lam

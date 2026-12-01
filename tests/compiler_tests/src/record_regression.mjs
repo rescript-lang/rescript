@@ -61,19 +61,6 @@ function setAA(ao) {
   };
 }
 
-let ir0 = {
-  TAG: "V0",
-  x0: "v0",
-  x3: 3
-};
-
-let ir1 = {
-  TAG: "V0",
-  x0: "v0",
-  x1: "v1",
-  x3: 3
-};
-
 let ir2 = {
   TAG: "V0",
   x0: "v0",
@@ -88,41 +75,29 @@ let ir3 = {
   y1: 1
 };
 
-let pm0;
+let pm0 = [
+  "v0",
+  3
+];
 
-pm0 = ir0.TAG === "V0" ? [
-    "v0",
-    3
-  ] : [
-    "v0",
-    undefined
-  ];
+let pm1_1 = "v1";
 
-let pm1;
+let pm1 = [
+  "v0",
+  pm1_1,
+  3
+];
 
-pm1 = ir1.TAG === "V0" ? [
-    "v0",
-    "v1",
-    3
-  ] : [
-    "v0",
-    "n/a",
-    "v1"
-  ];
+let pm2_1 = "v1";
 
-let pm2;
+let pm2_2 = 2;
 
-pm2 = ir2.TAG === "V0" ? [
-    "v0",
-    "v1",
-    2,
-    3
-  ] : [
-    "v0",
-    "n/a",
-    0,
-    "v1"
-  ];
+let pm2 = [
+  "v0",
+  pm2_1,
+  pm2_2,
+  3
+];
 
 function inlinedRecord(ir) {
   if (ir.TAG !== "V0") {
@@ -218,6 +193,19 @@ let v2 = {
 let h = newrecord$2;
 
 let h10 = newrecord$3;
+
+let ir0 = {
+  TAG: "V0",
+  x0: "v0",
+  x3: 3
+};
+
+let ir1 = {
+  TAG: "V0",
+  x0: "v0",
+  x1: "v1",
+  x3: 3
+};
 
 let ir4 = {
   TAG: "V0",

@@ -142,14 +142,40 @@ Mocha.describe("Option_repr_test", () => {
     Test_utils.ok("File \"option_repr_test.res\", line 123, characters 7-14", Primitive_object.lessthan(undefined, Primitive_option.some(undefined)));
     Test_utils.ok("File \"option_repr_test.res\", line 124, characters 7-14", Primitive_object.greaterthan(Primitive_option.some(undefined), undefined));
   });
-  Mocha.test("option greater than operations", () => Test_utils.ok("File \"option_repr_test.res\", line 128, characters 7-14", Stdlib_List.every({hd: Primitive_object.greaterthan(null, Primitive_option.some(undefined)) && Primitive_object.lessthan(Primitive_option.some(undefined), null), tl: /* [] */0}, x => x)));
+  Mocha.test("option greater than operations", () => {
+    let b = Primitive_option.some(undefined);
+    Test_utils.ok("File \"option_repr_test.res\", line 128, characters 7-14", Stdlib_List.every({hd: Primitive_object.greaterthan(null, b) && Primitive_object.lessthan(b, null), tl: /* [] */0}, x => x));
+  });
   Mocha.test("option less than operations", () => {
-    let xs_0 = Primitive_object.lessthan(Primitive_option.some(undefined), 3) && Primitive_object.greaterthan(3, Primitive_option.some(undefined));
-    let xs_1 = {hd: Primitive_object.lessthan(Primitive_option.some(undefined), Primitive_option.some(Primitive_option.some(undefined))) && Primitive_object.greaterthan(Primitive_option.some(Primitive_option.some(undefined)), Primitive_option.some(undefined)), tl: {hd: Primitive_object.lessthan(Primitive_option.some(undefined), "3") && Primitive_object.greaterthan("3", Primitive_option.some(undefined)), tl: {hd: Primitive_object.lessthan(Primitive_option.some(undefined), true) && Primitive_object.greaterthan(true, Primitive_option.some(undefined)), tl: {hd: Primitive_object.lessthan(Primitive_option.some(undefined), false) && Primitive_object.greaterthan(false, Primitive_option.some(undefined)), tl: {hd: Primitive_object.lessthan(false, true) && Primitive_object.greaterthan(true, false), tl: {hd: Primitive_object.lessthan(false, true) && Primitive_object.greaterthan(true, false), tl: {hd: Primitive_object.lessthan(undefined, Primitive_option.some(undefined)) && Primitive_object.greaterthan(Primitive_option.some(undefined), undefined), tl: {hd: Primitive_object.lessthan(undefined, null) && Primitive_object.greaterthan(null, undefined), tl: {hd: ltx(undefined, x => x), tl: {hd: Primitive_object.lessthan(null, 3) && Primitive_object.greaterthan(3, null), tl: /* [] */0}}}}}}}}}};
-    let xs = {hd: xs_0, tl: xs_1};
+    let a = Primitive_option.some(undefined);
+    let tmp = Primitive_object.lessthan(a, 3) && Primitive_object.greaterthan(3, a);
+    let a$1 = Primitive_option.some(undefined);
+    let b = Primitive_option.some(Primitive_option.some(undefined));
+    let tmp$1 = Primitive_object.lessthan(a$1, b) && Primitive_object.greaterthan(b, a$1);
+    let a$2 = Primitive_option.some(undefined);
+    let tmp$2 = Primitive_object.lessthan(a$2, "3") && Primitive_object.greaterthan("3", a$2);
+    let a$3 = Primitive_option.some(undefined);
+    let tmp$3 = Primitive_object.lessthan(a$3, true) && Primitive_object.greaterthan(true, a$3);
+    let a$4 = Primitive_option.some(undefined);
+    let tmp$4 = Primitive_object.lessthan(a$4, false) && Primitive_object.greaterthan(false, a$4);
+    let tmp$5 = Primitive_object.lessthan(false, true) && Primitive_object.greaterthan(true, false);
+    let tmp$6 = Primitive_object.lessthan(false, true) && Primitive_object.greaterthan(true, false);
+    let b$1 = Primitive_option.some(undefined);
+    let xs_1 = {hd: tmp$1, tl: {hd: tmp$2, tl: {hd: tmp$3, tl: {hd: tmp$4, tl: {hd: tmp$5, tl: {hd: tmp$6, tl: {hd: Primitive_object.lessthan(undefined, b$1) && Primitive_object.greaterthan(b$1, undefined), tl: {hd: Primitive_object.lessthan(undefined, null) && Primitive_object.greaterthan(null, undefined), tl: {hd: ltx(undefined, x => x), tl: {hd: Primitive_object.lessthan(null, 3) && Primitive_object.greaterthan(3, null), tl: /* [] */0}}}}}}}}}};
+    let xs = {hd: tmp, tl: xs_1};
     Test_utils.ok("File \"option_repr_test.res\", line 133, characters 6-13", Stdlib_List.every(xs, x => x));
   });
-  Mocha.test("option equality operations", () => Test_utils.ok("File \"option_repr_test.res\", line 152, characters 6-13", Stdlib_List.every({hd: true, tl: {hd: undefined !== null && null !== undefined, tl: {hd: Primitive_object.equal(Primitive_option.some(undefined), Primitive_option.some(undefined)) && Primitive_object.equal(Primitive_option.some(undefined), Primitive_option.some(undefined)), tl: {hd: Primitive_object.equal(Primitive_option.some(Primitive_option.some(undefined)), Primitive_option.some(Primitive_option.some(undefined))) && Primitive_object.equal(Primitive_option.some(Primitive_option.some(undefined)), Primitive_option.some(Primitive_option.some(undefined))), tl: {hd: Primitive_object.notequal(Primitive_option.some(Primitive_option.some(Primitive_option.some(undefined))), Primitive_option.some(Primitive_option.some(undefined))) && Primitive_object.notequal(Primitive_option.some(Primitive_option.some(undefined)), Primitive_option.some(Primitive_option.some(Primitive_option.some(undefined)))), tl: /* [] */0}}}}}, x => x)));
+  Mocha.test("option equality operations", () => {
+    let a = Primitive_option.some(undefined);
+    let b = Primitive_option.some(undefined);
+    let tmp = Primitive_object.equal(a, b) && Primitive_object.equal(b, a);
+    let a$1 = Primitive_option.some(Primitive_option.some(undefined));
+    let b$1 = Primitive_option.some(Primitive_option.some(undefined));
+    let tmp$1 = Primitive_object.equal(a$1, b$1) && Primitive_object.equal(b$1, a$1);
+    let a$2 = Primitive_option.some(Primitive_option.some(Primitive_option.some(undefined)));
+    let b$2 = Primitive_option.some(Primitive_option.some(undefined));
+    Test_utils.ok("File \"option_repr_test.res\", line 152, characters 6-13", Stdlib_List.every({hd: true, tl: {hd: undefined !== null && null !== undefined, tl: {hd: tmp, tl: {hd: tmp$1, tl: {hd: Primitive_object.notequal(a$2, b$2) && Primitive_object.notequal(b$2, a$2), tl: /* [] */0}}}}}, x => x));
+  });
 });
 
 let f7;
