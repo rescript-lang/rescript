@@ -73,7 +73,7 @@ let read_before_effects param (body : Lambda.t) =
     | Lsequence (a, b) ->
       walk a;
       walk b
-    | Lifthenelse (cond, then_, else_) ->
+    | Lifthenelse (cond, then_, else_, _) ->
       walk cond;
       let before = !effects in
       walk then_;

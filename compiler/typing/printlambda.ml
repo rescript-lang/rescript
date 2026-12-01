@@ -293,7 +293,7 @@ let rec lam ppf = function
     let switch ppf sw =
       let spc = ref false in
       List.iter
-        (fun (key, l) ->
+        (fun (key, l, _) ->
           if !spc then fprintf ppf "@ " else spc := true;
           match key with
           | Switch_int ordinal ->
@@ -303,7 +303,7 @@ let rec lam ppf = function
           | Switch_constructor (Block _) -> assert false)
         sw.sw_consts;
       List.iter
-        (fun (key, l) ->
+        (fun (key, l, _) ->
           if !spc then fprintf ppf "@ " else spc := true;
           match key with
           | Switch_int ordinal ->
@@ -315,7 +315,7 @@ let rec lam ppf = function
         sw.sw_blocks;
       match sw.sw_failaction with
       | None -> ()
-      | Some l ->
+      | Some (l, _) ->
         if !spc then fprintf ppf "@ " else spc := true;
         fprintf ppf "@[<hv 1>default:@ %a@]" lam l
     in
@@ -324,16 +324,16 @@ let rec lam ppf = function
       | None -> "switch*"
       | _ -> "switch")
       lam larg switch sw
-  | Lstringswitch (arg, cases, default) ->
+  | Lstringswitch (arg, cases, default, _) ->
     let switch ppf cases =
       let spc = ref false in
       List.iter
-        (fun (s, l) ->
+        (fun (s, l, _) ->
           if !spc then fprintf ppf "@ " else spc := true;
           fprintf ppf "@[<hv 1>case \"%s\":@ %a@]" (String.escaped s) lam l)
         cases;
       match default with
-      | Some default ->
+      | Some (default, _) ->
         if !spc then fprintf ppf "@ " else spc := true;
         fprintf ppf "@[<hv 1>default:@ %a@]" lam default
       | None -> ()
@@ -342,7 +342,7 @@ let rec lam ppf = function
   | Lstaticraise (i, ls) ->
     let lams ppf largs = List.iter (fun l -> fprintf ppf "@ %a" lam l) largs in
     fprintf ppf "@[<2>(exit@ %d%a)@]" i lams ls
-  | Lstaticcatch (lbody, (i, vars), lhandler) ->
+  | Lstaticcatch (lbody, (i, vars), lhandler, _) ->
     fprintf ppf "@[<2>(catch@ %a@;<1 -1>with (%d%a)@ %a)@]" lam lbody i
       (fun ppf vars ->
         match vars with
@@ -354,7 +354,7 @@ let rec lam ppf = function
       param lam lhandler
   | Ltryfinally (lbody, lfinally) ->
     fprintf ppf "@[<2>(try@ %a@;<1 -1>finally@ %a)@]" lam lbody lam lfinally
-  | Lifthenelse (lcond, lif, lelse) ->
+  | Lifthenelse (lcond, lif, lelse, _) ->
     fprintf ppf "@[<2>(if@ %a@ %a@ %a)@]" lam lcond lam lif lam lelse
   | Lsequence (l1, l2) -> fprintf ppf "@[<2>(seq@ %a@ %a)@]" lam l1 sequence l2
   | Lbreak -> fprintf ppf "break"

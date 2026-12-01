@@ -52,11 +52,17 @@ type t = {
    before reading this state. *)
 let current = Request_local.new_key (fun () -> ref None)
 
-let source_loc_of_loc (loc : Location.t) =
+let enabled () =
   match !((Js_config.current ()).source_map) with
-  | No_source_map -> None
-  | Linked | Inline | Hidden ->
-    if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then None else Some loc
+  | No_source_map -> false
+  | Linked | Inline | Hidden -> true
+
+let is_active () = !(Domain.DLS.get current) <> None
+
+let source_loc_of_loc (loc : Location.t) =
+  if not (enabled ()) then None
+  else if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then None
+  else Some loc
 
 let with_builder builder f =
   let current = Domain.DLS.get current in
@@ -177,17 +183,18 @@ let original_column source (pos : Lexing.position) =
   | None -> max 0 (pos.pos_cnum - pos.pos_bol)
   | Some content -> utf16_units_in_utf8_slice content pos.pos_bol pos.pos_cnum
 
-let add_mapping builder ~generated_line ~generated_column (loc : Location.t) =
-  if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then ()
+let add_pos_mapping builder ~generated_line ~generated_column
+    (pos : Lexing.position) =
+  if pos.pos_cnum < 0 then ()
   else
     match builder.last_generated with
     | Some (line, column)
       when line = generated_line && column = generated_column ->
       ()
     | _ ->
-      let source_index, source = add_source builder loc.loc_start.pos_fname in
-      let original_line = max 0 (loc.loc_start.pos_lnum - 1) in
-      let original_column = original_column source loc.loc_start in
+      let source_index, source = add_source builder pos.pos_fname in
+      let original_line = max 0 (pos.pos_lnum - 1) in
+      let original_column = original_column source pos in
       builder.mappings <-
         {
           generated_line;
@@ -199,14 +206,22 @@ let add_mapping builder ~generated_line ~generated_column (loc : Location.t) =
         :: builder.mappings;
       builder.last_generated <- Some (generated_line, generated_column)
 
+let mark_source_pos fmt (pos : Lexing.position) =
+  match !(Domain.DLS.get current) with
+  | None -> ()
+  | Some builder ->
+    let generated_line, generated_column = Ext_pp.position fmt in
+    add_pos_mapping builder ~generated_line ~generated_column pos
+
 let mark_source_loc fmt = function
   | None -> ()
-  | Some loc -> (
-    match !(Domain.DLS.get current) with
-    | None -> ()
-    | Some builder ->
-      let generated_line, generated_column = Ext_pp.position fmt in
-      add_mapping builder ~generated_line ~generated_column loc)
+  | Some loc ->
+    if not loc.Location.loc_ghost then mark_source_pos fmt loc.loc_start
+
+let mark_source_loc_end fmt = function
+  | None -> ()
+  | Some loc ->
+    if not loc.Location.loc_ghost then mark_source_pos fmt loc.loc_end
 
 let base64_vlq_chars =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

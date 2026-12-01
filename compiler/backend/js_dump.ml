@@ -397,6 +397,177 @@ type fn_exp_state =
 
 let default_fn_exp_state = No_name {single_arg = false}
 
+let rec stmt_first_arm_loc (s : J.statement) : Location.t option =
+  match s.statement_desc with
+  | Block b -> block_first_arm_loc b
+  | If (_, s1, s2) -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> (
+      match block_first_arm_loc s1 with
+      | Some _ as loc -> loc
+      | None -> block_first_arm_loc s2))
+  | Int_switch (_, cc, def) -> (
+    match first_case_loc cc with
+    | Some _ as loc -> loc
+    | None -> (
+      match def with
+      | Some b -> block_first_arm_loc b
+      | None -> s.source_loc))
+  | String_switch (_, cc, def) -> (
+    match first_case_loc cc with
+    | Some _ as loc -> loc
+    | None -> (
+      match def with
+      | Some b -> block_first_arm_loc b
+      | None -> s.source_loc))
+  | Return e | Exp e | Throw e -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | Variable {value = Some e} -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | _ -> s.source_loc
+
+and first_case_loc : 'a. ('a * J.case_clause) list -> Location.t option =
+  function
+  | [] -> None
+  | (_, {source_loc; switch_body}) :: rest -> (
+    match source_loc with
+    | Some _ as loc -> loc
+    | None -> (
+      match block_first_arm_loc switch_body with
+      | Some _ as loc -> loc
+      | None -> first_case_loc rest))
+
+and block_first_arm_loc (b : J.block) : Location.t option =
+  match b with
+  | [] -> None
+  | s :: rest -> (
+    match stmt_first_arm_loc s with
+    | Some _ as loc -> loc
+    | None -> block_first_arm_loc rest)
+
+let rec stmt_last_arm_loc (s : J.statement) : Location.t option =
+  match s.statement_desc with
+  | Block b -> block_last_arm_loc b
+  | If (_, s1, s2) -> (
+    match block_last_arm_loc s2 with
+    | Some _ as loc -> loc
+    | None -> (
+      match block_last_arm_loc s1 with
+      | Some _ as loc -> loc
+      | None -> s.source_loc))
+  | Int_switch (_, cc, def) -> (
+    match def with
+    | Some b -> (
+      match block_last_arm_loc b with
+      | Some _ as loc -> loc
+      | None -> last_case_loc cc s.source_loc)
+    | None -> last_case_loc cc s.source_loc)
+  | String_switch (_, cc, def) -> (
+    match def with
+    | Some b -> (
+      match block_last_arm_loc b with
+      | Some _ as loc -> loc
+      | None -> last_case_loc cc s.source_loc)
+    | None -> last_case_loc cc s.source_loc)
+  | Return e | Exp e | Throw e -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | Variable {value = Some e} -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | _ -> s.source_loc
+
+and last_case_loc :
+    'a. ('a * J.case_clause) list -> Location.t option -> Location.t option =
+ fun cc fallback ->
+  let rec find_last = function
+    | [] -> None
+    | (_, ({source_loc; switch_body} : J.case_clause)) :: rest -> (
+      match find_last rest with
+      | Some _ as loc -> loc
+      | None -> (
+        match block_last_arm_loc switch_body with
+        | Some _ as loc -> loc
+        | None -> source_loc))
+  in
+  match find_last cc with
+  | Some _ as loc -> loc
+  | None -> fallback
+
+and block_last_arm_loc (b : J.block) : Location.t option =
+  match b with
+  | [] -> None
+  | [s] -> stmt_last_arm_loc s
+  | s :: rest -> (
+    match block_last_arm_loc rest with
+    | Some _ as loc -> loc
+    | None -> stmt_last_arm_loc s)
+
+let ensure_ordered_locs start_loc end_loc =
+  match (start_loc, end_loc) with
+  | Some s, Some e
+    when s.Location.loc_start.pos_cnum > e.Location.loc_end.pos_cnum ->
+    (Some s, Some s)
+  | _ -> (start_loc, end_loc)
+
+let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
+  match outer_loc with
+  | None -> false
+  | Some outer ->
+    let rec check (b : J.block) =
+      match b with
+      | {statement_desc = Block bs} :: rest -> check (bs @ rest)
+      | {
+          statement_desc = If _ | Int_switch _ | String_switch _;
+          source_loc = Some inner;
+        }
+        :: _ ->
+        outer = inner
+      | {statement_desc = Variable {value = None}; source_loc} :: rest -> (
+        match source_loc with
+        | None -> check rest
+        | Some loc when loc = outer -> check rest
+        | Some _ -> false)
+      | {statement_desc = Variable {value = Some e}; source_loc} :: rest -> (
+        let loc =
+          match source_loc with
+          | Some _ as loc -> loc
+          | None -> e.source_loc
+        in
+        match loc with
+        | None -> check rest
+        | Some loc when loc = outer -> check rest
+        | Some _ -> false)
+      | _ -> false
+    in
+    check b
+
+let brace_vgroup_mapped f ?start_loc ?end_loc ?(end_at_start = false) n action =
+  (match start_loc with
+  | None -> ()
+  | Some _ -> Js_source_map.mark_source_loc f start_loc);
+  P.string f "{";
+  let v =
+    P.vgroup f n (fun _ ->
+        P.newline f;
+        action ())
+  in
+  P.force_newline f;
+  (match end_loc with
+  | None -> ()
+  | Some _ ->
+    if end_at_start then Js_source_map.mark_source_loc f end_loc
+    else Js_source_map.mark_source_loc_end f end_loc);
+  P.string f "}";
+  v
+
 (* TODO: refactoring
    Note that {!pp_function} could print both statement and expression when [No_name] is given
 
@@ -404,7 +575,7 @@ let default_fn_exp_state = No_name {single_arg = false}
    name it is printed as when it only calls that name.
 *)
 let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
-    cxt (f : P.t) ~fn_state (l : Ident.t list) (b : J.block)
+    ?source_loc cxt (f : P.t) ~fn_state (l : Ident.t list) (b : J.block)
     (env : Js_fun_env.t) : cxt =
   match b with
   | [
@@ -474,7 +645,7 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
                 formal_parameter_list inner_cxt f arguments)
           in
           P.space f;
-          P.brace_vgroup f 1 (fun _ ->
+          brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
               (* A directive must be the first statement of the body, so it
                  comes before [let self = this] *)
               print_directive f directive;
@@ -498,13 +669,14 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
         | [{statement_desc = Return {expression_desc = Undefined _}}] when arrow
           ->
           P.string f "{";
+          Js_source_map.mark_source_loc_end f source_loc;
           P.string f "}"
         | ([{statement_desc = Return e}] | [{statement_desc = Exp e}])
           when arrow && directive == None ->
           (if exp_need_paren ~arrow e then P.paren_group f 0 else P.group f 0)
             (fun _ -> ignore (expression ~level:0 cxt f e))
         | _ ->
-          P.brace_vgroup f 1 (fun _ ->
+          brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
               function_body ?directive ~return_unit cxt f b)
     in
     let enclose () =
@@ -545,10 +717,10 @@ and pp_one_case_clause :
   let cxt =
     P.group f 1 (fun _ ->
         P.group f 0 (fun _ ->
+            Js_source_map.mark_source_loc f source_loc;
             P.string f L.case;
             P.space f;
             pp_comment_option f comment;
-            Js_source_map.mark_source_loc f source_loc;
             pp_cond f switch_case;
             (* could be integer or string *)
             P.space f;
@@ -563,6 +735,13 @@ and pp_one_case_clause :
             in
             if should_break then (
               P.newline f;
+              (if Js_source_map.is_active () then
+                 let break_loc =
+                   match block_last_arm_loc switch_body with
+                   | Some _ as loc -> loc
+                   | None -> source_loc
+                 in
+                 Js_source_map.mark_source_loc_end f break_loc);
               P.string f L.break;
               semi f);
             cxt))
@@ -594,7 +773,7 @@ and vident cxt f (v : J.vident) =
 and expression ~level:l cxt f (exp : J.expression) : cxt =
   pp_comment_option f exp.comment;
   Js_source_map.mark_source_loc f exp.source_loc;
-  expression_desc cxt ~level:l f exp.expression_desc
+  expression_desc ?source_loc:exp.source_loc cxt ~level:l f exp.expression_desc
 
 (* The operand of a prefix operator. [**] has the same level as the prefix
    operators, but JavaScript rejects [-a ** b], so it needs parentheses. An
@@ -629,7 +808,7 @@ and int32_operand ~level cxt f (e : J.expression) : cxt =
         unary_operand cxt f operand)
   | _ -> expression ~level cxt f e
 
-and expression_desc cxt ~(level : int) f x : cxt =
+and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
   match x with
   | Null ->
     P.string f L.null;
@@ -669,8 +848,8 @@ and expression_desc cxt ~(level : int) f x : cxt =
        operand and as the object of a call or member access. A [function]
        expression takes them there too, as it would otherwise start a
        declaration at the start of a statement. *)
-    pp_function ?directive ~is_method ~return_unit ~async ~paren:(level > 2)
-      ~fn_state:default_fn_exp_state cxt f params body env
+    pp_function ?directive ?source_loc ~is_method ~return_unit ~async
+      ~paren:(level > 2) ~fn_state:default_fn_exp_state cxt f params body env
   | Jsx {callee; tag; spread; props; children; key; multi; fragment} ->
     if jsx_printable ~tag ~spread ~props ~children ~key ~multi ~fragment then
       print_jsx cxt f ~tag ~spread ~props ~children ~key ~fragment
@@ -714,9 +893,14 @@ and expression_desc cxt ~(level : int) f x : cxt =
                          async;
                          directive;
                        };
+                   comment = fn_comment;
+                   source_loc = fn_loc;
                  };
                 ] ->
-                  pp_function ?directive ~is_method ~return_unit ~async
+                  pp_comment_option f fn_comment;
+                  Js_source_map.mark_source_loc f fn_loc;
+                  pp_function ?directive ?source_loc:fn_loc ~is_method
+                    ~return_unit ~async
                     ~fn_state:(No_name {single_arg = true})
                     cxt f params body env
                 | _ ->
@@ -1256,7 +1440,8 @@ and variable_declaration top cxt f (variable : J.variable_declaration) : cxt =
       | Fun {is_method; params; body; env; return_unit; async; directive} ->
         pp_comment_option f e.comment;
         Js_source_map.mark_source_loc f e.source_loc;
-        pp_function ?directive ~is_method ~return_unit ~async
+        pp_function ?directive ?source_loc:e.source_loc ~is_method ~return_unit
+          ~async
           ~fn_state:(if top then Name_top name else Name_non_top name)
           cxt f params body env
       | Record_rest (fields, source) ->
@@ -1300,9 +1485,9 @@ and statement top cxt f
     ({statement_desc = s; comment; source_loc} : J.statement) : cxt =
   pp_comment_option f comment;
   Js_source_map.mark_source_loc f source_loc;
-  statement_desc top cxt f s
+  statement_desc ?source_loc top cxt f s
 
-and statement_desc top cxt f (s : J.statement_desc) : cxt =
+and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
   match s with
   | Block [] ->
     ipp_comment f L.empty_block;
@@ -1340,24 +1525,64 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
   | Variable l -> variable_declaration top cxt f l
   | If (e, s1, s2) -> (
     (* TODO: always brace those statements *)
+    let source_map_active = Js_source_map.is_active () in
     P.string f L.if_;
     P.space f;
     let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
     P.space f;
-    let cxt = brace_block cxt f s1 in
+    let cxt =
+      if not source_map_active then brace_block cxt f s1
+      else if is_same_dispatch_block source_loc s1 then
+        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
+          ~end_at_start:true s1
+      else
+        let then_start, then_end =
+          ensure_ordered_locs (block_first_arm_loc s1) (block_last_arm_loc s1)
+        in
+        brace_block_mapped cxt f ?start_loc:then_start ?end_loc:then_end s1
+    in
     match s2 with
     | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] -> cxt
-    | [({statement_desc = If _} as nest)]
-    | [{statement_desc = Block [({statement_desc = If _; _} as nest)]; _}] ->
+    | [({statement_desc = If (_, n1, _)} as nest)]
+    | [
+        {
+          statement_desc = Block [({statement_desc = If (_, n1, _); _} as nest)];
+          _;
+        };
+      ] ->
+      (if source_map_active then
+         let else_loc =
+           match nest.source_loc with
+           | Some _ as loc -> loc
+           | None -> block_first_arm_loc n1
+         in
+         Js_source_map.mark_source_loc f else_loc);
       P.space f;
       P.string f L.else_;
       P.space f;
       statement false cxt f nest
     | _ :: _ as s2 ->
-      P.space f;
-      P.string f L.else_;
-      P.space f;
-      brace_block cxt f s2)
+      if not source_map_active then (
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block cxt f s2)
+      else if is_same_dispatch_block source_loc s2 then (
+        Js_source_map.mark_source_loc f source_loc;
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
+          ~end_at_start:true s2)
+      else
+        let else_start, else_end =
+          ensure_ordered_locs (block_first_arm_loc s2) (block_last_arm_loc s2)
+        in
+        Js_source_map.mark_source_loc f else_start;
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block_mapped cxt f ?start_loc:else_start ?end_loc:else_end s2)
   | While (label, e, s) ->
     (*  FIXME: print scope as well *)
     let cxt =
@@ -1549,13 +1774,15 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
   | Return e -> (
     match e.expression_desc with
     | Fun {is_method; params; body; env; return_unit; async; directive} ->
+      Js_source_map.mark_source_loc f e.source_loc;
       let cxt =
-        pp_function ?directive ~return_unit ~is_method ~async
-          ~fn_state:Is_return cxt f params body env
+        pp_function ?directive ?source_loc:e.source_loc ~return_unit ~is_method
+          ~async ~fn_state:Is_return cxt f params body env
       in
       semi f;
       cxt
     | Undefined _ ->
+      Js_source_map.mark_source_loc f e.source_loc;
       P.string f L.return;
       semi f;
       cxt
@@ -1574,7 +1801,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
     P.space f;
     let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
     P.space f;
-    P.brace_vgroup f 1 (fun _ ->
+    brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
         let cxt =
           loop_case_clauses cxt f (fun f i -> P.string f (string_of_int i)) cc
         in
@@ -1583,6 +1810,8 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
         | Some def ->
           P.newline f;
           P.group f 1 (fun _ ->
+              if Js_source_map.is_active () then
+                Js_source_map.mark_source_loc f (block_first_arm_loc def);
               P.string f L.default;
               P.string f L.colon;
               P.newline f;
@@ -1592,7 +1821,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
     P.space f;
     let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
     P.space f;
-    P.brace_vgroup f 1 (fun _ ->
+    brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
         let pp_as_value f (tag_type : Variant_runtime.tag_type) =
           let e = E.tag_type tag_type in
           ignore @@ expression_desc cxt ~level:0 f e.expression_desc
@@ -1603,6 +1832,8 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
         | Some def ->
           P.newline f;
           P.group f 1 (fun _ ->
+              if Js_source_map.is_active () then
+                Js_source_map.mark_source_loc f (block_first_arm_loc def);
               P.string f L.default;
               P.string f L.colon;
               P.newline f;
@@ -1680,6 +1911,10 @@ and function_body ?directive (cxt : cxt) f ~return_unit (b : J.block) : unit =
 and brace_block cxt f b =
   (* This one is for '{' *)
   P.brace_vgroup f 1 (fun _ -> statements false cxt f b)
+
+and brace_block_mapped cxt f ?start_loc ?end_loc ?end_at_start b =
+  brace_vgroup_mapped f ?start_loc ?end_loc ?end_at_start 1 (fun _ ->
+      statements false cxt f b)
 
 (* main entry point *)
 and statements top cxt f b =

@@ -109,20 +109,27 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         when not (Lambda.const_is_allocating c) ->
         l
       | _ -> if p = Pval_from_option_not_nest then lvar else x)
-    | Lifthenelse (Lprim {primitive = Pis_not_none; args = [Lvar id]}, l2, l3)
-      -> (
+    | Lifthenelse
+        ( Lprim {primitive = Pis_not_none; args = [Lvar id]; loc = prim_loc},
+          l2,
+          l3,
+          {if_loc; then_loc; else_loc} ) -> (
+      let cond_loc =
+        if (not if_loc.loc_ghost) && if_loc.loc_start.pos_cnum >= 0 then if_loc
+        else prim_loc
+      in
       match Hash_ident.find_opt meta.ident_tbl id with
       | Some (Constant c) when is_const_some c -> simpl l2
       | Some (ImmutableBlock _ | Normal_optional _) -> simpl l2
       | Some (OptionalBlock (l, Null)) ->
-        Lambda.if_
-          (Lambda.not_ Location.none
-             (Lambda.prim ~primitive:Pis_null ~args:[l] Location.none))
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc
+          (Lambda.not_ cond_loc
+             (Lambda.prim ~primitive:Pis_null ~args:[l] cond_loc))
           (simpl l2) (simpl l3)
       | Some (OptionalBlock (l, Null_undefined)) ->
-        Lambda.if_
-          (Lambda.not_ Location.none
-             (Lambda.prim ~primitive:Pis_null_undefined ~args:[l] Location.none))
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc
+          (Lambda.not_ cond_loc
+             (Lambda.prim ~primitive:Pis_null_undefined ~args:[l] cond_loc))
           (simpl l2) (simpl l3)
       | Some _ | None -> Lambda_traverse.shallow_map_sharing simpl lam)
     (* could be the code path
@@ -130,7 +137,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
          | h::hs ->
        ]}
     *)
-    | Lifthenelse (l1, l2, l3) -> (
+    | Lifthenelse (l1, l2, l3, _) -> (
       match l1 with
       | Lvar id -> (
         match id_is_for_sure_true_in_boolean meta.ident_tbl id with
@@ -263,7 +270,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         (record_assigned
            (Lam_beta_reduce.propagate_beta_reduce (current_meta ()) params body
               args))
-    | Lstringswitch (l, sw, d) -> (
+    | Lstringswitch (l, sw, d, loc) -> (
       let known_constant =
         match l with
         | Lvar s -> (
@@ -275,9 +282,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       match known_constant with
       | Some c ->
         (* Switch on the constant the scrutinee is bound to. *)
-        Lambda.stringswitch (Lambda.const c)
-          (Ext_list.map_snd sw simpl)
-          (Option.map simpl d)
+        Lambda.stringswitch ~loc (Lambda.const c)
+          (List.map (fun (k, arm, arm_loc) -> (k, simpl arm, arm_loc)) sw)
+          (Option.map (fun (arm, arm_loc) -> (simpl arm, arm_loc)) d)
       | None -> Lambda_traverse.shallow_map_sharing simpl lam)
     | _ -> Lambda_traverse.shallow_map_sharing simpl lam
   in

@@ -100,7 +100,12 @@ let ensure_loop_label cxt frame =
     frame.label <- Some label;
     label
 
-type handler = {label: jbl_label; handler: Lambda.t; bindings: Ident.t list}
+type handler = {
+  label: jbl_label;
+  handler: Lambda.t;
+  handler_loc: Lambda.branch_loc;
+  bindings: Ident.t list;
+}
 
 let no_static_raise_in_handler (x : handler) : bool =
   not (Lam_exit_code.has_exit_code x.handler (fun _code -> true))
@@ -112,22 +117,22 @@ let no_static_raise_in_handler (x : handler) : bool =
    [handlers] is used for compiling [staticcatch]
 *)
 let add_jmps (m : jmp_table) (exit_id : Ident.t) (code_table : handler list) :
-    jmp_table * (int * Lambda.t) list =
+    jmp_table * (int * Lambda.t * Lambda.branch_loc) list =
   let map, handlers =
     Ext_list.fold_left_with_offset code_table (m, [])
       (Handler_map.cardinal m + 1)
-      (fun {label; handler; bindings} (acc, handlers) order_id ->
+      (fun {label; handler; handler_loc; bindings} (acc, handlers) order_id ->
         ( Handler_map.add label {exit_id; bindings; order_id} acc,
-          (order_id, handler) :: handlers ))
+          (order_id, handler, handler_loc) :: handlers ))
   in
   (map, List.rev handlers)
 
 let add_pseudo_jmp (m : jmp_table)
     (exit_id : Ident.t) (* TODO not needed, remove it later *)
-    (code_table : handler) : jmp_table * Lambda.t =
+    (code_table : handler) : jmp_table * (Lambda.t * Lambda.branch_loc) =
   ( Handler_map.add code_table.label
       {exit_id; bindings = code_table.bindings; order_id = -1}
       m,
-    code_table.handler )
+    (code_table.handler, code_table.handler_loc) )
 
 let find_exn cxt i = Map_int.find i cxt.jmp_table

@@ -917,11 +917,15 @@ let wrap_exn loc arg =
        loc)
     [arg] loc
 let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
-  let rec hit_opt = function
-    | None -> false
-    | Some a -> hit a
-  and hit_list_snd : 'a. ('a * _) list -> bool =
+  let rec hit_list_snd : 'a. ('a * _) list -> bool =
    fun x -> Ext_list.exists_snd x hit
+  and hit_cases : 'a. ('a * Lambda.t * Lambda.branch_loc) list -> bool =
+    function
+    | [] -> false
+    | (_, e, _) :: tl -> hit e || hit_cases tl
+  and hit_opt = function
+    | None -> false
+    | Some (e, _) -> hit e
   and hit_list xs = List.exists hit xs
   and hit (l : Lambda.t) =
     match l with
@@ -929,7 +933,7 @@ let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
     | Lprim {primitive = _; args; loc = _} -> hit_list args
     | Lvar id -> Ident.same id fv
     | Lassign (id, e) -> Ident.same id fv || hit e
-    | Lstaticcatch (e1, _, e2) -> hit e1 || hit e2
+    | Lstaticcatch (e1, _, e2, _) -> hit e1 || hit e2
     | Ltrywith (e1, _, e2) -> hit e1 || hit e2
     | Ltryfinally (e1, e2) -> hit e1 || hit e2
     | Lfunction {body} -> hit body
@@ -940,12 +944,12 @@ let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
     | Lglobal_module _ | Lconst _ -> false
     | Lapply {ap_func; ap_args} -> hit ap_func || hit_list ap_args
     | Lswitch (arg, sw) ->
-      hit arg || hit_list_snd sw.sw_consts || hit_list_snd sw.sw_blocks
+      hit arg || hit_cases sw.sw_consts || hit_cases sw.sw_blocks
       || hit_opt sw.sw_failaction
-    | Lstringswitch (arg, cases, default) ->
-      hit arg || hit_list_snd cases || hit_opt default
+    | Lstringswitch (arg, cases, default, _) ->
+      hit arg || hit_cases cases || hit_opt default
     | Lstaticraise (_, args) -> hit_list args
-    | Lifthenelse (e1, e2, e3) -> hit e1 || hit e2 || hit e3
+    | Lifthenelse (e1, e2, e3, _) -> hit e1 || hit e2 || hit e3
     | Lsequence (e1, e2) -> hit e1 || hit e2
     | Lbreak | Lcontinue -> false
     | Lwhile (e1, e2) -> hit e1 || hit e2
@@ -1387,7 +1391,7 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
       | _ :: _ ->
         let id = Typecore.name_pattern "exn" pat_expr_list in
         let handler =
-          Matching.for_trywith (var id) (transl_cases pat_expr_list)
+          Matching.for_trywith e.exp_loc (var id) (transl_cases pat_expr_list)
         in
         let id, handler = pack_trywith_exn id handler in
         try_ body id handler
@@ -1563,9 +1567,12 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
                sources)
         e.exp_loc)
   | Texp_ifthenelse (cond, ifso, Some ifnot) ->
-    if_ (transl_exp cond) (transl_exp ifso) (transl_exp ifnot)
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc)
+      ~else_loc:(branch_loc ifnot.exp_loc) (transl_exp cond) (transl_exp ifso)
+      (transl_exp ifnot)
   | Texp_ifthenelse (cond, ifso, None) ->
-    if_ (transl_exp cond) (transl_exp ifso) lambda_unit
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) (transl_exp cond)
+      (transl_exp ifso) lambda_unit
   | Texp_sequence (expr1, expr2) -> seq (transl_exp expr1) (transl_exp expr2)
   | Texp_break -> break
   | Texp_continue -> continue
@@ -1608,17 +1615,22 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     else assert_failed e
   | Texp_assert cond ->
     if !((Clflags.current ()).noassert) then lambda_unit
-    else if_ (transl_exp cond) lambda_unit (assert_failed e)
+    else
+      if_ ~loc:e.exp_loc ~else_loc:(branch_loc e.exp_loc) (transl_exp cond)
+        lambda_unit (assert_failed e)
 
 and transl_list expr_list = List.map transl_exp expr_list
 
-and transl_guard guard rhs =
+and transl_guard ~pat_loc guard rhs =
+  let loc = branch_loc ~pat_loc rhs.exp_loc in
   let body = transl_exp rhs in
   match guard with
-  | None -> Matching.unguarded body
-  | Some cond -> Matching.guarded ~guard:(transl_exp cond) body
+  | None -> Matching.unguarded ~loc body
+  | Some cond ->
+    Matching.guarded ~loc ~guard:(transl_exp cond) ~guard_loc:cond.exp_loc body
 
-and transl_case {c_lhs; c_guard; c_rhs} = (c_lhs, transl_guard c_guard c_rhs)
+and transl_case {c_lhs; c_guard; c_rhs} =
+  (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)
 
 and transl_cases cases = List.map transl_case cases
 
@@ -2008,7 +2020,7 @@ and transl_match e arg pat_expr_list exn_pat_expr_list partial =
   and exn_cases = transl_cases exn_pat_expr_list in
   let static_catch body val_ids handler =
     let static_exception_id = Lambda_exits.next_negative_raise_count () in
-    let exn_handler = Matching.for_trywith (var id) exn_cases in
+    let exn_handler = Matching.for_trywith e.exp_loc (var id) exn_cases in
     let id, exn_handler = pack_trywith_exn id exn_handler in
     staticcatch
       (try_ (staticraise static_exception_id body) id exn_handler)

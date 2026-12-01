@@ -99,25 +99,27 @@ let ltint = Pintcomp Clt
 let geint = Pintcomp Cge
 let gtint = Pintcomp Cgt
 
-let prim p args : Lambda.t = prim ~primitive:p ~args Location.none
+let prim ~loc p args : Lambda.t = prim ~primitive:p ~args loc
 
 (* [covers_range cases ~start ~finish] holds when [cases] is exactly the
    contiguous integer keys [start .. finish], in order. *)
-let rec covers_range (cases : (switch_key * Lambda.t) list) ~start ~finish =
+let rec covers_range (cases : (switch_key * Lambda.t * branch_loc) list) ~start
+    ~finish =
   match cases with
   | [] -> finish < start
-  | (Switch_int i, _) :: rest ->
+  | (Switch_int i, _, _) :: rest ->
     start <= finish && i = start && covers_range rest ~start:(start + 1) ~finish
-  | (Switch_constructor _, _) :: _ -> false
+  | (Switch_constructor _, _, _) :: _ -> false
 
 (* [arg] is outside [lo .. hi]. A two-value range reads better as a pair of
    equality tests than as a pair of comparisons. *)
-let out_of_range arg ~lo ~hi =
-  let test cmp k = prim (Pintcomp cmp) [arg; const (const_int k)] in
-  if hi = lo + 1 then prim Pnot [prim Psequor [test Ceq lo; test Ceq hi]]
-  else prim Psequor [test Cgt hi; test Clt lo]
+let out_of_range ~loc arg ~lo ~hi =
+  let test cmp k = prim ~loc (Pintcomp cmp) [arg; const (const_int k)] in
+  if hi = lo + 1 then
+    prim ~loc Pnot [prim ~loc Psequor [test Ceq lo; test Ceq hi]]
+  else prim ~loc Psequor [test Cgt hi; test Clt lo]
 
-let emit_if_out ~offset ~range arg ifso ifno =
+let emit_if_out ~loc ~offset ~range arg (ifso, then_loc) (ifno, else_loc) =
   let lo = -offset and hi = range - offset in
   match (arg, ifno) with
   (* The switcher guards a jump table with a range test, because on a machine
@@ -134,27 +136,37 @@ let emit_if_out ~offset ~range arg ifso ifno =
              sw_failaction = None;
            } as sw) ) )
     when Ident.same x y && covers_range sw_consts ~start:lo ~finish:hi ->
-    switch sarg {sw with sw_failaction = Some ifso; sw_consts_full = false}
-  | _ -> if_ (out_of_range arg ~lo ~hi) ifso ifno
+    ( switch sarg
+        {sw with sw_failaction = Some (ifso, then_loc); sw_consts_full = false},
+      no_branch_loc )
+  | _ ->
+    ( if_ ~loc ~then_loc ~else_loc (out_of_range ~loc arg ~lo ~hi) ifso ifno,
+      no_branch_loc )
 
-let emit_if_in ~offset ~range arg ifso ifno =
+let emit_if_in ~loc ~offset ~range arg (ifso, then_loc) (ifno, else_loc) =
   let lo = -offset and hi = range - offset in
-  if_ (prim Pnot [out_of_range arg ~lo ~hi]) ifso ifno
+  ( if_ ~loc ~then_loc ~else_loc
+      (prim ~loc Pnot [out_of_range ~loc arg ~lo ~hi])
+      ifso ifno,
+    no_branch_loc )
 
-let emit_switch arg cases acts ~offset : Lambda.t =
+let emit_switch ~loc arg cases acts ~offset : Lambda.t * branch_loc =
   let l = ref [] in
   for i = Array.length cases - 1 downto 0 do
-    l := (Switch_int (offset + i), acts.(cases.(i))) :: !l
+    let act, arm_loc = acts.(cases.(i)) in
+    l := (Switch_int (offset + i), act, arm_loc) :: !l
   done;
-  switch arg
-    {
-      sw_consts_full = true;
-      sw_consts = !l;
-      sw_blocks_full = true;
-      sw_blocks = [];
-      sw_failaction = None;
-      sw_dispatch = Switch_direct;
-    }
+  ( switch arg
+      {
+        sw_consts_full = true;
+        sw_consts = !l;
+        sw_blocks_full = true;
+        sw_blocks = [];
+        sw_failaction = None;
+        sw_dispatch = Switch_direct;
+        sw_loc = loc;
+      },
+    no_branch_loc )
 
 (* The module will ``produce good code for the case statement'' *)
 (*
@@ -472,30 +484,33 @@ and enum top cases =
     rc := with_sep);
   (!r, !rc)
 
-let make_if_test test arg i ifso ifnot =
-  if_ (prim test [arg; const (const_int i)]) ifso ifnot
+let make_if_test ~loc test arg i (ifso, then_loc) (ifnot, else_loc) =
+  ( if_ ~loc ~then_loc ~else_loc
+      (prim ~loc test [arg; const (const_int i)])
+      ifso ifnot,
+    no_branch_loc )
 
-let make_if_lt arg i ifso ifnot =
+let make_if_lt ~loc arg i ifso ifnot =
   match i with
-  | 1 -> make_if_test leint arg 0 ifso ifnot
-  | _ -> make_if_test ltint arg i ifso ifnot
+  | 1 -> make_if_test ~loc leint arg 0 ifso ifnot
+  | _ -> make_if_test ~loc ltint arg i ifso ifnot
 
-and make_if_ge arg i ifso ifnot =
+and make_if_ge ~loc arg i ifso ifnot =
   match i with
-  | 1 -> make_if_test gtint arg 0 ifso ifnot
-  | _ -> make_if_test geint arg i ifso ifnot
+  | 1 -> make_if_test ~loc gtint arg 0 ifso ifnot
+  | _ -> make_if_test ~loc geint arg i ifso ifnot
 
-and make_if_eq arg i ifso ifnot = make_if_test eqint arg i ifso ifnot
+and make_if_eq ~loc arg i ifso ifnot = make_if_test ~loc eqint arg i ifso ifnot
 
-and make_if_ne arg i ifso ifnot = make_if_test neint arg i ifso ifnot
+and make_if_ne ~loc arg i ifso ifnot = make_if_test ~loc neint arg i ifso ifnot
 
-let make_if_out ctx l d mk_ifso mk_ifno =
-  emit_if_out ~offset:(-l) ~range:d ctx.arg (mk_ifso ctx) (mk_ifno ctx)
+let make_if_out ~loc ctx l d mk_ifso mk_ifno =
+  emit_if_out ~loc ~offset:(-l) ~range:d ctx.arg (mk_ifso ctx) (mk_ifno ctx)
 
-let make_if_in ctx l d mk_ifso mk_ifno =
-  emit_if_in ~offset:(-l) ~range:d ctx.arg (mk_ifso ctx) (mk_ifno ctx)
+let make_if_in ~loc ctx l d mk_ifso mk_ifno =
+  emit_if_in ~loc ~offset:(-l) ~range:d ctx.arg (mk_ifso ctx) (mk_ifno ctx)
 
-let rec c_test ctx ({cases; actions} as s) =
+let rec c_test ~loc ctx ({cases; actions} as s) =
   let lcases = Array.length cases in
   assert (lcases > 0);
   if lcases = 1 then actions.(get_act cases 0) ctx
@@ -516,21 +531,21 @@ let rec c_test ctx ({cases; actions} as s) =
            in the privileged (positive) branch of ``if'' *)
       if low = high then
         if less_tests coutside cinside then
-          make_if_eq ctx.arg (low + ctx.off)
-            (c_test ctx {s with cases = inside})
-            (c_test ctx {s with cases = outside})
+          make_if_eq ~loc ctx.arg (low + ctx.off)
+            (c_test ~loc ctx {s with cases = inside})
+            (c_test ~loc ctx {s with cases = outside})
         else
-          make_if_ne ctx.arg (low + ctx.off)
-            (c_test ctx {s with cases = outside})
-            (c_test ctx {s with cases = inside})
+          make_if_ne ~loc ctx.arg (low + ctx.off)
+            (c_test ~loc ctx {s with cases = outside})
+            (c_test ~loc ctx {s with cases = inside})
       else if less_tests coutside cinside then
-        make_if_in ctx (low + ctx.off) (high - low)
-          (fun ctx -> c_test ctx {s with cases = inside})
-          (fun ctx -> c_test ctx {s with cases = outside})
+        make_if_in ~loc ctx (low + ctx.off) (high - low)
+          (fun ctx -> c_test ~loc ctx {s with cases = inside})
+          (fun ctx -> c_test ~loc ctx {s with cases = outside})
       else
-        make_if_out ctx (low + ctx.off) (high - low)
-          (fun ctx -> c_test ctx {s with cases = outside})
-          (fun ctx -> c_test ctx {s with cases = inside})
+        make_if_out ~loc ctx (low + ctx.off) (high - low)
+          (fun ctx -> c_test ~loc ctx {s with cases = outside})
+          (fun ctx -> c_test ~loc ctx {s with cases = inside})
     | Sep i ->
       let lim, left, right = coupe cases i in
       let _, (cleft, _) = opt_count false left
@@ -538,11 +553,13 @@ let rec c_test ctx ({cases; actions} as s) =
       let left = {s with cases = left} and right = {s with cases = right} in
 
       if i = 1 && lim + ctx.off = 1 && get_low cases 0 + ctx.off = 0 then
-        make_if_ne ctx.arg 0 (c_test ctx right) (c_test ctx left)
+        make_if_ne ~loc ctx.arg 0 (c_test ~loc ctx right) (c_test ~loc ctx left)
       else if less_tests cright cleft then
-        make_if_lt ctx.arg (lim + ctx.off) (c_test ctx left) (c_test ctx right)
+        make_if_lt ~loc ctx.arg (lim + ctx.off) (c_test ~loc ctx left)
+          (c_test ~loc ctx right)
       else
-        make_if_ge ctx.arg (lim + ctx.off) (c_test ctx right) (c_test ctx left)
+        make_if_ge ~loc ctx.arg (lim + ctx.off) (c_test ~loc ctx right)
+          (c_test ~loc ctx left)
 
 (* Minimal density of switches *)
 let theta = ref 0.33333
@@ -603,7 +620,7 @@ let comp_clusters s =
   (min_clusters.(len - 1), k)
 
 (* Assume j > i *)
-let make_switch {cases; actions} i j =
+let make_switch ~loc {cases; actions} i j =
   let ll, _, _ = cases.(i) and _, hh, _ = cases.(j) in
   let tbl = Array.make (hh - ll + 1) 0
   and t = Hashtbl.create 17
@@ -626,9 +643,9 @@ let make_switch {cases; actions} i j =
   done;
   let acts = Array.make !index actions.(0) in
   Hashtbl.iter (fun act i -> acts.(i) <- actions.(act)) t;
-  fun ctx -> emit_switch ~offset:(ll + ctx.off) ctx.arg tbl acts
+  fun ctx -> emit_switch ~loc ~offset:(ll + ctx.off) ctx.arg tbl acts
 
-let make_clusters ({cases; actions} as s) n_clusters k =
+let make_clusters ~loc ({cases; actions} as s) n_clusters k =
   let len = Array.length cases in
   let r = Array.make n_clusters (0, 0, 0)
   and t = Hashtbl.create 17
@@ -659,7 +676,7 @@ let make_clusters ({cases; actions} as s) n_clusters k =
      else
        (* assert i < j *)
        let l, _, _ = cases.(i) and _, h, _ = cases.(j) in
-       r.(ir) <- (l, h, add_index (make_switch s i j)));
+       r.(ir) <- (l, h, add_index (make_switch ~loc s i j)));
     if i > 0 then zyva (i - 1) (ir - 1)
   in
 
@@ -668,7 +685,7 @@ let make_clusters ({cases; actions} as s) n_clusters k =
   Hashtbl.iter (fun _ (i, act) -> acts.(i) <- act) t;
   {cases = r; actions = acts}
 
-let do_zyva (low, high) arg cases actions =
+let do_zyva ~loc (low, high) arg cases actions =
   let old_ok = !(ok_inter ()) in
   ok_inter () := abs low <= inter_limit && abs high <= inter_limit;
   if !(ok_inter ()) <> old_ok then Hashtbl.clear (cache ());
@@ -681,8 +698,8 @@ let do_zyva (low, high) arg cases actions =
   prerr_endline "" ;
 *)
   let n_clusters, k = comp_clusters s in
-  let clusters = make_clusters s n_clusters k in
-  c_test {arg; off = 0} clusters
+  let clusters = make_clusters ~loc s n_clusters k in
+  c_test ~loc {arg; off = 0} clusters
 
 let abstract_shared actions =
   let handlers = ref (fun x -> x) in
@@ -691,17 +708,18 @@ let abstract_shared actions =
       (fun act ->
         match act with
         | Single act -> act
-        | Shared act ->
-          let i, h = Lambda_exits.make_catch_delayed act in
+        | Shared (act, arm_loc) ->
+          let i, h = Lambda_exits.make_catch_delayed ~loc:arm_loc act in
           let oh = !handlers in
           (handlers := fun act -> h (oh act));
-          Lambda_exits.make_exit i)
+          (Lambda_exits.make_exit i, arm_loc))
       actions
   in
   (!handlers, actions)
 
-let zyva lh arg cases actions =
+let zyva ~loc lh arg cases actions =
   assert (Array.length cases > 0);
   let actions = actions.act_get_shared () in
   let hs, actions = abstract_shared actions in
-  hs (do_zyva lh arg cases actions)
+  let lam, arm_loc = do_zyva ~loc lh arg cases actions in
+  (hs lam, arm_loc)
