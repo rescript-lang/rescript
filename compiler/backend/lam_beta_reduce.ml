@@ -123,7 +123,7 @@ let propagate_beta_reduce (meta : Lam_stats.t) (params : Ident.t list)
       List.fold_left2
         (fun (rest_bindings, acc) old_param ((arg : Lambda.t), effects_after) ->
           match arg with
-          | Lconst c when not (Lambda.const_is_allocating c) ->
+          | Lconst c when not (Lambda.const_has_identity c) ->
             (rest_bindings, arg :: acc)
           | Lvar _ when can_move ~assignable ~effects_after old_param body arg
             ->
@@ -171,7 +171,7 @@ let propagate_beta_reduce_with_map (meta : Lam_stats.t)
             ((p, arg) :: rest_bindings, Lambda.var p :: acc)
           in
           match arg with
-          | Lconst c when not (Lambda.const_is_allocating c) ->
+          | Lconst c when not (Lambda.const_has_identity c) ->
             (rest_bindings, arg :: acc)
           | Lvar _ ->
             if can_move ~assignable ~effects_after old_param body arg then
