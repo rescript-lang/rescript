@@ -60,7 +60,7 @@ let jsx = <Component value={v :> b}>{v :> b}</Component>
 foo(/* before */ v /* operand */ :> /* type */ b /* after */)
 foo(v :> b) // trailing line comment
 let attributed = (@foo v :> b)
-let coercionAttribute = (@foo (v :> b))
+let coercionAttribute = @foo (v :> b)
 let long = functionWithAVeryLongName(valueWithAVeryLongName :> typeWithAVeryLongName)
 
 let arrayIndex = values[index :> int]
