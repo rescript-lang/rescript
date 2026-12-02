@@ -1,0 +1,23 @@
+
+  [1;33mWarning number 47[0m
+  [36m/.../fixtures/warning_47_warning_payload_order.res[0m:[2m2:1-9[0m
+
+  1 [2m│[0m // A later @@warning does not hide what an earlier one reports.
+  [1;33m2[0m [2m│[0m [1;33m@@warning[0m(3)
+  3 [2m│[0m @@warning("-47")
+  4 [2m│[0m @@ppwarning("reported")
+
+  illegal payload for attribute @warning.
+A single string literal is expected
+
+
+  [1;33mWarning number 22[0m
+  [36m/.../fixtures/warning_47_warning_payload_order.res[0m:[2m4:13-22[0m
+
+  2 [2m│[0m @@warning(3)
+  3 [2m│[0m @@warning("-47")
+  [1;33m4[0m [2m│[0m @@ppwarning([1;33m"reported"[0m)
+  5 [2m│[0m @@warning("-22")
+  6 [2m│[0m 
+
+  reported

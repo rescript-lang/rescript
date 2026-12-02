@@ -1229,12 +1229,11 @@ let jsx_call env (funct : expression) (p : Primitive.description)
 (* A primitive applied in place is not translated with [transl_exp], so check
    its attributes here, in the warning scope [transl_exp] would use *)
 let check_callee_attributes (funct : expression) =
-  Builtin_attributes.warning_scope ~ppwarning:false funct.exp_attributes
-    (fun () ->
+  Builtin_attributes.replay_warning_scope funct.exp_attributes (fun () ->
       List.iter (Translattribute.check_attribute funct) funct.exp_attributes)
 
 let rec transl_exp e =
-  Builtin_attributes.warning_scope ~ppwarning:false e.exp_attributes (fun () ->
+  Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
       transl_exp0 e)
 
@@ -1730,10 +1729,9 @@ and transl_let rec_flag pat_expr_list body =
       | [] -> body
       | {vb_pat = pat; vb_expr = expr; vb_attributes = attr; vb_loc} :: rem ->
         let lam =
-          Builtin_attributes.warning_scope ~ppwarning:false attr (fun () ->
-              transl_exp expr)
+          Builtin_attributes.replay_warning_scope attr (fun () ->
+              Translattribute.add_inline_attribute (transl_exp expr) vb_loc attr)
         in
-        let lam = Translattribute.add_inline_attribute lam vb_loc attr in
         Matching.for_let pat.pat_loc lam pat (transl rem)
     in
     transl pat_expr_list
@@ -1749,10 +1747,10 @@ and transl_let rec_flag pat_expr_list body =
         *)
       in
       let lam =
-        Builtin_attributes.warning_scope ~ppwarning:false vb_attributes
-          (fun () -> transl_exp expr)
+        Builtin_attributes.replay_warning_scope vb_attributes (fun () ->
+            Translattribute.add_inline_attribute (transl_exp expr) vb_loc
+              vb_attributes)
       in
-      let lam = Translattribute.add_inline_attribute lam vb_loc vb_attributes in
       (id, lam)
     in
     Lambda_scc.bind_rec (List.map transl_case pat_expr_list) body

@@ -141,41 +141,48 @@ let rec deprecated_of_str = function
     | Some _ as r -> r)
   | _ -> None
 
-let warning_attribute ?(ppwarning = true) =
+(* Applies a [@warning] or [@warnerror] attribute to the warning state. With
+   [report], also reports a malformed payload and a [@ppwarning]. *)
+let apply_warning_attribute ~report =
   let process loc txt errflag payload =
+    let malformed msg =
+      if report then
+        Loc_report.prerr_warning loc (Warnings.Attribute_payload (txt, msg))
+    in
     match string_of_payload payload with
     | Some s -> (
       try Warnings.parse_options errflag s
-      with Arg.Bad _ ->
-        Loc_report.prerr_warning loc
-          (Warnings.Attribute_payload (txt, "Ill-formed list of warnings")))
-    | None ->
-      Loc_report.prerr_warning loc
-        (Warnings.Attribute_payload (txt, "A single string literal is expected"))
+      with Arg.Bad _ -> malformed "Ill-formed list of warnings")
+    | None -> malformed "A single string literal is expected"
   in
   function
   | {txt = "warning" as txt; loc}, payload -> process loc txt false payload
   | {txt = "warnerror" as txt; loc}, payload -> process loc txt true payload
-  | {txt = "ppwarning"}, (PStr [{pstr_loc; _}] as payload) when ppwarning -> (
+  | {txt = "ppwarning"}, (PStr [{pstr_loc; _}] as payload) when report -> (
     match string_of_payload payload with
     | Some s -> Loc_report.prerr_warning pstr_loc (Warnings.Preprocessor s)
     | None -> ())
   | _ -> ()
 
-let warning_scope ?ppwarning attrs f =
+let warning_attribute = apply_warning_attribute ~report:true
+let replay_warning_attribute = apply_warning_attribute ~report:false
+
+let scope apply attrs f =
   let prev = Warnings.backup () in
   try
-    (* Most nodes have no attributes; skipping them also saves the closure the
-       partial application would allocate on every call *)
+    (* Most nodes have no attributes *)
     (match attrs with
     | [] -> ()
-    | _ -> List.iter (warning_attribute ?ppwarning) (List.rev attrs));
+    | _ -> List.iter apply (List.rev attrs));
     let ret = f () in
     Warnings.restore prev;
     ret
   with exn ->
     Warnings.restore prev;
     raise exn
+
+let warning_scope attrs f = scope warning_attribute attrs f
+let replay_warning_scope attrs f = scope replay_warning_attribute attrs f
 
 let warn_on_literal_pattern =
   List.exists (function
