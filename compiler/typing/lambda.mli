@@ -446,6 +446,8 @@ val const_some_none_depth : structured_constant -> int
 
 val const_is_allocating : structured_constant -> bool
 
+val const_has_identity : structured_constant -> bool
+
 val lfunction_can_be_inlined : lfunction -> bool
 (** Whether the function may give way to the code it runs: its body replacing
     a call to it, or the call it forwards to replacing the function itself. An

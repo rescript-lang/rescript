@@ -601,6 +601,21 @@ let rec const_is_allocating (c : structured_constant) : bool =
   | Const_module_alias ->
     false
 
+(* Whether a constant compiles to an object literal, whose identity the program
+   can observe, such as a record or a [Some] around one. Excludes a nested none
+   such as [Some(None)]: [Primitive_option.some] returns one frozen marker
+   object for each nesting depth, so every copy is the same object and [===]
+   still holds. *)
+let rec const_has_identity (c : structured_constant) : bool =
+  match c with
+  | Const_block _ -> true
+  | Const_some t -> const_has_identity t
+  | Const_js_null | Const_js_undefined _ | Const_js_true | Const_js_false
+  | Const_int _ | Const_assertfalse | Const_constructor _ | Const_char _
+  | Const_string _ | Const_float _ | Const_bigint _ | Const_polyvar _
+  | Const_module_alias ->
+    false
+
 let rec const_eq_approx (x : structured_constant) (y : structured_constant) =
   match x with
   | Const_module_alias -> y = Const_module_alias

@@ -22,6 +22,7 @@ let suites =
       Ounit_lam_size_tests.suites;
       Ounit_lam_bounded_vars_tests.suites;
       Ounit_sroa_tests.suites;
+      Ounit_constant_argument_tests.suites;
       Ounit_ast_mapper0_tests.suites;
       Ounit_ast_helper_tests.suites;
       Ounit_constructor_arguments_tests.suites;

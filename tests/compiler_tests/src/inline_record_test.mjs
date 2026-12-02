@@ -81,10 +81,6 @@ function ff1(x) {
   }
 }
 
-let b = {
-  TAG: "B"
-};
-
 Mocha.describe("Inline_record_test", () => {
   Mocha.test("inline record basic operations", () => {
     Test_utils.eq("File \"inline_record_test.res\", line 75, characters 7-14", f(v), 3);
@@ -165,10 +161,6 @@ Mocha.describe("Inline_record_test", () => {
     Test_utils.eq("File \"inline_record_test.res\", line 123, characters 6-13", tmp, 11);
   });
   Mocha.test("empty record operations", () => {
-    if (typeof b !== "object") {
-      console.log("A!");
-      return;
-    }
     console.log("B");
   });
   Mocha.test("record pattern matching", () => {
@@ -186,6 +178,10 @@ let vvv = {
   TAG: "A0",
   lbl: 3,
   more: /* [] */0
+};
+
+let b = {
+  TAG: "B"
 };
 
 let r = {

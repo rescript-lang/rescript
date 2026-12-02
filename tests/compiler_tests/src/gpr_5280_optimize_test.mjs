@@ -6,12 +6,10 @@ let a = {
   _0: "#ffff"
 };
 
-let c;
-
-c = typeof a !== "object" ? "orange" : "white";
+let c = "white";
 
 export {
   a,
   c,
 }
-/* c Not a pure module */
+/* No side effect */
