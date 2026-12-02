@@ -4415,78 +4415,68 @@ and translate_unified_ops (env : Env.t) (funct : Typedtree.expression)
       let lhs_type = expand_head env lhs.exp_type in
       let rhs = type_exp ~context:None env rhs_expr in
       let rhs_type = expand_head env rhs.exp_type in
+      (* Gives the operand [typed], typed from [sexp], the type [ty]. Typing it
+         again would type nested operands once more at each level, and report
+         their diagnostics again. Only when [ty] does not fit is it typed
+         again, against [ty], for the error message that gives. *)
+      let expect typed sexp ty =
+        let snapshot = Btype.snapshot () in
+        try
+          (* An instance: [ty] is the shared predefined type *)
+          unify env typed.exp_type (instance_def ty);
+          typed
+        with Ctype.Unify _ ->
+          Btype.backtrack snapshot;
+          type_expect ~context:None env sexp ty
+      in
       let lhs, rhs, result_type =
         (* Rule 1. Try unifying to lhs *)
         match (lhs_type.desc, specialization) with
         | Tconstr (path, _, _), _ when Path.same path Predef.path_int ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_int ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_int ()) in
           (lhs, rhs, instance_def (Predef.type_int ()))
         | Tconstr (path, _, _), {bool = Some _}
           when Path.same path Predef.path_bool ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_bool ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_bool ()) in
           (lhs, rhs, instance_def (Predef.type_bool ()))
         | Tconstr (path, _, _), {float = Some _}
           when Path.same path Predef.path_float ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_float ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_float ()) in
           (lhs, rhs, instance_def (Predef.type_float ()))
         | Tconstr (path, _, _), {bigint = Some _}
           when Path.same path Predef.path_bigint ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_bigint ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_bigint ()) in
           (lhs, rhs, instance_def (Predef.type_bigint ()))
         | Tconstr (path, _, _), {string = Some _}
           when Path.same path Predef.path_string ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_string ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_string ()) in
           (lhs, rhs, instance_def (Predef.type_string ()))
         | _ -> (
           (* Rule 2. Try unifying to rhs *)
           match (rhs_type.desc, specialization) with
           | Tconstr (path, _, _), _ when Path.same path Predef.path_int ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_int ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_int ()) in
             (lhs, rhs, instance_def (Predef.type_int ()))
           | Tconstr (path, _, _), {bool = Some _}
             when Path.same path Predef.path_bool ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_bool ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_bool ()) in
             (lhs, rhs, instance_def (Predef.type_bool ()))
           | Tconstr (path, _, _), {float = Some _}
             when Path.same path Predef.path_float ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_float ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_float ()) in
             (lhs, rhs, instance_def (Predef.type_float ()))
           | Tconstr (path, _, _), {bigint = Some _}
             when Path.same path Predef.path_bigint ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_bigint ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_bigint ()) in
             (lhs, rhs, instance_def (Predef.type_bigint ()))
           | Tconstr (path, _, _), {string = Some _}
             when Path.same path Predef.path_string ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_string ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_string ()) in
             (lhs, rhs, instance_def (Predef.type_string ()))
           | _ ->
             (* Rule 3. Fallback to int *)
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_int ())
-            in
-            let rhs =
-              type_expect ~context:None env rhs_expr (Predef.type_int ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_int ()) in
+            let rhs = expect rhs rhs_expr (Predef.type_int ()) in
             (lhs, rhs, instance_def (Predef.type_int ())))
       in
       let targs = [(lhs_label, Some lhs); (rhs_label, Some rhs)] in
