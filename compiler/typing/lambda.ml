@@ -914,6 +914,22 @@ let switch lam (lam_switch : lambda_switch) : t =
       | Some action -> action
       | None -> Lswitch (lam, lam_switch))
   in
+  let switch_on_int i =
+    (* Because of inlining and dead code, we might be looking at a value of unexpected type
+       e.g. an integer, so the const case might not be found *)
+    let action =
+      lam_switch.sw_consts
+      |> List.find_map (fun (key, action) ->
+          match key with
+          | Switch_int ordinal when ordinal = i -> Some action
+          | Switch_constructor (Constant {literal})
+            when literal_denotes_same (Int i) literal ->
+            (* A constant represented as a number, compared by value *)
+            Some action
+          | Switch_int _ | Switch_constructor _ -> None)
+    in
+    action_or_switch action
+  in
   match (lam, lam_switch.sw_dispatch) with
   | Lconst cst, Switch_variant {block_types = _ :: _} -> (
     (* An untagged variant is dispatched on the value, so a constant
@@ -938,22 +954,8 @@ let switch lam (lam_switch : lambda_switch) : t =
           | Switch_int _ | Switch_constructor _ -> None)
     in
     action_or_switch action
-  | Lconst (Const_int i), _ ->
-    (* Because of inlining and dead code, we might be looking at a value of unexpected type
-       e.g. an integer, so the const case might not be found *)
-    let i = Int32.to_int i in
-    let action =
-      lam_switch.sw_consts
-      |> List.find_map (fun (key, action) ->
-          match key with
-          | Switch_int ordinal when ordinal = i -> Some action
-          | Switch_constructor (Constant {literal})
-            when literal_denotes_same (Int i) literal ->
-            (* A constant represented as a number, compared by value *)
-            Some action
-          | Switch_int _ | Switch_constructor _ -> None)
-    in
-    action_or_switch action
+  | Lconst (Const_int i), _ -> switch_on_int (Int32.to_int i)
+  | Lconst (Const_char i), _ -> switch_on_int i
   | Lconst (Const_block (tag_info, _)), _ ->
     let runtime =
       match tag_info with

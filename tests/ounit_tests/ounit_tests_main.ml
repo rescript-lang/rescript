@@ -30,6 +30,7 @@ let suites =
       Ounit_pattern_printer_tests.suites;
       Ounit_js_analyzer_tests.suites;
       Ounit_external_shadow_tests.suites;
+      Ounit_constant_switch_tests.suites;
       Ounit_flow_parser_tests.suites;
       Ounit_jsx_loc_tests.suites;
       Ounit_parser_cursor_tests.suites;

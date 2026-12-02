@@ -76,9 +76,9 @@ Mocha.describe("Char_int_alias_test", () => {
   });
   Mocha.test("mixed patterns", () => {
     Test_utils.eq("File \"char_int_alias_test.res\", line 55, characters 7-14", "a", "a");
-    Test_utils.eq("File \"char_int_alias_test.res\", line 56, characters 7-14", mixed(/* 'b' */98), "b");
-    Test_utils.eq("File \"char_int_alias_test.res\", line 57, characters 7-14", mixed(/* 'd' */100), "c-e");
-    Test_utils.eq("File \"char_int_alias_test.res\", line 58, characters 7-14", mixed(/* 'f' */102), "f-g");
+    Test_utils.eq("File \"char_int_alias_test.res\", line 56, characters 7-14", "b", "b");
+    Test_utils.eq("File \"char_int_alias_test.res\", line 57, characters 7-14", "c-e", "c-e");
+    Test_utils.eq("File \"char_int_alias_test.res\", line 58, characters 7-14", "f-g", "f-g");
     Test_utils.eq("File \"char_int_alias_test.res\", line 59, characters 7-14", "f-g", "f-g");
     Test_utils.eq("File \"char_int_alias_test.res\", line 60, characters 7-14", "other", "other");
     Test_utils.eq("File \"char_int_alias_test.res\", line 61, characters 7-14", "other", "other");
