@@ -18,14 +18,13 @@ let mappedNested = Primitive_option.some(Primitive_option.valFromOption(nested))
 
 function mapValue(opt) {
   if (opt !== undefined) {
-    return Primitive_option.some((x => x + 1 | 0)(Primitive_option.valFromOption(opt)));
+    return Primitive_option.some((x => x + 1 | 0)(opt));
   }
 }
 
 function flatMapValue(opt) {
   if (opt !== undefined) {
-    let x = Primitive_option.valFromOption(opt);
-    return x + 2 | 0;
+    return opt + 2 | 0;
   }
 }
 

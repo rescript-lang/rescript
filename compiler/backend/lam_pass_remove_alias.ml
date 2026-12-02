@@ -167,7 +167,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
              && List.for_all
                   (fun (arg : Lambda.t) ->
                     match arg with
-                    | Lvar p -> (
+                    | Lvar p
+                    | Lprim {primitive = Pnot_nested_option; args = [Lvar p]}
+                      -> (
                       match Hash_ident.find_opt meta.ident_tbl p with
                       | Some v -> v <> Parameter
                       | None -> true)

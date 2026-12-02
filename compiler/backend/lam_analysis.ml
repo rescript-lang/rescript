@@ -47,21 +47,21 @@ let rec delay_safe ~assignable (lam : Lambda.t) : bool =
           ( Fld_module _ | Fld_tuple | Fld_poly_var_tag | Fld_poly_var_content
           | Fld_extension | Fld_variant | Fld_cons ) )
     (* values and fresh blocks *)
-    | Ptypeof | Psome | Psome_not_nest | Pmakeblock _ | Pjs_object_create _
-    | Pmakearray | Pmakelist | Pmakedict | Ptemplate _ | Pstringadd
-    | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax
-    | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
-    | Pnegint | Paddint | Psubint | Pmulint | Ppowint | Pandint | Porint
-    | Pxorint | Pnotint | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder
-    | Pintmin | Pintmax | Pintoffloat | Pfloatofint | Pnegfloat | Pmodfloat
-    | Paddfloat | Psubfloat | Pmulfloat | Pdivfloat | Ppowfloat | Pfloatcomp _
-    | Pfloatorder | Pfloatmin | Pfloatmax | Pnegbigint | Paddbigint | Psubbigint
-    | Pmulbigint | Pandbigint | Porbigint | Pxorbigint | Pnotbigint | Plslbigint
-    | Pasrbigint | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax
-    | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
-    | Pjscomp _ | Pnull_to_opt | Pnull_undefined_to_opt | Pis_null
-    | Pis_not_none | Pval_from_option | Pval_from_option_not_nest
-    | Pis_poly_var_block ->
+    | Ptypeof | Psome | Psome_not_nest | Pnot_nested_option | Pmakeblock _
+    | Pjs_object_create _ | Pmakearray | Pmakelist | Pmakedict | Ptemplate _
+    | Pstringadd | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin
+    | Pstringmax | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder
+    | Pboolmin | Pboolmax | Pnegint | Paddint | Psubint | Pmulint | Ppowint
+    | Pandint | Porint | Pxorint | Pnotint | Plslint | Plsrint | Pasrint
+    | Pintcomp _ | Pintorder | Pintmin | Pintmax | Pintoffloat | Pfloatofint
+    | Pnegfloat | Pmodfloat | Paddfloat | Psubfloat | Pmulfloat | Pdivfloat
+    | Ppowfloat | Pfloatcomp _ | Pfloatorder | Pfloatmin | Pfloatmax
+    | Pnegbigint | Paddbigint | Psubbigint | Pmulbigint | Pandbigint | Porbigint
+    | Pxorbigint | Pnotbigint | Plslbigint | Pasrbigint | Pbigintcomp _
+    | Pbigintorder | Pbigintmin | Pbigintmax | Phash_mixint | Phash_mixstring
+    | Phash_finalmix | Pis_null_undefined | Pjscomp _ | Pnull_to_opt
+    | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Pval_from_option
+    | Pval_from_option_not_nest | Pis_poly_var_block ->
       true
     (* reads of the heap, and primitives with side effects *)
     | Pfield (_, (Fld_record _ | Fld_record_inline _ | Fld_record_extension _))
@@ -140,7 +140,9 @@ let size_upto ~limit (lam : Lambda.t) =
           _;
         } ->
       add 1
-    | Lprim {primitive = Praise | Pis_not_none; args = [l]; _} -> size l
+    | Lprim {primitive = Praise | Pis_not_none | Pnot_nested_option; args = [l]}
+      ->
+      size l
     | Lglobal_module _ -> add 1
     | Lprim {primitive = Praw_js_code _} -> add too_big
     | Lprim {args = ll; _} ->

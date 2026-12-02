@@ -58,7 +58,7 @@ try {
   if (e$2.RE_EXN_ID === "JsExn") {
     let e$3 = e$2._1;
     let opt = Stdlib_JsExn.message(e$3);
-    let message = opt !== undefined ? Primitive_option.some(Primitive_option.valFromOption(opt).toLowerCase()) : undefined;
+    let message = opt !== undefined ? Primitive_option.some(opt.toLowerCase()) : undefined;
     if (message === "invalid key : someinvalidkey") {
       console.log("Caught expected error");
     } else {

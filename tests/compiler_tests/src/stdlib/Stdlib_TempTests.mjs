@@ -138,7 +138,7 @@ let tmp$1 = BigInt(1);
 
 let opt = Stdlib_BigInt.fromFloat(12.0);
 
-console.log(Primitive_bigint.div(tmp$1, opt !== undefined ? Primitive_option.valFromOption(opt) : 0n));
+console.log(Primitive_bigint.div(tmp$1, opt !== undefined ? opt : 0n));
 
 console.info("");
 

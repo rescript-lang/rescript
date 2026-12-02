@@ -51,11 +51,11 @@ Mocha.describe("Int_overflow_test", () => {
   Mocha.test("int_literal_flow2", () => Test_utils.eq("File \"int_overflow_test.res\", line 63, characters 37-44", -1, -1));
   Mocha.test("float_conversion_test1", () => {
     let opt = Stdlib_Float.fromString("3");
-    Test_utils.eq("File \"int_overflow_test.res\", line 65, characters 7-14", opt !== undefined ? Primitive_option.some(Primitive_option.valFromOption(opt) | 0) : undefined, 3);
+    Test_utils.eq("File \"int_overflow_test.res\", line 65, characters 7-14", opt !== undefined ? Primitive_option.some(opt | 0) : undefined, 3);
   });
   Mocha.test("float_conversion_test2", () => {
     let opt = Stdlib_Float.fromString("3.2");
-    Test_utils.eq("File \"int_overflow_test.res\", line 68, characters 7-14", opt !== undefined ? Primitive_option.some(Primitive_option.valFromOption(opt) | 0) : undefined, 3);
+    Test_utils.eq("File \"int_overflow_test.res\", line 68, characters 7-14", opt !== undefined ? Primitive_option.some(opt | 0) : undefined, 3);
   });
 });
 

@@ -111,8 +111,48 @@ let effects_after args =
          (effects || not (Lam_analysis.no_side_effects arg), effects :: acc))
        args (false, []))
 
+(* An argument marked [Pnot_nested_option] holds an option whose payload
+   cannot be [undefined], so [body] unwraps its parameter with
+   [Pval_from_option_not_nest], which reads the value directly, and passes
+   it on to other calls marked too. That holds for this call only: the
+   argument may be a variable whose own type differs, through [Obj.magic] or
+   a coercion. So [body] is rewritten and the argument passed without the
+   mark, so that a variable can still be substituted. *)
+let unmark_arguments params (body : Lambda.t) (args : Lambda.t list) =
+  let marked, args =
+    List.fold_right2
+      (fun param (arg : Lambda.t) (marked, args) ->
+        match arg with
+        | Lprim {primitive = Pnot_nested_option; args = [arg]} ->
+          (Set_ident.add param marked, arg :: args)
+        | _ -> (marked, arg :: args))
+      params args (Set_ident.empty, [])
+  in
+  if Set_ident.is_empty marked then (body, args)
+  else
+    let rec unwrap (lam : Lambda.t) =
+      match lam with
+      | Lprim {primitive = Pval_from_option; args = [(Lvar param as var)]; loc}
+        when Set_ident.mem param marked ->
+        Lambda.prim ~primitive:Pval_from_option_not_nest ~args:[var] loc
+      | Lapply {ap_func; ap_args; ap_loc} ->
+        let mark (arg : Lambda.t) =
+          match arg with
+          | Lvar param when Set_ident.mem param marked ->
+            Lambda.prim ~primitive:Pnot_nested_option ~args:[arg] ap_loc
+          | _ -> unwrap arg
+        in
+        let ap_func' = unwrap ap_func in
+        let ap_args' = Ext_list.map_sharing ap_args mark in
+        if ap_func' == ap_func && ap_args' == ap_args then lam
+        else Lambda.apply ap_func' ap_args' ap_loc
+      | _ -> Lambda_traverse.shallow_map_sharing unwrap lam
+    in
+    (unwrap body, args)
+
 let propagate_beta_reduce (meta : Lam_stats.t) (params : Ident.t list)
     (body : Lambda.t) (args : Lambda.t list) =
+  let body, args = unmark_arguments params body args in
   let assignable = meta.assignable in
   match
     Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
@@ -157,6 +197,7 @@ let propagate_beta_reduce (meta : Lam_stats.t) (params : Ident.t list)
 
 let propagate_beta_reduce_with_map (meta : Lam_stats.t)
     (map : Lam_var_stats.stats Map_ident.t) params body args =
+  let body, args = unmark_arguments params body args in
   let assignable = meta.assignable in
   match
     Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
@@ -209,6 +250,7 @@ let propagate_beta_reduce_with_map (meta : Lam_stats.t)
       new_body rest_bindings
 
 let no_names_beta_reduce ~assignable params body args =
+  let body, args = unmark_arguments params body args in
   match
     Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
   with

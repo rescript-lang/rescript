@@ -145,6 +145,12 @@ type primitive =
   | Psome_not_nest
       (** [Some x] where [x] cannot itself be [undefined], so no wrapping is
           needed. *)
+  | Pnot_nested_option
+      (** The identity on an option whose payload cannot be [undefined], so
+          it is never the block that represents [Some] of undefined. The
+          translation of a call marks such arguments, so that the body of an
+          inlined function unwraps them without
+          [Primitive_option.valFromOption]. *)
   (* Operations on heap blocks *)
   | Pmakeblock of tag_info
   | Pfield of int * field_dbg_info
