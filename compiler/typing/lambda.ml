@@ -603,8 +603,9 @@ let rec const_is_allocating (c : structured_constant) : bool =
 
 (* Whether a constant compiles to an object literal, whose identity the program
    can observe, such as a record or a [Some] around one. Excludes a nested none
-   such as [Some(None)]: every evaluation of [Some(None)] already gives a
-   different object, so copying it can't change what [===] returns. *)
+   such as [Some(None)]: [Primitive_option.some] returns one frozen marker
+   object for each nesting depth, so every copy is the same object and [===]
+   still holds. *)
 let rec const_has_identity (c : structured_constant) : bool =
   match c with
   | Const_block _ -> true
