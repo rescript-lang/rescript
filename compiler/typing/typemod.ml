@@ -1560,7 +1560,18 @@ and type_structure funct_body anchor env sstr =
             incl_loc = loc;
           }
         in
-        (Tstr_include incl, sg, Env.add_signature sg env)
+        (* Only the exported signature hides the primitive. The rest of
+           this file, where the relative path is valid, still sees the
+           external, so [import(x)] can import its module directly. *)
+        let local_sg =
+          List.map
+            (function
+              | Sig_value (id, vd) ->
+                Sig_value (id, {vd with val_kind = desc.val_val.val_kind})
+              | item -> item)
+            sg
+        in
+        (Tstr_include incl, sg, Env.add_signature local_sg env)
       | _ -> (Tstr_primitive desc, [item], newenv))
     | Pstr_type (rec_flag, sdecls) ->
       List.iter (fun decl -> check_name check_type names decl.ptype_name) sdecls;

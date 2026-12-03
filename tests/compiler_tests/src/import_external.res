@@ -19,3 +19,11 @@ let f11 = import(sum)
 
 @module("m") @return(nullable) external getUser: string => option<string> = "getUser"
 let f12 = import(getUser)
+
+/* an external with a relative path is exported as a value, but this file
+ still imports its module directly */
+@module("./m.js") @scope("Math") external relativeScoped: float => float = "floor"
+let f13 = import(relativeScoped)
+
+@module("./m.js") external relativeDefault: float => float = "default"
+let f14 = import(relativeDefault)

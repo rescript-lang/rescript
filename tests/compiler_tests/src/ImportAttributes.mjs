@@ -5,11 +5,11 @@ import MyJsonJson from "./myJson.json" with {"type": "json", "some-identifier": 
 
 let myJson = MyJsonJson;
 
-console.log(myJson);
+console.log(MyJsonJson);
 
 let buttonCss = MyCssCss.button;
 
-console.log(buttonCss);
+console.log(MyCssCss.button);
 
 export {
   myJson,

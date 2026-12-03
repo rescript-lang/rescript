@@ -21,14 +21,12 @@ let queryWithModule = sql`SELECT * FROM ${table} WHERE id = ${id}`;
 
 let json = Tagged_template_libJs.sql;
 
-let jsonTaggedQuery = json`SELECT * FROM ${table}`;
+let jsonTaggedQuery = Tagged_template_libJs.sql`SELECT * FROM ${table}`;
 
 let query = sql`
 " SELECT * FROM ${table} WHERE id = ${id}`;
 
-let length = Tagged_template_libJs.length;
-
-let length$1 = length`hello ${10} what's the total length? Is it ${3}?`;
+let length = Tagged_template_libJs.length`hello ${10} what's the total length? Is it ${3}?`;
 
 function makeSql(prim) {
   return Tagged_template_libJs.makeSql(prim);
@@ -67,14 +65,14 @@ let crossModuleQuery = Tagged_template_binding.sql`SELECT * FROM ${table}`;
 
 let rawTag = Tagged_template_libJs.rawTag;
 
-let rawResult = rawTag`a ${1} b ${2} c`;
+let rawResult = Tagged_template_libJs.rawTag`a ${1} b ${2} c`;
 
 Mocha.describe("tagged templates", () => {
   Mocha.test("with externals, it should return a string with the correct interpolations", () => Test_utils.eq("File \"tagged_template_test.res\", line 100, characters 6-13", query, `
 " SELECT * FROM 'users' WHERE id = '5'`));
   Mocha.test("with module scoped externals, it should also return a string with the correct interpolations", () => Test_utils.eq("File \"tagged_template_test.res\", line 109, characters 13-20", queryWithModule, "SELECT * FROM 'users' WHERE id = '5'"));
   Mocha.test("a tag named json remains an ordinary tagged template", () => Test_utils.eq("File \"tagged_template_test.res\", line 113, characters 7-14", jsonTaggedQuery, "SELECT * FROM 'users'"));
-  Mocha.test("with externals, it should return the result of the function", () => Test_utils.eq("File \"tagged_template_test.res\", line 116, characters 79-86", length$1, 52));
+  Mocha.test("with externals, it should return the result of the function", () => Test_utils.eq("File \"tagged_template_test.res\", line 116, characters 79-86", length, 52));
   Mocha.test("with a runtime-constructed tag (factory), it should emit tagged-template syntax", () => Test_utils.eq("File \"tagged_template_test.res\", line 119, characters 7-14", factoryQuery, "PREFIX SELECT * FROM 'users'"));
   Mocha.test("with a tag from a bare package import, it should emit tagged-template syntax", () => Test_utils.eq("File \"tagged_template_test.res\", line 125, characters 7-14", bareImportQuery, "PG: SELECT * FROM 'users'"));
   Mocha.test("with a tag passed as a function argument, it should emit tagged-template syntax", () => Test_utils.eq("File \"tagged_template_test.res\", line 129, characters 7-14", paramQuery, "SELECT id = '5'"));
@@ -112,7 +110,7 @@ Mocha.describe("tagged templates", () => {
     ]);
   });
   Mocha.test("invalid escapes remain valid in tagged-template segments", () => {
-    let result = rawTag`\unicode`;
+    let result = Tagged_template_libJs.rawTag`\unicode`;
     Test_utils.eq("File \"tagged_template_test.res\", line 165, characters 7-14", result.raw, ["\\unicode"]);
   });
 });
@@ -128,7 +126,7 @@ export {
   jsonTaggedQuery,
   query,
   extraLength,
-  length$1 as length,
+  length,
   makeSql,
   prefixedSql,
   factoryQuery,
