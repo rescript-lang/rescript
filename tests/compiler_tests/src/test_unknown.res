@@ -1,3 +1,11 @@
+// The predefined unknown is unboxed: Unknown(x) is x at runtime
+let five: unknown = Unknown(5)
+
+let kind = (x: unknown) =>
+  switch x {
+  | Unknown(v) => typeof(v)
+  }
+
 @unboxed type rec t = unknown = Unknown(_): t
 
 let some = (x: unknown) => Some(x)

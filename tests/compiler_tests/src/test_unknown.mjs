@@ -2,6 +2,10 @@
 
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
+function kind(x) {
+  return typeof x;
+}
+
 function some(x) {
   return Primitive_option.some(x);
 }
@@ -16,7 +20,11 @@ let h = [
   2
 ];
 
+let five = 5;
+
 export {
+  five,
+  kind,
   some,
   some2,
   h,
