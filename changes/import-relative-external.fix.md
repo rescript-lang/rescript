@@ -1,0 +1,1 @@
+- Allow `import(x)` for an external `x` with a relative path, such as `@module("./mathLib.js")`, declared in the same file. It failed with an error that called `x` a local value.
