@@ -237,17 +237,21 @@ let complete_layout layout_ref layout =
     failwith
       "Variant_runtime.complete_layout: type declaration layout completed twice"
 
-(* Layout of a variant that carries no representation attributes; used for
-   predefined types, whose declarations are built by hand *)
-let plain_layout (cases : (string * bool (* has payload *)) list) : layout_ref =
+(* Layout of a variant that carries no representation attributes other than
+   [@unboxed]; used for predefined types, whose declarations are built by hand.
+   Their payloads are type variables, so an unboxed payload has an unknown
+   runtime type. *)
+let plain_layout ~unboxed (cases : (string * bool (* has payload *)) list) :
+    layout_ref =
   let case (name, has_payload) =
     (* The empty list is the number 0 *)
     let literal = if name = "[]" then Int 0 else String name in
-    if has_payload then Block (Tagged {tag = {name; literal}; tag_name = None})
-    else Constant {name; literal}
+    let tag = {name; literal} in
+    if not has_payload then Constant tag
+    else if unboxed then Block (Untagged {tag; block_type = UnknownType})
+    else Block (Tagged {tag; tag_name = None})
   in
   ref
     (Complete
-       (make_layout
-          ~configuration:{unboxed = false; tag_name = None}
+       (make_layout ~configuration:{unboxed; tag_name = None}
           (Array.of_list (List.map case cases))))

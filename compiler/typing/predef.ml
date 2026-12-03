@@ -248,10 +248,11 @@ and ident_some = ident_create "Some"
 and ident_ctor_unknown = ident_create "Unknown"
 
 (* Predefined declarations are built by hand, so their layouts are too *)
-let plain_variant (cstrs : Types.constructor_declaration list) =
+let plain_variant ?(unboxed = false)
+    (cstrs : Types.constructor_declaration list) =
   Type_variant
     ( cstrs,
-      Variant_runtime.plain_layout
+      Variant_runtime.plain_layout ~unboxed
         (List.map
            (fun (c : Types.constructor_declaration) ->
              (Ident.name c.cd_id, c.cd_args <> Cstr_tuple []))
@@ -349,7 +350,7 @@ let common_initial_env add_type add_extension empty_env =
       type_params = [];
       type_arity = 0;
       type_kind =
-        plain_variant
+        plain_variant ~unboxed:true
           [
             {
               cd_id = ident_ctor_unknown;

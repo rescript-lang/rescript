@@ -127,4 +127,4 @@ val representation : constructor_reference -> constructor_case
 val length : layout -> int
 val num_constants : layout -> int
 val num_blocks : layout -> int
-val plain_layout : (string * bool) list -> layout_ref
+val plain_layout : unboxed:bool -> (string * bool) list -> layout_ref
