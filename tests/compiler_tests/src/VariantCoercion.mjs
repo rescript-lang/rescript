@@ -23,7 +23,11 @@ let CoerceWithPayload = {
   c: 100,
   cc: 2,
   d: 100,
-  dd: 2
+  dd: 2,
+  e: 100,
+  ee: 2,
+  f: 100,
+  ff: 2
 };
 
 let a$1 = "hello";

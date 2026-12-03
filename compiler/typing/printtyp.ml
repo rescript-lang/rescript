@@ -1613,7 +1613,13 @@ let print_variant_runtime_representation_issue ppf variant_name
       constructor_name (Path.name variant_name)
       (Ast_untagged_variants.literal_tag_to_user_visible_string as_payload)
       (Path.name expected_typename)
-  | Mismatched_unboxed_payload _ -> ()
+  | Mismatched_unboxed_payload {constructor_name; expected_typename; payload} ->
+    fprintf ppf
+      "The constructor @{<info>%s@} of unboxed variant @{<info>%s@} has a \
+       payload of type @{<info>%a@}, which is not compatible with \
+       @{<info>%s@}."
+      constructor_name (Path.name variant_name) type_expr payload
+      (Path.name expected_typename)
   | Mismatched_as_payload {constructor_name; expected_typename; as_payload} ->
     fprintf ppf "The constructor @{<info>%s@} of variant @{<info>%s@} has "
       constructor_name (Path.name variant_name);
@@ -1630,12 +1636,6 @@ let print_variant_runtime_representation_issue ppf variant_name
     fprintf ppf
       "@ That runtime representation is not compatible with the expected \
        runtime representation of @{<info>%s@}."
-      (Path.name expected_typename);
-    fprintf ppf
-      "@,\
-       @ Fix this by making sure all constructors in variant @{<info>%s@} has \
-       a runtime representation of @{<info>%s@}."
-      (Path.name variant_name)
       (Path.name expected_typename)
 
 let print_variant_configuration_issue ppf
@@ -1774,29 +1774,94 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
         | Generic {error_code} -> fprintf ppf "Error: %s" error_code
         | Coercion_target_variant_not_unboxed {variant_name; primitive} ->
           fprintf ppf
-            "@ The variant @{<info>%s@} is not unboxed, so it cannot be \
-             coerced to a @{<info>%s@}. @ Fix this by adding the \
-             @{<info>@unboxed@} attribute to the variant @{<info>%s@}."
+            "@ The variant @{<info>%s@} has a catch-all case for @{<info>%s@}, \
+             but is not unboxed."
             (Path.name variant_name) (Path.name primitive)
-            (Path.name variant_name)
-        | Coercion_target_variant_does_not_cover_type {variant_name; primitive}
-          ->
+        | Coercion_target_variant_does_not_cover_type
+            {variant_name; primitive; unboxed} ->
+          let primitive = Path.name primitive in
           fprintf ppf
-            "@ The variant @{<info>%s@} is unboxed, but has no catch-all case \
-             for the primitive @{<info>%s@}, and therefore does not cover all \
-             values of type @{<info>%s@}. @ Fix this by adding a catch-all for \
-             @{<info>%s@} to @{<info>%s@}, like @{<info>%s(%s)@}."
-            (Path.name variant_name) (Path.name primitive) (Path.name primitive)
-            (Path.name variant_name) (Path.name primitive)
-            (String.capitalize_ascii (Path.name primitive))
-            (Path.name primitive)
+            "@ The variant @{<info>%s@} %shas no catch-all case for \
+             @{<info>%s@}, like @{<info>%s(%s)@}."
+            (Path.name variant_name)
+            (if unboxed then "" else "is not unboxed and ")
+            primitive
+            (String.capitalize_ascii primitive)
+            primitive
+        | Coercion_with_bool_or_unit {typename} ->
+          fprintf ppf
+            "@ @{<info>%s@} cannot be coerced to or from another type."
+            (Path.name typename)
+        | Coercion_from_unknown ->
+          fprintf ppf
+            "@ A value of type @{<info>unknown@} cannot be coerced to another \
+             type. Check its type at runtime first, for example with \
+             @{<info>Type.Classify.classify@}."
+        | Coercion_to_unknown ->
+          fprintf ppf "@ No other type can be coerced to @{<info>unknown@}."
         | Variant_constructor_runtime_representation_mismatch
             {variant_name; issues} ->
           List.iter
             (fun issue ->
               fprintf ppf "@ ";
               print_variant_runtime_representation_issue ppf variant_name issue)
+            issues;
+          (* Said once, however many constructors have the wrong literal *)
+          List.find_map
+            (function
+              | Variant_coercion.Mismatched_as_payload {expected_typename} ->
+                Some expected_typename
+              | _ -> None)
             issues
+          |> Option.iter (fun expected_typename ->
+              fprintf ppf
+                "@,\
+                 @ Fix this by making sure all constructors in variant \
+                 @{<info>%s@} have a runtime representation of @{<info>%s@}."
+                (Path.name variant_name)
+                (Path.name expected_typename))
+        | Variant_constructor_tag_mismatch
+            {
+              left_variant_name;
+              right_variant_name;
+              constructor_name;
+              left_tag;
+              right_tag;
+            } ->
+          fprintf ppf
+            "@ The constructor @{<info>%s@} is @{<info>%s@} at runtime in \
+             @{<info>%s@}, but @{<info>%s@} in @{<info>%s@}."
+            constructor_name
+            (Variant_runtime.literal_to_string left_tag)
+            (Path.name left_variant_name)
+            (Variant_runtime.literal_to_string right_tag)
+            (Path.name right_variant_name)
+        | Variant_constructor_payload_mismatch
+            {left_variant_name; right_variant_name; constructor_name; payloads}
+          -> (
+          match payloads with
+          | Some (tl1, tl2) ->
+            let constructor ppf tl =
+              fprintf ppf "%s(%a)" constructor_name
+                (Format.pp_print_list
+                   ~pp_sep:(fun ppf () -> fprintf ppf ", ")
+                   type_expr)
+                tl
+            in
+            fprintf ppf
+              "@ The constructor @{<info>%a@} of @{<info>%s@} cannot be \
+               coerced to @{<info>%a@} of @{<info>%s@}."
+              constructor tl1
+              (Path.name left_variant_name)
+              constructor tl2
+              (Path.name right_variant_name)
+          | None ->
+            fprintf ppf
+              "@ The payload of the constructor @{<info>%s@} in @{<info>%s@} \
+               cannot be coerced to its payload in @{<info>%s@}."
+              constructor_name
+              (Path.name left_variant_name)
+              (Path.name right_variant_name))
         | Variant_configurations_mismatch
             {left_variant_name; right_variant_name; issue} ->
           print_variant_configuration_issue ppf issue ~left_variant_name
@@ -1809,12 +1874,15 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
             | Type_variant _ -> "a variant"
             | Type_open -> "an open type"
           in
+          (* Named like types are printed, e.g. [Date.t] for [Stdlib_Date.t] *)
+          let left_typename = string_of_path left_typename in
+          let right_typename = string_of_path right_typename in
           fprintf ppf
             "@ The types of @{<info>%s@} and @{<info>%s@} are different:"
-            (Path.name left_typename) (Path.name right_typename);
-          fprintf ppf "@ - @{<info>%s@} is %s" (Path.name left_typename)
+            left_typename right_typename;
+          fprintf ppf "@ - @{<info>%s@} is %s" left_typename
             (type_kind_to_string left_type_kind);
-          fprintf ppf "@ - @{<info>%s@} is %s" (Path.name right_typename)
+          fprintf ppf "@ - @{<info>%s@} is %s" right_typename
             (type_kind_to_string right_type_kind)
         | Record_fields_mismatch {left_record_name; right_record_name; issues}
           ->

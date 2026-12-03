@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/coercion_unknown_to_string.res[0m:[2m1:26-36[0m
+
+  [1;31m1[0m [2m│[0m let f = (u: unknown) => ([1;31mu :> string[0m)
+  2 [2m│[0m 
+
+  Type unknown is not a subtype of string 
+
+  A value of type [1;33munknown[0m cannot be coerced to another type. Check its type at runtime first, for example with [1;33mType.Classify.classify[0m.

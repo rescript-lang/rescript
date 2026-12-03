@@ -106,7 +106,7 @@ and path_bigint = Pident ident_bigint
 
 and path_string = Pident ident_string
 
-and path_unkonwn = Pident ident_unknown
+and path_unknown = Pident ident_unknown
 
 and path_promise = Pident ident_promise
 
@@ -146,7 +146,7 @@ let type_bigint () = Domain.DLS.get type_bigint_key
 let type_string_key = predefined_type path_string
 let type_string () = Domain.DLS.get type_string_key
 
-let type_unknown_key = predefined_type path_unkonwn
+let type_unknown_key = predefined_type path_unknown
 let type_unknown () = Domain.DLS.get type_unknown_key
 
 let predefined_types =
@@ -159,7 +159,7 @@ let predefined_types =
     (type_exn_key, path_exn);
     (type_bigint_key, path_bigint);
     (type_string_key, path_string);
-    (type_unknown_key, path_unkonwn);
+    (type_unknown_key, path_unknown);
   ]
 
 let reset_for_request () =

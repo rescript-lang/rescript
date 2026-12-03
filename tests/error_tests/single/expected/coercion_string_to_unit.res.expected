@@ -5,4 +5,6 @@
   [1;31m1[0m [2m│[0m let u: unit = ([1;31m"a" :> unit[0m)
   2 [2m│[0m 
 
-  Type string is not a subtype of unit
+  Type string is not a subtype of unit 
+
+  [1;33munit[0m cannot be coerced to or from another type.

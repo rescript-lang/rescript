@@ -24,17 +24,39 @@ type subtype_context =
   | Coercion_target_variant_not_unboxed of {
       variant_name: Path.t;
       primitive: Path.t;
-    }  (** Coercing a primitive to a variant that is not unboxed. *)
+    }
+      (** Coercing a primitive to a variant that has a catch-all case for it,
+          but is not unboxed. *)
   | Coercion_target_variant_does_not_cover_type of {
       variant_name: Path.t;
       primitive: Path.t;
+      unboxed: bool;
     }
       (** Coercing a primitive to a variant that does not have a catch-all case. *)
+  | Coercion_with_bool_or_unit of {typename: Path.t}
+      (** Coercing [bool] or [unit] to or from another type. *)
+  | Coercion_from_unknown  (** Coercing [unknown] to another type. *)
+  | Coercion_to_unknown  (** Coercing another type to [unknown]. *)
   | Variant_constructor_runtime_representation_mismatch of {
       variant_name: Path.t;
       issues: Variant_coercion.variant_runtime_representation_issue list;
     }
       (** A variant constructor's runtime representation does not match the target variant. *)
+  | Variant_constructor_tag_mismatch of {
+      left_variant_name: Path.t;
+      right_variant_name: Path.t;
+      constructor_name: string;
+      left_tag: Variant_runtime.literal_tag;
+      right_tag: Variant_runtime.literal_tag;
+    }  (** A constructor has different runtime tags in the two variants. *)
+  | Variant_constructor_payload_mismatch of {
+      left_variant_name: Path.t;
+      right_variant_name: Path.t;
+      constructor_name: string;
+      payloads: (type_expr list * type_expr list) option;
+    }
+      (** A constructor's payload does not coerce to its payload in the other
+          variant. [payloads] are both payloads when they are tuples. *)
   | Variant_configurations_mismatch of {
       left_variant_name: Path.t;
       right_variant_name: Path.t;

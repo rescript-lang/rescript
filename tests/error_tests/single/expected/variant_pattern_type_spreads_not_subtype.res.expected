@@ -8,4 +8,7 @@
   8 [2m│[0m   | Four => Console.log("four")
   9 [2m│[0m   | Five => Console.log("five")
 
-  Type c is not a subtype of b
+  Type c is not a subtype of b 
+
+  [1;33mc[0m has 2 constructors that [1;33mb[0m does not have: [1;33mSix[0m, [1;33mSeven[0m
+  Therefore, it is not possible for [1;33mb[0m to represent [1;33mc[0m.
