@@ -1834,22 +1834,37 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
             "@ @{<info>%s@} is private: its values can only be built in the \
              module that defines it, so another type cannot be coerced to it."
             (Path.name typename)
-        | Class_not_an_ancestor
-            {source; source_class; ancestors; target; target_class} ->
+        | Class_not_stated
+            {
+              source;
+              source_class;
+              source_ancestors;
+              target;
+              target_class;
+              target_ancestors;
+              missing;
+            } ->
           let class_name = Variant_runtime.Instance.class_name_to_string in
-          fprintf ppf "@ @{<info>%s@} is the class %s" (Path.name source)
-            (class_name source_class);
-          (match List.rev ancestors with
-          | [] -> fprintf ppf " and declares no superclass."
-          | [parent] -> fprintf ppf ", a subclass of %s." (class_name parent)
-          | last :: rev_parents ->
-            fprintf ppf ", a subclass of %s and %s."
-              (String.concat ", " (List.rev_map class_name rev_parents))
-              (class_name last));
+          let names classes =
+            match List.rev_map class_name classes with
+            | [] -> ""
+            | [c] -> c
+            | last :: rev_rest ->
+              String.concat ", " (List.rev rev_rest) ^ " and " ^ last
+          in
+          let describe path cls ancestors =
+            fprintf ppf "@ @{<info>%s@} is the class %s" (Path.name path)
+              (class_name cls);
+            match ancestors with
+            | [] -> fprintf ppf " and declares no superclass."
+            | _ -> fprintf ppf ", a subclass of %s." (names ancestors)
+          in
+          describe source source_class source_ancestors;
+          describe target target_class target_ancestors;
           fprintf ppf
-            " @{<info>%s@} is the class %s. A class type coerces to its own \
-             class and to the superclasses it declares."
-            (Path.name target) (class_name target_class)
+            "@ A class type coerces to a class type when it states that type's \
+             class and all its superclasses. %s does not state %s."
+            (Path.name source) (names missing)
         | Record_array_mismatch {array_record_name; object_record_name} ->
           fprintf ppf
             "@ The record @{<info>%s@} is represented as a JavaScript array \

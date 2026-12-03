@@ -13,6 +13,8 @@ globalThis.ClassIdentityEvent = class ClassIdentityEvent {}
 
 let View = {};
 
+let Slice = {};
+
 let input = new ClassIdentityInput();
 
 function same(a, b) {
@@ -21,22 +23,27 @@ function same(a, b) {
 
 Mocha.describe("Class_identity_test", () => {
   Mocha.test("a class type coerces to another declaration of its class", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 27, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 28, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 29, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 32, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 33, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 34, characters 7-14", input === input);
+  });
+  Mocha.test("a class type coerces to a declaration that states fewer classes", () => {
+    Test_utils.ok("File \"class_identity_test.res\", line 39, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 40, characters 7-14", input === input);
   });
   Mocha.test("two declarations of a class are equal inside other types", () => {
     let elements = [input];
-    Test_utils.eq("File \"class_identity_test.res\", line 35, characters 7-14", 1, elements.length);
+    Test_utils.eq("File \"class_identity_test.res\", line 46, characters 7-14", 1, elements.length);
     let cell = {
       contents: input
     };
-    Test_utils.ok("File \"class_identity_test.res\", line 38, characters 7-14", cell === cell);
+    Test_utils.ok("File \"class_identity_test.res\", line 49, characters 7-14", cell === cell);
   });
 });
 
 export {
   View,
+  Slice,
   input,
   same,
 }
