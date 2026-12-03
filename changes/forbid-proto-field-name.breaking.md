@@ -1,0 +1,1 @@
+- A record field, object field or `@tag` can no longer have the JavaScript name `__proto__`, which sets an object's prototype instead of a property.

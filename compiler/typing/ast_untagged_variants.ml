@@ -36,6 +36,7 @@ type error =
   | InvalidVariantTagAnnotation
   | InvalidUntaggedVariantDefinition of untagged_error
   | TagFieldNameConflict of string * string * string
+  | ProtoFieldName
   | UnboxedOnConstructor of {constructor: string; single_field_record: bool}
   | InvalidInstanceOf
   | InvalidModuleClass of string
@@ -109,6 +110,11 @@ let report_error ppf =
        value of inline record field \"%s\". Use a different @tag name or \
        rename the field."
       constructor_name runtime_value field_name
+  | ProtoFieldName ->
+    fprintf ppf
+      "A field's JavaScript name can't be __proto__: in JavaScript, it sets \
+       the object's prototype instead of a property. Use another name, or a \
+       dict."
   | UnboxedOnConstructor {constructor; single_field_record} ->
     fprintf ppf
       "@@unboxed applies to a whole variant: write it on the type, as in \
@@ -562,6 +568,12 @@ let check_runtime_annotation ~loc ~is_abstract_or_abbreviation
                  ClassLocationWithoutClass (txt, missing) )))
       attrs
 
+(* [__proto__] is an accessor that every object inherits from
+   [Object.prototype], so a field or tag with that runtime name can't be read
+   or written like other properties. *)
+let check_runtime_field_name ~loc name =
+  if name = "__proto__" then raise (Error (loc, ProtoFieldName))
+
 let process_tag_name (attrs : Parsetree.attributes) =
   let st = ref None in
   List.iter
@@ -571,7 +583,9 @@ let process_tag_name (attrs : Parsetree.attributes) =
         if !st = None then (
           (match Ast_payload.semantic_string_of_payload payload with
           | None -> ()
-          | Some s -> st := Some s);
+          | Some s ->
+            check_runtime_field_name ~loc s;
+            st := Some s);
           if !st = None then raise (Error (loc, InvalidVariantTagAnnotation)))
         else raise (Error (loc, Duplicated_bs_as))
       | _ -> ())

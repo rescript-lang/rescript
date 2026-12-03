@@ -190,6 +190,12 @@ let transl_labels ?record_name env closed lbls =
         (Ast_untagged_variants.Error
            (loc, Ast_untagged_variants.Duplicated_bs_as))
     | None -> ());
+    (match runtime_name with
+    | Some {txt; loc} ->
+      Ast_untagged_variants.check_runtime_field_name ~loc
+        (String_literal.string_semantic txt)
+    | None ->
+      Ast_untagged_variants.check_runtime_field_name ~loc:name.loc name.txt);
     Builtin_attributes.warning_scope attrs (fun () ->
         let arg = Ast_helper.Typ.force_poly arg in
         let cty = transl_simple_type env closed arg in

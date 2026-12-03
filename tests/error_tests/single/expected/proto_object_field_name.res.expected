@@ -1,0 +1,8 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/proto_object_field_name.res[0m:[2m1:27-37[0m
+
+  [1;31m1[0m [2m│[0m type t = {"name": string, [1;31m"__proto__"[0m: int}
+  2 [2m│[0m 
+
+  A field's JavaScript name can't be __proto__: in JavaScript, it sets the object's prototype instead of a property. Use another name, or a dict.
