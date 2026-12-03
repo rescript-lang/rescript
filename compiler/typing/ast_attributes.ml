@@ -143,7 +143,7 @@ let single_as ~decode (attrs : t) =
           let value = decode ~loc payload in
           Used_attributes.mark_used_attribute attr;
           st := Some value)
-        else raise (Ast_untagged_variants.Error (loc, Duplicated_bs_as)))
+        else raise (Runtime_attributes.Error (loc, Duplicated_bs_as)))
     attrs;
   !st
 

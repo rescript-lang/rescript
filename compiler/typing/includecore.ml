@@ -437,7 +437,7 @@ and compare_constructors ~loc env params1 params2 ~layout1 ~layout2
   in
   if r <> [] then r
   else
-    match Ast_untagged_variants.is_nullary_variant cd1.cd_args with
+    match Runtime_attributes.is_nullary_variant cd1.cd_args with
     | true ->
       let tag_type1 = Variant_runtime.constructor_tag layout1 i1 in
       let tag_type2 = Variant_runtime.constructor_tag layout2 i2 in
@@ -555,8 +555,8 @@ let compare_runtime_annotations env id decl1 decl2 =
     else
       [
         Runtime_annotation
-          ( Ast_untagged_variants.describe_declared_values declared1,
-            Ast_untagged_variants.describe_declared_values declared2 );
+          ( Runtime_attributes.describe_declared_values declared1,
+            Runtime_attributes.describe_declared_values declared2 );
       ]
 
 let type_declarations ?(equality = false) ~loc env name decl1 id decl2 =

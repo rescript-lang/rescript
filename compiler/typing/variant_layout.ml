@@ -6,7 +6,7 @@
    classifying untagged payloads requires expanding their types. *)
 
 open Variant_runtime
-open Ast_untagged_variants
+open Runtime_attributes
 
 (* The shape of [t]: the one stated by the first declaration on its expansion
    chain that states one. Each declaration's shape already includes what the
