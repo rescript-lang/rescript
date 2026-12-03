@@ -66,7 +66,7 @@ a payload and `@tag` on the type do not change the representation.
 | `@unboxed @tag("kind") type t = TI({x: int}) \| TS(string)` | `TI({x: 1})` | `{x: 1}` |
 | `@unboxed type t = @as("x") AsX(string) \| AsY(int)` | `AsX("v")` | `"v"` |
 
-- Implementation: `ast_untagged_variants.ml:declared_tag` (a case without
+- Implementation: `runtime_attributes.ml:declared_tag` (a case without
   `@as` is its name, resolved once in the layout), `translcore.ml:transl_exp0`
   (constructor application).
 - Tests: `spec_test` rule 2.
@@ -79,7 +79,7 @@ constructor. An int literal must fit the compiler's native integer; it is
 emitted with the 32-bit representation of `int` values, so `@as(4294967297)`
 is the number `1`.
 
-- Implementation: `ast_untagged_variants.ml:runtime_tag_of_parsetree`,
+- Implementation: `runtime_attributes.ml:runtime_tag_of_parsetree`,
   `process_constructor_tag`.
 - Tests: fixtures `UntaggedInvalidVariantAsAnnotation.res`
   ("A variant case annotation @as(...) must be a string, integer, float,
@@ -292,7 +292,7 @@ written (Known bugs).
   `variant_runtime.mli:value_shape`; `variant_layout.ml:declaration_shape`,
   `resolve_shapes`, `value_shape`, `payload_kind`;
   `typedecl.ml:check_manifest_annotation`; `typeopt.ml:abstractness`,
-  `undefinedness`; `ast_untagged_variants.ml:process_runtime_annotation`,
+  `undefinedness`; `runtime_attributes.ml:process_runtime_annotation`,
   `unsupported_class`, `check_runtime_annotation`;
   `includecore.ml:compare_runtime_annotations`;
   `variant_runtime.ml:Instance`;
@@ -600,7 +600,7 @@ payload does not change its representation (rule 2) and is not compared.
 Type declarations in messages print the `@as` of nullary and tagged cases.
 
 - Implementation: `variant_layout.ml:layout_from_type_variant`,
-  `ast_untagged_variants.ml:process_tag_name`, `check_tag_field_conflicts`;
+  `runtime_attributes.ml:process_tag_name`, `check_tag_field_conflicts`;
   `includecore.ml:compare_variants`, `type_declarations`.
 - Tests: `spec_test` rule 13; fixtures `UntaggedTagFieldNameConflict.res`,
   `variant_tag_overlaps_with_field.res`, `UntaggedInvalidVariantTagAnnotation.res`,

@@ -136,7 +136,7 @@ let iterator : Ast_iterator.iterator =
         super.label_declaration self lbl);
     constructor_declaration =
       (fun self ({pcd_name = {txt; loc}} as ctr) ->
-        ignore (Ast_untagged_variants.process_constructor_tag ctr);
+        ignore (Runtime_attributes.process_constructor_tag ctr);
         (match txt with
         | "false" | "true" | "()" ->
           Loc_report.raise_errorf ~loc "%s can not be redefined " txt

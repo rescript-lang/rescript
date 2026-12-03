@@ -895,22 +895,21 @@ and tree_of_type_decl id decl =
     let flag set attribute = if set then [attribute] else [] in
     (* A malformed annotation was reported when the declaration was typed *)
     let stated process =
-      try process decl.type_attributes
-      with Ast_untagged_variants.Error _ -> None
+      try process decl.type_attributes with Runtime_attributes.Error _ -> None
     in
     List.concat
       [
         flag (Builtin_attributes.immediate decl.type_attributes) "@immediate";
         flag unboxed "@unboxed";
-        (match stated Ast_untagged_variants.process_tag_name with
+        (match stated Runtime_attributes.process_tag_name with
         | Some name ->
           [Printf.sprintf "@tag(\"%s\")" (String_literal.encode_js_string name)]
         | None -> []);
         (match
-           stated (Ast_untagged_variants.process_runtime_annotation ?loc:None)
+           stated (Runtime_attributes.process_runtime_annotation ?loc:None)
          with
         | Some annotation ->
-          [Ast_untagged_variants.runtime_annotation_to_string annotation]
+          [Runtime_attributes.runtime_annotation_to_string annotation]
         | None -> []);
       ]
   in
@@ -932,7 +931,7 @@ and tree_of_constructor ~printing_context ~layout ~position cd =
   (* The [@as] of a nullary case or of a tagged case with a payload sets its
      runtime tag; an untagged case is its payload *)
   let tagged =
-    Ast_untagged_variants.is_nullary_variant cd.cd_args
+    Runtime_attributes.is_nullary_variant cd.cd_args
     ||
     match Variant_runtime.constructor_at layout position with
     | Block (Tagged _) -> true
@@ -1611,7 +1610,7 @@ let print_variant_runtime_representation_issue ppf variant_name
        @{<info>@as@} payload that has a runtime representation of \
        @{<info>%s@}, which is not compatible with the expected @{<info>%s@}."
       constructor_name (Path.name variant_name)
-      (Ast_untagged_variants.literal_tag_to_user_visible_string as_payload)
+      (Runtime_attributes.literal_tag_to_user_visible_string as_payload)
       (Path.name expected_typename)
   | Mismatched_unboxed_payload _ -> ()
   | Mismatched_as_payload {constructor_name; expected_typename; as_payload} ->
@@ -1626,7 +1625,7 @@ let print_variant_runtime_representation_issue ppf variant_name
       fprintf ppf
         "an @{<info>@as@} payload that gives it the runtime type of \
          @{<info>%s@}."
-        (Ast_untagged_variants.literal_tag_to_user_visible_string payload));
+        (Runtime_attributes.literal_tag_to_user_visible_string payload));
     fprintf ppf
       "@ That runtime representation is not compatible with the expected \
        runtime representation of @{<info>%s@}."

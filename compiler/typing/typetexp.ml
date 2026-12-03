@@ -617,7 +617,7 @@ and transl_fields env policy o fields =
   in
   let add_field = function
     | Otag (s, a, ty1) ->
-      Ast_untagged_variants.check_runtime_field_name ~loc:s.loc s.txt;
+      Runtime_attributes.check_runtime_field_name ~loc:s.loc s.txt;
       let ty1 =
         Builtin_attributes.warning_scope a (fun () ->
             transl_poly_type env policy ty1)

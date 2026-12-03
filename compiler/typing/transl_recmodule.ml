@@ -25,7 +25,7 @@ let init_shape modl =
       {
         name = "Module";
         num_nonconst = 2;
-        runtime = Ast_untagged_variants.generated_block_runtime ~name:"Module";
+        runtime = Runtime_attributes.generated_block_runtime ~name:"Module";
       }
   in
   let value_tag_info : Lambda.tag_info =
@@ -33,7 +33,7 @@ let init_shape modl =
       {
         name = "value";
         num_nonconst = 2;
-        runtime = Ast_untagged_variants.generated_block_runtime ~name:"value";
+        runtime = Runtime_attributes.generated_block_runtime ~name:"value";
       }
   in
   let rec init_shape_mod env mty =
@@ -57,8 +57,7 @@ let init_shape modl =
       let init_v =
         match Ctype.expand_head env ty with
         | t when is_function t ->
-          const_constructor
-            (Ast_untagged_variants.generated_tag ~name:"Function")
+          const_constructor (Runtime_attributes.generated_tag ~name:"Function")
         | _ -> raise Not_found
       in
       add_name init_v id :: init_shape_struct env rem

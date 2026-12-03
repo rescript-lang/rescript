@@ -1,3 +1,7 @@
+(* The attributes that set how values are represented at runtime: @as, @tag
+   and @unboxed on variants and fields, @notUndefined, @instanceOf, @typeOf and
+   the class annotations. Reads and checks them, and reports their errors. *)
+
 open Variant_runtime
 
 type untagged_error =

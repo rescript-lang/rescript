@@ -187,15 +187,13 @@ let transl_labels ?record_name env closed lbls =
     (match Record_runtime.extra_as_attribute lbl with
     | Some loc ->
       raise
-        (Ast_untagged_variants.Error
-           (loc, Ast_untagged_variants.Duplicated_bs_as))
+        (Runtime_attributes.Error (loc, Runtime_attributes.Duplicated_bs_as))
     | None -> ());
     (match runtime_name with
     | Some {txt; loc} ->
-      Ast_untagged_variants.check_runtime_field_name ~loc
+      Runtime_attributes.check_runtime_field_name ~loc
         (String_literal.string_semantic txt)
-    | None ->
-      Ast_untagged_variants.check_runtime_field_name ~loc:name.loc name.txt);
+    | None -> Runtime_attributes.check_runtime_field_name ~loc:name.loc name.txt);
     Builtin_attributes.warning_scope attrs (fun () ->
         let arg = Ast_helper.Typ.force_poly arg in
         let cty = transl_simple_type env closed arg in
@@ -355,7 +353,7 @@ let make_constructor env type_path type_params sargs sret_type =
    [Some(None)] of a type that can be undefined indistinguishable from
    [None]. *)
 let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
-  let open Ast_untagged_variants in
+  let open Runtime_attributes in
   let open Variant_runtime in
   match
     (process_runtime_annotation decl.type_attributes, decl.type_manifest)
@@ -422,7 +420,7 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
            (runtime_annotation_to_string outer, recognized_by)))
 
 let transl_declaration ~type_record_as_object env sdecl id =
-  Ast_untagged_variants.check_runtime_annotation ~loc:sdecl.ptype_loc
+  Runtime_attributes.check_runtime_annotation ~loc:sdecl.ptype_loc
     ~is_abstract_or_abbreviation:(sdecl.ptype_kind = Ptype_abstract)
     sdecl.ptype_attributes;
 
@@ -506,12 +504,12 @@ let transl_declaration ~type_record_as_object env sdecl id =
         (fun {pcd_name = {txt = constructor}; pcd_args; pcd_attributes} ->
           match
             List.find_opt
-              (fun ({txt}, _) -> txt = Ast_untagged_variants.untagged)
+              (fun ({txt}, _) -> txt = Runtime_attributes.untagged)
               pcd_attributes
           with
           | Some ({loc}, _) ->
             raise
-              (Ast_untagged_variants.Error
+              (Runtime_attributes.Error
                  ( loc,
                    UnboxedOnConstructor
                      {
@@ -532,7 +530,7 @@ let transl_declaration ~type_record_as_object env sdecl id =
       let constructors_from_variant_spreads = Hashtbl.create 10 in
       let make_cstr scstr =
         let name = Ident.create scstr.pcd_name.txt in
-        let runtime_tag = Ast_untagged_variants.process_constructor_tag scstr in
+        let runtime_tag = Runtime_attributes.process_constructor_tag scstr in
         let targs, tret_type, args, ret_type, _cstr_params =
           make_constructor env (Path.Pident id) params scstr.pcd_args
             scstr.pcd_res
@@ -1648,12 +1646,12 @@ let transl_type_decl env rec_flag sdecl_list =
       (fun (id, decl) ->
         match decl.type_kind with
         | Type_variant (cstrs, pending_layout) ->
-          Ast_untagged_variants.check_tag_field_conflicts cstrs;
+          Runtime_attributes.check_tag_field_conflicts cstrs;
           let configuration : Variant_runtime.configuration =
             {
-              unboxed = Ast_untagged_variants.has_untagged decl.type_attributes;
+              unboxed = Runtime_attributes.has_untagged decl.type_attributes;
               tag_name =
-                Ast_untagged_variants.process_tag_name decl.type_attributes;
+                Runtime_attributes.process_tag_name decl.type_attributes;
             }
           in
           let layout =
