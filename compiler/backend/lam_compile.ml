@@ -2239,24 +2239,15 @@ let compile output_prefix =
                the statements of every override have run, so they could mutate
                the base before the copy. Copy first, then set each field. *)
             let copy = E.var id in
-            (* Each override is an own property of the copy, as it is of the
-               literal. Assigning a field makes one, except for [__proto__]
-               when [init] has no own [__proto__]: the assignment runs the
-               setter the copy inherits from [Object.prototype], which sets
-               the prototype of the copy, or does nothing. *)
-            let set_field fld_info i value =
-              match set_field_name fld_info with
-              | "__proto__" -> E.define_own_property copy "__proto__" value
-              | _ ->
-                Js_of_lam_block.set_field fld_info copy (Int32.of_int i) value
-            in
             let assignments =
               List.concat_map
                 (fun (i, fld_info, set_loc, (output : Js_output.t), value) ->
                   output.block
                   @ [
                       S.exp
-                        (with_source_loc set_loc (set_field fld_info i value));
+                        (with_source_loc set_loc
+                           (Js_of_lam_block.set_field fld_info copy
+                              (Int32.of_int i) value));
                     ])
                 overrides
             in
