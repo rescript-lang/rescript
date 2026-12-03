@@ -174,10 +174,16 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
                     | _ -> true)
                   args
              && Lambda.lfunction_can_be_inlined lfunction ->
+        (* Like the inlining in [Lam_compile]: an argument without side
+           effects that the body reads once takes the parameter's place,
+           instead of a binding of its own *)
+        let _, param_map =
+          Lam_closure.is_closed_with_map Set_ident.empty params body
+        in
         simpl
           (record_assigned
-             (Lam_beta_reduce.propagate_beta_reduce (current_meta ()) params
-                body args))
+             (Lam_beta_reduce.propagate_beta_reduce_with_map (current_meta ())
+                param_map params body args))
       | _ ->
         let fn = simpl l1 in
         let args' = Ext_list.map_sharing args simpl in
@@ -259,10 +265,13 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
       when List.compare_lengths params args = 0
            && Lambda.lfunction_can_be_inlined lfunction ->
+      let _, param_map =
+        Lam_closure.is_closed_with_map Set_ident.empty params body
+      in
       simpl
         (record_assigned
-           (Lam_beta_reduce.propagate_beta_reduce (current_meta ()) params body
-              args))
+           (Lam_beta_reduce.propagate_beta_reduce_with_map (current_meta ())
+              param_map params body args))
     | Lstringswitch (l, sw, d) -> (
       let known_constant =
         match l with

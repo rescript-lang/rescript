@@ -478,16 +478,14 @@ runGetTest({
   }),
   get: i => {
     let opt = i["a"];
-    let f = i => i.concat([
-      4,
-      5
-    ]);
-    let opt$1 = opt !== undefined ? Primitive_option.some(f(Primitive_option.valFromOption(opt))) : undefined;
-    let $$default = [];
+    let opt$1 = opt !== undefined ? Primitive_option.some(Primitive_option.valFromOption(opt).concat([
+        4,
+        5
+      ])) : undefined;
     if (opt$1 !== undefined) {
       return Primitive_option.valFromOption(opt$1);
     } else {
-      return $$default;
+      return [];
     }
   },
   expected: [

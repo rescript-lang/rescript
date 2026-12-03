@@ -445,8 +445,6 @@ Test.run([
   ]
 ]);
 
-let arrays$1 = [];
-
 Test.run([
   [
     "Stdlib_ArrayTests.res",
@@ -455,7 +453,7 @@ Test.run([
     39
   ],
   "concatAll - empty"
-], [].concat(...arrays$1), eq, []);
+], [].concat(), eq, []);
 
 Test.run([
   [

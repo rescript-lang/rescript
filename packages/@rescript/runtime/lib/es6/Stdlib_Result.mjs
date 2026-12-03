@@ -5,8 +5,7 @@ function getOrThrow(x, message) {
   if (x.TAG === "Ok") {
     return x._0;
   }
-  let msg = message !== undefined ? message : "Result.getOrThrow called for Error value";
-  throw new Error(`Panic! ${msg}`);
+  throw new Error(`Panic! ${message !== undefined ? message : "Result.getOrThrow called for Error value"}`);
 }
 
 function mapOr(opt, $$default, f) {

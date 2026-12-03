@@ -18,8 +18,7 @@ function getOrThrow(x, message) {
   if (x !== undefined) {
     return Primitive_option.valFromOption(x);
   }
-  let msg = message !== undefined ? message : "Option.getOrThrow called for None value";
-  throw new Error(`Panic! ${msg}`);
+  throw new Error(`Panic! ${message !== undefined ? message : "Option.getOrThrow called for None value"}`);
 }
 
 function mapOr(opt, $$default, f) {
