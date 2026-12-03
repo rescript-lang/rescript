@@ -20,8 +20,8 @@ let attrs_to_docstring attrs =
   | None -> []
   | Some docstring -> [docstring]
 
-let map_record_field {Types.ld_id; ld_type; ld_attributes; ld_optional} =
-  let astamp = Ident.binding_time ld_id in
+let map_record_field ~env {Types.ld_id; ld_type; ld_attributes; ld_optional} =
+  let astamp = Env.fresh_label_stamp env in
   let name = Ident.name ld_id in
   {
     stamp = astamp;
@@ -35,29 +35,33 @@ let map_record_field {Types.ld_id; ld_type; ld_attributes; ld_optional} =
     deprecated = Process_attributes.find_deprecated_attribute ld_attributes;
   }
 
+(* A member read from a signature, unless this file already has it: a
+   structure that shadows one of its members gets an implicit constraint to its
+   signature, which lists the remaining members of the structure again. Keep
+   what the structure gave them, in particular the path of an included copy,
+   and only export them. *)
+let add_signature_declared ~(name : string Location.loc) ~extent ~stamp
+    ~(env : Env.t) ~item attributes add_exported find_stamp add_stamp =
+  match find_stamp env.stamps stamp with
+  | Some declared ->
+    ignore (add_exported name.txt stamp : bool);
+    declared
+  | None ->
+    add_declared ~name ~extent ~stamp ~env ~item:(item ()) attributes
+      add_exported add_stamp
+
 let rec for_type_signature_item ~(env : Shared_types.Env.t)
     ~(exported : Exported.t) (item : Types.signature_item) =
   match item with
   | Sig_value (ident, {val_type; val_attributes; val_loc = loc}) ->
-    let item = val_type in
-    let stamp = Ident.binding_time ident in
-    let old_declared = Stamps.find_value env.stamps stamp in
     let declared =
-      add_declared
+      add_signature_declared
         ~name:(Location.mkloc (Ident.name ident) loc)
-        ~extent:loc ~stamp ~env ~item val_attributes
+        ~extent:loc ~stamp:(Ident.binding_time ident) ~env
+        ~item:(fun () -> val_type)
+        val_attributes
         (Exported.add exported Exported.Value)
-        Stamps.add_value
-    in
-    let declared =
-      (* When an id is shadowed, a module constraint without the doc comment is created.
-         Here the existing doc comment is restored. See https://github.com/rescript-lang/rescript-vscode/issues/621 *)
-      match old_declared with
-      | Some old_declared when declared.docstring = [] ->
-        let new_declared = {declared with docstring = old_declared.docstring} in
-        Stamps.add_value env.stamps stamp new_declared;
-        new_declared
-      | _ -> declared
+        Stamps.find_value Stamps.add_value
     in
     [
       {
@@ -74,8 +78,8 @@ let rec for_type_signature_item ~(env : Shared_types.Env.t)
         rec_status ) ->
     let declared =
       let name = Location.mknoloc (Ident.name ident) in
-      add_declared ~extent:type_loc
-        ~item:
+      add_signature_declared ~extent:type_loc
+        ~item:(fun () ->
           {
             Type.decl;
             attributes = type_attributes;
@@ -98,7 +102,7 @@ let rec for_type_signature_item ~(env : Shared_types.Env.t)
                          {Types.cd_loc; cd_id; cd_args; cd_res; cd_attributes}
                        ->
                          let name = Ident.name cd_id in
-                         let stamp = Ident.binding_time cd_id in
+                         let stamp = Env.fresh_label_stamp env in
                          let item =
                            {
                              Constructor.stamp;
@@ -111,7 +115,7 @@ let rec for_type_signature_item ~(env : Shared_types.Env.t)
                                    |> List.map (fun t -> (t, Location.none)))
                                | Cstr_record fields ->
                                  InlineRecord
-                                   (fields |> List.map map_record_field));
+                                   (fields |> List.map (map_record_field ~env)));
                              res = cd_res;
                              type_decl = (name, decl);
                              docstring = attrs_to_docstring cd_attributes;
@@ -129,11 +133,11 @@ let rec for_type_signature_item ~(env : Shared_types.Env.t)
                          Stamps.add_constructor env.stamps stamp declared;
                          item))
               | Type_record (fields, _) ->
-                Record (fields |> List.map map_record_field));
-          }
+                Record (fields |> List.map (map_record_field ~env)));
+          })
         ~name ~stamp:(Ident.binding_time ident) ~env type_attributes
         (Exported.add exported Exported.Type)
-        Stamps.add_type
+        Stamps.find_type Stamps.add_type
     in
     [
       {
@@ -147,12 +151,13 @@ let rec for_type_signature_item ~(env : Shared_types.Env.t)
   | Sig_module (ident, {md_type; md_attributes; md_loc}, _) ->
     let name = Ident.name ident in
     let declared =
-      add_declared ~extent:md_loc
-        ~item:(for_type_module ~name ~env:(env |> Env.add_module ~name) md_type)
+      add_signature_declared ~extent:md_loc
+        ~item:(fun () ->
+          for_type_module ~name ~env:(env |> Env.add_module ~name) md_type)
         ~name:(Location.mkloc name md_loc)
         ~stamp:(Ident.binding_time ident) ~env md_attributes
         (Exported.add exported Exported.Module)
-        Stamps.add_module
+        Stamps.find_module Stamps.add_module
     in
     [
       {
@@ -185,10 +190,21 @@ and for_type_module ~name ~env module_type =
   | Mty_functor (_argIdent, _argType, result_type) ->
     for_type_module ~name ~env result_type
 
+let rec get_module_path mod_desc =
+  match mod_desc with
+  | Typedtree.Tmod_ident (path, _lident) -> Some path
+  | Tmod_structure _ -> None
+  | Tmod_functor (_ident, _argName, _maybeType, _resultExpr) -> None
+  | Tmod_apply (functor_, _arg, _coercion) -> get_module_path functor_.mod_desc
+  | Tmod_unpack (_expr, _moduleType) -> None
+  | Tmod_constraint (expr, _typ, _constraint, _coercion) ->
+    get_module_path expr.mod_desc
+
 let get_module_type_path mod_desc =
   match mod_desc with
   | Typedtree.Tmty_ident (path, _) | Tmty_alias (path, _) -> Some path
-  | Tmty_signature _ | Tmty_functor _ | Tmty_with _ | Tmty_typeof _ -> None
+  | Tmty_typeof module_expr -> get_module_path module_expr.mod_desc
+  | Tmty_signature _ | Tmty_functor _ | Tmty_with _ -> None
 
 let for_type_declaration ~env ~(exported : Exported.t)
     {
@@ -465,16 +481,6 @@ let for_signature ~name ~env sig_items =
   let docstring = attrs_to_docstring attributes in
   let deprecated = Process_attributes.find_deprecated_attribute attributes in
   {Module.name; docstring; exported; items; deprecated}
-
-let rec get_module_path mod_desc =
-  match mod_desc with
-  | Typedtree.Tmod_ident (path, _lident) -> Some path
-  | Tmod_structure _ -> None
-  | Tmod_functor (_ident, _argName, _maybeType, _resultExpr) -> None
-  | Tmod_apply (functor_, _arg, _coercion) -> get_module_path functor_.mod_desc
-  | Tmod_unpack (_expr, _moduleType) -> None
-  | Tmod_constraint (expr, _typ, _constraint, _coercion) ->
-    get_module_path expr.mod_desc
 
 let rec for_structure_item ~(env : Shared_types.Env.t) ~(exported : Exported.t)
     item =
@@ -758,7 +764,11 @@ and for_structure ~name ~env str_items =
 let file_for_cmt_infos ~module_name ~uri
     ({cmt_modname; cmt_annots} : Cmt_format.cmt_infos) =
   let env =
-    {Env.stamps = Stamps.init (); module_path = File (uri, module_name)}
+    {
+      Env.stamps = Stamps.init ();
+      module_path = File (uri, module_name);
+      last_label_stamp = ref (-1);
+    }
   in
   match cmt_annots with
   | Partial_implementation parts ->
