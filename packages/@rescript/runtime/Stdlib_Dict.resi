@@ -279,8 +279,7 @@ merged == dict{"firstKey": 2, "someKey": 3}
 (merged === dict1) == false
 ```
 */
-@val
-external concat: (@as(json`{}`) _, dict<'a>, dict<'a>) => dict<'a> = "Object.assign"
+let concat: (dict<'a>, dict<'a>) => dict<'a>
 
 /**
 `concatMany(target, sources)` [shallowly](https://developer.mozilla.org/en-US/docs/Glossary/Shallow_copy) merges `target` and each dictionary in `sources` into a fresh dictionary, and returns the new dictionary.
@@ -300,8 +299,7 @@ merged == dict{"firstKey": 1, "someKey": 3, "someKey2": 4}
 (merged === target) == false
 ```
 */
-@variadic @val
-external concatMany: (@as(json`{}`) _, dict<'a>, array<dict<'a>>) => dict<'a> = "Object.assign"
+let concatMany: (dict<'a>, array<dict<'a>>) => dict<'a>
 
 /**
 `concatAll(dictionaries)` [shallowly](https://developer.mozilla.org/en-US/docs/Glossary/Shallow_copy) merges all dictionaries in `dictionaries` into a fresh dictionary, and returns the new dictionary.
@@ -321,8 +319,7 @@ merged == dict{"firstKey": 1, "someKey": 3, "someKey2": 4}
 (merged === dict1) == false
 ```
 */
-@variadic @val
-external concatAll: (@as(json`{}`) _, array<dict<'a>>) => dict<'a> = "Object.assign"
+let concatAll: array<dict<'a>> => dict<'a>
 
 /**
 `copy(dictionary)` [shallowly copies](https://developer.mozilla.org/en-US/docs/Glossary/Shallow_copy) the provided dictionary to a new dictionary.
@@ -336,8 +333,7 @@ let dict2 = dict->Dict.copy
 Console.log2(dict->Dict.keysToArray, dict2->Dict.keysToArray)
 ```
 */
-@val
-external copy: (@as(json`{}`) _, dict<'a>) => dict<'a> = "Object.assign"
+let copy: dict<'a> => dict<'a>
 
 /**
 `forEach(dictionary, f)` iterates through all values of the dict.

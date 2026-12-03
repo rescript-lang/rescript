@@ -5,6 +5,22 @@ function $$delete$1(dict, string) {
   delete(dict[string]);
 }
 
+function concat(dict1, dict2) {
+  return Object.assign({}, dict1, dict2);
+}
+
+function concatMany(target, sources) {
+  return Object.assign({}, target, ...sources);
+}
+
+function concatAll(dictionaries) {
+  return Object.assign({}, ...dictionaries);
+}
+
+function copy(dictionary) {
+  return Object.assign({}, dictionary);
+}
+
 let forEach = ((dict, f) => {
   for (var i in dict) {
     f(dict[i]);
@@ -43,6 +59,10 @@ let isEmpty = ((dict) => {
 exports.$$delete = $$delete$1;
 exports.size = size;
 exports.isEmpty = isEmpty;
+exports.concat = concat;
+exports.concatMany = concatMany;
+exports.concatAll = concatAll;
+exports.copy = copy;
 exports.forEach = forEach;
 exports.forEachWithKey = forEachWithKey;
 exports.mapValues = mapValues;
