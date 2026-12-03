@@ -16,6 +16,11 @@ module View = {
   @instanceOf("ClassIdentityElement") type element = private node
 }
 
+// A third package's declaration, which states no superclass
+module Slice = {
+  @instanceOf("ClassIdentityElement") type element
+}
+
 let input = Class_identity_dom.makeInput()
 
 // Whether two values of any types are the same JavaScript value
@@ -27,6 +32,12 @@ describe(__MODULE__, () => {
     ok(__LOC__, same(element :> View.element, input))
     ok(__LOC__, same(input :> View.element, input))
     ok(__LOC__, same(input :> View.node, input))
+  })
+
+  test("a class type coerces to a declaration that states fewer classes", () => {
+    let element = (input :> View.element)
+    ok(__LOC__, same(element :> Slice.element, input))
+    ok(__LOC__, same(input :> Slice.element, input))
   })
 
   test("two declarations of a class are equal inside other types", () => {

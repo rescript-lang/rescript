@@ -243,41 +243,52 @@ same class are one case (rule 6), while a global `Mesh` and the `Mesh` that
 state the same superclasses and module
 (`runtime_annotation_interface_module_class.res`).
 
-Coercions go by the class too, so that every package can declare the slice
-of a class it uses, such as the DOM's `Element`, and still hand its values to
-another package's declaration of the class. The declarations' contents are
-not compared: each states what its module knows about the class.
+Coercions go by the classes the declarations state, so that every package
+can declare the slice of a class it uses, such as the DOM's `Element`, and
+still hand its values to another package's declaration of the class. For a
+type $`t`$ whose values are instances of a class, let $`K(t)`$ be the set of
+classes its declarations state: the class of the first declaration on its
+chain of abbreviations that states a shape, and that declaration's
+superclasses. A type $`t`$ *names* a class when its own declaration carries
+`@instanceOf`. The rule, in any modules or packages:
+
+```math
+\frac{t_2 \ \mathrm{names\ a\ class} \qquad K(t_2) \subseteq K(t_1)}{t_1 :> t_2}
+```
+
+- The relation is reflexive and transitive, because $`\subseteq`$ is. Each
+  value of $`t_1`$ is an instance of every class in $`K(t_1)`$, as its
+  declarations state, so of the class $`t_2`$ names.
+- A private abbreviation without an annotation of its own, such as
+  `type mine = private element`, names no class: nothing coerces into it, and
+  it coerces out with the classes of the type it abbreviates.
+- Where a coercion needs equal types, an invariant parameter as in
+  `array<_>` and `ref<_>` or a mutable field, the rule applies both ways, so
+  the two types state the same classes: $`K(t_1) = K(t_2)`$.
 
 ```rescript
 module WebAPI = {
   @instanceOf("Node") type node
   @instanceOf("Element") type element = private node
   @instanceOf("HTMLInputElement") type input = private element
-  @send external focus: element => unit = "focus"
 }
 module ReactDOM = {
   @instanceOf("Element") type element
   type props = {container: element}
 }
 
-let f = (el: ReactDOM.element, input: WebAPI.input) => {
-  WebAPI.focus(el :> WebAPI.element) // the same class
-  let props: ReactDOM.props = {container: (input :> ReactDOM.element)} // a subclass
-  (el :> WebAPI.element) // the same class
+let f = (input: WebAPI.input, el: WebAPI.element) => {
+  // K(ReactDOM.element) = {Element} ⊆ {HTMLInputElement, Element, Node}
+  let props: ReactDOM.props = {container: (input :> ReactDOM.element)}
+  (el :> ReactDOM.element) // {Element} ⊆ {Element, Node}
 }
 ```
 
-- `(x :> t)` holds between two class types when `t`'s own declaration states
-  the class of `x`'s type or one of its superclasses, whichever modules the
-  declarations are in. A private abbreviation without an annotation of its
-  own, such as `type mine = private element`, refines the class, and nothing
-  coerces into it. Where a coercion needs equal types, an invariant parameter
-  as in `array<_>` and `ref<_>` or a mutable field, two declarations of the
-  same class count as equal, and a subclass does not.
-
 | Coercion | Error | Fixture |
 | --- | --- | --- |
-| `(el :> WebAPI.input)` with `el: ReactDOM.element` | ReactDOM.element is the class Element, a subclass of Node. WebAPI.input is the class HTMLInputElement. A class type coerces to its own class and to the superclasses it declares. | `class_identity_not_an_ancestor.res` |
+| `(element :> Dom.input)` with `element: View.element` | View.element is the class Element, a subclass of Node. Dom.input is the class HTMLInputElement, a subclass of Element and Node. A class type coerces to a class type when it states that type's class and all its superclasses. View.element does not state HTMLInputElement. | `class_identity_not_an_ancestor.res` |
+| `(el :> WebAPI.element)` with `el: ReactDOM.element` | ReactDOM.element is the class Element and declares no superclass. WebAPI.element is the class Element, a subclass of Node. ... ReactDOM.element does not state Node. | `class_identity_fewer_superclasses.res` |
+| `(els :> array<ReactDOM.element>)` with `els: array<WebAPI.element>` | Type WebAPI.element is not compatible with type ReactDOM.element | `class_identity_invariant.res` |
 
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be
@@ -333,7 +344,7 @@ written (Known bugs).
   `includecore.ml:compare_runtime_annotations`;
   `variant_runtime.ml:Instance`;
   `lam_compile_external_call.ml:class_constructor`; coercions:
-  `ctype.ml:class_step`.
+  `ctype.ml:classes_not_stated`.
 - Tests: `spec_test` rules 4 and 5;
   `tests/compiler_tests/src/untagged_runtime_annotations_test.res`,
   `untagged_runtime_annotations_shadow_test.res`,

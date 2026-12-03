@@ -9,4 +9,6 @@
 
   Type View.element is not a subtype of Dom.input 
 
-  [1;33mView.element[0m is the class Element, a subclass of Node. [1;33mDom.input[0m is the class HTMLInputElement. A class type coerces to its own class and to the superclasses it declares.
+  [1;33mView.element[0m is the class Element, a subclass of Node.
+  [1;33mDom.input[0m is the class HTMLInputElement, a subclass of Element and Node.
+  A class type coerces to a class type when it states that type's class and all its superclasses. View.element does not state HTMLInputElement.

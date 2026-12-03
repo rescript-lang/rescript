@@ -1,0 +1,15 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/class_identity_fewer_superclasses.res[0m:[2m11:48-72[0m
+
+   9 [2m│[0m 
+  10 [2m│[0m // ReactDOM.element does not state that an element is a node
+  [1;31m11[0m [2m│[0m let toWebAPI = (element: ReactDOM.element) => ([1;31melement :> WebAPI.elemen[0m
+     [2m│[0m [1;31mt)[0m
+  12 [2m│[0m 
+
+  Type ReactDOM.element is not a subtype of WebAPI.element 
+
+  [1;33mReactDOM.element[0m is the class Element and declares no superclass.
+  [1;33mWebAPI.element[0m is the class Element, a subclass of Node.
+  A class type coerces to a class type when it states that type's class and all its superclasses. ReactDOM.element does not state Node.
