@@ -814,6 +814,10 @@ and transl_signature env sg =
         let tyext, newenv =
           Typedecl.transl_type_extension false env item.psig_loc styext
         in
+        List.iter
+          (fun (ext : Typedtree.extension_constructor) ->
+            Throws_attribute.define ext.ext_id)
+          tyext.tyext_constructors;
         let trem, rem, final_env = transl_sig newenv srem in
         let constructors = tyext.tyext_constructors in
         ( mksig (Tsig_typext tyext) env loc :: trem,
@@ -824,6 +828,7 @@ and transl_signature env sg =
       | Psig_exception sext ->
         check_name check_typext names sext.pext_name;
         let ext, newenv = Typedecl.transl_exception env sext in
+        Throws_attribute.define ext.ext_id;
         let trem, rem, final_env = transl_sig newenv srem in
         ( mksig (Tsig_exception ext) env loc :: trem,
           Sig_typext (ext.ext_id, ext.ext_type, Text_exception) :: rem,
@@ -831,9 +836,11 @@ and transl_signature env sg =
       | Psig_module pmd ->
         check_name check_module names pmd.pmd_name;
         let id = Ident.create pmd.pmd_name.txt in
+        Throws_attribute.define id;
         let tmty =
           Builtin_attributes.warning_scope pmd.pmd_attributes (fun () ->
-              transl_modtype env pmd.pmd_type)
+              Throws_attribute.in_module pmd.pmd_name.txt (fun () ->
+                  transl_modtype env pmd.pmd_type))
         in
         let md =
           {
@@ -927,7 +934,10 @@ and transl_modtype_decl names env pmtd =
 and transl_modtype_decl_aux names env
     {pmtd_name; pmtd_type; pmtd_attributes; pmtd_loc} =
   check_name check_modtype names pmtd_name;
-  let tmty = Option.map (transl_modtype env) pmtd_type in
+  let tmty =
+    Throws_attribute.in_module pmtd_name.txt (fun () ->
+        Option.map (transl_modtype env) pmtd_type)
+  in
   let decl =
     {
       Types.mtd_type = Option.map (fun t -> t.mty_type) tmty;
@@ -963,12 +973,14 @@ and transl_recmodule_modtypes env sdecls =
       (fun pmd (id, id_loc, _mty) ->
         let tmty =
           Builtin_attributes.warning_scope pmd.pmd_attributes (fun () ->
-              transl_modtype env_c pmd.pmd_type)
+              Throws_attribute.in_module pmd.pmd_name.txt (fun () ->
+                  transl_modtype env_c pmd.pmd_type))
         in
         (id, id_loc, tmty))
       sdecls curr
   in
   let ids = List.map (fun x -> Ident.create x.pmd_name.txt) sdecls in
+  List.iter Throws_attribute.define ids;
   let approx_env =
     (*
        cf #5965
@@ -1429,11 +1441,12 @@ and type_structure funct_body anchor env sstr =
   let type_str_item env {pstr_loc = loc; pstr_desc = desc} =
     match desc with
     | Pstr_eval (sexpr, attrs) ->
-      let expr =
+      let expr, throws =
         Builtin_attributes.warning_scope attrs (fun () ->
-            Typecore.type_expression ~context:None env sexpr)
+            ( Typecore.type_expression ~context:None env sexpr,
+              Throws_attribute.resolve env attrs ))
       in
-      (Tstr_eval (expr, attrs), [], env)
+      (Tstr_eval (expr, attrs, throws), [], env)
     | Pstr_value (rec_flag, sdefs) -> (
       match Ast_external_mk.inline_const_of_binding rec_flag sdefs with
       | Some (sdesc, inline) ->
@@ -1484,21 +1497,25 @@ and type_structure funct_body anchor env sstr =
         (* The environment keeps let-bound values without attributes, so uses
            in this module do not warn. The signature carries their [deprecated]
            attributes, so uses from other modules do, and their [throws]
-           attributes, which reanalyze's exception analysis reads at calls
-           from other modules. Other attributes stay out: a doc comment in the
-           .cmi would make editing it recompile the module's dependents. *)
+           attributes and the exceptions these name, which reanalyze's
+           exception analysis reads at calls from other modules. Other
+           attributes stay out: a doc comment in the .cmi would make editing
+           it recompile the module's dependents. *)
         let signature_attributes =
           List.concat_map
             (fun (vb : value_binding) ->
               match
-                Builtin_attributes.deprecated_attributes vb.vb_attributes
-                @ List.filter
-                    (fun ({txt}, _) -> txt = "throws")
-                    vb.vb_attributes
+                ( Builtin_attributes.deprecated_attributes vb.vb_attributes
+                  @ List.filter
+                      (fun ({txt}, _) -> txt = "throws")
+                      vb.vb_attributes,
+                  vb.vb_throws )
               with
-              | [] -> []
-              | attrs ->
-                List.map (fun id -> (id, attrs)) (pat_bound_idents vb.vb_pat))
+              | [], [] -> []
+              | attrs, throws ->
+                List.map
+                  (fun id -> (id, (attrs, throws)))
+                  (pat_bound_idents vb.vb_pat))
             defs
         in
         (* Note: Env.find_value does not trigger the value_used event. Values
@@ -1514,8 +1531,12 @@ and type_structure funct_body anchor env sstr =
                     signature_attributes
                 with
                 | None -> vd
-                | Some (_, attrs) ->
-                  {vd with val_attributes = attrs @ vd.val_attributes}
+                | Some (_, (attrs, throws)) ->
+                  {
+                    vd with
+                    val_attributes = attrs @ vd.val_attributes;
+                    val_throws = throws;
+                  }
               in
               Sig_value (id, vd))
             (let_bound_idents defs),
@@ -1599,6 +1620,10 @@ and type_structure funct_body anchor env sstr =
         (fun pext -> check_name check_typext names pext.pext_name)
         styext.ptyext_constructors;
       let tyext, newenv = Typedecl.transl_type_extension true env loc styext in
+      List.iter
+        (fun (ext : Typedtree.extension_constructor) ->
+          Throws_attribute.define ext.ext_id)
+        tyext.tyext_constructors;
       ( Tstr_typext tyext,
         map_ext
           (fun es ext -> Sig_typext (ext.ext_id, ext.ext_type, es))
@@ -1607,6 +1632,7 @@ and type_structure funct_body anchor env sstr =
     | Pstr_exception sext ->
       check_name check_typext names sext.pext_name;
       let ext, newenv = Typedecl.transl_exception env sext in
+      Throws_attribute.define ext.ext_id;
       ( Tstr_exception ext,
         [Sig_typext (ext.ext_id, ext.ext_type, Text_exception)],
         newenv )
@@ -1626,11 +1652,13 @@ and type_structure funct_body anchor env sstr =
       in
       Inline_not_stored.record_binding attrs (module_attributes smodl)
         (fun () -> [id]);
+      Throws_attribute.define id;
       let modl =
         Builtin_attributes.warning_scope attrs (fun () ->
-            type_module ~alias:true true funct_body
-              (anchor_submodule name.txt anchor)
-              env smodl)
+            Throws_attribute.in_module name.txt (fun () ->
+                type_module ~alias:true true funct_body
+                  (anchor_submodule name.txt anchor)
+                  env smodl))
       in
       let md =
         {
@@ -1697,7 +1725,9 @@ and type_structure funct_body anchor env sstr =
             (* [transl_recmodule_modtypes] reported these attributes *)
             let modl =
               Builtin_attributes.replay_warning_scope attrs (fun () ->
-                  type_module true funct_body (anchor_recmodule id) newenv smodl)
+                  Throws_attribute.in_module name.txt (fun () ->
+                      type_module true funct_body (anchor_recmodule id) newenv
+                        smodl))
             in
             let mty' =
               enrich_module_type anchor (Ident.name id) modl.mod_type newenv

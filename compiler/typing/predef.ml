@@ -406,6 +406,7 @@ let common_initial_env add_type add_extension empty_env =
               Parsetree.PStr [] );
           ];
         ext_is_exception = true;
+        ext_identity = None;
       }
   in
   empty_env

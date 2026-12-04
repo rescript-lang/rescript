@@ -60,7 +60,7 @@ let include_infos f {incl_mod; _} = f incl_mod
 let structure_item sub {str_desc; str_env; _} =
   sub.env sub str_env;
   match str_desc with
-  | Tstr_eval (exp, _) -> sub.expr sub exp
+  | Tstr_eval (exp, _, _) -> sub.expr sub exp
   | Tstr_value (rec_flag, list) -> sub.value_bindings sub (rec_flag, list)
   | Tstr_primitive v -> sub.value_description sub v
   | Tstr_type (rec_flag, list) -> sub.type_declarations sub (rec_flag, list)

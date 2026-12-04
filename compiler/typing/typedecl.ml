@@ -1702,14 +1702,17 @@ let transl_type_decl env rec_flag sdecl_list =
 let transl_extension_constructor env type_path type_params typext_params priv
     sext =
   let id = Ident.create sext.pext_name.txt in
-  let args, ret_type, kind =
+  let args, ret_type, kind, identity =
     match sext.pext_kind with
     | Pext_decl (sargs, sret_type) ->
       let sargs = rewrite_optional_inline_record_fields sargs in
       let targs, tret_type, args, ret_type, _ =
         make_constructor env type_path typext_params sargs sret_type
       in
-      (args, ret_type, Text_decl (targs, tret_type))
+      ( args,
+        ret_type,
+        Text_decl (targs, tret_type),
+        Some (Throws_attribute.definition_identity sext.pext_name.txt) )
     | Pext_rebind lid ->
       let cdescr = Typetexp.find_constructor env lid.loc lid.txt in
       let usage =
@@ -1785,7 +1788,7 @@ let transl_extension_constructor env type_path type_params typext_params priv
           in
           Types.Cstr_record lbls
       in
-      (args, ret_type, Text_rebind (path, lid))
+      (args, ret_type, Text_rebind (path, lid), Throws_attribute.identity cdescr)
   in
   let is_exception = Path.same type_path Predef.path_exn in
   let ext =
@@ -1798,6 +1801,9 @@ let transl_extension_constructor env type_path type_params typext_params priv
       ext_loc = sext.pext_loc;
       ext_attributes = sext.pext_attributes;
       ext_is_exception = is_exception;
+      (* For exception analysis; a rebound exception carries the identity of
+         the exception it rebinds. *)
+      ext_identity = (if is_exception then identity else None);
     }
   in
   {
@@ -2057,6 +2063,7 @@ let transl_value_decl ?inline env loc valdecl =
   let attributes =
     Ast_helper.Val.description_attributes {valdecl with pval_attributes}
   in
+  let throws = Throws_attribute.resolve env attributes in
   let v =
     match prim with
     | None when Env.is_in_signature env ->
@@ -2065,6 +2072,7 @@ let transl_value_decl ?inline env loc valdecl =
         val_kind = Val_reg;
         Types.val_loc = loc;
         val_attributes = attributes;
+        val_throws = throws;
       }
     | None ->
       (* unreachable: `pval_prim = None` outside a signature can only arise
@@ -2105,6 +2113,7 @@ let transl_value_decl ?inline env loc valdecl =
            else Val_prim prim);
         Types.val_loc = loc;
         val_attributes = attributes;
+        val_throws = throws;
       }
   in
   let id, newenv =

@@ -4725,6 +4725,7 @@ let nondep_extension_constructor env mid ext =
         ext_attributes = ext.ext_attributes;
         ext_loc = ext.ext_loc;
         ext_is_exception = ext.ext_is_exception;
+        ext_identity = ext.ext_identity;
       })
 
 let same_constr env t1 t2 =

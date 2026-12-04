@@ -607,7 +607,7 @@ and structure_item i ppf x =
   line i ppf "structure_item %a\n" fmt_location x.str_loc;
   let i = i + 1 in
   match x.str_desc with
-  | Tstr_eval (e, attrs) ->
+  | Tstr_eval (e, attrs, _) ->
     line i ppf "Tstr_eval\n";
     attributes i ppf attrs;
     expression i ppf e

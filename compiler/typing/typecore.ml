@@ -1970,6 +1970,7 @@ let add_pattern_variables ?check ?check_as env =
             val_kind = Val_reg;
             Types.val_loc = loc;
             val_attributes = [];
+            val_throws = [];
           }
           env)
       pv env,
@@ -3421,6 +3422,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
           {
             val_type = instance_def (Predef.type_int ());
             val_attributes = [];
+            val_throws = [];
             val_kind = Val_reg;
             Types.val_loc = loc;
           }
@@ -3479,6 +3481,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
           {
             val_type = ty_elem;
             val_attributes = [];
+            val_throws = [];
             val_kind = Val_reg;
             Types.val_loc = loc;
           } env ~check:(fun s -> Warnings.Unused_for_index s)
@@ -3519,6 +3522,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
           {
             val_type = ty_elem;
             val_attributes = [];
+            val_throws = [];
             val_kind = Val_reg;
             Types.val_loc = loc;
           } env ~check:(fun s -> Warnings.Unused_for_index s)
@@ -5150,6 +5154,11 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
           vb_expr = e;
           (* As written, like a value description's in [Typedecl]. *)
           vb_attributes = Ast_helper.Vb.binding_attributes pvb;
+          vb_throws =
+            Builtin_attributes.replay_warning_scope pvb.pvb_attributes
+              (fun () ->
+                Throws_attribute.resolve env
+                  (Ast_helper.Vb.binding_attributes pvb));
           vb_loc = pvb.pvb_loc;
         })
       l spat_sexp_list
