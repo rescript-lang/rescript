@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_coercion_float_without_catch_all.res[0m:[2m2:24-29[0m
+
+  1 [2m│[0m @unboxed type t = String(string) | Int(int)
+  [1;31m2[0m [2m│[0m let f = (v: float) => ([1;31mv :> t[0m)
+  3 [2m│[0m 
+
+  Type float is not a subtype of t 
+
+  The variant [1;33mt[0m has no catch-all case for [1;33mfloat[0m, like [1;33mFloat(float)[0m.

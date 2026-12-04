@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_coercion_string_to_variant_without_catch_all.res[0m:[2m2:25-30[0m
+
+  1 [2m│[0m type a = One | Two
+  [1;31m2[0m [2m│[0m let f = (s: string) => ([1;31ms :> a[0m)
+  3 [2m│[0m 
+
+  Type string is not a subtype of a 
+
+  The variant [1;33ma[0m is not unboxed and has no catch-all case for [1;33mstring[0m, like [1;33mString(string)[0m.

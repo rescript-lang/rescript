@@ -7,4 +7,6 @@
   [1;31m6[0m [2m│[0m let y = ([1;31mx :> string[0m)
   7 [2m│[0m 
 
-  Type x is not a subtype of string
+  Type x is not a subtype of string 
+
+  The constructor [1;33mOther[0m of unboxed variant [1;33mx[0m has a payload of type [1;33mfloat[0m, which is not compatible with [1;33mstring[0m.

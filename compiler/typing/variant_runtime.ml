@@ -101,6 +101,15 @@ let literal_value_key = function
 
 let same_literal_value a b = literal_value_key a = literal_value_key b
 
+let literal_to_string = function
+  | String s -> "\"" ^ s ^ "\""
+  | Int i -> string_of_int i
+  | Float f -> f
+  | BigInt b -> b ^ "n"
+  | Bool b -> string_of_bool b
+  | Null -> "null"
+  | Undefined -> "undefined"
+
 (** Information used to recognize a constructor during matching. A literal
     identifies a constant or an object's tag; a payload shape identifies a
     value represented directly by its payload. *)

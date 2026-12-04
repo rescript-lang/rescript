@@ -5,4 +5,6 @@
   [1;31m1[0m [2m│[0m let i: int = ([1;31m() :> int[0m)
   2 [2m│[0m 
 
-  Type unit is not a subtype of int
+  Type unit is not a subtype of int 
+
+  [1;33munit[0m cannot be coerced to or from another type.

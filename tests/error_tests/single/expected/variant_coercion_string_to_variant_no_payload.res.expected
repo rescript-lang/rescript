@@ -9,5 +9,4 @@
 
   Type string is not a subtype of x 
 
-  The variant [1;33mx[0m is unboxed, but has no catch-all case for the primitive [1;33mstring[0m, and therefore does not cover all values of type [1;33mstring[0m. 
-  Fix this by adding a catch-all for [1;33mx[0m to [1;33mstring[0m, like [1;33mString(string)[0m.
+  The variant [1;33mx[0m has no catch-all case for [1;33mstring[0m, like [1;33mString(string)[0m.

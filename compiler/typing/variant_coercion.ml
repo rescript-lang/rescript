@@ -2,6 +2,7 @@ type variant_runtime_representation_issue =
   | Mismatched_unboxed_payload of {
       constructor_name: string;
       expected_typename: Path.t;
+      payload: Types.type_expr;
     }
   | Mismatched_as_payload of {
       constructor_name: string;
@@ -32,9 +33,6 @@ let can_coerce_primitive (path : Path.t) =
   || Path.same path Predef.path_float
   || Path.same path Predef.path_bigint
 
-let check_paths_same p1 p2 target_path =
-  Path.same p1 target_path && Path.same p2 target_path
-
 let variant_has_case_covering_type
     (constructors : Types.constructor_declaration list) ~path_is_same_fn =
   let has_catch_all_string_case (c : Types.constructor_declaration) =
@@ -56,25 +54,20 @@ let variant_has_same_runtime_representation_as_target ~(target_path : Path.t)
     let as_payload = c.cd_runtime_tag in
 
     match args with
-    | Cstr_tuple [{desc = Tconstr (p, [], _)}] when unboxed ->
-      (* Unboxed type, and the constructor has a single item payload.*)
-      let path_same = check_paths_same p target_path in
-      if
-        (* unboxed String(string) :> string *)
-        path_same Predef.path_string
-        (* unboxed Number(float) :> float *)
-        || path_same Predef.path_float
-        ||
-        (* unboxed BigInt(bigint) :> bigint *)
-        path_same Predef.path_bigint
-      then None
-      else
+    | Cstr_tuple [payload] when unboxed -> (
+      (* An unboxed constructor is its payload at runtime, like
+         [String(string) :> string]. The target is one of the primitives of
+         [can_coerce_primitive]. *)
+      match payload.desc with
+      | Tconstr (p, [], _) when Path.same p target_path -> None
+      | _ ->
         Some
           (Mismatched_unboxed_payload
              {
                constructor_name = Ident.name c.cd_id;
                expected_typename = target_path;
-             })
+               payload;
+             }))
     | Cstr_tuple [] -> (
       (* Check that @as payloads match with the target path to coerce to.
            No @as means the default encoding, which is string *)

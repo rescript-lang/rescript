@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_coercion_bool_to_bool_payload.res[0m:[2m2:23-28[0m
+
+  1 [2m│[0m @unboxed type t = Bool(bool) | S(string)
+  [1;31m2[0m [2m│[0m let f = (v: bool) => ([1;31mv :> t[0m)
+  3 [2m│[0m 
+
+  Type bool is not a subtype of t 
+
+  [1;33mbool[0m cannot be coerced to or from another type.

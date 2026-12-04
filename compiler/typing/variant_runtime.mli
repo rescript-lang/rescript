@@ -71,6 +71,9 @@ val literal_value_key : literal_tag -> string
 
 val same_literal_value : literal_tag -> literal_tag -> bool
 
+val literal_to_string : literal_tag -> string
+(** The literal as ReScript source writes it, like ["x"], [1] or [1n]. *)
+
 (** Information used to recognize a constructor during matching. A literal
     identifies a constant or an object's tag; a payload shape identifies a
     value represented directly by its payload. *)

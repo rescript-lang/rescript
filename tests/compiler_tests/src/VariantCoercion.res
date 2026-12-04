@@ -43,6 +43,12 @@ module CoerceWithPayload = {
   let cc: floats = Second
   let d: float = (c :> float)
   let dd: float = (cc :> float)
+
+  @unboxed type ints = Int(int) | @as(1) First | @as(2) Second | @as(3) Third
+  let e: ints = Int(100)
+  let ee: ints = Second
+  let f: int = (e :> int)
+  let ff: int = (ee :> int)
 }
 
 module CoerceFromStringToVariant = {
