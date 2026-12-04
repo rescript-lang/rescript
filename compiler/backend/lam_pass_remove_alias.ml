@@ -69,6 +69,14 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       Set_ident.union !assignable (Lambda_traverse.assigned_variables lam);
     lam
   in
+  (* What [meta.ident_tbl] records about a binding, like [Some(x)] or
+     [(x, 1)], gives [x] as it was when the binding was made. Moving a read of
+     [x] to a later use is wrong once something assigns [x] in between. *)
+  let stable (lam : Lambda.t) =
+    match lam with
+    | Lvar x -> not (Set_ident.mem x !assignable)
+    | _ -> true
+  in
   let inline_depth = ref 0 in
   let rec simpl (lam : Lambda.t) : Lambda.t =
     match lam with
@@ -89,11 +97,13 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       (* ATTENTION:
          Main use case, we should detect inline all immutable block .. *)
       match simpl arg with
-      | Lvar v as l ->
-        Lam_util.field_flatten_get
-          (fun _ ->
-            if l == arg then lam else Lambda.prim ~primitive ~args:[l] loc)
-          v i info meta.ident_tbl
+      | Lvar v as l -> (
+        let keep _ =
+          if l == arg then lam else Lambda.prim ~primitive ~args:[l] loc
+        in
+        match Lam_util.field_flatten_get keep v i info meta.ident_tbl with
+        | field when stable field -> field
+        | _ -> keep ())
       | l -> if l == arg then lam else Lambda.prim ~primitive ~args:[l] loc)
     | Lprim
         {
@@ -101,10 +111,10 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
           args = [(Lvar v as lvar)];
         } as x -> (
       match Hash_ident.find_opt meta.ident_tbl v with
-      | Some (OptionalBlock (l, _)) -> l
+      | Some (OptionalBlock (l, _)) when stable l -> l
       (* [v] bound to [Some(l)]: unwrapping gives back [l], whether or not
          it was nested. Only substitute forms that are safe to repeat. *)
-      | Some (Normal_optional (Lvar _ as l)) -> l
+      | Some (Normal_optional (Lvar _ as l)) when stable l -> l
       | Some (Normal_optional (Lconst c as l))
         when not (Lambda.const_is_allocating c) ->
         l
@@ -114,12 +124,12 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       match Hash_ident.find_opt meta.ident_tbl id with
       | Some (Constant c) when is_const_some c -> simpl l2
       | Some (ImmutableBlock _ | Normal_optional _) -> simpl l2
-      | Some (OptionalBlock (l, Null)) ->
+      | Some (OptionalBlock (l, Null)) when stable l ->
         Lambda.if_
           (Lambda.not_ Location.none
              (Lambda.prim ~primitive:Pis_null ~args:[l] Location.none))
           (simpl l2) (simpl l3)
-      | Some (OptionalBlock (l, Null_undefined)) ->
+      | Some (OptionalBlock (l, Null_undefined)) when stable l ->
         Lambda.if_
           (Lambda.not_ Location.none
              (Lambda.prim ~primitive:Pis_null_undefined ~args:[l] Location.none))
