@@ -1,0 +1,32 @@
+References src/PathRefsAliasLib.res 0:4
+[
+  {
+    "range": {
+      "end": { "character": 26, "line": 2 },
+      "start": { "character": 25, "line": 2 }
+    },
+    "uri": "file:///PathRefsAliasUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 25, "line": 0 },
+      "start": { "character": 24, "line": 0 }
+    },
+    "uri": "file:///PathRefsAliasUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 2 },
+      "start": { "character": 6, "line": 2 }
+    },
+    "uri": "file:///PathRefsAlias.resi"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///PathRefsAliasLib.res"
+  }
+]
+

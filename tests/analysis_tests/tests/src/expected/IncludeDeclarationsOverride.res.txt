@@ -27,15 +27,15 @@ References src/IncludeDeclarationsOverride.res 14:25
 [
   {
     "range": {
-      "end": { "character": 26, "line": 14 },
-      "start": { "character": 25, "line": 14 }
+      "end": { "character": 13, "line": 4 },
+      "start": { "character": 12, "line": 4 }
     },
     "uri": "file:///IncludeDeclarationsOverride.res"
   },
   {
     "range": {
-      "end": { "character": 13, "line": 4 },
-      "start": { "character": 12, "line": 4 }
+      "end": { "character": 26, "line": 14 },
+      "start": { "character": 25, "line": 14 }
     },
     "uri": "file:///IncludeDeclarationsOverride.res"
   }
@@ -43,13 +43,6 @@ References src/IncludeDeclarationsOverride.res 14:25
 
 References src/IncludeDeclarationsOverride.res 16:13
 [
-  {
-    "range": {
-      "end": { "character": 15, "line": 16 },
-      "start": { "character": 13, "line": 16 }
-    },
-    "uri": "file:///IncludeDeclarationsOverride.res"
-  },
   {
     "range": {
       "end": { "character": 8, "line": 5 },
@@ -61,6 +54,13 @@ References src/IncludeDeclarationsOverride.res 16:13
     "range": {
       "end": { "character": 25, "line": 16 },
       "start": { "character": 23, "line": 16 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 15, "line": 16 },
+      "start": { "character": 13, "line": 16 }
     },
     "uri": "file:///IncludeDeclarationsOverride.res"
   }
@@ -121,10 +121,24 @@ References src/IncludeDeclarationsOverride.res 30:18
 [
   {
     "range": {
+      "end": { "character": 52, "line": 7 },
+      "start": { "character": 50, "line": 7 }
+    },
+    "uri": "file:///IncludeDeclarationsUse.res"
+  },
+  {
+    "range": {
       "end": { "character": 15, "line": 9 },
       "start": { "character": 13, "line": 9 }
     },
     "uri": "file:///IncludeDeclarationsLib.res"
+  },
+  {
+    "range": {
+      "end": { "character": 12, "line": 32 },
+      "start": { "character": 10, "line": 32 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {

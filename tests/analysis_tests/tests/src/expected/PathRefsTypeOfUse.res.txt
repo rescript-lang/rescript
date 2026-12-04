@@ -1,0 +1,47 @@
+Rename src/PathRefsTypeOfUse.res 0:25 y
+[
+  {
+    "edits": [
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 26, "line": 0 },
+          "start": { "character": 25, "line": 0 }
+        }
+      },
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 27, "line": 2 },
+          "start": { "character": 26, "line": 2 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///PathRefsTypeOfUse.res", "version": 0 }
+  },
+  {
+    "edits": [
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 5, "line": 0 },
+          "start": { "character": 4, "line": 0 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///PathRefsTypeOfLib.res", "version": 0 }
+  },
+  {
+    "edits": [
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 7, "line": 1 },
+          "start": { "character": 6, "line": 1 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///PathRefsTypeOf.res", "version": 0 }
+  }
+]
+

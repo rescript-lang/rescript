@@ -16,13 +16,6 @@ References src/IncludeDeclarationsIntfUse.res 0:32
   },
   {
     "range": {
-      "end": { "character": 10, "line": 7 },
-      "start": { "character": 9, "line": 7 }
-    },
-    "uri": "file:///IncludeDeclarationsIntf.res"
-  },
-  {
-    "range": {
       "end": { "character": 12, "line": 1 },
       "start": { "character": 11, "line": 1 }
     },
@@ -32,6 +25,13 @@ References src/IncludeDeclarationsIntfUse.res 0:32
     "range": {
       "end": { "character": 14, "line": 6 },
       "start": { "character": 13, "line": 6 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 7 },
+      "start": { "character": 9, "line": 7 }
     },
     "uri": "file:///IncludeDeclarationsIntf.res"
   },
@@ -138,13 +138,6 @@ Rename src/IncludeDeclarationsIntfUse.res 6:32 Q
       {
         "newText": "Q",
         "range": {
-          "end": { "character": 10, "line": 7 },
-          "start": { "character": 9, "line": 7 }
-        }
-      },
-      {
-        "newText": "Q",
-        "range": {
           "end": { "character": 12, "line": 1 },
           "start": { "character": 11, "line": 1 }
         }
@@ -154,6 +147,13 @@ Rename src/IncludeDeclarationsIntfUse.res 6:32 Q
         "range": {
           "end": { "character": 14, "line": 6 },
           "start": { "character": 13, "line": 6 }
+        }
+      },
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 10, "line": 7 },
+          "start": { "character": 9, "line": 7 }
         }
       }
     ],

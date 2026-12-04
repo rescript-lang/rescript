@@ -9,8 +9,15 @@ References src/IncludeDeclarationsUse.res 1:28
   },
   {
     "range": {
-      "end": { "character": 32, "line": 97 },
-      "start": { "character": 30, "line": 97 }
+      "end": { "character": 14, "line": 62 },
+      "start": { "character": 12, "line": 62 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 52 },
+      "start": { "character": 6, "line": 52 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
@@ -23,22 +30,15 @@ References src/IncludeDeclarationsUse.res 1:28
   },
   {
     "range": {
+      "end": { "character": 32, "line": 97 },
+      "start": { "character": 30, "line": 97 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
+  },
+  {
+    "range": {
       "end": { "character": 19, "line": 62 },
       "start": { "character": 17, "line": 62 }
-    },
-    "uri": "file:///IncludeDeclarations.res"
-  },
-  {
-    "range": {
-      "end": { "character": 14, "line": 62 },
-      "start": { "character": 12, "line": 62 }
-    },
-    "uri": "file:///IncludeDeclarations.res"
-  },
-  {
-    "range": {
-      "end": { "character": 8, "line": 52 },
-      "start": { "character": 6, "line": 52 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -77,6 +77,13 @@ References src/IncludeDeclarationsUse.res 7:50
       "start": { "character": 50, "line": 7 }
     },
     "uri": "file:///IncludeDeclarationsUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 20, "line": 30 },
+      "start": { "character": 18, "line": 30 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
   },
   {
     "range": {

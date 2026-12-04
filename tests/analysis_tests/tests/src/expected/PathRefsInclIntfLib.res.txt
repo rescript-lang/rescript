@@ -1,0 +1,60 @@
+References src/PathRefsInclIntfLib.res 0:4
+[
+  {
+    "range": {
+      "end": { "character": 26, "line": 0 },
+      "start": { "character": 25, "line": 0 }
+    },
+    "uri": "file:///PathRefsInclIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 28, "line": 3 },
+      "start": { "character": 27, "line": 3 }
+    },
+    "uri": "file:///PathRefsInclIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 29, "line": 2 },
+      "start": { "character": 28, "line": 2 }
+    },
+    "uri": "file:///PathRefsInclIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 4 },
+      "start": { "character": 6, "line": 4 }
+    },
+    "uri": "file:///PathRefsInclIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 11, "line": 5 },
+      "start": { "character": 10, "line": 5 }
+    },
+    "uri": "file:///PathRefsInclIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///PathRefsInclIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 9, "line": 2 },
+      "start": { "character": 8, "line": 2 }
+    },
+    "uri": "file:///PathRefsInclIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///PathRefsInclIntfLib.res"
+  }
+]
+

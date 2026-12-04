@@ -1,0 +1,93 @@
+References src/IncludeDeclarationsRootLib.res 0:4
+[
+  {
+    "range": {
+      "end": { "character": 33, "line": 0 },
+      "start": { "character": 32, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 40, "line": 4 },
+      "start": { "character": 39, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 4 },
+      "start": { "character": 16, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsRoot.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 7 },
+      "start": { "character": 16, "line": 7 }
+    },
+    "uri": "file:///IncludeDeclarationsRoot.res"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsRootLib.res"
+  }
+]
+
+References src/IncludeDeclarationsRootLib.res 2:9
+[
+  {
+    "range": {
+      "end": { "character": 33, "line": 1 },
+      "start": { "character": 32, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 2 },
+      "start": { "character": 9, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsRootLib.res"
+  }
+]
+
+References src/IncludeDeclarationsRootLib.res 4:10
+[
+  {
+    "range": {
+      "end": { "character": 45, "line": 2 },
+      "start": { "character": 44, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 11, "line": 4 },
+      "start": { "character": 10, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsRootLib.res"
+  }
+]
+
+References src/IncludeDeclarationsRootLib.res 7:6
+[
+  {
+    "range": {
+      "end": { "character": 36, "line": 3 },
+      "start": { "character": 32, "line": 3 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 7 },
+      "start": { "character": 6, "line": 7 }
+    },
+    "uri": "file:///IncludeDeclarationsRootLib.res"
+  }
+]
+

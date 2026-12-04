@@ -9,6 +9,13 @@ References src/IncludeDeclarationsAliasUse.res 0:39
   },
   {
     "range": {
+      "end": { "character": 8, "line": 12 },
+      "start": { "character": 6, "line": 12 }
+    },
+    "uri": "file:///IncludeDeclarationsAliasLib.res"
+  },
+  {
+    "range": {
       "end": { "character": 8, "line": 1 },
       "start": { "character": 6, "line": 1 }
     },

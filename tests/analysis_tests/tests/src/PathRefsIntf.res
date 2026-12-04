@@ -8,3 +8,4 @@ module N = {
 module M = {
   let s = 2
 }
+module A = N

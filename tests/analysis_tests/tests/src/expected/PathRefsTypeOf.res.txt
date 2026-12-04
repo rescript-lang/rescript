@@ -1,0 +1,32 @@
+References src/PathRefsTypeOf.res 1:6
+[
+  {
+    "range": {
+      "end": { "character": 26, "line": 0 },
+      "start": { "character": 25, "line": 0 }
+    },
+    "uri": "file:///PathRefsTypeOfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 27, "line": 2 },
+      "start": { "character": 26, "line": 2 }
+    },
+    "uri": "file:///PathRefsTypeOfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///PathRefsTypeOfLib.res"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///PathRefsTypeOf.res"
+  }
+]
+
