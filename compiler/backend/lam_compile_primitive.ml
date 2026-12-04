@@ -181,7 +181,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
       tag_info args
   | Pval_from_option ->
     Js_of_lam_option.val_from_option (Ext_list.singleton_exn args)
-  | Pval_from_option_not_nest -> Ext_list.singleton_exn args
+  | Pval_from_option_not_nest | Pnot_nested_option ->
+    Ext_list.singleton_exn args
   | Pfield (i, fld_info) ->
     Js_of_lam_block.field fld_info
       (Ext_list.singleton_exn args)

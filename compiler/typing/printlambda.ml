@@ -104,6 +104,7 @@ let primitive ppf = function
   | Ptypeof -> fprintf ppf "typeof"
   | Psome -> fprintf ppf "some"
   | Psome_not_nest -> fprintf ppf "some_not_nest"
+  | Pnot_nested_option -> fprintf ppf "#not_nested_option"
   | Pmakeblock taginfo ->
     let what =
       if Lambda.mutable_flag_of_tag_info taginfo = Immutable then "makeblock"

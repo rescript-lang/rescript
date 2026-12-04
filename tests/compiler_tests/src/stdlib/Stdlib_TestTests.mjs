@@ -3,7 +3,6 @@
 import * as Test from "./Test.mjs";
 import * as Stdlib_BigInt from "@rescript/runtime/lib/es6/Stdlib_BigInt.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
-import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 let eq = Primitive_object.equal;
 
@@ -13,7 +12,7 @@ let infinity = Number.POSITIVE_INFINITY;
 
 let opt = Stdlib_BigInt.fromFloat(Number.MAX_VALUE);
 
-let bign = opt !== undefined ? Primitive_option.valFromOption(opt) : 0n;
+let bign = opt !== undefined ? opt : 0n;
 
 let bign$1 = bign + bign;
 

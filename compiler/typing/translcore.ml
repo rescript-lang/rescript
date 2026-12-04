@@ -1241,6 +1241,44 @@ let check_callee_attributes (funct : expression) =
   Builtin_attributes.replay_warning_scope funct.exp_attributes (fun () ->
       List.iter (Translattribute.check_attribute funct) funct.exp_attributes)
 
+(* Whether [ty] is [option<t>] where [t] cannot be [undefined]. Most
+   arguments have no option type, so only abbreviations are expanded, and
+   first without instantiating them: when the declared payload cannot be
+   [undefined], no instance's can, since a type variable counts as maybe
+   [undefined]. Only when that check fails, or the declaration ends in a
+   bare parameter, is the type expanded. *)
+let option_cannot_be_nested env ty =
+  let payload_cannot_be_undefined (ty : Types.type_expr) =
+    match ty.desc with
+    | Tconstr (path, [payload], _) when Path.same path Predef.path_option ->
+      Typeopt.type_cannot_contain_undefined payload env
+    | _ -> false
+  in
+  let rec declared fuel (ty : Types.type_expr) =
+    let ty = Btype.repr ty in
+    match ty.desc with
+    | Tconstr (path, _, _)
+      when fuel > 0 && not (Path.same path Predef.path_option) -> (
+      match Env.find_type path env with
+      | {type_manifest = Some manifest; type_private = Public} ->
+        declared (fuel - 1) manifest
+      | _ -> ty
+      | exception Not_found -> ty)
+    | _ -> ty
+  in
+  let ty = Btype.repr ty in
+  match ty.desc with
+  | Tconstr (path, _, _) -> (
+    match declared 8 ty with
+    | {desc = Tconstr (option, [_], _)} as declared
+      when Path.same option Predef.path_option ->
+      payload_cannot_be_undefined declared
+      || (not (Path.same path Predef.path_option))
+         && payload_cannot_be_undefined (Ctype.expand_head env ty)
+    | {desc = Tvar _} -> payload_cannot_be_undefined (Ctype.expand_head env ty)
+    | _ -> false)
+  | _ -> false
+
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
@@ -1710,9 +1748,35 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
   | _ ->
     (build_apply lam []
        (List.map
-          (fun (l, x) -> (Option.map transl_exp x, Btype.is_optional l))
+          (fun (l, x) ->
+            let optional = Btype.is_optional l in
+            ( Option.map
+                (fun e ->
+                  if optional then transl_exp e else transl_marked_argument e)
+                x,
+              optional ))
           sargs)
       : Lambda.t)
+
+(* An argument of type [option<t>], where [t] cannot be [undefined], is
+   marked as such, so that the body of a function inlined here unwraps it
+   without [Primitive_option.valFromOption], as a [switch] written here
+   would. [Some(x)], constants and conversions from [null] are known
+   already, and marking them would hide what they are. *)
+and transl_marked_argument (e : expression) =
+  let lam = transl_exp e in
+  match lam with
+  | Lconst _
+  | Lprim
+      {
+        primitive =
+          Psome | Psome_not_nest | Pnull_to_opt | Pnull_undefined_to_opt;
+      } ->
+    lam
+  | _ ->
+    if option_cannot_be_nested e.exp_env e.exp_type then
+      Lambda.prim ~primitive:Pnot_nested_option ~args:[lam] e.exp_loc
+    else lam
 
 and transl_function loc (params : function_param list) body =
   match params with

@@ -145,6 +145,12 @@ type primitive =
   | Psome_not_nest
       (** [Some x] where [x] cannot itself be [undefined], so no wrapping is
           needed. *)
+  | Pnot_nested_option
+      (** The identity on an option whose payload cannot be [undefined], so
+          it is never the block that represents [Some] of undefined. The
+          translation of a call marks such arguments, so that the body of an
+          inlined function unwraps them without
+          [Primitive_option.valFromOption]. *)
   (* Operations on heap blocks *)
   | Pmakeblock of tag_info
   | Pfield of int * field_dbg_info
@@ -499,10 +505,10 @@ let eq_primitive_approx (lhs : primitive) (rhs : primitive) =
   (* etc *)
   | Pval_from_option | Pval_from_option_not_nest | Pnull_to_opt
   | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Psome | Psome_not_nest
-  | Pis_null_undefined | Ptypeof | Pis_poly_var_block | Pdebugger | Pinit_mod
-  | Pupdate_mod | Pduprecord | Pmakearray | Parraylength | Parrayrefu
-  | Parraysetu | Parrayrefs | Pjs_fn_method | Phash | Phash_mixstring
-  | Phash_mixint | Phash_finalmix | Precord_rest _ ->
+  | Pnot_nested_option | Pis_null_undefined | Ptypeof | Pis_poly_var_block
+  | Pdebugger | Pinit_mod | Pupdate_mod | Pduprecord | Pmakearray | Parraylength
+  | Parrayrefu | Parraysetu | Parrayrefs | Pjs_fn_method | Phash
+  | Phash_mixstring | Phash_mixint | Phash_finalmix | Precord_rest _ ->
     rhs = lhs
   (* Reachable only via the optimizer's term-equality comparison, which the
      test suite doesn't exercise for template primitives. *)
@@ -736,27 +742,28 @@ let rec is_eta_conversion_exn params inner_args outer_args : t list =
 let may_skip_operands (primitive : primitive) =
   match primitive with
   | Psequand | Psequor -> true
-  | Pdebugger | Ptypeof | Psome | Psome_not_nest | Pmakeblock _ | Pfield _
-  | Psetfield _ | Pduprecord | Precord_rest _ | Pjs_call _ | Pjsx _
-  | Pjs_object_create _ | Pjs_object_get _ | Pjs_object_set _ | Praise
-  | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Pnot
-  | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax | Pnegint | Paddint | Psubint
-  | Pmulint | Pdivint | Pmodint | Ppowint | Pandint | Porint | Pxorint | Pnotint
-  | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder | Pintmin | Pintmax
-  | Pintoffloat | Pfloatofint | Pnegfloat | Pmodfloat | Paddfloat | Psubfloat
-  | Pmulfloat | Pdivfloat | Ppowfloat | Pfloatcomp _ | Pfloatorder | Pfloatmin
-  | Pfloatmax | Pnegbigint | Paddbigint | Psubbigint | Ppowbigint | Pmulbigint
-  | Pdivbigint | Pmodbigint | Pandbigint | Porbigint | Pxorbigint | Pnotbigint
-  | Plslbigint | Pasrbigint | Pbigintcomp _ | Pbigintorder | Pbigintmin
-  | Pbigintmax | Pstringlength | Pstringrefu | Pstringrefs | Pstringcomp _
-  | Pstringorder | Pstringmin | Pstringmax | Pstringadd | Pmakearray
-  | Parraylength | Parrayrefu | Parraysetu | Parrayrefs | Pmakelist | Pmakedict
-  | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod | Phash
-  | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
-  | Pcreate_extension _ | Pjscomp _ | Pnull_to_opt | Pnull_undefined_to_opt
-  | Pis_null | Pis_not_none | Pval_from_option | Pval_from_option_not_nest
-  | Pis_poly_var_block | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
-  | Ptemplate _ | Pdict_spread | Parray_spread | Plist_spread ->
+  | Pdebugger | Ptypeof | Psome | Psome_not_nest | Pnot_nested_option
+  | Pmakeblock _ | Pfield _ | Psetfield _ | Pduprecord | Precord_rest _
+  | Pjs_call _ | Pjsx _ | Pjs_object_create _ | Pjs_object_get _
+  | Pjs_object_set _ | Praise | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax
+  | Pobjtag | Pobjsize | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
+  | Pnegint | Paddint | Psubint | Pmulint | Pdivint | Pmodint | Ppowint
+  | Pandint | Porint | Pxorint | Pnotint | Plslint | Plsrint | Pasrint
+  | Pintcomp _ | Pintorder | Pintmin | Pintmax | Pintoffloat | Pfloatofint
+  | Pnegfloat | Pmodfloat | Paddfloat | Psubfloat | Pmulfloat | Pdivfloat
+  | Ppowfloat | Pfloatcomp _ | Pfloatorder | Pfloatmin | Pfloatmax | Pnegbigint
+  | Paddbigint | Psubbigint | Ppowbigint | Pmulbigint | Pdivbigint | Pmodbigint
+  | Pandbigint | Porbigint | Pxorbigint | Pnotbigint | Plslbigint | Pasrbigint
+  | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax | Pstringlength
+  | Pstringrefu | Pstringrefs | Pstringcomp _ | Pstringorder | Pstringmin
+  | Pstringmax | Pstringadd | Pmakearray | Parraylength | Parrayrefu
+  | Parraysetu | Parrayrefs | Pmakelist | Pmakedict | Pdict_has | Pawait
+  | Pimport _ | Pinit_mod | Pupdate_mod | Phash | Phash_mixint | Phash_mixstring
+  | Phash_finalmix | Pis_null_undefined | Pcreate_extension _ | Pjscomp _
+  | Pnull_to_opt | Pnull_undefined_to_opt | Pis_null | Pis_not_none
+  | Pval_from_option | Pval_from_option_not_nest | Pis_poly_var_block
+  | Praw_js_code _ | Pjs_fn_method | Ptagged_template _ | Ptemplate _
+  | Pdict_spread | Parray_spread | Plist_spread ->
     false
 
 (* Whether [primitive] on [args], the arguments of a call, evaluates them as

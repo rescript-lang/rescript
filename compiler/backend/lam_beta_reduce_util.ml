@@ -101,6 +101,13 @@ let simple_beta_reduce ~assignable params body args =
       let u =
         match u with
         | Lvar x -> find_param_exn ~conditional:(i >= conditional_from) x u
+        | Lprim {primitive = Pnot_nested_option; args = [(Lvar x as var)]; loc}
+          ->
+          (* The value substituted for [x] is the one [x] was bound to, so
+             the mark still holds for it. *)
+          let arg = find_param_exn ~conditional:(i >= conditional_from) x var in
+          if arg == var then u
+          else Lambda.prim ~primitive:Pnot_nested_option ~args:[arg] loc
         | Lconst _ -> u
         | _ -> raise_notrace Not_simple_apply
       in
