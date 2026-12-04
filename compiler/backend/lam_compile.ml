@@ -589,12 +589,28 @@ let compile output_prefix =
       let _, param_map =
         Lam_closure.is_closed_with_map Set_ident.empty params body
       in
+      (* What [meta.ident_tbl] records about the caller's bindings was
+         collected before the last passes rewrote them, so it may give
+         bodies or payloads naming variables that are gone. The inlined body
+         is simplified with a fresh table, which only gets what is known
+         about the parameters it binds. *)
+      let ident_tbl = Hash_ident.create 17 in
       let inlined =
-        Lam_beta_reduce.propagate_beta_reduce_with_map lambda_cxt.meta param_map
-          params body ap_args
+        Lam_beta_reduce.propagate_beta_reduce_with_map
+          {lambda_cxt.meta with ident_tbl}
+          param_map params body ap_args
       in
-      (* The inlined body comes from another module, so the variables it
-         assigns are not in [meta.assignable] yet. *)
+      (* The alias pass ran before this call was inlined: run it on the
+         inlined body, so that a known argument, such as a [Some], is
+         resolved there too *)
+      let inlined =
+        Lam_pass_remove_alias.simplify_alias
+          {lambda_cxt.meta with ident_tbl}
+          inlined
+      in
+      (* The inlined body comes from another module, and the alias pass may
+         have inlined more into it, so the variables it assigns are not in
+         [meta.assignable] yet. *)
       let meta =
         {
           lambda_cxt.meta with

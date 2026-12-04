@@ -30,7 +30,7 @@ function stdlibIntOr(opt) {
 
 function mapped(opt) {
   if (opt !== undefined) {
-    return Primitive_option.some((x => x + 1 | 0)(opt));
+    return Primitive_option.some(opt + 1 | 0);
   }
 }
 
@@ -138,43 +138,61 @@ function castOnce(opt) {
   ];
 }
 
+function knownSome(x, f) {
+  let opt = Primitive_option.some(f(x));
+  if (opt !== undefined) {
+    return opt;
+  } else {
+    return 0;
+  }
+}
+
+function knownSomeNested(x, f) {
+  return Primitive_option.some(f(x));
+}
+
 Mocha.describe("Inline_option_unwrap_test", () => {
+  Mocha.test("literal Some with a parameter argument", () => {
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 64, characters 7-14", knownSome(2, x => x + 1 | 0), 3);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 65, characters 7-14", Primitive_option.some(true), true);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 66, characters 7-14", Primitive_option.some(false), false);
+  });
   Mocha.test("payload that cannot be undefined", () => {
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 59, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 60, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 61, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 62, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 63, characters 7-14", mapped(2), 3);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 64, characters 7-14", mapped(undefined), undefined);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 65, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 66, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 67, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 68, characters 7-14", 2, 2);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 69, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 70, characters 7-14", 1, 1);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 71, characters 7-14", "ab".length, 2);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 70, characters 7-14", 0, 0);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 71, characters 7-14", 2, 2);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 72, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 73, characters 7-14", nullableInput("x"), [
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 73, characters 7-14", mapped(2), 3);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 74, characters 7-14", mapped(undefined), undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 75, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 76, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 77, characters 7-14", 0, 0);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 78, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 79, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 80, characters 7-14", 1, 1);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 81, characters 7-14", "ab".length, 2);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 82, characters 7-14", 0, 0);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 83, characters 7-14", nullableInput("x"), [
       "xa",
       "xb"
     ]);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 74, characters 7-14", nullableInput(null), [
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 84, characters 7-14", nullableInput(null), [
       undefined,
       undefined
     ]);
   });
   Mocha.test("payload that can be undefined", () => {
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 77, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 78, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 79, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 80, characters 7-14", 1, 1);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 81, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 82, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 83, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 87, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 88, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 89, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 90, characters 7-14", 1, 1);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 91, characters 7-14", 0, 0);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 92, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 93, characters 7-14", undefined, undefined);
   });
   Mocha.test("cast at one call", () => {
     let match = castOnce(Primitive_option.some(undefined));
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 87, characters 7-14", match[1], undefined);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 97, characters 7-14", match[1], undefined);
   });
 });
 
@@ -196,5 +214,7 @@ export {
   nullableOr,
   genericOr,
   castOnce,
+  knownSome,
+  knownSomeNested,
 }
 /*  Not a pure module */

@@ -56,9 +56,14 @@ let max_inline_depth = 4
 let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
   (* Inlining keeps the reads of assigned variables in order (see
      [Lam_beta_reduce]), so it needs the variables some [Lassign] assigns.
-     Only [Lam_pass_sroa], which runs later, makes [Lassign]s, so [lam] has
-     none yet; computing them here keeps the inlining sound if that changes. *)
-  let assignable = ref (Lambda_traverse.assigned_variables lam) in
+     Before [Lam_pass_sroa], only bodies inlined from other modules have
+     [Lassign]s. When this pass runs on a body inlined while compiling to
+     JavaScript, [lam] is only that body: the variables of the function
+     around it that are assigned come from [meta.assignable]. *)
+  let assignable =
+    ref
+      (Set_ident.union meta.assignable (Lambda_traverse.assigned_variables lam))
+  in
   let current_meta () = {meta with assignable = !assignable} in
   (* A body inlined from another module was optimized by [Lam_pass_sroa]
      there, so it may assign variables, and inlining renamed them. They are

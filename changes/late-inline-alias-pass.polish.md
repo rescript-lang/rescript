@@ -1,0 +1,1 @@
+- Simplify the body of a function from another module that is inlined while compiling to JavaScript, so a `Some(x)` argument is read directly and a function argument applied in the body is inlined.
