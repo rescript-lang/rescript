@@ -89,56 +89,22 @@ type t =
   | Ffi_bs of External_arg_spec.params * return_wrapper * external_decl
   | Ffi_obj_create of External_arg_spec.obj_params
 
-let valid_js_char =
-  let a =
-    Array.init 256 (fun i ->
-        let c = Char.chr i in
-        (c >= 'a' && c <= 'z')
-        || (c >= 'A' && c <= 'Z')
-        || (c >= '0' && c <= '9')
-        || c = '_' || c = '$')
-  in
-  fun c -> Array.unsafe_get a (Char.code c)
-
-let valid_first_js_char =
-  let a =
-    Array.init 256 (fun i ->
-        let c = Char.chr i in
-        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_' || c = '$')
-  in
-  fun c -> Array.unsafe_get a (Char.code c)
-
-(** Approximation could be improved *)
-let valid_ident (s : string) =
-  let len = String.length s in
-  len > 0
-  && valid_js_char s.[0]
-  && valid_first_js_char s.[0]
-  &&
-  let exception E in
-  try
-    for i = 1 to len - 1 do
-      if not (valid_js_char (String.unsafe_get s i)) then raise_notrace E
-    done;
-    true
-  with E -> false
-
 let is_package_relative_path (x : string) =
   Ext_string.starts_with x "./" || Ext_string.starts_with x "../"
 
 let valid_global_name ?loc txt =
-  if not (valid_ident txt) then
+  if not (Js_reserved_map.is_js_identifier txt) then
     let v = String.split_on_char '.' txt in
     List.iter
       (fun s ->
-        if not (valid_ident s) then
+        if not (Js_reserved_map.is_js_identifier s) then
           Loc_report.raise_errorf ?loc "Not a valid global name %s" txt)
       v
 
 (* We loose such check (see #2583) *)
 
 let valid_method_name ?loc:_ _txt = ()
-(* if not (valid_ident txt) then
+(* if not (Js_reserved_map.is_js_identifier txt) then
    Loc_report.raise_errorf ?loc "Not a valid method name %s"  txt *)
 
 let check_external_module_name ?loc x =

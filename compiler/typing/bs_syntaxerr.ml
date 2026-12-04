@@ -34,6 +34,7 @@ type error =
   | Invalid_bs_unwrap_type
   | Conflict_ffi_attribute of string
   | Illegal_attribute
+  | Invalid_scope of Ast_payload.scope_error
   (* we still rqeuire users to have explicit annotation to avoid
      {[ (((int -> int) -> int) -> int )]}
   *)
@@ -44,6 +45,15 @@ type error =
   | Bs_this_simple_pattern
   | Experimental_feature_not_enabled of Experimental_features.feature
   | LetUnwrap_not_supported_in_position of [`Toplevel | `Unsupported_type]
+
+(* A [@scope] attribute whose payload is [properties] *)
+let scope_example properties =
+  Printf.sprintf "@scope((%s))"
+    (String.concat ", "
+       (List.map
+          (fun property ->
+            "\"" ^ String_literal.encode_js_string property ^ "\"")
+          properties))
 
 let pp_error fmt err =
   Format.pp_print_string fmt
@@ -61,6 +71,32 @@ let pp_error fmt err =
       "Unsupported @return directive. Supported directives are `null_to_opt`, \
        `null_undefined_to_opt` (or `nullable`), and `identity`."
     | Illegal_attribute -> "Illegal attributes"
+    | Invalid_scope Scope_not_strings ->
+      "@scope on an external expects the properties its value is read through, \
+       such as @scope(\"document\") or @scope((\"window\", \"location\"))."
+    | Invalid_scope (Scope_global_not_identifier {global; fix}) ->
+      Printf.sprintf
+        "Without @module, the first property of @scope is a global, so it must \
+         be an identifier, and \"%s\" is not one. To read a property of the \
+         global object of that name, put \"globalThis\" first in @scope, as in \
+         %s."
+        (String_literal.encode_js_string global)
+        (scope_example fix)
+    | Invalid_scope (Scope_global_keyword {global; fix}) ->
+      Printf.sprintf
+        "Without @module, the first property of @scope is a global, which \
+         cannot be named like the keyword \"%s\". To read a property of the \
+         global object of that name, put \"globalThis\" first in @scope, as in \
+         %s."
+        global (scope_example fix)
+    | Invalid_scope (Scope_path_not_identifiers {path; fix}) ->
+      Printf.sprintf
+        "Without @module, the first property of @scope is a global, so a path \
+         in it must join identifiers with dots, such as \"window.location\", \
+         and \"%s\" does not. Give each property its own string in @scope \
+         instead, as in %s."
+        (String_literal.encode_js_string path)
+        (scope_example fix)
     | Duplicated_bs_deriving ->
       "Duplicate @deriving attribute; a type can only have one."
     | Conflict_attributes names ->

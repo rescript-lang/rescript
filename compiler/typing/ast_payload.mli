@@ -77,6 +77,34 @@ val assert_strings : Location.t -> t -> string list
 
 val ident_or_record_as_config : Location.t -> t -> action list
 
+(** Why the properties of a [@scope] cannot be read. [fix] is a [@scope] that
+    JavaScript can read, through the same properties, each its own string. *)
+type scope_error =
+  | Scope_not_strings  (** not a string or a tuple of strings *)
+  | Scope_global_not_identifier of {global: string; fix: string list}
+      (** the global the properties start at is not an identifier *)
+  | Scope_global_keyword of {global: string; fix: string list}
+      (** the global the properties start at is named like a keyword *)
+  | Scope_path_not_identifiers of {path: string; fix: string list}
+      (** the first property is a path, such as "a.b", with a property that is
+          not an identifier *)
+
+val scopes_of_payload : t -> string list option
+(** The properties of the payload of a [@scope], such as ["THREE"] or
+    [("lib", "shapes")], that the value of an external or the class of an
+    [@instanceOf] type is read through: a string or a tuple of strings. *)
+
+val global_scope_error : ?next:string -> string list -> scope_error option
+(** Why JavaScript cannot read [scopes], properties of a [@scope], when the
+    first one is a global, which the JavaScript output names as is. It must be
+    an identifier, or a path of identifiers such as ["window.location"], that
+    does not start with a keyword unless that keyword is an expression, such
+    as [this] or [null] (see {!Js_reserved_map.is_js_value_keyword}), or the
+    keyword of [import.meta] or [new.target]. [next] is the property read
+    after the last one, such as the name of an external. The other properties
+    are read with a computed access where they need one, so they may be any
+    string. *)
+
 val assert_bool_lit : Parsetree.expression -> bool
 
 val empty : t
