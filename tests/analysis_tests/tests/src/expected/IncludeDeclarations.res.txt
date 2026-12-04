@@ -45,15 +45,15 @@ References src/IncludeDeclarations.res 16:6
   },
   {
     "range": {
-      "end": { "character": 10, "line": 22 },
-      "start": { "character": 8, "line": 22 }
+      "end": { "character": 8, "line": 16 },
+      "start": { "character": 6, "line": 16 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 8, "line": 16 },
-      "start": { "character": 6, "line": 16 }
+      "end": { "character": 10, "line": 22 },
+      "start": { "character": 8, "line": 22 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -70,15 +70,15 @@ References src/IncludeDeclarations.res 22:8
   },
   {
     "range": {
-      "end": { "character": 10, "line": 22 },
-      "start": { "character": 8, "line": 22 }
+      "end": { "character": 8, "line": 16 },
+      "start": { "character": 6, "line": 16 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 8, "line": 16 },
-      "start": { "character": 6, "line": 16 }
+      "end": { "character": 10, "line": 22 },
+      "start": { "character": 8, "line": 22 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -126,6 +126,13 @@ References src/IncludeDeclarations.res 32:10
       "start": { "character": 50, "line": 7 }
     },
     "uri": "file:///IncludeDeclarationsUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 20, "line": 30 },
+      "start": { "character": 18, "line": 30 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
   },
   {
     "range": {
@@ -179,15 +186,15 @@ References src/IncludeDeclarations.res 44:8
   },
   {
     "range": {
-      "end": { "character": 10, "line": 44 },
-      "start": { "character": 8, "line": 44 }
+      "end": { "character": 17, "line": 38 },
+      "start": { "character": 15, "line": 38 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 17, "line": 38 },
-      "start": { "character": 15, "line": 38 }
+      "end": { "character": 10, "line": 44 },
+      "start": { "character": 8, "line": 44 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -213,15 +220,15 @@ References src/IncludeDeclarations.res 48:10
   },
   {
     "range": {
-      "end": { "character": 12, "line": 48 },
-      "start": { "character": 10, "line": 48 }
+      "end": { "character": 14, "line": 39 },
+      "start": { "character": 12, "line": 39 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 14, "line": 39 },
-      "start": { "character": 12, "line": 39 }
+      "end": { "character": 12, "line": 48 },
+      "start": { "character": 10, "line": 48 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -238,8 +245,15 @@ References src/IncludeDeclarations.res 52:6
   },
   {
     "range": {
-      "end": { "character": 32, "line": 97 },
-      "start": { "character": 30, "line": 97 }
+      "end": { "character": 14, "line": 62 },
+      "start": { "character": 12, "line": 62 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 52 },
+      "start": { "character": 6, "line": 52 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
@@ -252,22 +266,15 @@ References src/IncludeDeclarations.res 52:6
   },
   {
     "range": {
+      "end": { "character": 32, "line": 97 },
+      "start": { "character": 30, "line": 97 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
+  },
+  {
+    "range": {
       "end": { "character": 19, "line": 62 },
       "start": { "character": 17, "line": 62 }
-    },
-    "uri": "file:///IncludeDeclarations.res"
-  },
-  {
-    "range": {
-      "end": { "character": 14, "line": 62 },
-      "start": { "character": 12, "line": 62 }
-    },
-    "uri": "file:///IncludeDeclarations.res"
-  },
-  {
-    "range": {
-      "end": { "character": 8, "line": 52 },
-      "start": { "character": 6, "line": 52 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -277,15 +284,15 @@ References src/IncludeDeclarations.res 63:11
 [
   {
     "range": {
-      "end": { "character": 16, "line": 63 },
-      "start": { "character": 11, "line": 63 }
+      "end": { "character": 33, "line": 63 },
+      "start": { "character": 28, "line": 63 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 33, "line": 63 },
-      "start": { "character": 28, "line": 63 }
+      "end": { "character": 16, "line": 63 },
+      "start": { "character": 11, "line": 63 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
@@ -320,15 +327,15 @@ References src/IncludeDeclarations.res 83:21
 [
   {
     "range": {
-      "end": { "character": 22, "line": 83 },
-      "start": { "character": 21, "line": 83 }
+      "end": { "character": 9, "line": 71 },
+      "start": { "character": 8, "line": 71 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 9, "line": 71 },
-      "start": { "character": 8, "line": 71 }
+      "end": { "character": 22, "line": 83 },
+      "start": { "character": 21, "line": 83 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -338,15 +345,15 @@ References src/IncludeDeclarations.res 85:16
 [
   {
     "range": {
-      "end": { "character": 17, "line": 85 },
-      "start": { "character": 16, "line": 85 }
+      "end": { "character": 14, "line": 72 },
+      "start": { "character": 13, "line": 72 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 14, "line": 72 },
-      "start": { "character": 13, "line": 72 }
+      "end": { "character": 17, "line": 85 },
+      "start": { "character": 16, "line": 85 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -356,15 +363,15 @@ References src/IncludeDeclarations.res 87:24
 [
   {
     "range": {
-      "end": { "character": 25, "line": 87 },
-      "start": { "character": 24, "line": 87 }
+      "end": { "character": 11, "line": 74 },
+      "start": { "character": 10, "line": 74 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
   {
     "range": {
-      "end": { "character": 11, "line": 74 },
-      "start": { "character": 10, "line": 74 }
+      "end": { "character": 25, "line": 87 },
+      "start": { "character": 24, "line": 87 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
@@ -381,8 +388,15 @@ References src/IncludeDeclarations.res 97:30
   },
   {
     "range": {
-      "end": { "character": 32, "line": 97 },
-      "start": { "character": 30, "line": 97 }
+      "end": { "character": 14, "line": 62 },
+      "start": { "character": 12, "line": 62 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 52 },
+      "start": { "character": 6, "line": 52 }
     },
     "uri": "file:///IncludeDeclarations.res"
   },
@@ -395,22 +409,15 @@ References src/IncludeDeclarations.res 97:30
   },
   {
     "range": {
+      "end": { "character": 32, "line": 97 },
+      "start": { "character": 30, "line": 97 }
+    },
+    "uri": "file:///IncludeDeclarations.res"
+  },
+  {
+    "range": {
       "end": { "character": 19, "line": 62 },
       "start": { "character": 17, "line": 62 }
-    },
-    "uri": "file:///IncludeDeclarations.res"
-  },
-  {
-    "range": {
-      "end": { "character": 14, "line": 62 },
-      "start": { "character": 12, "line": 62 }
-    },
-    "uri": "file:///IncludeDeclarations.res"
-  },
-  {
-    "range": {
-      "end": { "character": 8, "line": 52 },
-      "start": { "character": 6, "line": 52 }
     },
     "uri": "file:///IncludeDeclarations.res"
   }
