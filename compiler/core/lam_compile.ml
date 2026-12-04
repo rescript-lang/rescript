@@ -1779,48 +1779,6 @@ let compile output_prefix =
       in
       Js_output.output_of_block_and_expression lambda_cxt.continuation args_code
         exp
-  (* The fields set on the copy [copy_id] of a record right after it is made:
-     the overrides of a spread, and then the fields assigned to it by later
-     code. Each is an own property of the copy, as it is of an object literal.
-     Assigning a field makes one, except for [__proto__] when the base has no
-     own [__proto__]: the assignment runs the setter the copy inherits from
-     [Object.prototype], which sets the prototype of the copy, or does
-     nothing. So a [__proto__] field is defined on the copy instead. *)
-  and compile_copy_fields (lambda_cxt : Lam_compile_context.t)
-      (copy_id : Ident.t) (lam : Lam.t) : Js_output.t =
-    match lam with
-    | Lsequence
-        ( (Lprim {primitive = Psetfield (_, fld_info); args = [Lvar id'; value]}
-           as set),
-          rest )
-      when Ident.same id' copy_id ->
-      let set_output =
-        match fld_info with
-        | Fld_record_set "__proto__"
-        | Fld_record_inline_set "__proto__"
-        | Fld_record_extension_set "__proto__" -> (
-          let value_output =
-            compile_lambda
-              {lambda_cxt with continuation = NeedValue Not_tail}
-              value
-          in
-          match value_output.value with
-          | Some value ->
-            Js_output.make
-              (value_output.block
-              @ [
-                  S.exp (E.define_own_property (E.var copy_id) "__proto__" value);
-                ])
-          | None -> assert false)
-        | Fld_record_set _ | Fld_record_inline_set _
-        | Fld_record_extension_set _ ->
-          compile_lambda
-            {lambda_cxt with continuation = EffectCall Not_tail}
-            set
-      in
-      Js_output.append_output set_output
-        (compile_copy_fields lambda_cxt copy_id rest)
-    | _ -> compile_lambda lambda_cxt lam
   and compile_lambda (lambda_cxt : Lam_compile_context.t) (cur_lam : Lam.t) :
       Js_output.t =
     match cur_lam with
@@ -1851,13 +1809,7 @@ let compile output_prefix =
           {lambda_cxt with continuation = Declare (let_kind, id)}
           arg
       in
-      let body_code =
-        match arg with
-        | Lprim {primitive = Pduprecord} ->
-          compile_copy_fields lambda_cxt id body
-        | _ -> compile_lambda lambda_cxt body
-      in
-      Js_output.append_output args_code body_code
+      Js_output.append_output args_code (compile_lambda lambda_cxt body)
     | Lletrec (id_args, body) ->
       (* There is a bug in our current design,
          it requires compile args first (register that some objects are jsidentifiers)

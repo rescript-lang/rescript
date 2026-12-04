@@ -589,21 +589,6 @@ let rec string_append ?comment (e : t) (el : t) : t =
 let obj ?comment ?dup properties : t =
   {expression_desc = Object (dup, properties); comment}
 
-let define_own_property (e : t) (name : string) (value : t) : t =
-  call ~info:Js_call_info.ml_full_call
-    (dot (js_global "Object") "defineProperty")
-    [
-      e;
-      str name;
-      obj
-        [
-          (Js_op.Lit "value", value);
-          (Js_op.Lit "writable", true_);
-          (Js_op.Lit "enumerable", true_);
-          (Js_op.Lit "configurable", true_);
-        ];
-    ]
-
 let str_equal (txt0 : string) (delim0 : External_arg_spec.delim) txt1 delim1 =
   if delim0 = delim1 then Ast_utf8_string.literals_equal txt0 txt1 else None
 
