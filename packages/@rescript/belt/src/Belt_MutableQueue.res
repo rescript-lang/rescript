@@ -47,6 +47,7 @@ let add = (q, x) => {
   }
 }
 
+@inline
 let peek = q =>
   switch q.first {
   /* same here could be v */
@@ -130,8 +131,10 @@ let rec copyMapAux = (qRes, prev, cell, f) =>
 
 let map = (q, f) => copyMapAux({length: q.length, first: None, last: None}, None, q.first, f)
 
+@inline
 let isEmpty = q => q.length == 0
 
+@inline
 let size = q => q.length
 
 let rec iterAux = (cell, f) =>

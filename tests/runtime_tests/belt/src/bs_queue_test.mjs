@@ -23,7 +23,7 @@ function queueAdd(q, x) {
 Mocha.describe("Bs_queue_test", () => {
   Mocha.test("basic queue operations", () => {
     let q = Belt_MutableQueue.make();
-    if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), []) && Belt_MutableQueue.size(q) === 0)) {
+    if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), []) && q.length === 0)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -34,7 +34,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (!(Primitive_object.equal(Belt_MutableQueue.toArray((Belt_MutableQueue.add(q, 1), q)), [1]) && Belt_MutableQueue.size(q) === 1)) {
+    if (!(Primitive_object.equal(Belt_MutableQueue.toArray((Belt_MutableQueue.add(q, 1), q)), [1]) && q.length === 1)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -48,7 +48,7 @@ Mocha.describe("Bs_queue_test", () => {
     if (!(Primitive_object.equal(Belt_MutableQueue.toArray((Belt_MutableQueue.add(q, 2), q)), [
         1,
         2
-      ]) && Belt_MutableQueue.size(q) === 2)) {
+      ]) && q.length === 2)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -63,7 +63,7 @@ Mocha.describe("Bs_queue_test", () => {
         1,
         2,
         3
-      ]) && Belt_MutableQueue.size(q) === 3)) {
+      ]) && q.length === 3)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -79,7 +79,7 @@ Mocha.describe("Bs_queue_test", () => {
         2,
         3,
         4
-      ]) && Belt_MutableQueue.size(q) === 4)) {
+      ]) && q.length === 4)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -105,7 +105,7 @@ Mocha.describe("Bs_queue_test", () => {
         2,
         3,
         4
-      ]) && Belt_MutableQueue.size(q) === 3)) {
+      ]) && q.length === 3)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -130,7 +130,7 @@ Mocha.describe("Bs_queue_test", () => {
     if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), [
         3,
         4
-      ]) && Belt_MutableQueue.size(q) === 2)) {
+      ]) && q.length === 2)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -152,7 +152,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), [4]) && Belt_MutableQueue.size(q) === 1)) {
+    if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), [4]) && q.length === 1)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -174,7 +174,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), []) && Belt_MutableQueue.size(q) === 0)) {
+    if (!(Primitive_object.equal(Belt_MutableQueue.toArray(q), []) && q.length === 0)) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -244,7 +244,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q) === 0) {
+    if (q.length === 0) {
       return;
     }
     throw {
@@ -388,7 +388,7 @@ Mocha.describe("Bs_queue_test", () => {
       Belt_MutableQueue.add(q, i);
     }
     Belt_MutableQueue.clear(q);
-    if (Belt_MutableQueue.size(q) !== 0) {
+    if (q.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -485,7 +485,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q1) !== 10) {
+    if (q1.length !== 10) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -496,7 +496,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 10) {
+    if (q2.length !== 10) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -536,7 +536,7 @@ Mocha.describe("Bs_queue_test", () => {
   });
   Mocha.test("queue size and isEmpty operations", () => {
     let q = Belt_MutableQueue.make();
-    if (!Belt_MutableQueue.isEmpty(q)) {
+    if (q.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -549,7 +549,7 @@ Mocha.describe("Bs_queue_test", () => {
     }
     for (let i = 1; i <= 10; ++i) {
       Belt_MutableQueue.add(q, i);
-      if (Belt_MutableQueue.size(q) !== i) {
+      if (q.length !== i) {
         throw {
           RE_EXN_ID: "Assert_failure",
           _1: [
@@ -560,7 +560,7 @@ Mocha.describe("Bs_queue_test", () => {
           Error: new Error()
         };
       }
-      if (Belt_MutableQueue.isEmpty(q)) {
+      if (q.length === 0) {
         throw {
           RE_EXN_ID: "Assert_failure",
           _1: [
@@ -573,7 +573,7 @@ Mocha.describe("Bs_queue_test", () => {
       }
     }
     for (let i$1 = 10; i$1 >= 1; --i$1) {
-      if (Belt_MutableQueue.size(q) !== i$1) {
+      if (q.length !== i$1) {
         throw {
           RE_EXN_ID: "Assert_failure",
           _1: [
@@ -584,7 +584,7 @@ Mocha.describe("Bs_queue_test", () => {
           Error: new Error()
         };
       }
-      if (Belt_MutableQueue.isEmpty(q)) {
+      if (q.length === 0) {
         throw {
           RE_EXN_ID: "Assert_failure",
           _1: [
@@ -597,7 +597,7 @@ Mocha.describe("Bs_queue_test", () => {
       }
       Belt_MutableQueue.popExn(q);
     }
-    if (Belt_MutableQueue.size(q) !== 0) {
+    if (q.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -608,7 +608,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.isEmpty(q)) {
+    if (q.length === 0) {
       return;
     }
     throw {
@@ -645,7 +645,7 @@ Mocha.describe("Bs_queue_test", () => {
   Mocha.test("queue transfer operations - empty to empty", () => {
     let q1 = Belt_MutableQueue.make();
     let q2 = Belt_MutableQueue.make();
-    if (Belt_MutableQueue.size(q1) !== 0) {
+    if (q1.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -667,7 +667,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 0) {
+    if (q2.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -690,7 +690,7 @@ Mocha.describe("Bs_queue_test", () => {
       };
     }
     Belt_MutableQueue.transfer(q1, q2);
-    if (Belt_MutableQueue.size(q1) !== 0) {
+    if (q1.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -712,7 +712,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 0) {
+    if (q2.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -742,7 +742,7 @@ Mocha.describe("Bs_queue_test", () => {
     for (let i = 1; i <= 4; ++i) {
       Belt_MutableQueue.add(q1, i);
     }
-    if (Belt_MutableQueue.size(q1) !== 4) {
+    if (q1.length !== 4) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -769,7 +769,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 0) {
+    if (q2.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -792,7 +792,7 @@ Mocha.describe("Bs_queue_test", () => {
       };
     }
     Belt_MutableQueue.transfer(q1, q2);
-    if (Belt_MutableQueue.size(q1) !== 0) {
+    if (q1.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -814,7 +814,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 4) {
+    if (q2.length !== 4) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -849,7 +849,7 @@ Mocha.describe("Bs_queue_test", () => {
     for (let i = 5; i <= 8; ++i) {
       Belt_MutableQueue.add(q2, i);
     }
-    if (Belt_MutableQueue.size(q1) !== 0) {
+    if (q1.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -871,7 +871,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 4) {
+    if (q2.length !== 4) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -899,7 +899,7 @@ Mocha.describe("Bs_queue_test", () => {
       };
     }
     Belt_MutableQueue.transfer(q1, q2);
-    if (Belt_MutableQueue.size(q1) !== 0) {
+    if (q1.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -921,7 +921,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 4) {
+    if (q2.length !== 4) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -959,7 +959,7 @@ Mocha.describe("Bs_queue_test", () => {
     for (let i$1 = 5; i$1 <= 8; ++i$1) {
       Belt_MutableQueue.add(q2, i$1);
     }
-    if (Belt_MutableQueue.size(q1) !== 4) {
+    if (q1.length !== 4) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -986,7 +986,7 @@ Mocha.describe("Bs_queue_test", () => {
         Error: new Error()
       };
     }
-    if (Belt_MutableQueue.size(q2) !== 4) {
+    if (q2.length !== 4) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -1014,7 +1014,7 @@ Mocha.describe("Bs_queue_test", () => {
       };
     }
     Belt_MutableQueue.transfer(q1, q2);
-    if (Belt_MutableQueue.size(q1) !== 0) {
+    if (q1.length !== 0) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -1046,7 +1046,7 @@ Mocha.describe("Bs_queue_test", () => {
       3,
       4
     ];
-    if (Belt_MutableQueue.size(q2) !== 8) {
+    if (q2.length !== 8) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -1095,8 +1095,10 @@ Mocha.describe("Bs_queue_test", () => {
       2,
       3
     ]);
-    Test_utils.ok("File \"bs_queue_test.res\", line 196, characters 7-14", Belt_MutableQueue.isEmpty(Belt_MutableQueue.fromArray([])));
-    Test_utils.ok("File \"bs_queue_test.res\", line 197, characters 7-14", Belt_MutableQueue.isEmpty(Belt_MutableQueue.map(Belt_MutableQueue.fromArray([]), x => x + 1 | 0)));
+    let q$1 = Belt_MutableQueue.fromArray([]);
+    Test_utils.ok("File \"bs_queue_test.res\", line 196, characters 7-14", q$1.length === 0);
+    let q$2 = Belt_MutableQueue.map(Belt_MutableQueue.fromArray([]), x => x + 1 | 0);
+    Test_utils.ok("File \"bs_queue_test.res\", line 197, characters 7-14", q$2.length === 0);
   });
 });
 
