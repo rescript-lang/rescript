@@ -65,8 +65,8 @@ let newrecord$1 = {...baseProps};
 
 let _container_with_spread_props = <div
   {...newrecord$1} 
-  title={"barry"}
   className={"barry"}
+  title={"barry"}
 >
   {"Hello, world!"}
   <input
@@ -96,8 +96,8 @@ let newrecord$3 = {...baseProps};
 let _container_with_spread_props_keyed = <div
   key={"barry-key"} 
   {...newrecord$3} 
-  title={"barry"}
   className={"barry"}
+  title={"barry"}
 >
   {"Hello, world!"}
   <input
