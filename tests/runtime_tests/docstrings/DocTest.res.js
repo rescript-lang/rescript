@@ -15,6 +15,8 @@ import * as Promises from "node:fs/promises";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.mjs";
 import * as BinsJs from "../../../cli/common/bins.js";
 
+let rescript_tools_exe = BinsJs.rescript_tools_exe;
+
 let nodeVersion = Stdlib_Option.getOrThrow(Stdlib_Int.fromString(Stdlib_Option.getOrThrow(process.version.replace("v", "").split(".")[0], "Failed to find major version of Node")), "Failed to convert node version to Int");
 
 let ignoreRuntimeTests = [
@@ -45,7 +47,7 @@ function getOutput(buffer) {
 }
 
 async function extractDocFromFile(file) {
-  let match = await SpawnAsync.run(BinsJs.rescript_tools_exe, [
+  let match = await SpawnAsync.run(rescript_tools_exe, [
     "extract-codeblocks",
     file,
     "--transform-assert-equal"
@@ -166,4 +168,4 @@ ${output.join("\n")}`;
 
 await main();
 
-/*  Not a pure module */
+/* rescript_tools_exe Not a pure module */

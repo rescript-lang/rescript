@@ -1568,14 +1568,19 @@ and type_structure funct_body anchor env sstr =
             incl_loc = loc;
           }
         in
-        (* Only the exported signature hides the primitive. The rest of
-           this file, where the relative path is valid, still sees the
-           external, so [import(x)] can import its module directly. *)
+        (* Only this file's environment marks the value, for the error
+           that [import(x)] gives. The exported signature stays plain. *)
         let local_sg =
           List.map
             (function
               | Sig_value (id, vd) ->
-                Sig_value (id, {vd with val_kind = desc.val_val.val_kind})
+                Sig_value
+                  ( id,
+                    {
+                      vd with
+                      val_attributes =
+                        Primitive.relative_external_attr :: vd.val_attributes;
+                    } )
               | item -> item)
             sg
         in

@@ -62,3 +62,9 @@ val no_cross_module_inline : description -> bool
     [@module("./x")]. The path is relative to the file that declares it, so
     the module exports it as a value and other modules call that value instead
     of inlining the external. *)
+
+val relative_external_attr : Parsetree.attribute
+(** Marks such an external's value in its own file only, so [import(x)] can
+    explain why it cannot import it. *)
+
+val has_relative_external_attr : Parsetree.attributes -> bool

@@ -536,6 +536,15 @@ let import_source_of_arg (arg : Typedtree.expression) : Lambda.import_source =
           }
       | None -> unsupported arg.exp_loc)
     | _ -> unsupported arg.exp_loc)
+  | Texp_ident (_, _, {val_attributes})
+    when Primitive.has_relative_external_attr val_attributes ->
+    (* Its own file exports the external as a value, which imports the
+       module statically, so a dynamic import would load nothing lazily. *)
+    Loc_report.raise_errorf ~loc:arg.exp_loc
+      "Invalid argument: an external with a relative path cannot be imported \
+       dynamically in its own file, because the file already imports its \
+       module statically. Move the external to a file of its own and import \
+       its value from that file."
   | Texp_ident (path, _, _) -> of_global_path arg.exp_loc arg.exp_env path
   | _ -> unsupported arg.exp_loc
 
