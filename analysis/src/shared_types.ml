@@ -25,6 +25,16 @@ module Module_path = struct
       | NotVisible -> current
     in
     loop module_path [tip_name]
+
+  (* For a member of an included module, the path of the member it copies,
+     inside the module the include names. *)
+  let rec included_path module_path name =
+    match module_path with
+    | IncludedModule (source, _) -> Some (Path.Pdot (source, name, 0))
+    | ExportedModule {name = parent; module_path} ->
+      included_path module_path parent
+      |> Option.map (fun path -> Path.Pdot (path, name, 0))
+    | File _ | NotVisible -> None
 end
 
 type field = {
@@ -374,7 +384,22 @@ and completion_type =
     }
 
 module Env = struct
-  type t = {stamps: Stamps.t; module_path: Module_path.t}
+  type t = {
+    stamps: Stamps.t;
+    module_path: Module_path.t;
+    last_label_stamp: int ref;
+        (** Constructors and record fields read from a signature get stamps of
+            their own. Their identifiers are those of the declarations they
+            come from: an include or a module type does not rename them, and a
+            signature from another file brings that compilation's stamps, which
+            can equal stamps of this one. The compiler's stamps are positive, 0
+            marks a persistent identifier and -1 a hidden one, so stamps from -2
+            down can't collide. Each file starts at -1, so reading a file again
+            gives the same stamps. *)
+  }
+  let fresh_label_stamp env =
+    decr env.last_label_stamp;
+    !(env.last_label_stamp)
   let add_exported_module ~name ~is_type env =
     {
       env with

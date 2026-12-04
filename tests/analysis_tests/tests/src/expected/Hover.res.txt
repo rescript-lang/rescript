@@ -34,8 +34,6 @@ Hover src/Hover.res 22:11
 }
 
 Hover src/Hover.res 26:6
-get_loc_item #8: heuristic for JSX with at most one child
-heuristic for: [makeProps, make, createElement], give the loc of `make` 
 { "contents": { "kind": "markdown", "value": "```rescript\nint\n```" } }
 
 Hover src/Hover.res 33:4
