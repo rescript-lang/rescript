@@ -47,6 +47,10 @@ val derived_name : Ident.t -> suffix:string -> string
 (** The name of [id], without the quotes of an uppercase exotic name, followed
     by [suffix]. Names a variable after another one. *)
 
+val no_escape : char -> bool
+(** Whether [convert] keeps [c] as it is: [[A-Za-z0-9_$]], the characters of
+    an ASCII JS identifier. *)
+
 val convert : string -> string
 (**
    Invariant: if name is not converted, the reference should be equal
