@@ -208,20 +208,20 @@ let alternate_full ~state ~(file : File.t) ~package =
 (* The member of [alternate] at the path of [declared]. A path that resolves
    into another file, such as through an alias to a module of that file, gives
    a stamp of that file, which may be any member of [alternate]. *)
-let alternate_member ~state ~package ~(alternate : full)
+let alternate_member ~state ~package ~(alternate : File.t)
     (declared : _ Declared.t) tip =
-  let env = Query_env.from_file alternate.file in
+  let env = Query_env.from_file alternate in
   let path = Module_path.to_path declared.module_path declared.name.txt in
   maybe_log ("find declared for path " ^ path_to_string path);
   match exported_for_tip ~state ~env ~path ~package ~tip with
-  | Some (env, _name, stamp) when env.file.uri = alternate.file.uri ->
-    declared_for_tip ~stamps:alternate.file.stamps stamp tip
+  | Some (env, _name, stamp) when env.file.uri = alternate.uri ->
+    declared_for_tip ~stamps:alternate.stamps stamp tip
   | Some _ | None -> None
 
 (** Find alternative declaration: from res in case of interface, or from resi in case of implementation  *)
 let alternate_declared ~state ~file ~package declared tip =
   Option.bind (alternate_full ~state ~file ~package) (fun alternate ->
-      alternate_member ~state ~package ~alternate declared tip
+      alternate_member ~state ~package ~alternate:alternate.file declared tip
       |> Option.map (fun declared ->
           (alternate.file, alternate.extra, declared)))
 
@@ -436,38 +436,81 @@ type references = {
   loc_opt: Location.t option; (* None: reference to a toplevel module *)
 }
 
-(* The stamps that stand for the same declaration as [stamp]: the member it
-   was included from, when that is in this file, and all included copies of
-   that member. For a constructor or field, these are stamps of its type. The
-   origin of an origin is itself, so these are the stamps with the origin of
-   [stamp]. *)
-let include_family ~(file : File.t) stamp (tip : Tip.t) =
-  let origin = Process_extra.include_origin ~file stamp tip in
-  let family = ref [stamp] in
-  let add stamp _ =
-    if Process_extra.include_origin ~file stamp tip = origin then
-      family := stamp :: !family
-  in
-  (match tip with
-  | Value -> Stamps.iter_values add file.stamps
-  | Module -> Stamps.iter_modules add file.stamps
-  | Type | Field _ | Constructor _ -> Stamps.iter_types add file.stamps);
-  (origin, List.sort_uniq compare !family)
+(* A member, identified by its module, whether it is in the interface, and its
+   stamp. A file can be read under different paths, such as ./src/A.res and
+   src/A.res, so its uri does not identify it. *)
+let member_key (file : File.t) stamp =
+  (file.module_name, Uri.is_interface file.uri, stamp)
 
-(* A module and path under which other files record their uses of a member,
-   and the module whose own file is not searched. A use is recorded under the
-   path it is written with, e.g. Use.S.add for a functor application S in
-   Use.res, or Dep.Utils.x for a module of the namespaced dependency Dep. So a
-   use under another path that ends in [name] is also one of the member when
-   the path resolves to [declaration]: whether the member is in the owner's
-   interface, and its stamp. *)
-type external_key = {
-  owner: string;
-  module_name: string;
-  path: path;
-  name: string;
-  declaration: (bool * int) option;
-}
+(* The member of the other file of a module (.res or .resi) at the path of a
+   visible member. A path can lead elsewhere: through an alias, to the member
+   the alias names, which is the same declaration; or through a module type,
+   such as N.s to S.s for `module N: S`, to a member of the module type, which
+   is shared with every module of that type. *)
+type counterpart = Same of File.t * int | Shared of File.t * int
+
+let rec in_module_type (module_path : Module_path.t) =
+  match module_path with
+  | ExportedModule {is_type = true} -> true
+  | ExportedModule {module_path} | IncludedModule (_, module_path) ->
+    in_module_type module_path
+  | File _ | NotVisible -> false
+
+(* The other file of the module of [file], without its references, read from
+   the .cmt that the pass over files reads, so that stamps agree, e.g. with the
+   incremental .cmt of a file being edited. Files are cached. *)
+let alternate_file ~state ~package (file : File.t) =
+  match Hashtbl.find_opt package.paths_for_module file.module_name with
+  | Some (IntfAndImpl {resi; res} as paths) ->
+    let uri = Uri.from_path (if Uri.is_interface file.uri then res else resi) in
+    Process_cmt.file_for_cmt ~state ~module_name:file.module_name
+      ~cmt:
+        (Cmt.cmt_path_from_module_uri ~package ~module_name:file.module_name
+           ~uri ~paths)
+      ~uri
+  | Some _ | None -> None
+
+let counterpart ~state ~package (file : File.t) stamp tip =
+  match declared_for_tip ~stamps:file.stamps stamp tip with
+  | Some declared when is_visible declared -> (
+    match alternate_file ~state ~package file with
+    | None -> None
+    | Some alternate -> (
+      match alternate_member ~state ~package ~alternate declared tip with
+      | Some member
+        when Module_path.to_path member.module_path member.name.txt
+             <> Module_path.to_path declared.module_path declared.name.txt
+             && in_module_type member.module_path ->
+        Some (Shared (alternate, member.stamp))
+      | Some member -> Some (Same (alternate, member.stamp))
+      | None -> None))
+  | Some _ | None -> None
+
+(* The declaration that the member [stamp] of [file] stands for: the member
+   that its chain of includes copies, across files, and for a member of an
+   interface, the same declaration in the implementation. For a constructor or
+   field, [stamp] is the stamp of its type. [seen] guards against cycles. *)
+let rec root_declaration ~state ~package ~seen (file : File.t) stamp tip =
+  if List.mem (member_key file stamp) seen then (file, stamp)
+  else
+    let seen = member_key file stamp :: seen in
+    match Process_extra.include_origin ~file stamp tip with
+    | Other_file (module_name, path) -> (
+      match resolve_global ~state ~package module_name path tip with
+      | Some (env, _name, source) ->
+        root_declaration ~state ~package ~seen env.file source tip
+      | None -> (file, stamp))
+    | Origin origin when origin <> stamp ->
+      root_declaration ~state ~package ~seen file origin tip
+    | Origin _ -> (
+      match
+        if Uri.is_interface file.uri then
+          counterpart ~state ~package file stamp tip
+        else None
+      with
+      | Some (Same (implementation, stamp)) ->
+        root_declaration ~state ~package ~seen implementation stamp tip
+      | Some (Shared _) | None -> (file, stamp))
 
 (* The stamp under which [file] records the references to [tip]: for a
    constructor or field, [stamp] is the stamp of its type. *)
@@ -478,191 +521,145 @@ let tip_stamp ~(file : File.t) stamp (tip : Tip.t) =
   | Field name -> get_field file stamp name |> Option.map (fun x -> x.stamp)
   | Value | Type | Module -> Some stamp
 
-(* The references to [stamp] in its file, and the key of its uses in other
-   files. *)
-let references_in_file ~full:{file; extra; package} stamp (tip : Tip.t) =
-  match tip_stamp ~file stamp tip with
-  | None -> ([], [])
-  | Some local_stamp -> (
-    let locs =
-      Hashtbl.find_opt extra.internal_references local_stamp
-      |> Option.value ~default:[]
-      |> List.map (fun loc -> {uri = file.uri; loc_opt = Some loc})
-    in
-    match declared_for_tip ~stamps:file.stamps stamp tip with
-    | Some declared when is_visible declared ->
-      let path = Module_path.to_path declared.module_path declared.name.txt in
-      maybe_log ("Now checking path " ^ path_to_string path);
-      let module_name, path =
-        normalize_external_reference_key ~namespace:package.namespace
-          ~module_name:file.module_name ~path
-      in
-      ( locs,
-        [
-          {
-            owner = file.module_name;
-            module_name;
-            path;
-            name = declared.name.txt;
-            declaration = Some (Uri.is_interface file.uri, stamp);
-          };
-        ] )
-    | Some _ | None ->
-      maybe_log "Not visible";
-      (locs, []))
+(* The references to the member [stamp] of [file]: those of every member that
+   stands for the same declaration, such as the copies an include makes, the
+   member they copy and its counterpart in the interface, and the uses other
+   files make of them, all found in one pass over the project and the module
+   of the declaration.
 
-(* The uses of [tip] that other files record under [keys], found in one pass
-   over the project. The resolutions of paths are cached. *)
-let external_references ~state ~package keys tip =
+   A use in another file is recorded under the path it is written with. It is
+   one of the member when that is the path of one of these members, or when it
+   resolves to one of them, e.g. Use.S.add for a functor application S in
+   Use.res, or Dep.Utils.x for a module of the namespaced dependency Dep. Only
+   paths ending in the member's name can. The roots of members and the
+   resolutions of paths are cached. *)
+let for_member ~state ~package (file : File.t) stamp (tip : Tip.t) =
+  let root_file, root_stamp =
+    root_declaration ~state ~package ~seen:[] file stamp tip
+  in
+  let root = member_key root_file root_stamp in
+  (* Whether the member [stamp] of [file] stands for the root. The cache holds
+     keys, not files, which the pass drops once scanned. *)
+  let roots = Hashtbl.create 16 in
+  let is_root (file : File.t) stamp =
+    match Hashtbl.find_opt roots (member_key file stamp) with
+    | Some is_root -> is_root
+    | None ->
+      let root_file, root_stamp =
+        root_declaration ~state ~package ~seen:[] file stamp tip
+      in
+      let is_root = member_key root_file root_stamp = root in
+      Hashtbl.replace roots (member_key file stamp) is_root;
+      is_root
+  in
+  let root_declared =
+    declared_for_tip ~stamps:root_file.stamps root_stamp tip
+  in
+  (* The name that members and uses of the root have. None when the root has
+     no such constructor or field, such as an extension constructor. *)
+  let name =
+    match (root_declared, tip_stamp ~file:root_file root_stamp tip) with
+    | Some declared, Some _ -> Some declared.name.txt
+    | Some _, None | None, (Some _ | None) -> None
+  in
   let resolutions = Hashtbl.create 16 in
-  let resolve module_name path =
+  let resolves_to_root module_name path =
     match Hashtbl.find_opt resolutions (module_name, path) with
     | Some resolved -> resolved
     | None ->
       let resolved =
-        resolve_global ~state ~package module_name path tip
-        |> Option.map (fun ((env : Query_env.t), _name, stamp) ->
-            (env.file.module_name, (Uri.is_interface env.file.uri, stamp)))
+        match resolve_global ~state ~package module_name path tip with
+        | Some (env, _name, stamp) -> is_root env.file stamp
+        | None -> false
       in
       Hashtbl.replace resolutions (module_name, path) resolved;
       resolved
   in
-  let refers_to keys module_name path =
-    keys
-    |> List.exists (fun key ->
-        (key.module_name = module_name && key.path = path)
-        ||
-        match (key.declaration, List.rev path) with
-        | Some declaration, name :: _ when name = key.name ->
-          resolve module_name path = Some (key.owner, declaration)
-        | _ -> false)
+  (* The references in the query's own file come first, then those in other
+     files of the declaration, then the uses. Each member's references are
+     added once. *)
+  let own = ref [] and internal = ref [] and keys = ref [] and uses = ref [] in
+  let added = Hashtbl.create 8 in
+  let add_references {file = member_file; extra} member =
+    if not (Hashtbl.mem added (member_key member_file member)) then (
+      Hashtbl.replace added (member_key member_file member) ();
+      let references =
+        if member_key member_file 0 = member_key file 0 then own else internal
+      in
+      match tip_stamp ~file:member_file member tip with
+      | Some local_stamp ->
+        Hashtbl.find_opt extra.internal_references local_stamp
+        |> Option.value ~default:[]
+        |> List.iter (fun loc ->
+            references :=
+              {uri = member_file.uri; loc_opt = Some loc} :: !references)
+      | None -> ())
   in
-  package.project_files |> File_set.elements
-  |> List.concat_map (fun module_name ->
-      match List.filter (fun key -> key.owner <> module_name) keys with
-      | [] -> []
-      | keys ->
-        Cmt.fulls_from_module ~package ~module_name
-        |> List.concat_map (fun {file; extra} ->
-            Hashtbl.fold
-              (fun module_name refs acc ->
-                (refs
-                |> List.filter_map (fun (p, t, loc) ->
-                    if t = tip && refers_to keys module_name p then
-                      Some {uri = file.uri; loc_opt = Some loc}
-                    else None))
-                @ acc)
-              extra.external_references []))
-
-(* The families of [stamps] in [full]: their stamps, their references in this
-   file, the keys of their uses in other files, and the members of other files
-   they copy. *)
-let families_in_file ~full stamps tip =
-  let families =
-    stamps |> List.map (fun stamp -> include_family ~file:full.file stamp tip)
+  let add_member ({file} as full) member (declared : _ Declared.t) =
+    add_references full member;
+    if is_visible declared then (
+      keys :=
+        normalize_external_reference_key ~namespace:package.namespace
+          ~module_name:file.module_name
+          ~path:(Module_path.to_path declared.module_path declared.name.txt)
+        :: !keys;
+      (* A shared member only adds its own references. *)
+      match counterpart ~state ~package file member tip with
+      | Some (Shared (alternate, stamp)) -> (
+        match Hashtbl.find_opt package.paths_for_module file.module_name with
+        | Some paths -> (
+          match
+            Cmt.full_from_module_uri ~package ~module_name:file.module_name
+              ~uri:alternate.uri ~paths
+          with
+          | Some alternate -> add_references alternate stamp
+          | None -> ())
+        | None -> ())
+      | Some (Same _) | None -> ())
   in
-  let stamps = families |> List.concat_map snd |> List.sort_uniq compare in
-  let locs, keys =
-    stamps
-    |> List.map (fun stamp -> references_in_file ~full stamp tip)
-    |> List.split
-  in
-  let sources =
-    families
-    |> List.filter_map (fun (origin, _) ->
-        match origin with
-        | Process_extra.Other_file (module_name, path) ->
-          Some (module_name, path)
-        | Origin _ -> None)
-  in
-  (stamps, List.concat locs, List.concat keys, sources)
-
-(* The visible members among [stamps] of [full], in the other file of the same
-   module (.res or .resi). *)
-let alternate_stamps ~state ~(full : full) stamps tip =
-  match alternate_full ~state ~file:full.file ~package:full.package with
-  | None -> None
-  | Some alternate ->
-    let alternate_stamps =
-      stamps
-      |> List.filter_map (fun stamp ->
-          match declared_for_tip ~stamps:full.file.stamps stamp tip with
-          | Some declared when is_visible declared ->
-            alternate_member ~state ~package:full.package ~alternate declared
-              tip
-            |> Option.map (fun (declared : _ Declared.t) -> declared.stamp)
-          | Some _ | None -> None)
+  let scan ({file; extra} as full) =
+    let candidate member (declared : _ Declared.t) =
+      if Some declared.name.txt = name && is_root file member then
+        add_member full member {declared with item = ()}
     in
-    Some (alternate, alternate_stamps)
-
-(* The references to [stamp], its included copies and the member they copy
-   that are found in their own files, and the keys of their uses in other
-   files. The same family is gathered in the other file of the module (.res or
-   .resi), and a member copied from another file is looked up there. *)
-let rec family_references ~state ~visited ~full stamp tip =
-  let mark_visited (file : File.t) stamps =
-    stamps
-    |> List.iter (fun stamp -> Hashtbl.replace visited (file.uri, stamp) ())
+    (match tip with
+    | Value -> Stamps.iter_values candidate file.stamps
+    | Module -> Stamps.iter_modules candidate file.stamps
+    | Type | Field _ | Constructor _ -> Stamps.iter_types candidate file.stamps);
+    extra.external_references
+    |> Hashtbl.iter (fun module_name refs ->
+        refs
+        |> List.iter (fun (path, t, loc) ->
+            match List.rev path with
+            | last :: _ when t = tip && Some last = name ->
+              uses := (module_name, path, file.uri, loc) :: !uses
+            | _ -> ()))
   in
-  let stamps, locs, keys, sources = families_in_file ~full [stamp] tip in
-  mark_visited full.file stamps;
-  let alternate_locs, alternate_keys, alternate_sources =
-    match alternate_stamps ~state ~full stamps tip with
-    | None -> ([], [], [])
-    | Some (alternate, alternate_stamps) ->
-      let alternate_family, locs, alternate_keys, sources =
-        families_in_file ~full:alternate alternate_stamps tip
-      in
-      mark_visited alternate.file alternate_family;
-      (* A member of the other file at another path, such as S.s for N.s in
-         `module N: S`, is shared with other modules, so uses that resolve to
-         it are not uses of this member. *)
-      let alternate_keys =
-        alternate_keys
-        |> List.map (fun alternate_key ->
-            if List.exists (fun key -> key.path = alternate_key.path) keys then
-              alternate_key
-            else {alternate_key with declaration = None})
-      in
-      (locs, alternate_keys, sources)
+  (* Only the root's module can refer to a declaration that is not visible
+     outside it, nor copy it. *)
+  let modules =
+    match root_declared with
+    | Some declared when is_visible declared ->
+      File_set.add root_file.module_name package.project_files
+    | Some _ | None -> File_set.singleton root_file.module_name
   in
-  let source_locs, source_keys =
-    List.sort_uniq compare (sources @ alternate_sources)
-    |> List.map (fun (module_name, path) ->
-        global_family_references ~state ~visited ~package:full.package
-          module_name path tip)
-    |> List.split
+  modules
+  |> File_set.add file.module_name
+  |> File_set.elements
+  |> List.iter (fun module_name ->
+      Cmt.fulls_from_module ~package ~module_name |> List.iter scan);
+  let keys = !keys in
+  let uses =
+    !uses |> List.rev
+    |> List.filter_map (fun (module_name, path, uri, loc) ->
+        if
+          List.mem (module_name, path) keys || resolves_to_root module_name path
+        then Some {uri; loc_opt = Some loc}
+        else None)
   in
-  ( locs @ alternate_locs @ List.concat source_locs,
-    keys @ alternate_keys @ List.concat source_keys )
+  List.rev !own @ List.rev !internal @ uses
 
-(* Include chains can reach a member of another file twice, e.g. when a .res
-   and its .resi include it through different modules, or reach two members of
-   one family. [visited] holds the members of the families already gathered,
-   so each family is gathered once. *)
-and global_family_references ~state ~visited ~package module_name path tip =
-  match resolve_global ~state ~package module_name path tip with
-  | Some (env, _name, stamp)
-    when not (Hashtbl.mem visited (env.file.uri, stamp)) -> (
-    match Cmt.full_from_module ~package ~module_name:env.file.module_name with
-    | None -> ([], [])
-    | Some full ->
-      maybe_log
-        ("Finding references for (global) " ^ Uri.to_string env.file.uri
-       ^ " and stamp " ^ string_of_int stamp ^ " and tip " ^ Tip.to_string tip);
-      family_references ~state ~visited ~full stamp tip)
-  | Some _ | None -> ([], [])
-
-let references_with_keys ~state ~package (locs, keys) tip =
-  locs @ external_references ~state ~package (List.sort_uniq compare keys) tip
-
-let for_local_stamp ~state ~full stamp tip =
-  references_with_keys ~state ~package:full.package
-    (family_references ~state ~visited:(Hashtbl.create 8) ~full stamp tip)
-    tip
-
-let all_references_for_loc_item ~state ~full:({file; package} as full) loc_item
-    =
+let all_references_for_loc_item ~state ~full:{file; package} loc_item =
   match loc_item.loc_type with
   | TopLevelModule module_name ->
     let other_modules_references =
@@ -690,16 +687,15 @@ let all_references_for_loc_item ~state ~full:({file; package} as full) loc_item
     in
     List.append target_module_references other_modules_references
   | Typed (_, _, NotFound) | LModule NotFound | Constant _ -> []
-  | TypeDefinition (_, _, stamp) -> for_local_stamp ~state ~full stamp Type
+  | TypeDefinition (_, _, stamp) -> for_member ~state ~package file stamp Type
   | Typed (_, _, (LocalReference (stamp, tip) | Definition (stamp, tip)))
   | LModule (LocalReference (stamp, tip) | Definition (stamp, tip)) ->
     maybe_log
       ("Finding references for " ^ Uri.to_string file.uri ^ " and stamp "
      ^ string_of_int stamp ^ " and tip " ^ Tip.to_string tip);
-    for_local_stamp ~state ~full stamp tip
+    for_member ~state ~package file stamp tip
   | LModule (GlobalReference (module_name, path, tip))
-  | Typed (_, _, GlobalReference (module_name, path, tip)) ->
-    references_with_keys ~state ~package
-      (global_family_references ~state ~visited:(Hashtbl.create 8) ~package
-         module_name path tip)
-      tip
+  | Typed (_, _, GlobalReference (module_name, path, tip)) -> (
+    match resolve_global ~state ~package module_name path tip with
+    | Some (env, _name, stamp) -> for_member ~state ~package env.file stamp tip
+    | None -> [])
