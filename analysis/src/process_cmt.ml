@@ -39,7 +39,8 @@ let map_record_field ~env {Types.ld_id; ld_type; ld_attributes; ld_optional} =
    structure that shadows one of its members gets an implicit constraint to its
    signature, which lists the remaining members of the structure again. Keep
    what the structure gave them, in particular the path of an included copy,
-   and only export them. *)
+   and only export them. A signature read twice, as in two
+   `module X: module type of M`, likewise keeps its first reading. *)
 let add_signature_declared ~(name : string Location.loc) ~extent ~stamp
     ~(env : Env.t) ~item attributes add_exported find_stamp add_stamp =
   match find_stamp env.stamps stamp with

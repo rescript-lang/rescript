@@ -141,6 +141,17 @@ let exported_for_tip ~state ~env ~path ~package ~(tip : Tip.t) =
       None
     | Some stamp -> Some (env, name, stamp))
 
+(* The member at [path] in the module [module_name], which may be in another
+   file than the module's own: its environment, name and stamp. *)
+let resolve_global ~state ~package module_name path tip =
+  match Process_cmt.file_for_module ~state ~package module_name with
+  | None ->
+    Log.log ("Cannot get module " ^ module_name);
+    None
+  | Some file ->
+    let env = Query_env.from_file file in
+    exported_for_tip ~state ~env ~path ~package ~tip
+
 let defined_for_loc ~state ~file ~package loc_kind =
   let inner ~file stamp (tip : Tip.t) =
     match tip with
@@ -169,23 +180,17 @@ let defined_for_loc ~state ~file ~package loc_kind =
     inner ~file stamp tip
   | GlobalReference (module_name, path, tip) -> (
     maybe_log ("Getting global " ^ module_name);
-    match Process_cmt.file_for_module ~state ~package module_name with
-    | None ->
-      Log.log ("Cannot get module " ^ module_name);
-      None
-    | Some file -> (
-      let env = Query_env.from_file file in
-      match exported_for_tip ~state ~env ~path ~package ~tip with
-      | None -> None
-      | Some (env, name, stamp) -> (
-        maybe_log ("Getting for " ^ string_of_int stamp ^ " in " ^ name);
-        match inner ~file:env.file stamp tip with
-        | None ->
-          Log.log "could not get defined";
-          None
-        | Some res ->
-          maybe_log "Yes!! got it";
-          Some res)))
+    match resolve_global ~state ~package module_name path tip with
+    | None -> None
+    | Some (env, name, stamp) -> (
+      maybe_log ("Getting for " ^ string_of_int stamp ^ " in " ^ name);
+      match inner ~file:env.file stamp tip with
+      | None ->
+        Log.log "could not get defined";
+        None
+      | Some res ->
+        maybe_log "Yes!! got it";
+        Some res))
 
 (* The other file of the same module: the .res of a .resi, or the .resi of a
    .res, if there is one. *)
@@ -193,23 +198,25 @@ let alternate_full ~state ~(file : File.t) ~package =
   match Hashtbl.find_opt package.paths_for_module file.module_name with
   | Some (IntfAndImpl {resi; res}) ->
     maybe_log
-      ("alternate_declared for " ^ file.module_name ^ " has both resi and res");
+      ("alternate_full for " ^ file.module_name ^ " has both resi and res");
     let alternate_uri = if Uri.is_interface file.uri then res else resi in
     Cmt.full_from_uri ~state ~uri:(Uri.from_path alternate_uri)
   | Some _ | None ->
-    maybe_log ("alternate_declared for " ^ file.module_name ^ " not found");
+    maybe_log ("alternate_full for " ^ file.module_name ^ " not found");
     None
 
-(* The member of [alternate] at the path of [declared]. *)
+(* The member of [alternate] at the path of [declared]. A path that resolves
+   into another file, such as through an alias to a module of that file, gives
+   a stamp of that file, which may be any member of [alternate]. *)
 let alternate_member ~state ~package ~(alternate : full)
     (declared : _ Declared.t) tip =
   let env = Query_env.from_file alternate.file in
   let path = Module_path.to_path declared.module_path declared.name.txt in
   maybe_log ("find declared for path " ^ path_to_string path);
   match exported_for_tip ~state ~env ~path ~package ~tip with
-  | None -> None
-  | Some (_env, _name, stamp) ->
+  | Some (env, _name, stamp) when env.file.uri = alternate.file.uri ->
     declared_for_tip ~stamps:alternate.file.stamps stamp tip
+  | Some _ | None -> None
 
 (** Find alternative declaration: from res in case of interface, or from resi in case of implementation  *)
 let alternate_declared ~state ~file ~package declared tip =
@@ -331,16 +338,12 @@ and label_definition ~state ~file ~package stamp tip ~own =
   | Origin _ -> own ()
 
 and global_definition ~state ~package module_name path tip =
-  match Process_cmt.file_for_module ~state ~package module_name with
+  match resolve_global ~state ~package module_name path tip with
   | None -> None
-  | Some file -> (
-    let env = Query_env.from_file file in
-    match exported_for_tip ~state ~env ~path ~package ~tip with
-    | None -> None
-    | Some (env, _name, stamp) ->
-      (* oooh wht do I do if the stamp is inside a pseudo-file? *)
-      maybe_log ("Got stamp " ^ string_of_int stamp);
-      definition ~state ~file:env.file ~package stamp tip)
+  | Some (env, _name, stamp) ->
+    (* oooh wht do I do if the stamp is inside a pseudo-file? *)
+    maybe_log ("Got stamp " ^ string_of_int stamp);
+    definition ~state ~file:env.file ~package stamp tip
 
 let definition_for_loc_item ~state ~full:{file; package} loc_item =
   match loc_item.loc_type with
@@ -517,14 +520,9 @@ let external_references ~state ~package keys tip =
     | Some resolved -> resolved
     | None ->
       let resolved =
-        match Process_cmt.file_for_module ~state ~package module_name with
-        | None -> None
-        | Some module_file -> (
-          let env = Query_env.from_file module_file in
-          match exported_for_tip ~state ~env ~path ~package ~tip with
-          | None -> None
-          | Some (env, _name, stamp) ->
-            Some (env.file.module_name, (Uri.is_interface env.file.uri, stamp)))
+        resolve_global ~state ~package module_name path tip
+        |> Option.map (fun ((env : Query_env.t), _name, stamp) ->
+            (env.file.module_name, (Uri.is_interface env.file.uri, stamp)))
       in
       Hashtbl.replace resolutions (module_name, path) resolved;
       resolved
@@ -601,7 +599,7 @@ let alternate_stamps ~state ~(full : full) stamps tip =
    that are found in their own files, and the keys of their uses in other
    files. The same family is gathered in the other file of the module (.res or
    .resi), and a member copied from another file is looked up there. *)
-let rec family_references ~state ~full stamp tip =
+let rec family_references ~state ~visited ~full stamp tip =
   let stamps, locs, keys, sources = families_in_file ~full [stamp] tip in
   let alternate_locs, alternate_keys, alternate_sources =
     match alternate_stamps ~state ~full stamps tip with
@@ -625,36 +623,36 @@ let rec family_references ~state ~full stamp tip =
   let source_locs, source_keys =
     List.sort_uniq compare (sources @ alternate_sources)
     |> List.map (fun (module_name, path) ->
-        global_family_references ~state ~package:full.package module_name path
-          tip)
+        global_family_references ~state ~visited ~package:full.package
+          module_name path tip)
     |> List.split
   in
   ( locs @ alternate_locs @ List.concat source_locs,
     keys @ alternate_keys @ List.concat source_keys )
 
-and global_family_references ~state ~package module_name path tip =
-  match Process_cmt.file_for_module ~state ~package module_name with
-  | None -> ([], [])
-  | Some file -> (
-    let env = Query_env.from_file file in
-    match exported_for_tip ~state ~env ~path ~package ~tip with
+(* Include chains can reach a member of another file twice, e.g. when a .res
+   and its .resi include it through different modules. [visited] holds the
+   members already followed, so each is gathered once. *)
+and global_family_references ~state ~visited ~package module_name path tip =
+  match resolve_global ~state ~package module_name path tip with
+  | Some (env, _name, stamp)
+    when not (Hashtbl.mem visited (env.file.uri, stamp)) -> (
+    Hashtbl.replace visited (env.file.uri, stamp) ();
+    match Cmt.full_from_module ~package ~module_name:env.file.module_name with
     | None -> ([], [])
-    | Some (env, _name, stamp) -> (
-      match Cmt.full_from_module ~package ~module_name:env.file.module_name with
-      | None -> ([], [])
-      | Some full ->
-        maybe_log
-          ("Finding references for (global) " ^ Uri.to_string env.file.uri
-         ^ " and stamp " ^ string_of_int stamp ^ " and tip " ^ Tip.to_string tip
-          );
-        family_references ~state ~full stamp tip))
+    | Some full ->
+      maybe_log
+        ("Finding references for (global) " ^ Uri.to_string env.file.uri
+       ^ " and stamp " ^ string_of_int stamp ^ " and tip " ^ Tip.to_string tip);
+      family_references ~state ~visited ~full stamp tip)
+  | Some _ | None -> ([], [])
 
 let references_with_keys ~state ~package (locs, keys) tip =
   locs @ external_references ~state ~package (List.sort_uniq compare keys) tip
 
 let for_local_stamp ~state ~full stamp tip =
   references_with_keys ~state ~package:full.package
-    (family_references ~state ~full stamp tip)
+    (family_references ~state ~visited:(Hashtbl.create 8) ~full stamp tip)
     tip
 
 let all_references_for_loc_item ~state ~full:({file; package} as full) loc_item
@@ -696,5 +694,6 @@ let all_references_for_loc_item ~state ~full:({file; package} as full) loc_item
   | LModule (GlobalReference (module_name, path, tip))
   | Typed (_, _, GlobalReference (module_name, path, tip)) ->
     references_with_keys ~state ~package
-      (global_family_references ~state ~package module_name path tip)
+      (global_family_references ~state ~visited:(Hashtbl.create 8) ~package
+         module_name path tip)
       tip
