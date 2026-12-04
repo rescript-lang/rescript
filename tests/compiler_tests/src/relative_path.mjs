@@ -9,8 +9,6 @@ function foo2(prim) {
   return FileJs.foo2(prim);
 }
 
-let bar = FileJs.foo;
-
 function nested(prim) {
   return FileJs.nested(prim);
 }
@@ -70,6 +68,8 @@ Primitive_module.update({
   inRec: inRec,
   call: call
 });
+
+let bar = foo;
 
 export {
   foo,

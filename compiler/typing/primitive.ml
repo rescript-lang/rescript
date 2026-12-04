@@ -67,3 +67,13 @@ let no_cross_module_inline (d : description) =
     External_ffi_types.is_relative decl ~prim_name:d.prim_name
   | Kind_external (Ffi_obj_create _) | Kind_intrinsic | Kind_inline_const _ ->
     false
+
+let relative_external_attr : Parsetree.attribute =
+  (Location.mknoloc "res.relativeExternal", PStr [])
+
+let has_relative_external_attr attrs =
+  List.exists
+    (function
+      | ({txt = "res.relativeExternal"} : string Location.loc), _ -> true
+      | _ -> false)
+    attrs
