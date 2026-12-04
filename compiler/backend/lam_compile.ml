@@ -84,29 +84,38 @@ let with_block_source_loc lam block =
   | stmt :: rest ->
     with_statement_source_loc (source_map_loc_of_lam lam) stmt :: rest
 
+let rec const_block_tag (c : Lambda.structured_constant) =
+  match c with
+  | Const_block (tag_info, _) -> Some tag_info
+  | Const_some inner -> const_block_tag inner
+  | _ -> None
+
+let rec is_dups_alias dups (lam : Lambda.t) =
+  match lam with
+  | Lvar src -> Set_ident.mem src dups
+  | Lprim {primitive = Psome | Psome_not_nest; args = [inner]} ->
+    is_dups_alias dups inner
+  | _ -> false
+
 (* The tag of the block that [lam] builds at the end of a chain of sequences,
-   lets, recursive lets and allocation-free [Psome_not_nest] option wrappers,
-   with the expressions evaluated to build it: those before it and its fields.
+   lets, recursive lets and [Psome] / [Psome_not_nest] option wrappers, with
+   the expressions evaluated to build it: those before it and its fields.
    Such a chain is the one [Lam_pass_deep_flatten] leaves when it hoists the
-   bindings of a spread source out of a record. The block is built by
-   [Pmakeblock], is a constant when its fields are all constants (as
-   [transl_record] makes [{...s, next: None}]), or is a shallow copy built by
-   [Pduprecord] followed by field assignments and ending in the copy's
-   variable (as [transl_record] makes for a partial spread of a record with
-   optional fields). *)
+   bindings of a spread source out of a record. Both option wrappers preserve
+   the block's JS representation when their payload is a known block. The
+   block is built by [Pmakeblock], is a constant when its fields are all
+   constants (as [transl_record] makes [{...s, next: None}]), or is a shallow
+   copy built by [Pduprecord] followed by field assignments and ending in the
+   copy's variable (as [transl_record] makes for a partial spread of a record
+   with optional fields). *)
 let tail_block (lam : Lambda.t) =
   let rec find ~before ~dups (lam : Lambda.t) =
     match lam with
-    | Lprim {primitive = Psome_not_nest; args = [body]} ->
+    | Lprim {primitive = Psome | Psome_not_nest; args = [body]} ->
       find ~before ~dups body
     | Llet (_, id, Lprim {primitive = Pduprecord; args}, body) ->
       find ~before:(args @ before) ~dups:(Set_ident.add id dups) body
-    | Llet
-        ( _,
-          id,
-          (Lvar src | Lprim {primitive = Psome_not_nest; args = [Lvar src]}),
-          body )
-      when Set_ident.mem src dups ->
+    | Llet (_, id, rhs, body) when is_dups_alias dups rhs ->
       find ~before ~dups:(Set_ident.add id dups) body
     | Lsequence (Lprim {primitive = Psetfield _; args = [Lvar id; value]}, body)
       when Set_ident.mem id dups ->
@@ -117,7 +126,10 @@ let tail_block (lam : Lambda.t) =
       find ~before:(List.map snd bindings @ before) ~dups body
     | Lprim {primitive = Pmakeblock tag_info; args} ->
       Some (tag_info, args @ before)
-    | Lconst (Const_block (tag_info, _)) -> Some (tag_info, before)
+    | Lconst c -> (
+      match const_block_tag c with
+      | Some tag_info -> Some (tag_info, before)
+      | None -> None)
     | Lvar id when Set_ident.mem id dups ->
       Some (Lambda.blk_record [||] Immutable ~array:false, before)
     | _ -> None

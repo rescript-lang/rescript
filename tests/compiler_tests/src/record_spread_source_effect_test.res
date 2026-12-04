@@ -264,6 +264,74 @@ let localOptionalPrefixRead = weight => {
   node
 }
 
+// A nesting-capable Some(Some(...)) wrapper around a recursive record with a
+// prefix read (both constant and non-constant final blocks, and a Pduprecord copy)
+type rec nestedOpt = {
+  nestedLeft: option<nestedOpt>,
+  nestedRight: option<option<nestedOpt>>,
+  nestedWeight: int,
+}
+
+let rec nestedOptionalPrefixRead = Some(
+  Some({
+    ...{
+      let rec source = {
+        nestedLeft: Some(source),
+        nestedRight: nestedOptionalPrefixRead,
+        nestedWeight: logged("nestedOptionalPrefixRead", id(31)),
+      }
+      source
+    },
+    nestedLeft: None,
+    nestedRight: None,
+    nestedWeight: 31,
+  }),
+)
+
+let localNestedOptionalPrefixRead = weight => {
+  let rec node = Some(
+    Some({
+      ...{
+        let rec source = {nestedLeft: Some(source), nestedRight: node, nestedWeight: weight}
+        source
+      },
+      nestedLeft: None,
+      nestedRight: None,
+      nestedWeight: weight + 1,
+    }),
+  )
+  node
+}
+
+type rec nestedOptLink = {
+  nestedOptNext: option<option<nestedOptLink>>,
+  nestedOptBack: unit => nestedOptLink,
+  nestedOptWeight?: int,
+}
+
+let rec baseNestedOptLink = {
+  nestedOptNext: None,
+  nestedOptBack: () => baseNestedOptLink,
+  nestedOptWeight: 32,
+}
+
+let rec nestedSourceReadsLaterCopy = {
+  ...{
+    let rec source = {
+      nestedOptNext: nestedLaterCopy,
+      nestedOptBack: () => source,
+      nestedOptWeight: logged("nestedSourceReadsLaterCopy", id(33)),
+    }
+    source
+  },
+  nestedOptNext: None,
+  nestedOptBack: () => nestedSourceReadsLaterCopy,
+  nestedOptWeight: 33,
+}
+and nestedLaterCopy = Some(
+  Some({...baseNestedOptLink, nestedOptBack: () => nestedSourceReadsLaterCopy}),
+)
+
 // Each record of a mutually recursive group evaluates its own source
 let makeLink = weight => {
   let rec link = {next: None, back: () => link, weight}
@@ -362,6 +430,8 @@ describe(__MODULE__, () => {
         "sourceReadsLater",
         "sourceReadsLaterCopy",
         "optionalPrefixRead",
+        "nestedOptionalPrefixRead",
+        "nestedSourceReadsLaterCopy",
         "mutualFirst",
         "mutualSecond",
         "wrapped",
@@ -405,6 +475,28 @@ describe(__MODULE__, () => {
     eq(__LOC__, localLaterCopy.optWeight, Some(25))
     eq(__LOC__, optionalPrefixRead, Some({lower: None, upper: None, weight: 27}))
     eq(__LOC__, localOptionalPrefixRead(29), Some({lower: None, upper: None, weight: 30}))
+    eq(
+      __LOC__,
+      nestedOptionalPrefixRead,
+      Some(Some({nestedLeft: None, nestedRight: None, nestedWeight: 31})),
+    )
+    eq(
+      __LOC__,
+      localNestedOptionalPrefixRead(34),
+      Some(Some({nestedLeft: None, nestedRight: None, nestedWeight: 35})),
+    )
+    eq(__LOC__, nestedSourceReadsLaterCopy.nestedOptWeight, Some(33))
+    eq(
+      __LOC__,
+      switch nestedLaterCopy {
+      | Some(Some(copy)) => (
+          copy.nestedOptBack() === nestedSourceReadsLaterCopy,
+          copy.nestedOptWeight,
+        )
+      | _ => (false, None)
+      },
+      (true, Some(32)),
+    )
     eq(__LOC__, mutualFirst.next->Option.map(next => next === mutualSecond), Some(true))
     eq(__LOC__, mutualSecond.next->Option.map(next => next === mutualFirst), Some(true))
     eq(__LOC__, mutualFirst.back() === mutualSecond, true)
