@@ -24,6 +24,7 @@ None->Option.forEach(_ => visited->Array.push(0))
 let fromExport = Inline_export.apply(3, x => x + 1)
 let fromOrdinary = Inline_export.ordinary(3, x => x + 1)
 let fromCatch = Inline_export.catchMessage(() => JsError.throwWithMessage("boom"))
+let mapPairValue = (o: option<int>, f: int => int) => Inline_export.mapPair(o, f)
 
 describe("@inline across modules", () => {
   test("Option helpers", () => {
@@ -41,6 +42,8 @@ describe("@inline across modules", () => {
     eq(__LOC__, fromExport, 4)
     eq(__LOC__, fromOrdinary, 4)
     eq(__LOC__, fromCatch, Some("boom"))
+    eq(__LOC__, mapPairValue(Some(2), x => x + 1), (Some(3), 1))
+    eq(__LOC__, mapPairValue(None, x => x + 1), (None, 1))
   })
   test("additional Option helpers", () => {
     eq(__LOC__, filterValue(Some(4), x => x > 3), Some(4))

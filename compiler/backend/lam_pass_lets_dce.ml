@@ -115,11 +115,16 @@ let lets_helper ~assignable (count_var : Ident.t -> Lam_pass_count.used_info)
         | _ ->
           Lam_util.refine_let ~original:lam ~assignable ~kind v l1 (simplif l2))
     | Lapply
-        {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
+        {
+          ap_func = Lfunction ({params; body} as lfunction);
+          ap_args = args;
+          ap_result_not_nested;
+        }
       when List.compare_lengths params args = 0
            && Lambda.lfunction_can_be_inlined lfunction ->
       simplif
-        (Lam_beta_reduce.no_names_beta_reduce ~assignable params body args)
+        (Lam_beta_reduce.no_names_beta_reduce ~assignable
+           ~result_not_nested:ap_result_not_nested params body args)
     | Lprim {primitive = Pstringadd; args = [l; r]; loc} -> (
       let l' = simplif l in
       let r' = simplif r in

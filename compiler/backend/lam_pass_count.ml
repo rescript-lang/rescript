@@ -135,11 +135,16 @@ let collect_occurs ~assignable lam : occ_tbl =
       count bv body
     (* Note there is a difference here when do beta reduction for *)
     | Lapply
-        {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
+        {
+          ap_func = Lfunction ({params; body} as lfunction);
+          ap_args = args;
+          ap_result_not_nested;
+        }
       when List.compare_lengths params args = 0
            && Lambda.lfunction_can_be_inlined lfunction ->
       count bv
-        (Lam_beta_reduce.no_names_beta_reduce ~assignable params body args)
+        (Lam_beta_reduce.no_names_beta_reduce ~assignable
+           ~result_not_nested:ap_result_not_nested params body args)
     | Lapply {ap_func = l1; ap_args = ll; _} ->
       count bv l1;
       List.iter (count bv) ll

@@ -597,6 +597,7 @@ let compile output_prefix =
       let ident_tbl = Hash_ident.create 17 in
       let inlined =
         Lam_beta_reduce.propagate_beta_reduce_with_map
+          ~result_not_nested:appinfo.ap_result_not_nested
           {lambda_cxt.meta with ident_tbl}
           param_map params body ap_args
       in

@@ -1248,6 +1248,11 @@ let check_callee_attributes (funct : expression) =
    [undefined]. Only when that check fails, or the declaration ends in a
    bare parameter, is the type expanded. *)
 let option_cannot_be_nested env ty =
+  (* Most calls return one of these, which no lookup turns into an option *)
+  let builtin_not_option path =
+    Path.same path Predef.path_unit
+    || Predef.type_is_builtin_path_but_option path = For_sure_yes
+  in
   let payload_cannot_be_undefined (ty : Types.type_expr) =
     match ty.desc with
     | Tconstr (path, [payload], _) when Path.same path Predef.path_option ->
@@ -1258,7 +1263,9 @@ let option_cannot_be_nested env ty =
     let ty = Btype.repr ty in
     match ty.desc with
     | Tconstr (path, _, _)
-      when fuel > 0 && not (Path.same path Predef.path_option) -> (
+      when fuel > 0
+           && (not (Path.same path Predef.path_option))
+           && not (builtin_not_option path) -> (
       match Env.find_type path env with
       | {type_manifest = Some manifest; type_private = Public} ->
         declared (fuel - 1) manifest
@@ -1278,6 +1285,19 @@ let option_cannot_be_nested env ty =
     | {desc = Tvar _} -> payload_cannot_be_undefined (Ctype.expand_head env ty)
     | _ -> false)
   | _ -> false
+
+(* A full application [e] whose own type is [option<t>], where [t] cannot be
+   [undefined], is marked as such, so that the body of a function inlined
+   here returns a [Some(v)] as [v], without [Primitive_option.some], as a
+   [Some(v)] written here would be. Only the call's own type counts: an
+   argument mark, from the type the argument is used at, may come from a
+   cast. *)
+let transl_marked_result (e : expression) (lam : Lambda.t) =
+  match lam with
+  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested = false}
+    when option_cannot_be_nested e.exp_env e.exp_type ->
+    Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
+  | _ -> lam
 
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
@@ -1421,8 +1441,11 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         | None -> None
       else None
     in
-    transl_apply ~uncurried_partial_application (transl_exp funct) oargs
-      e.exp_loc
+    let lam =
+      transl_apply ~uncurried_partial_application (transl_exp funct) oargs
+        e.exp_loc
+    in
+    if partial then lam else transl_marked_result e lam
   | Texp_match (arg, pat_expr_list, exn_pat_expr_list, partial) ->
     transl_match e arg pat_expr_list exn_pat_expr_list partial
   | Texp_try (body, pat_expr_list, finally) -> (
@@ -1762,11 +1785,13 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
    marked as such, so that the body of a function inlined here unwraps it
    without [Primitive_option.valFromOption], as a [switch] written here
    would. [Some(x)], constants and conversions from [null] are known
-   already, and marking them would hide what they are. *)
+   already, and marking them would hide what they are, as would marking a
+   call whose own type is marked already (see [transl_marked_result]). *)
 and transl_marked_argument (e : expression) =
   let lam = transl_exp e in
   match lam with
   | Lconst _
+  | Lapply {ap_result_not_nested = true}
   | Lprim
       {
         primitive =

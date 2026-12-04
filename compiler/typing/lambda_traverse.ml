@@ -40,7 +40,7 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
     let fn = f ap.ap_func in
     let args = Ext_list.map_sharing ap.ap_args f in
     if fn == ap.ap_func && args == ap.ap_args then lam
-    else apply fn args ap.ap_loc
+    else apply ~result_not_nested:ap.ap_result_not_nested fn args ap.ap_loc
   | Lfunction {params; body; attr; loc} ->
     let body' = f body in
     if body' == body then lam else function_ ~loc ~attr ~params ~body:body'
@@ -108,8 +108,12 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
 let rec drop_locations (lam : t) : t =
   let loc = Location.none in
   match lam with
-  | Lapply {ap_func; ap_args} ->
-    apply (drop_locations ap_func) (List.map drop_locations ap_args) loc
+  | Lapply {ap_func; ap_args; ap_result_not_nested} ->
+    (* The mark is a fact about the value at this module's types, so it is
+       kept for the module that inlines this body *)
+    apply ~result_not_nested:ap_result_not_nested (drop_locations ap_func)
+      (List.map drop_locations ap_args)
+      loc
   | Lfunction {params; body; attr} ->
     function_ ~loc ~attr ~params ~body:(drop_locations body)
   | Lprim {primitive; args} ->
@@ -137,7 +141,9 @@ let make_key e =
     | Lvar id -> ( try Ident.find_same id env with Not_found -> e)
     | Lglobal_module _ | Lconst _ -> e
     | Lapply ap ->
-      apply (tr_rec env ap.ap_func) (tr_recs env ap.ap_args) Location.none
+      (* The mark stays: actions with equal keys are shared *)
+      apply ~result_not_nested:ap.ap_result_not_nested (tr_rec env ap.ap_func)
+        (tr_recs env ap.ap_args) Location.none
     | Llet (Alias, x, ex, e) ->
       (* Ignore aliases -> substitute *)
       let ex = tr_rec env ex in

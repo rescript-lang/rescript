@@ -125,6 +125,10 @@ let unmark_arguments params (body : Lambda.t) (args : Lambda.t list) =
         match arg with
         | Lprim {primitive = Pnot_nested_option; args = [arg]} ->
           (Set_ident.add param marked, arg :: args)
+        | Lapply {ap_result_not_nested = true} ->
+          (* The call's own type says the same of its result, which is what
+             the parameter is bound to *)
+          (Set_ident.add param marked, arg :: args)
         | _ -> (marked, arg :: args))
       params args (Set_ident.empty, [])
   in
@@ -135,7 +139,7 @@ let unmark_arguments params (body : Lambda.t) (args : Lambda.t list) =
       | Lprim {primitive = Pval_from_option; args = [(Lvar param as var)]; loc}
         when Set_ident.mem param marked ->
         Lambda.prim ~primitive:Pval_from_option_not_nest ~args:[var] loc
-      | Lapply {ap_func; ap_args; ap_loc} ->
+      | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested} ->
         let mark (arg : Lambda.t) =
           match arg with
           | Lvar param when Set_ident.mem param marked ->
@@ -145,14 +149,94 @@ let unmark_arguments params (body : Lambda.t) (args : Lambda.t list) =
         let ap_func' = unwrap ap_func in
         let ap_args' = Ext_list.map_sharing ap_args mark in
         if ap_func' == ap_func && ap_args' == ap_args then lam
-        else Lambda.apply ap_func' ap_args' ap_loc
+        else
+          Lambda.apply ~result_not_nested:ap_result_not_nested ap_func' ap_args'
+            ap_loc
       | _ -> Lambda_traverse.shallow_map_sharing unwrap lam
     in
     (unwrap body, args)
 
-let propagate_beta_reduce (meta : Lam_stats.t) (params : Ident.t list)
-    (body : Lambda.t) (args : Lambda.t list) =
-  let body, args = unmark_arguments params body args in
+(* [body] is the body of a function inlined at a call whose own type is an
+   option whose payload cannot be [undefined] ([ap_result_not_nested]). So a
+   [Some(v)] the body returns needs no wrapping, and a call it returns gets
+   the same mark, so that it can be inlined the same way. Only the code in
+   return position is rewritten: a [Some] bound to a variable first is left
+   as it is. The entry points below run this before the arguments are
+   substituted, so that only the body's own [Some]s and calls are
+   rewritten, not an argument that ends up in return position. *)
+let rec mark_result (body : Lambda.t) : Lambda.t =
+  match body with
+  | Lprim {primitive = Psome; args = [v]; loc} ->
+    Lambda.prim ~primitive:Psome_not_nest ~args:[v] loc
+  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested = false} ->
+    (* Every call is built by [Lambda.apply], whose shortcuts depend on the
+       function and arguments only, so they leave this one a call *)
+    Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
+  | Llet (kind, id, arg, rest) ->
+    let rest' = mark_result rest in
+    if rest' == rest then body else Lambda.let_ kind id arg rest'
+  | Lletrec (bindings, rest) ->
+    let rest' = mark_result rest in
+    if rest' == rest then body else Lambda.letrec bindings rest'
+  | Lsequence (first, rest) ->
+    let rest' = mark_result rest in
+    if rest' == rest then body else Lambda.seq first rest'
+  | Lifthenelse (cond, then_, else_) ->
+    let then' = mark_result then_ and else' = mark_result else_ in
+    if then' == then_ && else' == else_ then body
+    else Lambda.if_ cond then' else'
+  | Lswitch (arg, sw) ->
+    let consts = Ext_list.map_snd_sharing sw.sw_consts mark_result in
+    let blocks = Ext_list.map_snd_sharing sw.sw_blocks mark_result in
+    let fail = mark_option sw.sw_failaction in
+    if
+      consts == sw.sw_consts && blocks == sw.sw_blocks
+      && fail == sw.sw_failaction
+    then body
+    else
+      Lambda.switch arg
+        {sw with sw_consts = consts; sw_blocks = blocks; sw_failaction = fail}
+  | Lstringswitch (arg, cases, default) ->
+    let cases' = Ext_list.map_snd_sharing cases mark_result in
+    let default' = mark_option default in
+    if cases' == cases && default' == default then body
+    else Lambda.stringswitch arg cases' default'
+  | Lstaticcatch (rest, handler_id, handler) ->
+    let rest' = mark_result rest and handler' = mark_result handler in
+    if rest' == rest && handler' == handler then body
+    else Lambda.staticcatch rest' handler_id handler'
+  | Ltrywith (rest, id, handler) ->
+    let rest' = mark_result rest and handler' = mark_result handler in
+    if rest' == rest && handler' == handler then body
+    else Lambda.try_ rest' id handler'
+  | Ltryfinally (rest, finally) ->
+    let rest' = mark_result rest in
+    if rest' == rest then body else Lambda.try_finally rest' finally
+  (* Already marked, or not a result this body builds: a variable is a
+     parameter or bound before, a primitive such as an argument mark only
+     passes on a value, and a function's body returns from that function *)
+  | Lapply {ap_result_not_nested = true}
+  | Lprim _ | Lvar _ | Lglobal_module _ | Lconst _ | Lfunction _
+  | Lstaticraise _ | Lwhile _ | Lfor _ | Lfor_of _ | Lfor_await_of _ | Lassign _
+  | Lbreak | Lcontinue ->
+    body
+
+and mark_option (lam : Lambda.t option) =
+  match lam with
+  | None -> lam
+  | Some l ->
+    let l' = mark_result l in
+    if l' == l then lam else Some l'
+
+(* The body of a function inlined at a call: [result_not_nested] is the
+   call's own mark ([ap_result_not_nested]) *)
+let inlined_body ~result_not_nested params body args =
+  let body = if result_not_nested then mark_result body else body in
+  unmark_arguments params body args
+
+let propagate_beta_reduce ~result_not_nested (meta : Lam_stats.t)
+    (params : Ident.t list) (body : Lambda.t) (args : Lambda.t list) =
+  let body, args = inlined_body ~result_not_nested params body args in
   let assignable = meta.assignable in
   match
     Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
@@ -195,9 +279,9 @@ let propagate_beta_reduce (meta : Lam_stats.t) (params : Ident.t list)
         Lam_util.refine_let ~assignable ~kind:Strict param arg l)
       new_body rest_bindings
 
-let propagate_beta_reduce_with_map (meta : Lam_stats.t)
+let propagate_beta_reduce_with_map ~result_not_nested (meta : Lam_stats.t)
     (map : Lam_var_stats.stats Map_ident.t) params body args =
-  let body, args = unmark_arguments params body args in
+  let body, args = inlined_body ~result_not_nested params body args in
   let assignable = meta.assignable in
   match
     Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
@@ -249,8 +333,8 @@ let propagate_beta_reduce_with_map (meta : Lam_stats.t)
         Lam_util.refine_let ~assignable ~kind:Strict param arg l)
       new_body rest_bindings
 
-let no_names_beta_reduce ~assignable params body args =
-  let body, args = unmark_arguments params body args in
+let no_names_beta_reduce ~assignable ~result_not_nested params body args =
+  let body, args = inlined_body ~result_not_nested params body args in
   match
     Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
   with

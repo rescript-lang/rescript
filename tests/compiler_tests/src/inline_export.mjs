@@ -24,9 +24,18 @@ function catchMessage(f) {
   }
 }
 
+function mapPair(o, f) {
+  let r = o !== undefined ? f(o) : undefined;
+  return [
+    r,
+    1
+  ];
+}
+
 export {
   apply,
   ordinary,
   catchMessage,
+  mapPair,
 }
 /* Stdlib_JsExn Not a pure module */
