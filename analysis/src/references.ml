@@ -600,14 +600,20 @@ let alternate_stamps ~state ~(full : full) stamps tip =
    files. The same family is gathered in the other file of the module (.res or
    .resi), and a member copied from another file is looked up there. *)
 let rec family_references ~state ~visited ~full stamp tip =
+  let mark_visited (file : File.t) stamps =
+    stamps
+    |> List.iter (fun stamp -> Hashtbl.replace visited (file.uri, stamp) ())
+  in
   let stamps, locs, keys, sources = families_in_file ~full [stamp] tip in
+  mark_visited full.file stamps;
   let alternate_locs, alternate_keys, alternate_sources =
     match alternate_stamps ~state ~full stamps tip with
     | None -> ([], [], [])
     | Some (alternate, alternate_stamps) ->
-      let _, locs, alternate_keys, sources =
+      let alternate_family, locs, alternate_keys, sources =
         families_in_file ~full:alternate alternate_stamps tip
       in
+      mark_visited alternate.file alternate_family;
       (* A member of the other file at another path, such as S.s for N.s in
          `module N: S`, is shared with other modules, so uses that resolve to
          it are not uses of this member. *)
@@ -631,13 +637,13 @@ let rec family_references ~state ~visited ~full stamp tip =
     keys @ alternate_keys @ List.concat source_keys )
 
 (* Include chains can reach a member of another file twice, e.g. when a .res
-   and its .resi include it through different modules. [visited] holds the
-   members already followed, so each is gathered once. *)
+   and its .resi include it through different modules, or reach two members of
+   one family. [visited] holds the members of the families already gathered,
+   so each family is gathered once. *)
 and global_family_references ~state ~visited ~package module_name path tip =
   match resolve_global ~state ~package module_name path tip with
   | Some (env, _name, stamp)
     when not (Hashtbl.mem visited (env.file.uri, stamp)) -> (
-    Hashtbl.replace visited (env.file.uri, stamp) ();
     match Cmt.full_from_module ~package ~module_name:env.file.module_name with
     | None -> ([], [])
     | Some full ->
