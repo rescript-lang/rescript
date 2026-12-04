@@ -8,15 +8,17 @@ let full_for_cmt ~module_name ~package ~uri cmt =
     let extra = Process_extra.get_extra ~file ~infos in
     Some {file; extra; package}
 
+let incremental_cmt_path ~package ~module_name ~uri =
+  package.root_path ^ "/lib/rescript/incremental" ^ "/" ^ module_name
+  ^
+  match Files.classify_source_file (Uri.to_path uri) with
+  | Resi -> ".cmti"
+  | _ -> ".cmt"
+
 let full_for_incremental_cmt ~package ~module_name ~uri =
   if !Cfg.in_incremental_typechecking_mode then
-    let path = Uri.to_path uri in
     let incremental_cmt_path =
-      package.root_path ^ "/lib/rescript/incremental" ^ "/" ^ module_name
-      ^
-      match Files.classify_source_file path with
-      | Resi -> ".cmti"
-      | _ -> ".cmt"
+      incremental_cmt_path ~package ~module_name ~uri
     in
     match full_for_cmt ~module_name ~package ~uri incremental_cmt_path with
     | Some cmt_info ->
@@ -33,6 +35,13 @@ let full_from_module_uri ~package ~module_name ~uri ~paths =
   | None ->
     let cmt = get_cmt_path ~uri paths in
     full_for_cmt ~module_name ~package ~uri cmt
+
+(* The .cmt that [full_from_module_uri] reads. *)
+let cmt_path_from_module_uri ~package ~module_name ~uri ~paths =
+  let incremental = incremental_cmt_path ~package ~module_name ~uri in
+  if !Cfg.in_incremental_typechecking_mode && Sys.file_exists incremental then
+    incremental
+  else get_cmt_path ~uri paths
 
 let full_from_uri ~state ~uri =
   let path = Uri.to_path uri in

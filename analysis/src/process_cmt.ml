@@ -436,8 +436,17 @@ and for_module_type ~name ~env (module_type : Typedtree.module_type) =
         signature.sig_items []
     in
     Structure {Module.name; docstring = []; exported; items; deprecated = None}
-  | Tmty_ident _ | Tmty_alias _ | Tmty_functor _ | Tmty_with _ | Tmty_typeof _
-    ->
+  | Tmty_typeof module_expr ->
+    (* `module type of M` has the members of M: record them as copies of M's
+       members, as `include M` does. *)
+    let env =
+      match get_module_path module_expr.mod_desc with
+      | None -> env
+      | Some path ->
+        {env with module_path = IncludedModule (path, env.module_path)}
+    in
+    for_type_module ~name ~env module_type.mty_type
+  | Tmty_ident _ | Tmty_alias _ | Tmty_functor _ | Tmty_with _ ->
     for_type_module ~name ~env module_type.mty_type
 
 (* A module type declaration written in source. *)
