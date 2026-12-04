@@ -27,7 +27,16 @@ function fromInt(n) {
   }
 }
 
+let less = -1;
+
+let equal = 0;
+
+let greater = 1;
+
 export {
+  less,
+  equal,
+  greater,
   isLess,
   isEqual,
   isGreater,

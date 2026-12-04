@@ -5,6 +5,20 @@ function add(a, b) {
   return a + b | 0;
 }
 
+let annotated = 7;
+
+let aliased = 8;
+
+let label = "label";
+
+let ratio = 1.5;
+
+let letter = 97;
+
+let inferred = 9;
+
+let named = 10;
+
 let uses = [
   7,
   8,
@@ -18,6 +32,13 @@ let uses = [
 let one = 1;
 
 export {
+  annotated,
+  aliased,
+  label,
+  ratio,
+  letter,
+  inferred,
+  named,
   uses,
   one,
   add,

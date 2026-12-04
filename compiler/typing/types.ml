@@ -96,6 +96,10 @@ and value_kind =
   | Val_reg (* Regular value *)
   | Val_prim of Primitive.description (* Primitive *)
 
+let is_module_field = function
+  | Val_reg | Val_prim {prim_kind = Kind_inline_const _} -> true
+  | Val_prim {prim_kind = Kind_intrinsic | Kind_external _} -> false
+
 (* Variance *)
 
 module Variance = struct

@@ -74,6 +74,8 @@ let __tuple_internal_obj = 7;
 
 let fanoutSecond = 2;
 
+let literal = "hello";
+
 export {
   Ops,
   direct,
@@ -88,5 +90,6 @@ export {
   fanoutSecond,
   increment,
   call,
+  literal,
 }
 /*  Not a pure module */

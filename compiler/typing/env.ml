@@ -1507,11 +1507,7 @@ let rec prefix_idents root pos sub = function
   | [] -> ([], sub)
   | Sig_value (id, decl) :: rem ->
     let p = Pdot (root, Ident.name id, pos) in
-    let nextpos =
-      match decl.val_kind with
-      | Val_prim _ -> pos
-      | _ -> pos + 1
-    in
+    let nextpos = if is_module_field decl.val_kind then pos + 1 else pos in
     let pl, final_sub = prefix_idents root nextpos sub rem in
     (p :: pl, final_sub)
   | Sig_type (id, _, _) :: rem ->
@@ -1659,12 +1655,10 @@ and components_of_module_maker (env, sub, path, mty) =
     List.iter2
       (fun item path ->
         match item with
-        | Sig_value (id, decl) -> (
+        | Sig_value (id, decl) ->
           let decl' = Subst.value_description sub decl in
           c.comp_values <- Tbl.add (Ident.name id) (decl', !pos) c.comp_values;
-          match decl.val_kind with
-          | Val_prim _ -> ()
-          | _ -> incr pos)
+          if is_module_field decl.val_kind then incr pos
         | Sig_type (id, decl, _) ->
           let decl' = Subst.type_declaration sub decl in
           Datarepr.set_row_name decl' (Subst.type_path sub (Path.Pident id));

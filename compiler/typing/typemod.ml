@@ -652,9 +652,9 @@ let check_js_names ~toplevel (sg : Types.signature) =
     (fun (item : Types.signature_item) ->
       let component =
         match item with
-        | Sig_value (_, {val_kind = Val_prim _}) | Sig_type _ | Sig_modtype _ ->
-          None
-        | Sig_value (id, {val_loc}) -> Some ("value", id, val_loc)
+        | Sig_value (id, {val_kind; val_loc}) ->
+          if is_module_field val_kind then Some ("value", id, val_loc) else None
+        | Sig_type _ | Sig_modtype _ -> None
         | Sig_typext (id, {ext_loc}, _) ->
           Some ("extension constructor", id, ext_loc)
         | Sig_module (id, {md_loc}, _) -> Some ("module", id, md_loc)
@@ -1437,11 +1437,12 @@ and type_structure funct_body anchor env sstr =
     | Pstr_value (rec_flag, sdefs) -> (
       match Ast_external_mk.inline_const_of_binding rec_flag sdefs with
       | Some (sdesc, inline) ->
-        (* [@inline let x = constant] is a primitive. As for a [let], the
-           environment keeps it without its [deprecated] attributes, so uses
-           in this module do not warn, and the signature keeps only those, so
-           uses from other modules do. The typed tree keeps every attribute
-           but [@inline], in source order, for editors. *)
+        (* [@inline let x = constant] is a primitive, which its module also
+           exports like a [let] (see [Types.is_module_field]). As for a [let],
+           the environment keeps it without its [deprecated] attributes, so
+           uses in this module do not warn, and the signature keeps only
+           those, so uses from other modules do. The typed tree keeps every
+           attribute but [@inline], in source order, for editors. *)
         let attributes = sdesc.pval_attributes in
         let deprecated = Builtin_attributes.deprecated_attributes attributes in
         let sdesc =
