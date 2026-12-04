@@ -26,12 +26,9 @@ function bumpThenRead(x) {
 
 function readThenCall() {
   let s = 0;
-  let next = () => {
-    s = s + 1 | 0;
-    return y => y;
-  };
   let x = s;
-  return next()(x);
+  s = s + 1 | 0;
+  return x;
 }
 
 Mocha.describe("Inline_arg_order_cross_module_test", () => {

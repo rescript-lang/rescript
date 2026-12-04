@@ -56,8 +56,7 @@ async function extractDocFromFile(file) {
     let e = Primitive_exceptions.internalToException(raw_e);
     if (e.RE_EXN_ID === "JsExn") {
       console.error(e._1);
-      let msg = `Failed to extract code blocks from ${file}`;
-      throw new Error(`Panic! ${msg}`);
+      throw new Error(`Panic! ${`Failed to extract code blocks from ${file}`}`);
     }
     throw e;
   }

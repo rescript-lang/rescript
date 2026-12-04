@@ -25,11 +25,7 @@ Mocha.test("splice_test_static", () => {
 function dynamic(arr) {
   let a = [];
   a.push(1, ...arr);
-  let arrays = [
-    [1],
-    arr
-  ];
-  Test_utils.eq("File \"splice_test.res\", line 28, characters 5-12", a, [].concat(...arrays));
+  Test_utils.eq("File \"splice_test.res\", line 28, characters 5-12", a, [].concat([1], arr));
 }
 
 dynamic([
@@ -58,14 +54,10 @@ Mocha.test("splice_test_newArr_static", () => {
 
 function dynamicNew(arr) {
   let a = new Array(1, 2, ...arr);
-  let arrays = [
-    [
-      1,
-      2
-    ],
-    arr
-  ];
-  Test_utils.eq("File \"splice_test.res\", line 48, characters 5-12", a, [].concat(...arrays));
+  Test_utils.eq("File \"splice_test.res\", line 48, characters 5-12", a, [].concat([
+    1,
+    2
+  ], arr));
 }
 
 dynamicNew([
@@ -125,11 +117,7 @@ Test_utils.eq("File \"splice_test.res\", line 92, characters 7-14", a, [
 function dynamic$1(arr) {
   let a = [];
   a.push(1, ...arr);
-  let arrays = [
-    [1],
-    arr
-  ];
-  Test_utils.eq("File \"splice_test.res\", line 98, characters 7-14", a, [].concat(...arrays));
+  Test_utils.eq("File \"splice_test.res\", line 98, characters 7-14", a, [].concat([1], arr));
 }
 
 dynamic$1([

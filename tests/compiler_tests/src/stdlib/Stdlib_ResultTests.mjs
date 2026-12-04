@@ -8,10 +8,7 @@ let eq = Primitive_object.equal;
 
 function forEachIfOkCallFunction() {
   let called = [];
-  let f = i => {
-    called.push(i);
-  };
-  f(3);
+  called.push(3);
   Test.run([
     [
       "Stdlib_ResultTests.res",
