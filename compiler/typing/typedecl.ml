@@ -387,7 +387,7 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
       | Not_abstract -> unrelated ())
     | Type_of block_type, Some inner when block_type = inner -> ()
     | Instance_of name, Some (InstanceType (Class {name = inner}))
-      when name = inner ->
+      when Instance.same_annotation name inner ->
       ()
     | Instance_of name, Some ((InstanceType (Class _) | ObjectType) as inner) ->
       (* A public abbreviation would make every value of the superclass type

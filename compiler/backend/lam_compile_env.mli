@@ -28,6 +28,7 @@ val reset : unit -> unit
 
 val add_js_module :
   ?import_attributes:External_ffi_types.import_attributes ->
+  ?relative_to:string ->
   External_ffi_types.module_bind_name ->
   string ->
   bool ->
@@ -73,6 +74,15 @@ val query_external_id_info : Ident.t -> string -> Js_cmj_format.keyed_cmj_value
    [query_external_id_info id pos env found]
    will raise if not found
 *)
+
+val class_import_unit : Variant_runtime.Instance.class_name -> string option
+(** The unit that a class with a relative module path is imported through:
+    the one that declares the type, whose file the path starts from. [None]
+    in that unit itself, and for a class of a package or a global one. *)
+
+val can_load : Ident.t -> bool
+(** Whether this compile can load a module: it is loaded already, or its
+    .cmj is on the load path *)
 
 val is_pure_module : Lam_module_ident.t -> bool
 

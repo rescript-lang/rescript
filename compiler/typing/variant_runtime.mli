@@ -1,9 +1,15 @@
 module Instance : sig
-  type class_name = {module_: string option; path: string}
+  type class_name = {
+    module_: string option;
+    relative_to: string option;
+    path: string;
+  }
   (** Where a class's constructor is found: at [path], such as ["Date"] or
       ["Intl.Locale"], among the globals or, with [module_], among the exports
-      of that module, as a [@module] external reads it. Two classes are the
-      same class when both are equal. *)
+      of that module, as a [@module] external reads it. A [module_] such as
+      ["./shapes.js"] is a path from the file of the compilation unit that
+      declares the type, which [relative_to] names; a package has none. Two
+      classes are the same class when all three are equal. *)
 
   (** A JavaScript class whose instances a value is recognized by, with
       [ancestors] the superclasses that are declared too, nearest first.
@@ -13,8 +19,14 @@ module Instance : sig
   val global : string -> class_name
   (** The global class at a path *)
 
+  val same_annotation : class_name -> class_name -> bool
+  (** Whether two classes are written with the same [@module] and path,
+      whichever file a relative module is read from *)
+
   val class_name_to_string : class_name -> string
-  (** The path of a global class, or ["Mesh from \"three\""] for an export *)
+  (** The path of a global class, ["Mesh from \"three\""] for an export, or
+      ["Circle from \"./shapes.js\" relative to Shapes"] for an export of a module
+      beside the file of [Shapes] *)
 
   val to_string : t -> string
 

@@ -66,6 +66,9 @@ type kind =
       name: string;
       default: bool;
       import_attributes: External_ffi_types.import_attributes option;
+      relative_to: string option;
+          (** The compilation unit whose JavaScript file the path [name]
+              starts from, where that is not the file being compiled *)
     }
 
 type property = Lambda.let_kind = Strict | Alias | StrictOpt | Variable

@@ -66,13 +66,30 @@ let get_runtime_module_path (dep_module_id : Lam_module_ident.t)
     else Js_packages_info.runtime_package_path module_system js_file
 
 (* [output_dir] is decided by the command line argument *)
-let string_of_module_id (dep_module_id : Lam_module_ident.t)
+let rec string_of_module_id (dep_module_id : Lam_module_ident.t)
     ~(output_dir : string) (module_system : Js_packages_info.module_system) :
     string =
   let current_package_info = Js_packages_state.get_packages_info () in
   fix_path_for_windows
     (match dep_module_id.kind with
-    | External {name} -> name (* the literal string for external package *)
+    | External {name; relative_to = Some unit_name} -> (
+      (* a path from the JavaScript file of another compilation unit, which
+         is found as an import of that unit is *)
+      match
+        string_of_module_id
+          (Lam_module_ident.of_ml (Ident.create_persistent unit_name))
+          ~output_dir module_system
+      with
+      | unit_file ->
+        Ext_path.node_path_from_dir
+          ~dir:(Filename.dirname unit_file)
+          (fix_path_for_windows name)
+      (* Without a package, that file is looked up where it was written. A
+         unit that only declares types may have none, so the path stays as
+         it is written. *)
+      | exception Dependency_error.Error (Js_not_found _) -> name)
+    | External {name; relative_to = None} ->
+      name (* the literal string for external package *)
     (* This may not be enough,
         1. For cross packages, we may need settle
         down a single js package

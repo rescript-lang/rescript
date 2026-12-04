@@ -70,7 +70,7 @@ let reset () =
     since when we print it in the end, it will 
     be escaped quite ugly
 *)
-let add_js_module ?import_attributes
+let add_js_module ?import_attributes ?relative_to
     (hint_name : External_ffi_types.module_bind_name) (module_name : string)
     default ~dynamic_import : Ident.t =
   let id =
@@ -85,7 +85,8 @@ let add_js_module ?import_attributes
   let lam_module_ident : J.module_id =
     {
       id;
-      kind = External {name = module_name; default; import_attributes};
+      kind =
+        External {name = module_name; default; import_attributes; relative_to};
       dynamic_import;
     }
   in
@@ -125,9 +126,31 @@ let can_load (id : Ident.t) =
     Hashtbl.replace (loadable_tbl ()) id.name loadable;
     loadable
 
+(* The unit that a class is imported through: the one whose file its module
+   path starts from, unless that is the file being compiled *)
+let class_import_unit (name : Variant_runtime.Instance.class_name) =
+  match name.relative_to with
+  | Some unit_name when unit_name <> Env.get_unit_name () -> Some unit_name
+  | Some _ | None -> None
+
+(* A check of a class with a relative module path is imported through the
+   unit that declares the type, as a module that a body names is *)
+let checks_unloadable_class (block_type : Variant_runtime.block_type) =
+  match block_type with
+  | InstanceType (Class {name}) -> (
+    match class_import_unit name with
+    | Some unit_name -> not (can_load (Ident.create_persistent unit_name))
+    | None -> false)
+  | InstanceType Array
+  | NumberType | StringType | BigintType | BooleanType | SymbolType
+  | FunctionType | ObjectType | UnknownType ->
+    false
+
 let rec names_unloadable_module (lam : Lambda.t) =
   (match lam with
     | Lglobal_module id -> not (can_load id)
+    | Lswitch (_, {sw_dispatch = Switch_variant {block_types}}) ->
+      List.exists checks_unloadable_class block_types
     | _ -> false)
   || Lambda_traverse.shallow_exists names_unloadable_module lam
 

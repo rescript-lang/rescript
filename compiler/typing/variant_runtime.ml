@@ -5,17 +5,27 @@
    each declaration. *)
 
 module Instance = struct
-  type class_name = {module_: string option; path: string}
+  type class_name = {
+    module_: string option;
+    relative_to: string option;
+    path: string;
+  }
 
   type t = Array | Class of {name: class_name; ancestors: class_name list}
 
-  let global path = {module_ = None; path}
+  let global path = {module_ = None; relative_to = None; path}
+
+  let same_annotation a b = a.module_ = b.module_ && a.path = b.path
 
   let class_name_to_string = function
     | {module_ = None; path} -> path
-    | {module_ = Some module_; path} ->
+    | {module_ = Some module_; relative_to = None; path} ->
       Printf.sprintf "%s from \"%s\"" path
         (String_literal.encode_js_string module_)
+    | {module_ = Some module_; relative_to = Some unit_name; path} ->
+      Printf.sprintf "%s from \"%s\" relative to %s" path
+        (String_literal.encode_js_string module_)
+        unit_name
 
   let to_string = function
     | Array -> "Array"

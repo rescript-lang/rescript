@@ -1,1 +1,3 @@
-src/**/*.mjs
+lib
+**/*.mjs
+!node_modules

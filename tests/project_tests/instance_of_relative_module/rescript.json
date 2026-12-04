@@ -4,9 +4,17 @@
     "dir": "src",
     "subdirs": true
   },
-  "package-specs": {
-    "module": "esmodule",
-    "in-source": true
-  },
-  "suffix": ".mjs"
+  "package-specs": [
+    {
+      "module": "esmodule",
+      "in-source": true,
+      "suffix": ".mjs"
+    },
+    {
+      "module": "commonjs",
+      "in-source": false,
+      "suffix": ".cjs"
+    }
+  ],
+  "dependencies": ["shapes-dep", "shapes-facade"]
 }

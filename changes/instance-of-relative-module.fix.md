@@ -1,0 +1,1 @@
+- Import the class of an `@instanceOf` type with a relative `@module` path from the file that declares the type when an untagged variant is matched in a module of another directory or package.

@@ -27,6 +27,12 @@ type t
 val node_rebase_file : from:string -> to_:string -> string -> string
 (* val node_rebase_file : from:string -> to_:string -> string -> string *)
 
+val node_path_from_dir : dir:string -> string -> string
+(** [node_path_from_dir ~dir relative] is the import path of the file at
+    [relative], a path written in a file of the directory with the import
+    path [dir]: ["./shapes.js"] from ["../shapes"] is
+    ["../shapes/shapes.js"]. Both use ["/"]. *)
+
 val absolute_cwd_path : string -> string
 
 val get_project_root : unit -> string option

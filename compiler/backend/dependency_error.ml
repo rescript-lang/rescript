@@ -26,6 +26,7 @@ type error =
   | Cmj_not_found of string
   | Js_not_found of string
   | Missing_ml_dependency of string
+  | Class_unit_not_found of {class_name: string; unit_name: string}
   | Dependency_script_module_dependent_not of string
       (** TODO: we need add location handling *)
 
@@ -46,6 +47,11 @@ let report_error ppf = function
       s
   | Js_not_found s ->
     Format.fprintf ppf "%s not found, needed in script mode " s
+  | Class_unit_not_found {class_name; unit_name} ->
+    Format.fprintf ppf
+      "Cannot import the class %s to recognize its instances: %s is not in the \
+       search path. Add the package of %s to the dependencies of this package."
+      class_name unit_name unit_name
 
 let () =
   Loc_report.register_error_of_exn (function

@@ -63,16 +63,19 @@ let declaration_shape ~env (decl : Types.type_declaration) : value_shape =
   match process_runtime_annotation decl.type_attributes with
   | None -> Unstated
   | Some (Type_of block_type) -> Recognized_as block_type
-  | Some (Instance_of name) ->
-    let ancestors =
-      match Option.map (recognized_as ~env) decl.type_manifest with
-      | Some (Some (InstanceType (Class {name = inner; ancestors}))) ->
-        (* An annotation repeating the abbreviated type's, as a module alias
-           does, states no new class *)
-        if inner = name then ancestors else inner :: ancestors
-      | Some _ | None -> []
-    in
-    Recognized_as (InstanceType (Class {name; ancestors}))
+  | Some (Instance_of name) -> (
+    match Option.map (recognized_as ~env) decl.type_manifest with
+    | Some (Some (InstanceType (Class {name = inner}) as restated))
+      when Instance.same_annotation inner name ->
+      (* An annotation repeating the abbreviated type's, as a module alias
+         does, states no new class: it is the abbreviated type's, also where
+         its module is relative to another file *)
+      Recognized_as restated
+    | Some (Some (InstanceType (Class {name = inner; ancestors}))) ->
+      Recognized_as
+        (InstanceType (Class {name; ancestors = inner :: ancestors}))
+    | Some _ | None ->
+      Recognized_as (InstanceType (Class {name; ancestors = []})))
   | Some Not_undefined -> (
     (* Restating a kind the abbreviated type is recognized by keeps it *)
     match Option.map (value_shape ~env) decl.type_manifest with
