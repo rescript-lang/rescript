@@ -73,6 +73,8 @@ obj->Object.get("kind") == Some("fruit")
 */
 @val external createWithProperties: ({..}, {..}) => {..} = "Object.create"
 
+@val external createWithNull: Primitive_js_extern.null<{..}> => {..} = "Object.create"
+
 /**
 `createWithNull()` creates an object with a `null` prototype (no inherited properties).
 
@@ -85,7 +87,12 @@ let obj = Object.createWithNull()
 obj->Object.get("toString") == None
 ```
 */
-@val external createWithNull: (@as(json`null`) _, unit) => {..} = "Object.create"
+@inline
+let createWithNull = () => createWithNull(Primitive_js_extern.null)
+
+@val
+external createWithNullAndProperties: (Primitive_js_extern.null<{..}>, {..}) => {..} =
+  "Object.create"
 
 /**
 `createWithNullAndProperties(descriptors)` creates an object with a `null` prototype and defines properties using descriptor objects.
@@ -100,7 +107,9 @@ obj->Object.get("name") == Some("banana")
 obj->Object.get("toString") == None
 ```
 */
-@val external createWithNullAndProperties: (@as(json`null`) _, {..}) => {..} = "Object.create"
+@inline
+let createWithNullAndProperties = properties =>
+  createWithNullAndProperties(Primitive_js_extern.null, properties)
 
 /**
 `assign(target, source)` copies enumerable own properties from the source to the target, overwriting properties with the same name. It returns the modified target object. A deep clone is not created; properties are copied by reference.
@@ -130,6 +139,8 @@ See [Object.assign on MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScri
 @variadic @val
 external assignMany: ({..}, array<{..}>) => {..} = "Object.assign"
 
+@val external copy: ({..}, {..} as 'a) => 'a = "Object.assign"
+
 /**
 `copy(object)` creates a shallow copy of `object`.
 
@@ -144,7 +155,8 @@ cloned->Object.get("name") == Some("banana")
 Object.is(original, cloned) == false
 ```
 */
-@val external copy: (@as(json`{}`) _, {..} as 'a) => 'a = "Object.assign"
+@inline
+let copy = object => copy(make(), object)
 
 /**
 `get` gets the value of a property by name. Returns `None` if the property does not exist or has the value `undefined`. Otherwise returns `Some`, including if the value is `null`.
