@@ -1,7 +1,7 @@
-// A call to another module's function that takes a parameter of the caller is
-// inlined while compiling to JavaScript, after a local ref has become a
-// variable. An argument that reads the variable used to be substituted into
-// the body, past the argument that assigns it.
+// A call to another module's function that takes a parameter of the caller,
+// with arguments that read and assign a local ref. An argument that reads the
+// ref used to be substituted into the body, past the argument that assigns
+// it.
 open Mocha
 open Test_utils
 

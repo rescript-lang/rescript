@@ -18,7 +18,7 @@ let mappedNested = Primitive_option.some(Primitive_option.valFromOption(nested))
 
 function mapValue(opt) {
   if (opt !== undefined) {
-    return Primitive_option.some((x => x + 1 | 0)(opt));
+    return Primitive_option.some(opt + 1 | 0);
   }
 }
 
@@ -92,10 +92,10 @@ Mocha.describe("@inline across modules", () => {
     Test_utils.eq("File \"inline_export_test.res\", line 30, characters 7-14", mapped, 3);
     Test_utils.eq("File \"inline_export_test.res\", line 31, characters 7-14", flatMapped, 4);
     Test_utils.eq("File \"inline_export_test.res\", line 32, characters 7-14", mappedNested, Primitive_option.some(undefined));
-    Test_utils.eq("File \"inline_export_test.res\", line 33, characters 7-14", mapValue(2), 3);
-    Test_utils.eq("File \"inline_export_test.res\", line 34, characters 7-14", mapValue(undefined), undefined);
-    Test_utils.eq("File \"inline_export_test.res\", line 35, characters 7-14", flatMapValue(2), 4);
-    Test_utils.eq("File \"inline_export_test.res\", line 36, characters 7-14", flatMapValue(undefined), undefined);
+    Test_utils.eq("File \"inline_export_test.res\", line 33, characters 7-14", Primitive_option.some(2 + 1 | 0), 3);
+    Test_utils.eq("File \"inline_export_test.res\", line 34, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_export_test.res\", line 35, characters 7-14", 2 + 2 | 0, 4);
+    Test_utils.eq("File \"inline_export_test.res\", line 36, characters 7-14", undefined, undefined);
     visited.push(5);
     Test_utils.eq("File \"inline_export_test.res\", line 38, characters 7-14", visited, [
       4,
