@@ -68,6 +68,9 @@ let live_idents (export_set : Set_ident.t) (block : J.block) : Set_ident.t =
   !live
 
 let shake_program (program : J.program) =
+  (* [Js_analyzer.free_variables_of_expression] takes the free variables of
+     a function from its environment, which [Js_pass_scope] records *)
+  Js_pass_scope.program program;
   let shake_block block export_set =
     let block = List.rev @@ Js_analyzer.rev_toplevel_flatten block in
     let really_set = live_idents export_set block in
