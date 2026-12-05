@@ -171,6 +171,7 @@ let simple_beta_reduce ~assignable params body args =
           f;
         ap_args;
         ap_loc;
+        ap_result_not_nested = result_not_nested;
       } -> (
     add_params ();
     (*since we adde each param only once,
@@ -188,7 +189,8 @@ let simple_beta_reduce ~assignable params body args =
       let new_args = aux_exn ~conditional_from:max_int 0 ap_args in
       check_order_exn ();
       let result =
-        seq_unused param_hash params (Lambda.apply f new_args ap_loc)
+        seq_unused param_hash params
+          (Lambda.apply ~result_not_nested f new_args ap_loc)
       in
       Some result
     with Not_simple_apply -> None)

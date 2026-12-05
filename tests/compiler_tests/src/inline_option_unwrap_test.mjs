@@ -30,7 +30,7 @@ function stdlibIntOr(opt) {
 
 function mapped(opt) {
   if (opt !== undefined) {
-    return Primitive_option.some(opt + 1 | 0);
+    return opt + 1 | 0;
   }
 }
 
@@ -100,8 +100,8 @@ function sameNestedOr(opt) {
 
 function nullableInput(s) {
   return [
-    !(s == null) ? Primitive_option.some(s + "a") : undefined,
-    !(s == null) ? Primitive_option.some(s + "b") : undefined
+    !(s == null) ? s + "a" : undefined,
+    !(s == null) ? s + "b" : undefined
   ];
 }
 
@@ -139,7 +139,7 @@ function castOnce(opt) {
 }
 
 function knownSome(x, f) {
-  return Primitive_option.some(f(x));
+  return f(x);
 }
 
 function knownSomeNested(x, f) {
@@ -149,15 +149,15 @@ function knownSomeNested(x, f) {
 Mocha.describe("Inline_option_unwrap_test", () => {
   Mocha.test("literal Some with a parameter argument", () => {
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 64, characters 7-14", knownSome(2, x => x + 1 | 0), 3);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 65, characters 7-14", Primitive_option.some(true), true);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 66, characters 7-14", Primitive_option.some(false), false);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 65, characters 7-14", true, true);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 66, characters 7-14", false, false);
   });
   Mocha.test("payload that cannot be undefined", () => {
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 69, characters 7-14", 2, 2);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 70, characters 7-14", 0, 0);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 71, characters 7-14", 2, 2);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 72, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 73, characters 7-14", Primitive_option.some(2 + 1 | 0), 3);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 73, characters 7-14", 2 + 1 | 0, 3);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 74, characters 7-14", undefined, undefined);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 75, characters 7-14", 2, 2);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 76, characters 7-14", 2, 2);

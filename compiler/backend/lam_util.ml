@@ -127,7 +127,9 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
          before its argument, which is to read the function, so evaluation
          order and side effects stay the same. *)
     Lambda.prim ~primitive ~args:[arg] loc
-  | _, _, Lapply {ap_func = fn; ap_args = [Lvar w]; ap_loc}
+  | ( _,
+      _,
+      Lapply {ap_func = fn; ap_args = [Lvar w]; ap_loc; ap_result_not_nested} )
     when Ident.same w param
          && (not (Lam_hit.hit_variable param fn))
          && may_follow (Lam_analysis.motion ~assignable fn) ->
@@ -135,7 +137,7 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
          rewrite to `someFn(value)` as long as the callee does not capture `x`
          and `value` may run after it: not `{ let x = c.n; next()(x) }`, where
          `next()` may assign `c.n`. *)
-    Lambda.apply fn [arg] ap_loc
+    Lambda.apply ~result_not_nested:ap_result_not_nested fn [arg] ap_loc
   | (Strict | StrictOpt), arg, _ when is_safe_to_alias arg ->
     (* `Strict` and `StrictOpt` bindings both evaluate the RHS immediately
          (with `StrictOpt` allowing later elimination if unused). When that RHS

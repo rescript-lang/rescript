@@ -3,7 +3,6 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Stdlib_Float from "@rescript/runtime/lib/es6/Stdlib_Float.mjs";
-import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 function hash_variant(s) {
   let accu = 0;
@@ -51,11 +50,11 @@ Mocha.describe("Int_overflow_test", () => {
   Mocha.test("int_literal_flow2", () => Test_utils.eq("File \"int_overflow_test.res\", line 63, characters 37-44", -1, -1));
   Mocha.test("float_conversion_test1", () => {
     let opt = Stdlib_Float.fromString("3");
-    Test_utils.eq("File \"int_overflow_test.res\", line 65, characters 7-14", opt !== undefined ? Primitive_option.some(opt | 0) : undefined, 3);
+    Test_utils.eq("File \"int_overflow_test.res\", line 65, characters 7-14", opt !== undefined ? opt | 0 : undefined, 3);
   });
   Mocha.test("float_conversion_test2", () => {
     let opt = Stdlib_Float.fromString("3.2");
-    Test_utils.eq("File \"int_overflow_test.res\", line 68, characters 7-14", opt !== undefined ? Primitive_option.some(opt | 0) : undefined, 3);
+    Test_utils.eq("File \"int_overflow_test.res\", line 68, characters 7-14", opt !== undefined ? opt | 0 : undefined, 3);
   });
 });
 

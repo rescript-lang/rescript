@@ -3,7 +3,6 @@
 import * as Test from "./Test.mjs";
 import * as Stdlib_BigInt from "@rescript/runtime/lib/es6/Stdlib_BigInt.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
-import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 let eq = Primitive_object.equal;
 
@@ -478,10 +477,10 @@ runGetTest({
   }),
   get: i => {
     let opt = i["a"];
-    let opt$1 = opt !== undefined ? Primitive_option.some(opt.concat([
+    let opt$1 = opt !== undefined ? opt.concat([
         4,
         5
-      ])) : undefined;
+      ]) : undefined;
     if (opt$1 !== undefined) {
       return opt$1;
     } else {
