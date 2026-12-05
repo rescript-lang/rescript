@@ -27,16 +27,15 @@ let no_side_effects = Lambda_effects.no_side_effects
 (* The Lambda counterpart of [Lam_compile.delay_safe]: [lam] has no side
    effects and reads nothing that other code can change, so evaluating it
    later gives the same value. Fields of records, which may be mutable,
-   arrays, dictionaries and the variables in [assignable] can change. *)
-let rec delay_safe ~assignable (lam : Lambda.t) : bool =
+   arrays and dictionaries can change. A variable can't: only
+   [Lam_pass_sroa] makes [Lassign]s (checked by [Lam_check.check]), and the code
+   it moves can't reach the variables it assigns (see [Lam_pass_sroa.replace]). *)
+let rec delay_safe (lam : Lambda.t) : bool =
   match lam with
-  | Lconst _ | Lfunction _ | Lglobal_module _ -> true
-  | Lvar id -> not (Set_ident.mem id assignable)
-  | Lifthenelse (a, b, c) ->
-    delay_safe ~assignable a && delay_safe ~assignable b
-    && delay_safe ~assignable c
+  | Lconst _ | Lfunction _ | Lglobal_module _ | Lvar _ -> true
+  | Lifthenelse (a, b, c) -> delay_safe a && delay_safe b && delay_safe c
   | Lprim {primitive; args} -> (
-    List.for_all (delay_safe ~assignable) args
+    List.for_all delay_safe args
     &&
     match primitive with
     | Pdivint | Pmodint | Pdivbigint | Pmodbigint | Ppowbigint ->
@@ -85,8 +84,8 @@ let reads_callee (primitive : Lambda.primitive) =
 
 type motion = Anywhere | Reads | Effects
 
-let motion ~assignable lam : motion =
-  if delay_safe ~assignable lam then Anywhere
+let motion lam : motion =
+  if delay_safe lam then Anywhere
   else if no_side_effects lam then Reads
   else Effects
 

@@ -51,10 +51,9 @@
    evaluation strategy downstream, so we keep its predicate intentionally
    syntactic and narrow. *)
 (* [original] is the binding this one was taken apart from, if any. When
-   nothing is refined it is handed back untouched rather than rebuilt.
-   [assignable] are the variables some [Lassign] assigns. *)
-let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
-    : Lambda.t =
+   nothing is refined it is handed back untouched rather than rebuilt. *)
+let refine_let ?original ~kind param (arg : Lambda.t) (l : Lambda.t) : Lambda.t
+    =
   (* A JSX element whose only argument is its tag keeps the tag bound: a
      function bound by [let] gets the binding's name, which React shows *)
   let keeps_binding = function
@@ -69,7 +68,7 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
     match callee with
     | Anywhere -> true
     | Reads -> Lam_analysis.no_side_effects arg
-    | Effects -> Lam_analysis.delay_safe ~assignable arg
+    | Effects -> Lam_analysis.delay_safe arg
   in
   (* SafeAlias is the predicate that justifies the (Alias) rewrite
        let[k] x = e in body  -->  let[Alias] x = e in body
@@ -79,13 +78,8 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
      the single eager evaluation promised by [Strict]/[StrictOpt]. *)
   let rec is_safe_to_alias (lam : Lambda.t) =
     match lam with
-    | Lvar v ->
-      (* var --> emitting multiple reads is identical to the original eager
-           evaluation, so codegen may inline them freely, unless an [Lassign]
-           may change the variable between the binding and a read. *)
-      not (Set_ident.mem v assignable)
-    | Lconst _ ->
-      (* const --> emitting multiple `const` reads is identical to the
+    | Lvar _ | Lconst _ ->
+      (* var/const --> emitting multiple `const` reads is identical to the
            original eager evaluation, so codegen may inline them freely. *)
       true
     | Lprim {primitive = Ptemplate [_]; args = []; _} ->
@@ -132,7 +126,7 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
       Lapply {ap_func = fn; ap_args = [Lvar w]; ap_loc; ap_result_not_nested} )
     when Ident.same w param
          && (not (Lam_hit.hit_variable param fn))
-         && may_follow (Lam_analysis.motion ~assignable fn) ->
+         && may_follow (Lam_analysis.motion fn) ->
     (* For a function call such as `{ let x = value; someFn(x) }`, we can
          rewrite to `someFn(value)` as long as the callee does not capture `x`
          and `value` may run after it: not `{ let x = c.n; next()(x) }`, where

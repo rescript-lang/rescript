@@ -27,10 +27,10 @@
 val no_side_effects : Lambda.t -> bool
 (** No side effect, but it might depend on data store *)
 
-val delay_safe : assignable:Set_ident.t -> Lambda.t -> bool
+val delay_safe : Lambda.t -> bool
 (** No side effect, and does not depend on data store: evaluating it later,
-    after other code, gives the same value. [assignable] are the variables
-    some [Lassign] assigns. *)
+    after other code, gives the same value. No variable is assigned yet
+    where it is used (checked by [Lam_check.check]). *)
 
 val reads_callee : Lambda.primitive -> bool
 (** The call of an external function or class, which reads it from its global
@@ -42,7 +42,7 @@ type motion =
   | Reads  (** no side effects, but reads state that may change *)
   | Effects
 
-val motion : assignable:Set_ident.t -> Lambda.t -> motion
+val motion : Lambda.t -> motion
 
 val conflict : motion -> motion -> bool
 (** Whether code of the two motions can give other results when it runs in
