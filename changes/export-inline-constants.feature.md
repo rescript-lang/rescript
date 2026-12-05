@@ -1,0 +1,1 @@
+- `@inline` constants are exported from their JavaScript module and by genType, while uses still get the literal. Their JavaScript names now also count in the check for clashing names.

@@ -131,11 +131,9 @@ let item_ident_name = function
   | Sig_modtype (id, d) -> (id, d.mtd_loc, Field_modtype (Ident.name id))
 
 let is_runtime_component = function
-  | Sig_value (_, {val_kind = Val_prim _})
-  | Sig_type (_, _, _)
-  | Sig_modtype (_, _) ->
-    false
-  | Sig_value (_, _) | Sig_typext (_, _, _) | Sig_module (_, _, _) -> true
+  | Sig_value (_, {val_kind}) -> is_module_field val_kind
+  | Sig_type (_, _, _) | Sig_modtype (_, _) -> false
+  | Sig_typext (_, _, _) | Sig_module (_, _, _) -> true
 
 (* Print a coercion *)
 
@@ -377,11 +375,10 @@ and signature_components ~loc old_env env cxt subst paired =
   let comps_rec rem = signature_components ~loc old_env env cxt subst rem in
   match paired with
   | [] -> []
-  | (Sig_value (id1, valdecl1), Sig_value (_id2, valdecl2), pos) :: rem -> (
+  | (Sig_value (id1, valdecl1), Sig_value (_id2, valdecl2), pos) :: rem ->
     let cc = value_descriptions ~loc env cxt subst id1 valdecl1 valdecl2 in
-    match valdecl2.val_kind with
-    | Val_prim _ -> comps_rec rem
-    | _ -> (pos, cc) :: comps_rec rem)
+    if is_module_field valdecl2.val_kind then (pos, cc) :: comps_rec rem
+    else comps_rec rem
   | (Sig_type (id1, tydecl1, _), Sig_type (_id2, tydecl2, _), _pos) :: rem ->
     type_declarations ~loc ~old_env env cxt subst id1 tydecl1 tydecl2;
     comps_rec rem

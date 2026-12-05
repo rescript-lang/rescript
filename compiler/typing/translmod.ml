@@ -182,12 +182,13 @@ let rec pure_module m : Lambda.let_kind =
 (* Extract the list of "value" identifiers bound by a signature.
    "Value" identifiers are identifiers for signature components that
    correspond to a run-time value: values, extensions, modules, classes.
-   Note: manifest primitives do not correspond to a run-time value! *)
+   Note: primitives other than [@inline] constants do not correspond to a
+   run-time value! *)
 
 let rec bound_value_identifiers : Types.signature_item list -> Ident.t list =
   function
   | [] -> []
-  | Sig_value (id, {val_kind = Val_reg}) :: rem ->
+  | Sig_value (id, {val_kind}) :: rem when Types.is_module_field val_kind ->
     id :: bound_value_identifiers rem
   | Sig_typext (id, _, _) :: rem -> id :: bound_value_identifiers rem
   | Sig_module (id, _, _) :: rem -> id :: bound_value_identifiers rem
@@ -443,6 +444,20 @@ and transl_structure loc fields cc rootpath final_env = function
       (* A floating attribute applies to the rest of the structure *)
       Builtin_attributes.replay_warning_scope [attr] (fun () ->
           transl_structure loc fields cc rootpath final_env rem)
+    | Tstr_primitive
+        {
+          val_id;
+          val_val = {val_kind = Val_prim {prim_kind = Kind_inline_const c}};
+        } ->
+      (* An [@inline] constant is also a field of its module. Its uses are
+         replaced by the literal, so only the field reads this binding. *)
+      let body, size =
+        transl_structure loc (val_id :: fields) cc rootpath final_env rem
+      in
+      ( Lambda.let_ Strict val_id
+          (Lambda.const (Translcore.lambda_of_inline_const c))
+          body,
+        size )
     | Tstr_primitive _ | Tstr_type _ | Tstr_modtype _ | Tstr_open _ ->
       transl_structure loc fields cc rootpath final_env rem)
 
@@ -470,7 +485,9 @@ let flat_make_paths env (sg : Types.signature) : flat_make_path list =
       (List.fold_left
          (fun (acc, pos) (item : Types.signature_item) ->
            match item with
-           | Sig_value (_, {val_kind = Val_prim _}) -> (acc, pos)
+           | Sig_value (_, {val_kind}) when not (Types.is_module_field val_kind)
+             ->
+             (acc, pos)
            | Sig_value (id, _) ->
              let acc =
                if rev_path <> [] && Ident.name id = "make" then

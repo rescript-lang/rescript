@@ -206,6 +206,12 @@ and value_kind =
   | Val_reg (* Regular value *)
   | Val_prim of Primitive.description (* Primitive *)
 
+val is_module_field : value_kind -> bool
+(** Is the value a field of its module at runtime? Regular values and
+    [@inline] constants are; other primitives are not, every use of them is
+    compiled in place. A constant is both: uses get the literal, and the
+    module exports it like a [let]. *)
+
 (* Variance *)
 
 module Variance : sig

@@ -108,6 +108,11 @@
   add_type_reference DeadExn.res:10:14 --> DeadExn.res:4:2
   add_value_reference DeadExn.res:12:12 --> DeadExn.res:10:4
   Scanning DeadExn.cmti Source:DeadExn.resi
+  Scanning DeadInlineConst.cmt Source:DeadInlineConst.res
+  addDeclaration_ Value +usedConst DeadInlineConst.res:2:0 path:+DeadInlineConst
+  addDeclaration_ Value +unusedConst DeadInlineConst.res:4:0 path:+DeadInlineConst
+  addDeclaration_ Value +useConst DeadInlineConst.res:6:10 path:+DeadInlineConst
+  add_value_reference DeadInlineConst.res:6:10 --> DeadInlineConst.res:2:0
   Scanning DeadRT.cmt Source:DeadRT.res
   addDeclaration_ Value +emitModuleAccessPath DeadRT.res:5:8 path:+DeadRT
   addDeclaration_ VariantCase Root DeadRT.res:2:2 path:+DeadRT.moduleAccessPath
@@ -2057,6 +2062,10 @@
   eToplevel is never used
 
   Warning Dead Value
+  DeadInlineConst.res:4:1-27
+  unusedConst is never used
+
+  Warning Dead Value
   DeadRT.res:5:1-116
   emitModuleAccessPath is never used
 
@@ -3368,4 +3377,4 @@
   VariantsWithPayload.res:96:23-32
   variant1Object.R is a variant case which is never constructed
   
-  Analysis reported 340 issues (Incorrect Dead Annotation:1, Warning Dead Exception:2, Warning Dead Module:24, Warning Dead Type:100, Warning Dead Value:180, Warning Dead Value With Side Effects:8, Warning Redundant Optional Argument:7, Warning Unused Argument:18)
+  Analysis reported 341 issues (Incorrect Dead Annotation:1, Warning Dead Exception:2, Warning Dead Module:24, Warning Dead Type:100, Warning Dead Value:181, Warning Dead Value With Side Effects:8, Warning Redundant Optional Argument:7, Warning Unused Argument:18)

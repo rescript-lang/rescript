@@ -31,9 +31,9 @@ let init_shape modl =
   let value_tag_info : Lambda.tag_info =
     Blk_constructor
       {
-        name = "value";
+        name = "Value";
         num_nonconst = 2;
-        runtime = Runtime_attributes.generated_block_runtime ~name:"value";
+        runtime = Runtime_attributes.generated_block_runtime ~name:"Value";
       }
   in
   let rec init_shape_mod env mty =
@@ -61,7 +61,17 @@ let init_shape modl =
         | _ -> raise Not_found
       in
       add_name init_v id :: init_shape_struct env rem
-    | Sig_value (_, {val_kind = Val_prim _}) :: rem -> init_shape_struct env rem
+    | Sig_value (id, {val_kind = Val_prim {prim_kind = Kind_inline_const c}})
+      :: rem ->
+      (* The field of a constant is known before the module is defined *)
+      let init_v =
+        Const_block (value_tag_info, [Translcore.lambda_of_inline_const c])
+      in
+      add_name init_v id :: init_shape_struct env rem
+    | Sig_value
+        (_, {val_kind = Val_prim {prim_kind = Kind_intrinsic | Kind_external _}})
+      :: rem ->
+      init_shape_struct env rem
     | Sig_type (id, tdecl, _) :: rem ->
       init_shape_struct (Env.add_type ~check:false id tdecl env) rem
     | Sig_typext _ :: _ -> raise Not_found

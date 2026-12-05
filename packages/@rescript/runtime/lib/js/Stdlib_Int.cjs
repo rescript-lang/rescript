@@ -3,7 +3,10 @@
 let Stdlib_Array = require("./Stdlib_Array.cjs");
 let Stdlib_Float = require("./Stdlib_Float.cjs");
 
-let Constants = {};
+let Constants = {
+  minValue: -2147483648,
+  maxValue: 2147483647
+};
 
 function fromString(str) {
   let num = Stdlib_Float.fromString(str);

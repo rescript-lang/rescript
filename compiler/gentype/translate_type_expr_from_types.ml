@@ -650,7 +650,9 @@ and signature_to_module_runtime_representation ~config ~type_vars_gen ~type_env
     signature
     |> List.map (fun signature_item ->
         match signature_item with
-        | Types.Sig_value (_id, {val_kind = Val_prim _}) -> ([], [])
+        | Types.Sig_value (_id, {val_kind})
+          when not (Types.is_module_field val_kind) ->
+          ([], [])
         | Types.Sig_value (id, {val_type = type_expr; val_attributes}) ->
           let {dependencies; type_} =
             type_expr
