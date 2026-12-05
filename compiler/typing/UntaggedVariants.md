@@ -151,6 +151,23 @@ does, and `@scope` puts its properties in front of the path, so
 @module("./shapes.js") @instanceOf("default") type shape
 ```
 
+A module path that starts with `./` or `../` is read from the file that
+declares the type, as the path of an external is, so the class also records
+the compilation unit that declares it. A check compiled in another file
+imports the path from there: for a type of `src/shapes/Shapes.res`,
+`src/app/App.res` imports `../shapes/shapes.js`, and a module of another
+package imports `shapes/src/shapes/shapes.js`, beside the JavaScript file of
+`Shapes.res` in each output. Like the module of an external, the file has to
+be there: output that is not written beside the sources needs a copy of it,
+and a package that limits its `exports` has to export it for other packages.
+The path to the JavaScript file of `Shapes.res` is read from its `.cmj`. A
+package that does not depend on the package of `Shapes.res` cannot find it,
+so a check there is an error that asks for the dependency, and a function
+with such a check is not inlined into that package
+(`tests/project_tests/instance_of_relative_module`). A file that is compiled
+without a package leaves the path as it is written where the `.cmj` or the
+JavaScript file of `Shapes.res` is not found.
+
 On a type without `@instanceOf`, `@module` and `@scope` have no effect, so
 they are errors. Before #9239 the compiler ignored them on every type without
 a word, which hid that bug.
@@ -178,7 +195,11 @@ outermost annotation decides. A shape is resolved in the environment the
 type is declared in, so an interface's shape is what its users see, even
 where the implementation knows more. An annotation that repeats
 the abbreviated type's, as the declarations of a module alias do, adds no
-superclass.
+superclass and names the abbreviated type's class: a relative module path
+that is repeated in another file is still the path from the file of the
+abbreviated type. So a private abbreviation in another directory cannot
+declare a subclass with the module path and class path of its superclass;
+its file needs another name there.
 
 An annotation on an abbreviation must agree with the abbreviated type. It can
 refine a type whose representation the compiler does not see, an abstract
@@ -241,7 +262,18 @@ variant a class is identified by its path and its module, so two types of the
 same class are one case (rule 6), while a global `Mesh` and the `Mesh` that
 `"three"` exports are two; across a signature the two declarations must also
 state the same superclasses and module
-(`runtime_annotation_interface_module_class.res`).
+(`runtime_annotation_interface_module_class.res`). A relative module is
+identified with the compilation unit that declares the type, not with the
+file its path leads to, which the type checker does not know: the same
+`"./shapes.js"` declared in two files is two classes, also where the files
+are in one directory. A signature of one file with such a type is not matched
+by a declaration in another (`Cross_instance_of_relative_module`), neither is
+an abstract type of an interface by an abbreviation of another file's type in
+the implementation, and types of two files that name one JavaScript file can
+both be cases of a variant, each with an import of its own; a class that is
+declared again in another file is not found twice in a chain of superclasses
+either. Abbreviating the type of the file that declares the class gives one
+class everywhere.
 
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be
@@ -269,7 +301,9 @@ An unknown `typeof` is an error too (`type_of_invalid.res`). The class is read
 as a global; where a local binding of the same name is in scope, it is read
 through `globalThis` (#8785). A class of a module is read through the module's
 import, which the module that compiles the check adds, wherever the type is
-declared (`untagged_module_class_test.res`). The compiler trusts the annotations, as it
+declared (`untagged_module_class_test.res`), with a relative path rewritten
+for a check in another directory or package
+(`tests/project_tests/instance_of_relative_module`). The compiler trusts the annotations, as it
 trusts the type of an external: a value that is not what its type declares is
 recognized by what it is (rule 10).
 

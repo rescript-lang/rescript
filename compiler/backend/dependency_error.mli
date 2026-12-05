@@ -26,6 +26,9 @@ type error =
   | Cmj_not_found of string
   | Js_not_found of string
   | Missing_ml_dependency of string
+  | Class_unit_not_found of {class_name: string; unit_name: string}
   | Dependency_script_module_dependent_not of string
+
+exception Error of error
 
 val error : error -> 'a

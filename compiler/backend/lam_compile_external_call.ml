@@ -216,7 +216,7 @@ let assemble_args_has_splice (arg_types : specs) (args : exprs) : exprs * bool =
   let args = aux arg_types args in
   (args, !dynamic)
 
-let translate_scoped_module_val
+let translate_scoped_module_val ?relative_to
     (module_name : External_ffi_types.external_module_name option) (fn : string)
     (scopes : string list) =
   match module_name with
@@ -225,22 +225,22 @@ let translate_scoped_module_val
     | [] ->
       let default = fn = "default" in
       let id =
-        Lam_compile_env.add_js_module ?import_attributes module_bind_name bundle
-          default ~dynamic_import:false
+        Lam_compile_env.add_js_module ?import_attributes ?relative_to
+          module_bind_name bundle default ~dynamic_import:false
       in
-      E.external_var_field ?import_attributes ~external_name:bundle ~field:fn
-        ~default id
+      E.external_var_field ?import_attributes ?relative_to ~external_name:bundle
+        ~field:fn ~default id
     | x :: rest ->
       (* A leading "default" scope is the module's default export: import
          it as such, like [external x: t = "default"] *)
       let default = x = "default" in
       let id =
-        Lam_compile_env.add_js_module ?import_attributes module_bind_name bundle
-          default ~dynamic_import:false
+        Lam_compile_env.add_js_module ?import_attributes ?relative_to
+          module_bind_name bundle default ~dynamic_import:false
       in
       let start =
-        E.external_var_field ?import_attributes ~external_name:bundle ~field:x
-          ~default id
+        E.external_var_field ?import_attributes ?relative_to
+          ~external_name:bundle ~field:x ~default id
       in
       List.fold_left E.dot start (List.append rest [fn]))
   | None -> (
@@ -254,16 +254,40 @@ let translate_scoped_module_val
 (* The constructor of a class, read like the value of an external: a global
    path, such as "Intl.Locale", is a global with properties, so that a binding
    that shadows the global's name is noticed; an export of a module is
-   imported as [@module] imports it. *)
-let class_constructor ({module_; path} : Variant_runtime.Instance.class_name) =
+   imported as [@module] imports it. A module with a relative path is beside
+   the file that declares the type, so a check in another file imports it
+   from there. *)
+let class_constructor
+    ({module_; path; relative_to = _} as class_name :
+      Variant_runtime.Instance.class_name) =
   let scopes, name = Ext_list.split_at_last (String.split_on_char '.' path) in
+  let relative_to =
+    match Lam_compile_env.class_import_unit class_name with
+    | Some unit_name
+      when not (Lam_compile_env.can_load (Ident.create_persistent unit_name)) ->
+      (* The path to that unit's file is known from its .cmj. A package that
+         does not depend on the unit's package does not have it. A file that
+         is compiled without a package may only have the .cmi, and leaves
+         the path as it is written. *)
+      if Js_packages_info.is_empty (Js_packages_state.get_packages_info ()) then
+        None
+      else
+        Dependency_error.error
+          (Class_unit_not_found
+             {
+               class_name =
+                 Variant_runtime.Instance.class_name_to_string class_name;
+               unit_name;
+             })
+    | relative_to -> relative_to
+  in
   let module_name =
     Option.map
       (fun bundle : External_ffi_types.external_module_name ->
         {bundle; module_bind_name = Phint_nothing; import_attributes = None})
       module_
   in
-  translate_scoped_module_val module_name name scopes
+  translate_scoped_module_val ?relative_to module_name name scopes
 
 (* The function a JSX external refers to; [Translcore] only builds [Pjsx]
    for [Decl_val] externals that aren't the module itself *)

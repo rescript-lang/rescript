@@ -471,6 +471,14 @@ let class_of_attributes ~loc (attrs : Parsetree.attributes) name =
     (* Any export can be a class *)
     {
       Instance.module_ = Some module_;
+      (* A relative path starts from the file being compiled, which declares
+         the type. A reader of another unit's attributes gets this unit's
+         name: the class of a declaration is the one in its [type_shape],
+         resolved where it is declared. *)
+      relative_to =
+        (if External_ffi_types.is_package_relative_path module_ then
+           Some (Env.get_unit_name ())
+         else None);
       path = String.concat "." (scopes @ [name]);
     }
   | Some module_, (Some _ | None) ->

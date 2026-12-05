@@ -72,6 +72,39 @@ let node_rebase_file ~from ~to_ file =
        else node_relative_path ~from:(Dir from) (Dir to_))
     file
 
+(* A ".." steps out of the last directory of [dir], but not out of the
+   package that [dir] starts at, whose name is one segment, or two with a
+   scope: what is above a package is not known. A ".." after an empty
+   segment, as in "a//../b", stays for the module loader, since CommonJS and
+   ES modules read it differently. *)
+let node_path_from_dir ~dir relative =
+  let dir =
+    match String.split_on_char '/' dir with
+    | first :: rest -> first :: List.filter (fun segment -> segment <> ".") rest
+    | [] -> []
+  in
+  let package_names =
+    match dir with
+    | ("." | "..") :: _ | [] -> 0
+    | scope :: _ when Ext_string.starts_with scope "@" -> 2
+    | _ :: _ -> 1
+  in
+  let rec go rev_dir = function
+    | [] -> rev_dir
+    | "." :: rest -> go rev_dir rest
+    | ".." :: rest -> (
+      match rev_dir with
+      | ["."] -> go [".."] rest
+      | last :: parent
+        when last <> ".." && last <> ""
+             && List.length rev_dir > max 1 package_names ->
+        go parent rest
+      | _ -> go (".." :: rev_dir) rest)
+    | segment :: rest -> go (segment :: rev_dir) rest
+  in
+  String.concat "/"
+    (List.rev (go (List.rev dir) (String.split_on_char '/' relative)))
+
 let ( // ) x y =
   if x = Filename.current_dir_name then y
   else if y = Filename.current_dir_name then x
