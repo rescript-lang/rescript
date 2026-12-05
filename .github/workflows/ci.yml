@@ -495,7 +495,6 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      pull-requests: write
     env:
       # The same build as the first linux-x64 build-compiler job, so that the
       # OPAM environment and the build state are shared.
@@ -608,17 +607,15 @@ jobs:
             cat "$report" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # The pull request's one comment, edited in place on each push, also
-      # when nothing changed, so that it shows the comparison ran.
-      - name: Comment on the pull request
-        if: >-
-          !cancelled() &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        uses: ./.github/actions/upsert-comment
+      # benchmarks_comment.yml posts the report when CI has finished. A
+      # pull request from a fork gets a token here that can't comment.
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
-          pr-number: ${{ github.event.pull_request.number }}
-          tag: compiler-benchmarks
-          body-path: ${{ runner.temp }}/benchmarks-report.md
+          name: compiler-benchmarks-report
+          path: ${{ runner.temp }}/benchmarks-report.md
+          if-no-files-found: error
 
   dev-playground:
     needs:
