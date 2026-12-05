@@ -77,13 +77,6 @@ let rec add_this_to_braced_function attrs (e : Parsetree.expression) =
       (fun expr -> {e with pexp_desc = Pexp_braces {expr; braces_loc}})
       (add_this_to_braced_function attrs expr)
   | _ -> None
-let default_pat_mapper = Ast_mapper.default_mapper.pat
-
-let pat_mapper (self : mapper) (p : Parsetree.pattern) =
-  match p.ppat_desc with
-  | Ppat_constant (Pconst_integer (s, Some 'l')) ->
-    {p with ppat_desc = Ppat_constant (Pconst_integer (s, None))}
-  | _ -> default_pat_mapper self p
 
 (* Unpack requires core_type package for type inference:
    Generate a module type name eg. __List__*)
@@ -134,8 +127,6 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
   | Pexp_todo {name_loc; message} ->
     Ast_exp_extension.todo ~loc:name_loc ~expr_loc:e.pexp_loc
       (Option.bind message Ast_payload.semantic_string_of_expression)
-  | Pexp_constant (Pconst_integer (s, Some 'l')) ->
-    {e with pexp_desc = Pexp_constant (Pconst_integer (s, None))}
   (* End rewriting *)
   | Pexp_braces {expr; braces_loc} -> (
     (* The method callback rewrite runs on Pexp_fun, so forward @this through
@@ -722,7 +713,6 @@ let mapper : mapper =
       (fun self expression ->
         let context = mapper_context () in
         expr_mapper ~async_context:context.async_context self expression);
-    pat = pat_mapper;
     typ = typ_mapper;
     signature_item = signature_item_mapper;
     structure_item = structure_item_mapper;

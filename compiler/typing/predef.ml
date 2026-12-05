@@ -189,8 +189,6 @@ and ident_js_exn = ident_create_predef_exn "JsExn"
 
 and ident_not_found = ident_create_predef_exn "Not_found"
 
-and ident_end_of_file = ident_create_predef_exn "End_of_file"
-
 and ident_division_by_zero = ident_create_predef_exn "Division_by_zero"
 
 and ident_assert_failure = ident_create_predef_exn "Assert_failure"
@@ -432,7 +430,6 @@ let common_initial_env add_type add_extension empty_env =
   |> add_exception ident_assert_failure
        [newgenty (Ttuple [type_string (); type_int (); type_int ()])]
   |> add_exception ident_division_by_zero []
-  |> add_exception ident_end_of_file []
   |> add_exception ident_not_found []
   |> add_exception ident_failure [type_string ()]
   |> add_exception ident_js_exn [type_unknown ()]
@@ -454,7 +451,6 @@ let () =
       ident_failure;
       ident_js_exn;
       ident_not_found;
-      ident_end_of_file;
       ident_division_by_zero;
       ident_assert_failure;
       ident_undefined_recursive_module;

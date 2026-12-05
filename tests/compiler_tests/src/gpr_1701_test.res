@@ -11,6 +11,8 @@ let rec test = n =>
 
 let () = test(100)
 
+exception End_of_file
+
 type in_channel
 @val external input_line: in_channel => string = "input_line"
 

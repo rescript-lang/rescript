@@ -47,7 +47,7 @@ let hash_variant2 = s => {
 let rec fib = x =>
   switch x {
   | 0 | 1 => 1
-  | n => fib(n - 1l) + fib(n - 2)
+  | n => fib(n - 1) + fib(n - 2)
   }
 
 describe(__MODULE__, () => {

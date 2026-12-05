@@ -2,6 +2,7 @@ exception Out_of_memory
 exception Sys_error(string)
 exception Stack_overflow
 exception Sys_blocked_io
+exception End_of_file
 
 let ff = (g, x) => {
   try g(x) catch {

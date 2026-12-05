@@ -3,6 +3,9 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.mjs";
+
+let End_of_file = /* @__PURE__ */Primitive_exceptions.create("Global_exception_regression_test.End_of_file");
 
 let v = {
   RE_EXN_ID: "Not_found"
@@ -13,15 +16,16 @@ let u = {
 };
 
 let s = {
-  RE_EXN_ID: "End_of_file"
+  RE_EXN_ID: End_of_file
 };
 
 Mocha.describe("Global_exception_regression_test", () => {
-  Mocha.test("not_found_equal", () => Test_utils.eq("File \"global_exception_regression_test.res\", line 11, characters 7-14", u, v));
-  Mocha.test("not_found_not_equal_end_of_file", () => Test_utils.eq("File \"global_exception_regression_test.res\", line 14, characters 7-14", Primitive_object.notequal(u, s), true));
+  Mocha.test("not_found_equal", () => Test_utils.eq("File \"global_exception_regression_test.res\", line 13, characters 7-14", u, v));
+  Mocha.test("not_found_not_equal_end_of_file", () => Test_utils.eq("File \"global_exception_regression_test.res\", line 16, characters 7-14", Primitive_object.notequal(u, s), true));
 });
 
 export {
+  End_of_file,
   v,
   u,
   s,
