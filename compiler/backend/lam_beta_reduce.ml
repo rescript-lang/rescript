@@ -97,8 +97,8 @@ let read_before_effects param (body : Lambda.t) =
    nothing when it reads no state that may change. One that only reads may
    still move when no argument to its right has side effects
    ([effects_after]) and [body] reads it before any. *)
-let can_move ~assignable ~effects_after param body (arg : Lambda.t) =
-  Lam_analysis.delay_safe ~assignable arg
+let can_move ~effects_after param body (arg : Lambda.t) =
+  Lam_analysis.delay_safe arg
   || Lam_analysis.no_side_effects arg
      && (not effects_after)
      && read_before_effects param body
@@ -233,10 +233,7 @@ let inlined_body ~result_not_nested params body args =
 let propagate_beta_reduce ~result_not_nested (meta : Lam_stats.t)
     (params : Ident.t list) (body : Lambda.t) (args : Lambda.t list) =
   let body, args = inlined_body ~result_not_nested params body args in
-  let assignable = meta.assignable in
-  match
-    Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
-  with
+  match Lam_beta_reduce_util.simple_beta_reduce params body args with
   | Some x -> x
   | None ->
     let rest_bindings, rev_new_params =
@@ -245,8 +242,7 @@ let propagate_beta_reduce ~result_not_nested (meta : Lam_stats.t)
           match arg with
           | Lconst c when not (Lambda.const_has_identity c) ->
             (rest_bindings, arg :: acc)
-          | Lvar _ when can_move ~assignable ~effects_after old_param body arg
-            ->
+          | Lvar _ when can_move ~effects_after old_param body arg ->
             (rest_bindings, arg :: acc)
           | _ ->
             let p = Ident.rename old_param in
@@ -272,16 +268,13 @@ let propagate_beta_reduce ~result_not_nested (meta : Lam_stats.t)
         | Lprim {primitive = Psome | Psome_not_nest; args = [v]; _} ->
           Hash_ident.replace meta.ident_tbl param (Normal_optional v)
         | _ -> ());
-        Lam_util.refine_let ~assignable ~kind:Strict param arg l)
+        Lam_util.refine_let ~kind:Strict param arg l)
       new_body rest_bindings
 
 let propagate_beta_reduce_with_map ~result_not_nested (meta : Lam_stats.t)
     (map : Lam_var_stats.stats Map_ident.t) params body args =
   let body, args = inlined_body ~result_not_nested params body args in
-  let assignable = meta.assignable in
-  match
-    Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
-  with
+  match Lam_beta_reduce_util.simple_beta_reduce params body args with
   | Some x -> x
   | None ->
     let rest_bindings, rev_new_params =
@@ -295,7 +288,7 @@ let propagate_beta_reduce_with_map ~result_not_nested (meta : Lam_stats.t)
           | Lconst c when not (Lambda.const_has_identity c) ->
             (rest_bindings, arg :: acc)
           | Lvar _ ->
-            if can_move ~assignable ~effects_after old_param body arg then
+            if can_move ~effects_after old_param body arg then
               (rest_bindings, arg :: acc)
             else bind ()
           | Lglobal_module _ -> bind ()
@@ -304,7 +297,7 @@ let propagate_beta_reduce_with_map ~result_not_nested (meta : Lam_stats.t)
               Lam_analysis.no_side_effects arg
               && Lam_var_stats.top_and_used_zero_or_one
                    (Map_ident.find old_param map)
-              && can_move ~assignable ~effects_after old_param body arg
+              && can_move ~effects_after old_param body arg
             then (rest_bindings, arg :: acc)
             else bind ())
         ([], []) params
@@ -326,19 +319,16 @@ let propagate_beta_reduce_with_map ~result_not_nested (meta : Lam_stats.t)
         | Lprim {primitive = Psome | Psome_not_nest; args = [v]} ->
           Hash_ident.replace meta.ident_tbl param (Normal_optional v)
         | _ -> ());
-        Lam_util.refine_let ~assignable ~kind:Strict param arg l)
+        Lam_util.refine_let ~kind:Strict param arg l)
       new_body rest_bindings
 
-let no_names_beta_reduce ~assignable params body args =
+let no_names_beta_reduce params body args =
   let body, args = unmark_arguments params body args in
-  match
-    Lam_beta_reduce_util.simple_beta_reduce ~assignable params body args
-  with
+  match Lam_beta_reduce_util.simple_beta_reduce params body args with
   | Some x -> x
   | None ->
     (* Fold right, so that the first parameter's binding is outermost and the
        arguments evaluate in call order *)
     List.fold_right2
-      (fun param arg l ->
-        Lam_util.refine_let ~assignable ~kind:Strict param arg l)
+      (fun param arg l -> Lam_util.refine_let ~kind:Strict param arg l)
       params args body

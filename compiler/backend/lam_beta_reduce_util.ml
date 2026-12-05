@@ -67,7 +67,7 @@ let seq_unused param_hash params body =
             | _ -> false ) params args'
    ]}
 *)
-let simple_beta_reduce ~assignable params body args =
+let simple_beta_reduce params body args =
   (* Substitutions and their [used] bits belong to this reduction: compiler
      requests run concurrently on several domains. *)
   let param_hash : value Hash_ident.t = Hash_ident.create 20 in
@@ -89,7 +89,7 @@ let simple_beta_reduce ~assignable params body args =
       evaluate ~conditional exp.rank exp.motion;
       exp.lambda
     | None ->
-      evaluate ~conditional body_rank (Lam_analysis.motion ~assignable opt);
+      evaluate ~conditional body_rank (Lam_analysis.motion opt);
       opt
   in
   (* Substitutes in the operands from left to right. The operands from
@@ -139,12 +139,7 @@ let simple_beta_reduce ~assignable params body args =
     List.iteri
       (fun rank (p, a) ->
         Hash_ident.add param_hash p
-          {
-            lambda = a;
-            used = false;
-            rank;
-            motion = Lam_analysis.motion ~assignable a;
-          })
+          {lambda = a; used = false; rank; motion = Lam_analysis.motion a})
       (List.combine params args)
   in
   match (body : Lambda.t) with
