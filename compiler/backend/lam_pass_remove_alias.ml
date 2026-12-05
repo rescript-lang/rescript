@@ -55,8 +55,27 @@ let max_inline_depth = 4
 
 let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
   let inline_depth = ref 0 in
+  (* The variables bound to a value of another module, as in [let f = M.f]
+     or [let {f} = module(M)]: a call of one is a call of [M.f], which the
+     case for other modules' functions below inlines *)
+  let module_values : Lambda.t Hash_ident.t = Hash_ident.create 17 in
   let rec simpl (lam : Lambda.t) : Lambda.t =
     match lam with
+    | Llet
+        ( _,
+          id,
+          (Lprim
+             {primitive = Pfield (_, Fld_module _); args = [Lglobal_module _]}
+           as value),
+          _ ) ->
+      Hash_ident.replace module_values id value;
+      Lambda_traverse.shallow_map_sharing simpl lam
+    | Lapply {ap_func = Lvar v; ap_args; ap_loc; ap_result_not_nested}
+      when Hash_ident.mem module_values v ->
+      simpl
+        (Lambda.apply ~result_not_nested:ap_result_not_nested
+           (Hash_ident.find module_values v)
+           ap_args ap_loc)
     (* In JSX preserve mode, keep a JSX tag like [M.make] as it is: flattening
        it may give a variable with a lowercase name, which JSX reads as an
        intrinsic element (#7432) *)
