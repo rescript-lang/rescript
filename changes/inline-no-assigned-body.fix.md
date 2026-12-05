@@ -1,0 +1,1 @@
+- Fix an `@inline` function from another module that read a local ref after the ref was updated, as in a `Some` or a tuple made from the ref before a loop. An `@inline` function that updates a local ref or mutable record is no longer inlined in other modules, and warning 113 says so.

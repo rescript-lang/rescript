@@ -26,8 +26,9 @@
    checks
    1. variables are not bound twice
    2. all variables are of right scope
+   3. no variable is assigned before [Lam_pass_sroa], unless [after_sroa]
 *)
-let check ~file ~pass lam =
+let check ~file ~pass ~after_sroa lam =
   let defined_variables = Hash_ident.create 1000 in
   let success = ref true in
   let use (id : Ident.t) =
@@ -170,6 +171,14 @@ let check ~file ~pass lam =
       def v;
       iter e2
     | Lassign (id, e) ->
+      (* Only [Lam_pass_sroa] makes assignments. The passes before it rely
+         on there being none, so a variable keeps the value it is bound to. *)
+      if not after_sroa then (
+        Format.fprintf
+          (Compiler_request_output.stderr_formatter ())
+          "\n[SANITY after %s]:%s/%d assigned before sroa in %s@." pass id.name
+          id.stamp file;
+        success := false);
       use id;
       iter e
   in

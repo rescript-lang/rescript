@@ -88,6 +88,15 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
               else if Option.is_some directive then Some "it has a directive"
               else if calls_relative_external lambda then
                 Some "it calls an external with a path relative to this file"
+              else if
+                (* [Lam_pass_sroa] has turned a local ref or mutable record
+                   into a variable that [Lassign] updates. Other modules
+                   inline the body before their own sroa, in passes that
+                   assume no variable is assigned yet. *)
+                not
+                  (Set_ident.is_empty
+                     (Lambda_traverse.assigned_variables lambda))
+              then Some "it updates a local ref or mutable record"
               else if Lam_closure.is_closed lambda then None
               else
                 (* The first variable that [Lam_closure.is_closed] objects
