@@ -87,7 +87,7 @@ let imported_modules (js : J.program) =
   self.program self js;
   !names
 
-let program ~(imports : J.module_id list) (js : J.program) : J.program =
+let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
   (* printed names of the bindings in scope at the current point. [imports]
      are the modules imported for their side effects, which the program may
      name nowhere, as when every use of them was inlined. *)
@@ -176,3 +176,39 @@ let program ~(imports : J.module_id list) (js : J.program) : J.program =
     }
   in
   self.program self js
+
+(* Whether a JS global is read under a name that something in the program
+   may bind: any identifier it names other than the globals, or a module.
+   When none is, the program is left alone rather than rebuilt. *)
+let may_shadow ~(imports : J.module_id list) (js : J.program) =
+  let globals = ref String_set.empty in
+  let names =
+    ref
+      (List.fold_left
+         (fun names (m : J.module_id) -> add_binding m.id names)
+         String_set.empty imports)
+  in
+  let super = Js_record_iter.super in
+  let self =
+    {
+      super with
+      ident =
+        (fun _ id ->
+          if Ext_ident.is_js id then globals := String_set.add id.name !globals
+          else names := add_binding id !names);
+      expression =
+        (fun self e ->
+          (match e.expression_desc with
+          | Record_rest (fields, _) ->
+            List.iter
+              (fun id -> names := add_binding id !names)
+              (J.record_rest_field_idents fields)
+          | _ -> ());
+          super.expression self e);
+    }
+  in
+  self.program self js;
+  not (String_set.disjoint !globals !names)
+
+let program ~imports js =
+  if may_shadow ~imports js then rewrite ~imports js else js
