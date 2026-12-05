@@ -39,9 +39,51 @@ function nullableBeforeAssign(n, q, q2) {
   }
 }
 
+let A = {
+  x: "a"
+};
+
+let B = {
+  x: "b"
+};
+
+function moduleFieldBeforeAssign(n, q, q2) {
+  let s = q;
+  let t_0 = s.x;
+  for (let _for = 0; _for <= n; ++_for) {
+    s = q2;
+  }
+  let M2 = s;
+  return [
+    t_0,
+    M2.x
+  ];
+}
+
+function get(m) {
+  return m.x;
+}
+
+function getBeforeAssign(n, q, q2) {
+  let s = q;
+  let a = s.x;
+  for (let _for = 0; _for <= n; ++_for) {
+    s = q2;
+  }
+  return [
+    a,
+    s.x
+  ];
+}
+
 export {
   someBeforeAssign,
   tupleBeforeAssign,
   nullableBeforeAssign,
+  A,
+  B,
+  moduleFieldBeforeAssign,
+  get,
+  getBeforeAssign,
 }
 /* No side effect */

@@ -92,15 +92,14 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
       (* A template without interpolations is a JavaScript literal. Repeating
          it preserves both its runtime value and its source spelling. *)
       true
-    | Lprim
-        {
-          primitive = Pfield (_, Fld_module _);
-          args = [(Lglobal_module _ | Lvar _)];
-          _;
-        } ->
+    | Lprim {primitive = Pfield (_, Fld_module _); args = [Lglobal_module _]; _}
+      ->
       (* field read --> access hits an immutable module block; inlining emits
            the same read the eager binding would have performed once. *)
       true
+    | Lprim {primitive = Pfield (_, Fld_module _); args = [Lvar v]; _} ->
+      (* The same, unless an [Lassign] may make [v] another module. *)
+      not (Set_ident.mem v assignable)
     | Lprim {primitive = Psome_not_nest; args = [inner]; _} ->
       (* some_not_nest(inner) --> expands to two explicit rewrites:
              let[k] x = inner  --> let[Alias] x = inner

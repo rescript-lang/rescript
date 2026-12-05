@@ -74,14 +74,11 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       Set_ident.union !assignable (Lambda_traverse.assigned_variables lam);
     lam
   in
-  (* What [meta.ident_tbl] records about a binding, like [Some(x)] or
-     [(x, 1)], gives [x] as it was when the binding was made. Moving a read of
-     [x] to a later use is wrong once something assigns [x] in between. *)
-  let stable (lam : Lambda.t) =
-    match lam with
-    | Lvar x -> not (Set_ident.mem x !assignable)
-    | _ -> true
-  in
+  (* What [meta.ident_tbl] records about a binding, like [Some(x)], [(x, 1)]
+     or [(M.x, 1)], gives [x] as it was when the binding was made. Moving a
+     read of [x] to a later use is wrong once something assigns [x] in
+     between. *)
+  let stable lam = Lam_analysis.delay_safe ~assignable:!assignable lam in
   let inline_depth = ref 0 in
   let rec simpl (lam : Lambda.t) : Lambda.t =
     match lam with

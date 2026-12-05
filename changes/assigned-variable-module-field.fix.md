@@ -1,0 +1,1 @@
+- Fix a field of a first-class module held in a ref, in a function inlined from another module, being read from the module the ref is set to later.

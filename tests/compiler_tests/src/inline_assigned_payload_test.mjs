@@ -3,6 +3,7 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
+import * as Inline_assigned_payload_lib from "./inline_assigned_payload_lib.mjs";
 
 function someBeforeAssign() {
   let s = "a";
@@ -41,48 +42,76 @@ function nullableBeforeAssign() {
   }
 }
 
+function moduleFieldBeforeAssign() {
+  let s = Inline_assigned_payload_lib.A;
+  let t_0 = s.x;
+  for (let _for = 0; _for <= 3; ++_for) {
+    s = Inline_assigned_payload_lib.B;
+  }
+  let M2 = s;
+  return [
+    t_0,
+    M2.x
+  ];
+}
+
+function getBeforeAssign() {
+  let s = Inline_assigned_payload_lib.A;
+  let a = s.x;
+  for (let _for = 0; _for <= 3; ++_for) {
+    s = Inline_assigned_payload_lib.B;
+  }
+  return [
+    a,
+    s.x
+  ];
+}
+
+function someLate(n, q) {
+  let s = q;
+  let o = Primitive_option.some(s);
+  for (let _for = 0; _for <= n; ++_for) {
+    s = "b";
+  }
+  return [
+    Primitive_option.valFromOption(o),
+    s
+  ];
+}
+
 Mocha.describe("Inline_assigned_payload_test", () => {
-  Mocha.test("the payload of a Some, made before its variable is assigned", () => {
-    let s = "a";
-    let o = Primitive_option.some(s);
-    for (let _for = 0; _for <= 3; ++_for) {
-      s = "b";
-    }
-    Test_utils.eq("File \"inline_assigned_payload_test.res\", line 15, characters 7-14", [
-      "a",
-      "b"
-    ], [
-      Primitive_option.valFromOption(o),
-      s
-    ]);
-  });
-  Mocha.test("the field of a tuple, made before its variable is assigned", () => {
-    let s = "a";
-    let t_0 = s;
-    for (let _for = 0; _for <= 3; ++_for) {
-      s = "b";
-    }
-    Test_utils.eq("File \"inline_assigned_payload_test.res\", line 19, characters 7-14", [
-      "a",
-      "b"
-    ], [
-      t_0,
-      s
-    ]);
-  });
-  Mocha.test("a nullable converted to an option before its variable is assigned", () => {
-    let s = "a";
-    let o = s;
-    for (let _for = 0; _for <= 3; ++_for) {
-      s = null;
-    }
-    Test_utils.eq("File \"inline_assigned_payload_test.res\", line 23, characters 7-14", "a", o == null ? "none" : o);
-  });
+  Mocha.test("the payload of a Some, made before its variable is assigned", () => Test_utils.eq("File \"inline_assigned_payload_test.res\", line 30, characters 7-14", [
+    "a",
+    "b"
+  ], someBeforeAssign()));
+  Mocha.test("the field of a tuple, made before its variable is assigned", () => Test_utils.eq("File \"inline_assigned_payload_test.res\", line 34, characters 7-14", [
+    "a",
+    "b"
+  ], tupleBeforeAssign()));
+  Mocha.test("a nullable converted to an option before its variable is assigned", () => Test_utils.eq("File \"inline_assigned_payload_test.res\", line 38, characters 7-14", "a", nullableBeforeAssign()));
+  Mocha.test("a module field, read before its variable is assigned", () => Test_utils.eq("File \"inline_assigned_payload_test.res\", line 42, characters 7-14", [
+    "a",
+    "b"
+  ], moduleFieldBeforeAssign()));
+  Mocha.test("a module field bound to a variable before its variable is assigned", () => Test_utils.eq("File \"inline_assigned_payload_test.res\", line 46, characters 7-14", [
+    "a",
+    "b"
+  ], getBeforeAssign()));
+  Mocha.test("the payload of a Some, inlined while compiling to JavaScript", () => Test_utils.eq("File \"inline_assigned_payload_test.res\", line 50, characters 7-14", [
+    "a",
+    "b"
+  ], someLate(3, "a")));
 });
 
+let Lib;
+
 export {
+  Lib,
   someBeforeAssign,
   tupleBeforeAssign,
   nullableBeforeAssign,
+  moduleFieldBeforeAssign,
+  getBeforeAssign,
+  someLate,
 }
 /*  Not a pure module */

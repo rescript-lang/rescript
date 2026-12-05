@@ -37,3 +37,51 @@ let nullableBeforeAssign = (n: int, q: Nullable.t<string>, q2: Nullable.t<string
   | None => "none"
   }
 }
+
+module type S = {
+  let x: string
+}
+
+module A = {
+  let x = "a"
+}
+
+module B = {
+  let x = "b"
+}
+
+// The field [M.x] in [t] must be read from the module [s] holds before the
+// loop.
+@inline
+let moduleFieldBeforeAssign = (n: int, q: module(S), q2: module(S)) => {
+  let s = ref(q)
+  let t = (
+    {
+      let module(M) = s.contents
+      M.x
+    },
+    1,
+  )
+  for _ in 0 to n {
+    s := q2
+  }
+  let (a, _) = t
+  let module(M2) = s.contents
+  (a, M2.x)
+}
+
+let get = (m: module(S)) => {
+  let module(M) = m
+  M.x
+}
+
+// [a] must be read before the loop.
+@inline
+let getBeforeAssign = (n: int, q: module(S), q2: module(S)) => {
+  let s = ref(q)
+  let a = get(s.contents)
+  for _ in 0 to n {
+    s := q2
+  }
+  (a, get(s.contents))
+}
