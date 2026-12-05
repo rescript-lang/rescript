@@ -9,7 +9,7 @@ let constant = Inline_static_exit_cross_module_lib.pick(0, 5, true)
 let computed = Inline_static_exit_cross_module_lib.pick(id(0), id(5), id(false))
 let computedOther = Inline_static_exit_cross_module_lib.pick(id(1), id(5), id(true))
 
-// Parameters as arguments: the call is inlined while compiling to JavaScript.
+// Parameters as arguments: both copies are in one function.
 let both = (x, y, flag) =>
   Inline_static_exit_cross_module_lib.pick(x, y, true) ++
   " " ++

@@ -54,7 +54,17 @@ let castOnce = (opt: option<option<int>>) => {
   (unwrapped, inner)
 }
 
+// The other arguments are parameters of the caller: a literal Some argument
+// is still read directly.
+let knownSome = (x: int, f) => Some(x)->Option.map(f)->Option.getOr(0)
+let knownSomeNested = (x: option<int>, f) => Some(x)->Option.map(f)
+
 describe(__MODULE__, () => {
+  test("literal Some with a parameter argument", () => {
+    eq(__LOC__, knownSome(2, x => x + 1), 3)
+    eq(__LOC__, knownSomeNested(None, o => o == None), Some(true))
+    eq(__LOC__, knownSomeNested(Some(1), o => o == None), Some(false))
+  })
   test("payload that cannot be undefined", () => {
     eq(__LOC__, intOr(Some(2)), 2)
     eq(__LOC__, intOr(None), 0)
