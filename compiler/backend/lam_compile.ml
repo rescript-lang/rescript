@@ -577,43 +577,15 @@ let compile output_prefix =
   and compile_external_field_apply (appinfo : Lambda.lambda_apply)
       (module_id : Ident.t) (field_name : string)
       (lambda_cxt : Lam_compile_context.t) : Js_output.t =
-    let ident_info =
-      Lam_compile_env.query_external_id_info module_id field_name
+    (* A call that the alias pass did not inline is compiled as a call *)
+    let args_code, args = compile_arguments lambda_cxt appinfo.ap_args in
+    let fn = E.ml_var_dot module_id field_name in
+    let expression =
+      E.call ~info:(call_info_of_apply lambda_cxt.meta appinfo) fn args
     in
-    let ap_args = appinfo.ap_args in
-    match ident_info.persistent_closed_lambda with
-    | Some (Lfunction ({params; body; _} as lfunction))
-      when List.compare_lengths params ap_args = 0
-           && Lambda.lfunction_can_be_inlined lfunction ->
-      (* TODO: serialize it when exporting to save compile time *)
-      let _, param_map =
-        Lam_closure.is_closed_with_map Set_ident.empty params body
-      in
-      let inlined =
-        Lam_beta_reduce.propagate_beta_reduce_with_map lambda_cxt.meta param_map
-          params body ap_args
-      in
-      (* The inlined body comes from another module, so the variables it
-         assigns are not in [meta.assignable] yet. *)
-      let meta =
-        {
-          lambda_cxt.meta with
-          assignable =
-            Set_ident.union lambda_cxt.meta.assignable
-              (Lambda_traverse.assigned_variables inlined);
-        }
-      in
-      compile_lambda {lambda_cxt with meta} inlined
-    | _ ->
-      let args_code, args = compile_arguments lambda_cxt ap_args in
-
-      let fn = E.ml_var_dot module_id ident_info.name in
-      let expression =
-        E.call ~info:(call_info_of_apply lambda_cxt.meta appinfo) fn args
-      in
-      let expression = with_source_loc appinfo.ap_loc expression in
-      Js_output.output_of_block_and_expression lambda_cxt.continuation args_code
-        expression
+    let expression = with_source_loc appinfo.ap_loc expression in
+    Js_output.output_of_block_and_expression lambda_cxt.continuation args_code
+      expression
   (*
     The second return value holds declarations, such as [dummy_obj]
    placeholders, that are emitted before the bindings

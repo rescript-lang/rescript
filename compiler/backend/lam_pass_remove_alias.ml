@@ -166,9 +166,8 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
          and functors store one, and every full call of it is inlined *)
         when List.compare_lengths params args = 0
              && Lambda.lfunction_can_be_inlined lfunction ->
-        (* Like the inlining in [Lam_compile]: an argument without side
-           effects that the body reads once takes the parameter's place,
-           instead of a binding of its own *)
+        (* An argument without side effects that the body reads once takes
+           the parameter's place, instead of a binding of its own *)
         let _, param_map =
           Lam_closure.is_closed_with_map Set_ident.empty params body
         in
