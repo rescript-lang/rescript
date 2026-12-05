@@ -138,10 +138,10 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       (* here it makes sure that global vars are not rebound *)
       Lambda.prim ~primitive ~args:(List.map aux args) loc
     | Lglobal_module _ -> lam
-    | Lapply {ap_func; ap_args; ap_loc} ->
+    | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested} ->
       let fn = aux ap_func in
       let args = List.map aux ap_args in
-      Lambda.apply fn args ap_loc
+      Lambda.apply ~result_not_nested:ap_result_not_nested fn args ap_loc
     | Lswitch
         ( l,
           {

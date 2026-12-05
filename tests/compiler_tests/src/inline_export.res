@@ -10,3 +10,12 @@ let catchMessage = f =>
   | JsExn(e) => JsExn.message(e)
   | _ => None
   }
+
+// Option.map returns an option<int> here, so its inlined copy builds the Some
+// without wrapping, and another module that inlines this function gets that
+// body.
+@inline
+let mapPair = (o: option<int>, f: int => int) => {
+  let r = o->Option.map(f)
+  (r, 1)
+}

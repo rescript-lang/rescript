@@ -203,11 +203,11 @@ console.log(regex.test(string));
 
 let result = regex.exec(string);
 
-console.log(!(result == null) ? Primitive_option.some(result.input) : undefined);
+console.log(!(result == null) ? result.input : undefined);
 
-console.log(!(result == null) ? Primitive_option.some(result.index) : undefined);
+console.log(!(result == null) ? result.index : undefined);
 
-console.log(!(result == null) ? Primitive_option.some(result.slice(1)) : undefined);
+console.log(!(result == null) ? result.slice(1) : undefined);
 
 console.info("");
 
