@@ -1,0 +1,1 @@
+- Fix a `ReferenceError` when a local function that is inlined into another one in turn passes a function to a third one it inlines: the parameter's declaration was dropped.

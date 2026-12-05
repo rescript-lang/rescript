@@ -178,7 +178,7 @@ let inline_call (assignable : Set_ident.t) (immutable_list : bool list) params
 *)
 let super = Js_record_map.super
 
-let subst (export_set : Set_ident.t) (assignable : Set_ident.t) stats =
+let subst (assignable : Set_ident.t) stats =
   {
     super with
     statement =
@@ -203,23 +203,6 @@ let subst (export_set : Set_ident.t) (assignable : Set_ident.t) stats =
     block =
       (fun self bs ->
         match bs with
-        | ({
-             statement_desc =
-               Variable
-                 ({value = Some ({expression_desc = Fun _; _} as v)} as vd);
-             comment = _;
-           } as st)
-          :: rest -> (
-          let is_export = Set_ident.mem vd.ident export_set in
-          if is_export then self.statement self st :: self.block self rest
-          else
-            match Hash_ident.find_opt stats vd.ident with
-            (* TODO: could be improved as [mem] *)
-            | None ->
-              if Js_analyzer.no_side_effect_expression v then
-                S.exp v :: self.block self rest
-              else self.block self rest
-            | Some _ -> self.statement self st :: self.block self rest)
         | [
          ({
             statement_desc =
@@ -262,14 +245,9 @@ let subst (export_set : Set_ident.t) (assignable : Set_ident.t) stats =
               self.block self body
               (* see #278 before changes*)
             in
+            (* The function is marked dead above, so its declaration, which
+               comes earlier in the block, is removed: see [x :: xs] below *)
             inline_call assignable no_tailcall params args processed_blocks
-          (* Ext_list.fold_right2
-             params args  processed_blocks
-             (fun param arg acc ->
-               S.define_variable ~kind:Variable param arg :: acc) *)
-          (* Mark a function as dead means it will never be scanned,
-             here we inline the function
-          *)
           | None | Some _ -> [self.statement self st])
         | [
          {
@@ -302,12 +280,15 @@ let subst (export_set : Set_ident.t) (assignable : Set_ident.t) stats =
             (* see #278 before changes*)
           in
           inline_call assignable no_tailcall params args processed_blocks
-        | x :: xs -> self.statement self x :: self.block self xs
+        | x :: xs ->
+          (* The rest first: inlining a call in it marks the declaration of
+             the function dead, which removes it here *)
+          let xs = self.block self xs in
+          self.statement self x :: xs
         | [] -> []);
   }
 
 let tailcall_inline ~assignable (program : J.program) =
   let stats = Js_pass_get_used.get_stats program in
-  let export_set = program.export_set in
-  let obj = subst export_set assignable stats in
+  let obj = subst assignable stats in
   obj.program obj program
