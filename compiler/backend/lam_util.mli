@@ -49,8 +49,7 @@ val field_flatten_get :
     }}
 *)
 
-val alias_ident_or_global :
-  Lam_stats.t -> Ident.t -> Ident.t -> Lam_id_kind.t -> unit
+val alias_ident : Lam_stats.t -> Ident.t -> Ident.t -> unit
 
 val refine_let :
   ?original:Lambda.t ->

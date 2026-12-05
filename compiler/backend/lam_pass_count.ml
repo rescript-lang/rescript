@@ -131,7 +131,11 @@ let collect_occurs lam : occ_tbl =
       count (bind_var bv v) l2;
       (* count [l2] first,
          If v is unused, l1 will be removed, so don't count its variables *)
-      if kind = Strict || used v then count bv l1
+      if
+        match kind with
+        | Strict | Variable -> true
+        | Alias | StrictOpt -> used v
+      then count bv l1
     | Lassign (_, l) ->
       (* Lalias-bound variables are never assigned, so don't increase
          this ident's refcount *)
@@ -162,11 +166,6 @@ let collect_occurs lam : occ_tbl =
       match d with
       | Some (d, _) -> count bv d
       | None -> ())
-    (* x2 for native backend *)
-    (* begin match sw with *)
-    (* | []|[_] -> count bv d *)
-    (* | _ -> count bv d ; count bv d *)
-    (* end *)
     | Lstaticraise (_i, ls) -> List.iter (count bv) ls
     | Lstaticcatch (l1, (_i, _), l2, _) ->
       count bv l1;
@@ -187,7 +186,8 @@ let collect_occurs lam : occ_tbl =
     | None -> ()
     | Some (al, _) ->
       if (not sw.sw_consts_full) && not sw.sw_blocks_full then (
-        (* default action will occur twice in native code *)
+        (* the default action is compiled twice, in the switch on constants
+           and in the one on blocks *)
         count bv al;
         count bv al)
       else (

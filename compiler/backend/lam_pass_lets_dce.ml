@@ -95,19 +95,18 @@ let lets_helper (count_var : Ident.t -> Lam_pass_count.used_info) lam : Lambda.t
           Lambda.let_ Alias v l1 (simplif lbody)
         | _ -> Lam_util.refine_let ~original:lam ~kind v l1 (simplif lbody)
         (* TODO: check if it is correct rollback to [StrictOpt]? *))
-    | Llet (((Strict | Variable) as kind), v, l1, l2) -> (
+    | Llet (Strict, v, l1, l2) -> (
       if not (used v) then
         let l1 = simplif l1 in
         let l2 = simplif l2 in
         if Lam_analysis.no_side_effects l1 then l2 else Lambda.seq l1 l2
       else
         let l1 = simplif l1 in
-
-        match (kind, l1) with
-        | Strict, Lconst (Const_string s) ->
+        match l1 with
+        | Lconst (Const_string s) ->
           Hash_ident.add string_table v s;
           Lambda.let_ Alias v l1 (simplif l2)
-        | _ -> Lam_util.refine_let ~original:lam ~kind v l1 (simplif l2))
+        | _ -> Lam_util.refine_let ~original:lam ~kind:Strict v l1 (simplif l2))
     | Lapply
         {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
       when List.compare_lengths params args = 0

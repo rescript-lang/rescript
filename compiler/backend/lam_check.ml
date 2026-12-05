@@ -26,7 +26,8 @@
    checks
    1. variables are not bound twice
    2. all variables are of right scope
-   3. no variable is assigned before [Lam_pass_sroa], unless [after_sroa]
+   3. no variable is assigned or bound by a [Variable] let before
+      [Lam_pass_sroa], unless [after_sroa]
 *)
 let check ~file ~pass ~after_sroa lam =
   let defined_variables = Hash_ident.create 1000 in
@@ -132,7 +133,15 @@ let check ~file ~pass ~after_sroa lam =
     | Lfunction {body; params} ->
       List.iter def params;
       iter body
-    | Llet (_str, id, arg, body) ->
+    | Llet (kind, id, arg, body) ->
+      (* Only [Lam_pass_sroa] makes [Variable] lets, for the variables it
+         assigns. *)
+      if kind = Variable && not after_sroa then (
+        Format.fprintf
+          (Compiler_request_output.stderr_formatter ())
+          "\n[SANITY after %s]:%s/%d bound as a variable before sroa in %s@."
+          pass id.name id.stamp file;
+        success := false);
       iter arg;
       def id;
       iter body

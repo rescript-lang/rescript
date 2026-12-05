@@ -53,12 +53,6 @@ type t =
   | ImmutableBlock of element array
   | Constant of Lambda.structured_constant
   | Module of Ident.t  (** TODO: static module vs first class module *)
-  | FunctionId of {
-      mutable arity: Lam_arity.t;
-      lambda: (Lambda.t * rec_flag) option;
-    }
-  | Parameter
-      (** For this case, it can help us determine whether it should be inlined or not *)
-  | NA  (** Nothing is known about the identifier *)
+  | FunctionId of {arity: Lam_arity.t; lambda: (Lambda.t * rec_flag) option}
 
 val print : Format.formatter -> t -> unit
