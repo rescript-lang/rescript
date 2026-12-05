@@ -104,6 +104,15 @@ type subtype_context =
       issues: Record_coercion.record_field_subtype_violation list;
     }
   | Coercion_into_private_type of {typename: Path.t}
+  | Class_not_stated of {
+      source: Path.t;
+      source_class: Variant_runtime.Instance.class_name;
+      source_ancestors: Variant_runtime.Instance.class_name list;
+      target: Path.t;
+      target_class: Variant_runtime.Instance.class_name;
+      target_ancestors: Variant_runtime.Instance.class_name list;
+      missing: Variant_runtime.Instance.class_name list;
+    }
   | Record_array_mismatch of {
       array_record_name: Path.t;
       object_record_name: Path.t;
@@ -3783,6 +3792,60 @@ let variant_is_subtype env (row_desc : row_desc) (ty : type_expr) =
       && is_base_type Predef.path_string
   | _ -> false
 
+(* The class that the declaration of [t]'s own type constructor states with
+   [@instanceOf]. A type that only abbreviates a class type states none: its
+   values are instances of that class, but not every instance is one of its
+   values. *)
+let own_class env t =
+  match (repr t).desc with
+  | Tconstr (path, _, _) -> (
+    match Env.find_type path env with
+    | {type_shape = Recognized_as (InstanceType (Class {name}))} -> Some name
+    | _ -> None
+    | exception Not_found -> None)
+  | _ -> None
+
+(* The class of the values of [t] and its declared superclasses, nearest
+   first: what the first declaration on its expansion chain that states a
+   shape says, as [Variant_layout.recognized_as] reads it. *)
+let class_of env t =
+  let rec walk fuel t =
+    match (repr t).desc with
+    | Tconstr (path, _, _) when fuel > 0 -> (
+      match Env.find_type path env with
+      | {type_shape = Recognized_as (InstanceType (Class {name; ancestors}))} ->
+        Some (name, ancestors)
+      | {type_shape = Recognized_as _ | Never_undefined} -> None
+      | {type_shape = Unstated} | (exception Not_found) -> (
+        match try_expand_once_opt env t with
+        | expanded -> walk (fuel - 1) expanded
+        | exception Cannot_expand -> None))
+    | _ -> None
+  in
+  walk 100 t
+
+(* K(t) in UntaggedVariants.md, from [class_of env t]: the class of a class
+   type and the superclasses its declaration states *)
+let stated_classes (name, ancestors) = name :: ancestors
+
+(* For [t2] a class type by its own declaration, and [t1] a class type: the
+   classes [t2] states that [t1] does not. [(t1 :> t2)] holds when there are
+   none. *)
+let classes_not_stated env t1 t2 =
+  match (own_class env t2, class_of env t1) with
+  | Some _, Some source -> (
+    match class_of env t2 with
+    | Some target ->
+      let source_classes = stated_classes source in
+      Some
+        ( source,
+          target,
+          List.filter
+            (fun c -> not (List.mem c source_classes))
+            (stated_classes target) )
+    | None -> None)
+  | _ -> None
+
 let rec subtype_rec env trace t1 t2 cstrs =
   let t1 = repr t1 in
   let t2 = repr t2 in
@@ -3845,6 +3908,34 @@ let rec subtype_rec env trace t1 t2 cstrs =
             cstrs decl.type_variance (List.combine tl1 tl2)
         with Not_found ->
           (trace, t1, t2, !(current_univar_pairs ()), None) :: cstrs)
+      | Tconstr (p1, [], _), Tconstr (p2, [], _)
+        when classes_not_stated env t1 t2 <> None -> (
+        (* A class type coerces to another when it states every class the
+           other states. Where the two types must be equal (an invariant
+           parameter, a mutable field) the check runs both ways, which two
+           declarations stating the same classes pass. *)
+        match classes_not_stated env t1 t2 with
+        | Some (_, _, []) | None -> cstrs
+        | Some
+            ( (source_class, source_ancestors),
+              (target_class, target_ancestors),
+              missing ) ->
+          ( trace,
+            t1,
+            t2,
+            !(current_univar_pairs ()),
+            Some
+              (Class_not_stated
+                 {
+                   source = p1;
+                   source_class;
+                   source_ancestors;
+                   target = p2;
+                   target_class;
+                   target_ancestors;
+                   missing;
+                 }) )
+          :: cstrs)
       | Tconstr (p1, _, _), _ when generic_private_abbrev env p1 ->
         subtype_rec env trace (expand_abbrev_opt env t1) t2 cstrs
       | Tconstr (p, [], _), _ when Path.same p Predef.path_unknown ->
