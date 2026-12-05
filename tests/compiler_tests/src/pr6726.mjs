@@ -21,11 +21,9 @@ function test_endian_string(x) {
   return 33;
 }
 
-let v = 33;
-
 let Test = {
   test_endian_string: test_endian_string,
-  v: v
+  v: 33
 };
 
 export {

@@ -267,7 +267,7 @@ Mocha.describe("Advanced_types_test", () => {
     Test_utils.eq("File \"advanced_types_test.res\", line 205, characters 7-14", 2, 2);
   });
   Mocha.test("functors", () => {
-    Test_utils.ok("File \"advanced_types_test.res\", line 209, characters 7-14", compare$1(1, 2) > 0);
+    Test_utils.ok("File \"advanced_types_test.res\", line 209, characters 7-14", true);
     Test_utils.eq("File \"advanced_types_test.res\", line 210, characters 7-14", 1, next());
     Test_utils.eq("File \"advanced_types_test.res\", line 211, characters 7-14", 2, next());
     Test_utils.eq("File \"advanced_types_test.res\", line 212, characters 7-14", 1, next$1());

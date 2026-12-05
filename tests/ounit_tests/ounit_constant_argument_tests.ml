@@ -47,7 +47,7 @@ let simplify_switch_on_block ~fail =
   let v = Ident.create "v" in
   let lam = Lambda.let_ Strict v (Lambda.const block) (switch_on v ~fail) in
   let meta = meta () in
-  Lam_pass_collect.collect_info meta lam;
+  ignore (Lam_pass_collect.collect_info meta lam : bool);
   Lam_pass_remove_alias.simplify_alias meta lam
 
 let suites =

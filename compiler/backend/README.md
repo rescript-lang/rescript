@@ -30,23 +30,29 @@ Typedtree translation in `compiler/typing/translcore.ml` and
 
 ## Lambda pipeline
 
-`lam_compile_main.ml` runs the passes in a fixed order. The sequence is
-hand-unrolled rather than iterated to a fixed point. Each `-debug-ir` dump
-is named after the pass whose output it holds.
+`lam_compile_main.ml` runs the passes in a fixed order, with the inlining
+rounds in a loop. Each `-debug-ir` dump is named after the pass whose output
+it holds, with the round's number for the passes of a round.
 
 | # | pass | what it does here |
 |---|---|---|
 | 1 | `collapse_var_aliases` | removes `let x = y` |
 | 2 | `deep_flatten` | lifts nested lets, replaces a tuple that is only read field by field with its fields |
 | 3 | `simplify_exits` | drops unused static exits, inlines those used once |
-| 4 | `collect_info` + `simplify_alias` | first inlining round |
-| 5 | `deep_flatten` | normalizes the inlined code |
-| 6 | `collect_info` + `simplify_alias` | second round |
-| 7 | `deep_flatten`, `simplify_exits` | normalize again |
-| 8 | `collect_info` + `simplify_alias` | third round |
-| 9 | `simplify_lets` | removes and inlines lets by their uses |
-| 10 | `sroa` | turns local refs and mutable records into variables |
-| 11 | `simplify_exits` | |
+| 4 | rounds: `collect_info` + `simplify_alias`, `deep_flatten`, `simplify_exits` | inline, then normalize the inlined code; then `collect_info` until it finds nothing new |
+| 5 | `simplify_lets` | removes and inlines lets by their uses |
+| 6 | `sroa` | turns local refs and mutable records into variables |
+| 7 | `simplify_exits` | |
+
+The rounds stop at the first one that gives back the term it was given,
+which the passes do when they change nothing, or after `max_inline_rounds`.
+Most files change in at most one round; a few need more, as inlining a
+function brings code the next round can inline in turn. Some code changes in
+every round, such as a chain of functors applied one level at a time, which
+gets one more level inlined each round: the cap bounds the work and the code
+this makes. After the rounds, the facts are collected again until nothing
+changes, within the same bound: that can refine an arity without changing
+the term, such as that of a function defined before one it calls.
 
 `simplify_alias` inlines functions and uses what `collect_info` recorded
 about each variable: what it is bound to, such as a function, a `Some` or a
@@ -55,7 +61,7 @@ later round can resolve more. The facts are collected again before each
 round, because the round before rewrote the term and the old entries can
 name variables that are gone. The pass also updates the table as it
 rewrites, so by its end some entries describe an earlier term.
-`deep_flatten` and `simplify_exits` between rounds bring the inlined code
+`deep_flatten` and `simplify_exits` in each round bring the inlined code
 back to the shape the next round expects. `simplify_lets` and `sroa`
 compute what they need themselves.
 
