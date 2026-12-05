@@ -156,7 +156,8 @@ let apply_lets ~assignable occ lambda =
 
 let simplify_lets (lam : Lambda.t) : Lambda.t =
   (* The count and the rewrite reduce immediately applied functions alike.
-     See [Lam_pass_remove_alias.simplify_alias] for [assignable]. *)
+     [assignable] is empty: this pass runs before [Lam_pass_sroa], the only
+     one that makes [Lassign]s (see [Lam_check.no_assign]). *)
   let assignable = Lambda_traverse.assigned_variables lam in
   let occ = Lam_pass_count.collect_occurs ~assignable lam in
   apply_lets ~assignable occ lam

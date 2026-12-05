@@ -50,11 +50,7 @@ type t =
     }
   | Parameter
       (** For this case, it can help us determine whether it should be inlined or not *)
-  | NA
-      (** Not such information is associated with an identifier, it is immutable, 
-           if you only associate a property to an identifier 
-           we should consider [Lassign]
-       *)
+  | NA  (** Nothing is known about the identifier *)
 
 let pp = Format.fprintf
 
