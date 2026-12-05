@@ -230,6 +230,9 @@ and expression_desc =
             one, and is otherwise an optional field set to [None]. The
             record's other labels are in [lbl_all] of any written label.
 
+            When the literal writes every field (see [writes_all_labels]), E0
+            is evaluated only for its side effects.
+
             If the type is { l1: t1; l2: t2 }, the expression
             { E0 with t2=P2 } is represented as
             Texp_record
@@ -600,3 +603,13 @@ val exp_warning_attributes : expression -> attributes
 (** The attributes whose warning settings apply to an expression, in the order
     [Builtin_attributes.warning_scope] takes them: its own, then those of the
     type constraints around it, which [exp_extra] holds outermost first. *)
+
+val all_labels :
+  (Types.label_description * Longident.t loc * expression) array ->
+  Types.label_description array
+(** All labels of the record a [Texp_record] builds. Its [fields] hold only the
+    written ones. *)
+
+val writes_all_labels :
+  (Types.label_description * Longident.t loc * expression) array -> bool
+(** Whether the [fields] of a [Texp_record] hold every label of the record *)
