@@ -53,7 +53,12 @@ let flatten_map =
             if Js_analyzer.no_side_effect_expression e then []
             else
               let stmt = S.exp e in
-              [self.statement self {stmt with source_loc = e.source_loc}]
+              let stmt =
+                match e.source_loc with
+                | None -> stmt
+                | Some _ -> {stmt with source_loc = e.source_loc}
+              in
+              [self.statement self stmt]
           in
           let statement_desc : J.statement_desc =
             match (branch b, branch c) with
@@ -88,7 +93,12 @@ let flatten_map =
         | Return {expression_desc = Cond (a, b, c); comment; source_loc} ->
           let return_with_loc (e : J.expression) =
             let stmt = S.return_stmt e in
-            self.statement self {stmt with source_loc = e.source_loc}
+            let stmt =
+              match e.source_loc with
+              | None -> stmt
+              | Some _ -> {stmt with source_loc = e.source_loc}
+            in
+            self.statement self stmt
           in
           let source_loc =
             match source_loc with

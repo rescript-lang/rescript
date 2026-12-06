@@ -52,11 +52,17 @@ type t = {
    before reading this state. *)
 let current = Request_local.new_key (fun () -> ref None)
 
-let source_loc_of_loc (loc : Location.t) =
+let enabled () =
   match !((Js_config.current ()).source_map) with
-  | No_source_map -> None
-  | Linked | Inline | Hidden ->
-    if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then None else Some loc
+  | No_source_map -> false
+  | Linked | Inline | Hidden -> true
+
+let is_active () = !(Domain.DLS.get current) <> None
+
+let source_loc_of_loc (loc : Location.t) =
+  if not (enabled ()) then None
+  else if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then None
+  else Some loc
 
 let with_builder builder f =
   let current = Domain.DLS.get current in

@@ -89,7 +89,9 @@ type subst_tbl = (Ident.t list * lam_subst) Hash_int.t
 
 let pick_branch_loc (existing : Lambda.branch_loc) (inlined : Lambda.branch_loc)
     =
-  if Lambda.has_branch_loc existing then existing else inlined
+  if inlined == Lambda.no_branch_loc || Lambda.has_branch_loc existing then
+    existing
+  else inlined
 
 (**
    Simplify  ``catch body with (i ...) handler''

@@ -430,10 +430,12 @@ let has_loc (loc : Location.t) =
 
 let no_branch_loc = {pat_loc = Location.none; body_loc = Location.none}
 
-let branch_loc ?(pat_loc = Location.none) body_loc = {pat_loc; body_loc}
+let branch_loc ?(pat_loc = Location.none) body_loc =
+  if pat_loc == Location.none && body_loc == Location.none then no_branch_loc
+  else {pat_loc; body_loc}
 
-let has_branch_loc ({pat_loc; body_loc} : branch_loc) =
-  has_loc pat_loc || has_loc body_loc
+let has_branch_loc ({pat_loc; body_loc} as loc : branch_loc) =
+  loc != no_branch_loc && (has_loc pat_loc || has_loc body_loc)
 
 let no_if_locs =
   {if_loc = Location.none; then_loc = no_branch_loc; else_loc = no_branch_loc}
@@ -1283,29 +1285,38 @@ let rec eval_const_as_bool (v : structured_constant) : bool option =
 
 let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
     ?(else_loc = no_branch_loc) (a : t) (b : t) (c : t) : t =
-  let locs = {if_loc = loc; then_loc; else_loc} in
+  let make_if a b c =
+    let locs =
+      if
+        loc == Location.none && then_loc == no_branch_loc
+        && else_loc == no_branch_loc
+      then no_if_locs
+      else {if_loc = loc; then_loc; else_loc}
+    in
+    Lifthenelse (a, b, c, locs)
+  in
   match a with
   | Lconst v -> (
     match eval_const_as_bool v with
     | Some v -> if v then b else c
-    | None -> Lifthenelse (a, b, c, locs))
+    | None -> make_if a b c)
   | _ -> (
     match (b, c) with
     | _, Lconst Const_assertfalse ->
       seq a b (* TODO: we could customize more cases *)
     | Lconst Const_assertfalse, _ -> seq a c
     | Lconst Const_js_true, Lconst Const_js_false ->
-      if has_boolean_type a != None then a else Lifthenelse (a, b, c, locs)
+      if has_boolean_type a != None then a else make_if a b c
     | Lconst Const_js_false, Lconst Const_js_true -> (
       match has_boolean_type a with
       | Some loc -> not_ loc a
-      | None -> Lifthenelse (a, b, c, locs))
+      | None -> make_if a b c)
     (* [if a then raise e else c] could become [(if a then raise e else ()); c],
        but that is code motion, not normalization: it changes the shape that
        matching's own exit bookkeeping inspects after the term is assembled,
        and doing it here leaves static raises without their catch. It is
        {!Lam_pass_guard_raises} instead. *)
-    | _ -> Lifthenelse (a, b, c, locs))
+    | _ -> make_if a b c)
 
 let sequor l r = if_ l lambda_true r
 

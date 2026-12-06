@@ -487,27 +487,28 @@ let rec stmt_last_arm_loc (s : J.statement) : Location.t option =
 and last_case_loc :
     'a. ('a * J.case_clause) list -> Location.t option -> Location.t option =
  fun cc fallback ->
-  let rec loop = function
-    | [] -> fallback
+  let rec find_last = function
+    | [] -> None
     | (_, ({source_loc; switch_body} : J.case_clause)) :: rest -> (
-      match block_last_arm_loc switch_body with
+      match find_last rest with
       | Some _ as loc -> loc
       | None -> (
-        match source_loc with
+        match block_last_arm_loc switch_body with
         | Some _ as loc -> loc
-        | None -> loop rest))
+        | None -> source_loc))
   in
-  loop (List.rev cc)
+  match find_last cc with
+  | Some _ as loc -> loc
+  | None -> fallback
 
 and block_last_arm_loc (b : J.block) : Location.t option =
-  let rec loop = function
-    | [] -> None
-    | s :: rest -> (
-      match stmt_last_arm_loc s with
-      | Some _ as loc -> loc
-      | None -> loop rest)
-  in
-  loop (List.rev b)
+  match b with
+  | [] -> None
+  | [s] -> stmt_last_arm_loc s
+  | s :: rest -> (
+    match block_last_arm_loc rest with
+    | Some _ as loc -> loc
+    | None -> stmt_last_arm_loc s)
 
 let ensure_ordered_locs start_loc end_loc =
   match (start_loc, end_loc) with
@@ -713,12 +714,13 @@ and pp_one_case_clause :
             in
             if should_break then (
               P.newline f;
-              let break_loc =
-                match block_last_arm_loc switch_body with
-                | Some _ as loc -> loc
-                | None -> source_loc
-              in
-              Js_source_map.mark_source_loc_end f break_loc;
+              (if Js_source_map.is_active () then
+                 let break_loc =
+                   match block_last_arm_loc switch_body with
+                   | Some _ as loc -> loc
+                   | None -> source_loc
+                 in
+                 Js_source_map.mark_source_loc_end f break_loc);
               P.string f L.break;
               semi f);
             cxt))
@@ -1505,12 +1507,14 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
   | Variable l -> variable_declaration top cxt f l
   | If (e, s1, s2) -> (
     (* TODO: always brace those statements *)
+    let source_map_active = Js_source_map.is_active () in
     P.string f L.if_;
     P.space f;
     let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
     P.space f;
     let cxt =
-      if is_same_dispatch_block source_loc s1 then
+      if not source_map_active then brace_block cxt f s1
+      else if is_same_dispatch_block source_loc s1 then
         brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
           ~end_at_start:true s1
       else
@@ -1521,20 +1525,31 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
     in
     match s2 with
     | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] -> cxt
-    | [({statement_desc = If _} as nest)]
-    | [{statement_desc = Block [({statement_desc = If _; _} as nest)]; _}] ->
-      let else_loc =
-        match nest.source_loc with
-        | Some _ as loc -> loc
-        | None -> block_first_arm_loc [nest]
-      in
-      Js_source_map.mark_source_loc f else_loc;
+    | [({statement_desc = If (_, n1, _)} as nest)]
+    | [
+        {
+          statement_desc = Block [({statement_desc = If (_, n1, _); _} as nest)];
+          _;
+        };
+      ] ->
+      (if source_map_active then
+         let else_loc =
+           match nest.source_loc with
+           | Some _ as loc -> loc
+           | None -> block_first_arm_loc n1
+         in
+         Js_source_map.mark_source_loc f else_loc);
       P.space f;
       P.string f L.else_;
       P.space f;
       statement false cxt f nest
     | _ :: _ as s2 ->
-      if is_same_dispatch_block source_loc s2 then (
+      if not source_map_active then (
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block cxt f s2)
+      else if is_same_dispatch_block source_loc s2 then (
         Js_source_map.mark_source_loc f source_loc;
         P.space f;
         P.string f L.else_;
@@ -1777,7 +1792,8 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
         | Some def ->
           P.newline f;
           P.group f 1 (fun _ ->
-              Js_source_map.mark_source_loc f (block_first_arm_loc def);
+              if Js_source_map.is_active () then
+                Js_source_map.mark_source_loc f (block_first_arm_loc def);
               P.string f L.default;
               P.string f L.colon;
               P.newline f;
@@ -1798,7 +1814,8 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
         | Some def ->
           P.newline f;
           P.group f 1 (fun _ ->
-              Js_source_map.mark_source_loc f (block_first_arm_loc def);
+              if Js_source_map.is_active () then
+                Js_source_map.mark_source_loc f (block_first_arm_loc def);
               P.string f L.default;
               P.string f L.colon;
               P.newline f;

@@ -446,7 +446,6 @@ and lambda_switch = t switch
 val no_branch_loc : branch_loc
 val branch_loc : ?pat_loc:Location.t -> Location.t -> branch_loc
 val has_branch_loc : branch_loc -> bool
-val no_if_locs : if_locs
 
 (* Sharing key *)
 
