@@ -66,38 +66,30 @@ let rec literal_args (labels : External_arg_spec.obj_params)
    presence is not known after the object literal, so it evaluates the
    argument after the arguments that follow it. Unless that gives the same
    values and effects, the argument is bound to a temporary after its
-   statements, which keeps it in its place. It does when the argument is
-   [delay_safe], and when each argument that the literal evaluates after it
-   is [delay_safe] or neither of the two has side effects. *)
-let rec hold_obj_args ~(delay_safe : J.expression -> bool)
+   statements, which keeps it in its place. That is when [order_matters]
+   holds for it and an argument that the literal evaluates before it. *)
+let rec hold_obj_args ~(order_matters : J.expression -> J.expression -> bool)
     (labels : External_arg_spec.obj_params)
     (args : (J.block * J.expression) list) =
   match (labels, args) with
   | {obj_arg_label = Obj_label _; obj_arg_type = Arg_cst _} :: labels, args ->
-    hold_obj_args ~delay_safe labels args
+    hold_obj_args ~order_matters labels args
   | ( {obj_arg_label = Obj_empty | Obj_label _; obj_arg_type} :: labels,
       arg :: args ) ->
     Lam_compile_external_call.hold_arg ~arg_type:obj_arg_type arg
-    :: hold_obj_args ~delay_safe labels args
+    :: hold_obj_args ~order_matters labels args
   | {obj_arg_label = Obj_optional _; obj_arg_type} :: labels, arg :: args ->
     let ((block, value) as held) =
       Lam_compile_external_call.hold_arg ~arg_type:obj_arg_type arg
     in
-    let order_matters (later : J.expression) =
-      not
-        (delay_safe later
-        || Js_analyzer.no_side_effect_expression value
-           && Js_analyzer.no_side_effect_expression later)
-    in
     (if
        presence_unknown value
-       && (not (delay_safe value))
-       && List.exists order_matters (literal_args labels args)
+       && List.exists (order_matters value) (literal_args labels args)
      then
        let tmp = Ext_ident.create_tmp () in
        (block @ [S.define_variable ~kind:Strict tmp value], E.var tmp)
      else held)
-    :: hold_obj_args ~delay_safe labels args
+    :: hold_obj_args ~order_matters labels args
   | [], [] -> []
   | [], _ :: _ | _ :: _, [] -> assert false
 

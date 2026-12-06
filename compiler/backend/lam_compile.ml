@@ -282,6 +282,16 @@ let rec delay_safe ~assignable (e : J.expression) =
       entries
   | _ -> false
 
+(* Whether evaluating [a] and [b] in the other order can change a value or the
+   order of effects: neither is [delay_safe], and one has side effects. A read
+   of a property, such as [o.x] or [o[k]], counts as free of side effects, as
+   it does in [Js_analyzer], although a getter or a Proxy can see the order. *)
+let order_matters ~assignable (a : J.expression) (b : J.expression) =
+  not
+    (delay_safe ~assignable a || delay_safe ~assignable b
+    || Js_analyzer.no_side_effect_expression a
+       && Js_analyzer.no_side_effect_expression b)
+
 (* Statements that evaluate [e] now, and the expression that stands for its
    value afterwards. A sequence's leading expressions become statements of
    their own, and the last one gets a temporary unless it is [delay_safe].
@@ -465,6 +475,20 @@ let copy_object (e : J.expression) =
   match e.expression_desc with
   | Object _ | Caml_block _ -> e
   | _ -> E.obj_entries [Object_spread e]
+
+(* The compiled arguments of a [Pdict_has], the dict and the key, prepared for
+   [k in d], which evaluates the key first. The dict is evaluated now, with
+   [evaluate_now], when the order matters. A key with statements makes
+   [sequence_arguments] evaluate the dict before them anyway. Index reads
+   count as pure in [order_matters], so [Dict.has(o["x"], o["y"])] keeps
+   [o["y"] in o["x"]], where a getter or a Proxy sees the key read first. *)
+let hold_dict_has ~assignable (args : (J.block * J.expression) list) =
+  match args with
+  | [(block, dict); ((_, key) as compiled_key)]
+    when order_matters ~assignable dict key ->
+    let held, dict = evaluate_now ~assignable dict in
+    [(block @ held, dict); compiled_key]
+  | _ -> args
 
 (* The copy of the argument at [index] of a [Pjsx] with a props spread. The
    spread comes right after the tag; the later arguments, the props, children
@@ -2075,7 +2099,8 @@ let compile output_prefix =
         compile_arguments
           ~hold:
             (Lam_compile_external_obj.hold_obj_args
-               ~delay_safe:(delay_safe ~assignable:lambda_cxt.meta.assignable)
+               ~order_matters:
+                 (order_matters ~assignable:lambda_cxt.meta.assignable)
                labels)
           lambda_cxt args
       in
@@ -2116,6 +2141,10 @@ let compile output_prefix =
       in
       Js_output.output_of_block_and_expression lambda_cxt.continuation
         parts_code exp
+    | {primitive = Pdict_has as primitive; args; loc} ->
+      compile_primitive_default
+        ~hold:(hold_dict_has ~assignable:lambda_cxt.meta.assignable)
+        primitive args loc
     | {primitive = Pdict_spread as primitive; args; loc} ->
       compile_primitive_default ~copy:(fun _ -> copy_object) primitive args loc
     | {primitive = Pjsx {jsx_spread = true} as primitive; args; loc} ->
