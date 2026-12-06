@@ -600,6 +600,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
          args)
   | Pdict_has -> (
     match args with
+    (* [Lam_compile.hold_dict_has] has bound the dict to a temporary when it
+       must be evaluated before the key *)
     | [obj; prop] -> E.in_ prop obj
     | _ ->
       Loc_report.raise_errorf ~loc
