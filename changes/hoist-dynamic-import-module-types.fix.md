@@ -1,0 +1,1 @@
+- Declare generated module types for dynamic module imports (`module M = await X`) in all expression positions and top-level expression items, fixing spurious `Unbound module type __X__` errors.
