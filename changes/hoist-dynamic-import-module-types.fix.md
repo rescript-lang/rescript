@@ -1,0 +1,1 @@
+- Declare the generated module type of an expression-level dynamic import (`module M = await X`) in a local wrapper module instead of hoisting it, fixing `Unbound module type __X__` errors across expression positions, local `open`/module alias scoping, and signature leaks.
