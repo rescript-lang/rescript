@@ -175,7 +175,7 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
       Ast_async.make_function_async ~async mapped
     | Meth_callback _, pexp_attributes ->
       (* FIXME: does it make sense to have a label for [this] ? *)
-      async_context := false;
+      async_context := async;
       (* [@directive] belongs to the JS function, which is the inner function
          passed to [unsafe_to_method], where translcore reads it *)
       let fun_attrs, pexp_attributes =

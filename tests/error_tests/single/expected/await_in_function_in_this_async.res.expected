@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/await_in_function_in_this_async.res[0m:[2m3:63-69[0m
+
+  1 [2m│[0m type receiver = {name: string}
+  2 [2m│[0m 
+  [1;31m3[0m [2m│[0m let m = @this async (_self: receiver) => (y: promise<int>) => [1;31mawait y[0m
+  4 [2m│[0m 
+
+  Await on expression not in an async context
