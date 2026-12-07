@@ -230,6 +230,91 @@ let InDefaultParam = {
   run: run$13
 };
 
+let Shadow = {
+  List: undefined
+};
+
+async function run$14() {
+  await import("@rescript/runtime/lib/es6/Stdlib_Array.mjs");
+  return 3;
+}
+
+let AfterOpenShadowed = {
+  run: run$14
+};
+
+async function run$15() {
+  let M = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+  return M.length({hd: 1, tl: {hd: 2, tl: /* [] */0}});
+}
+
+let AfterLocalAlias = {
+  run: run$15
+};
+
+async function f() {
+  let M = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+  return M.length({hd: 1, tl: /* [] */0});
+}
+
+async function g() {
+  let n = 0;
+  n = 1;
+  let M = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+  return n + M.length({hd: 1, tl: /* [] */0}) | 0;
+}
+
+let A = {
+  g: g
+};
+
+async function g$1() {
+  return 1;
+}
+
+let B = {
+  g: g$1
+};
+
+let SignatureClean = {
+  f: f,
+  A: A,
+  g: g,
+  B: B
+};
+
+async function run$16() {
+  let base = 1;
+  base = base + 1 | 0;
+  let L = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+  let O = await import("@rescript/runtime/lib/es6/Stdlib_Option.mjs");
+  return (base + L.length({hd: 1, tl: {hd: 2, tl: /* [] */0}}) | 0) + O.getOr(10, 0) | 0;
+}
+
+let TwoModulesInOneItem = {
+  run: run$16
+};
+
+async function fromExpr() {
+  let M = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+  return M.length({hd: 1, tl: {hd: 2, tl: /* [] */0}});
+}
+
+let FromStruct = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+
+let FromStructAgain = await import("@rescript/runtime/lib/es6/Stdlib_List.mjs");
+
+function fromStruct() {
+  return FromStruct.length({hd: 1, tl: {hd: 2, tl: {hd: 3, tl: /* [] */0}}}) + FromStructAgain.length({hd: 1, tl: /* [] */0}) | 0;
+}
+
+let ExprThenStructureImport = {
+  fromExpr: fromExpr,
+  FromStruct: FromStruct,
+  FromStructAgain: FromStructAgain,
+  fromStruct: fromStruct
+};
+
 async function first() {
   let n = 1;
   n = n + 1 | 0;
@@ -251,44 +336,60 @@ let DeduplicatedAcrossBindings = {
 
 Mocha.describe("Dynamic_import_positions_test", () => {
   Mocha.test("top-level Pstr_eval and nested module Pstr_eval", async () => {
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 229, characters 7-14", 2, await Stdlib_Option.getOrThrow(topLevelEvalPromise.contents, undefined));
-    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 230, characters 7-14", 3, await Stdlib_Option.getOrThrow(promise.contents, undefined));
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 293, characters 7-14", 2, await Stdlib_Option.getOrThrow(topLevelEvalPromise.contents, undefined));
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 294, characters 7-14", 3, await Stdlib_Option.getOrThrow(promise.contents, undefined));
   });
   Mocha.test("after statement and in switch arm after statement", async () => {
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 234, characters 7-14", 3, await run());
-    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 235, characters 7-14", 13, await run$1({hd: 1, tl: {hd: 2, tl: /* [] */0}}));
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 298, characters 7-14", 3, await run());
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 299, characters 7-14", 13, await run$1({hd: 1, tl: {hd: 2, tl: /* [] */0}}));
   });
   Mocha.test("in callback, record, array, and tuple", async () => {
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 239, characters 7-14", [
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 303, characters 7-14", [
       1,
       2
     ], await run$2());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 240, characters 7-14", 3, await holder.getLen());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 304, characters 7-14", 3, await holder.getLen());
     let getFromArray = fns[0];
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 242, characters 7-14", 2, await getFromArray());
-    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 244, characters 7-14", 4, await pair_1());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 306, characters 7-14", 2, await getFromArray());
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 308, characters 7-14", 4, await pair_1());
   });
   Mocha.test("in try, for, while, and if without else", async () => {
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 248, characters 7-14", 2, await run$3());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 249, characters 7-14", 4, await run$4());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 250, characters 7-14", 6, await run$5());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 251, characters 7-14", 2, await run$6(true));
-    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 252, characters 7-14", 0, await run$6(false));
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 312, characters 7-14", 2, await run$3());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 313, characters 7-14", 4, await run$4());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 314, characters 7-14", 6, await run$5());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 315, characters 7-14", 2, await run$6(true));
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 316, characters 7-14", 0, await run$6(false));
   });
   Mocha.test("after open, local exception, local module, and constrained import", async () => {
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 256, characters 7-14", 12, await run$7());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 257, characters 7-14", 2, await run$8());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 258, characters 7-14", 3, await run$9());
-    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 259, characters 7-14", 7, await run$10());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 320, characters 7-14", 12, await run$7());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 321, characters 7-14", 2, await run$8());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 322, characters 7-14", 3, await run$9());
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 323, characters 7-14", 7, await run$10());
   });
   Mocha.test("in %%private, local module inside fn, default param, and deduplicated", async () => {
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 263, characters 7-14", 2, await helper());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 264, characters 7-14", 2, await run$12());
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 265, characters 7-14", 2, await run$13(undefined));
-    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 266, characters 7-14", 3, await first());
-    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 267, characters 7-14", 5, await second());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 327, characters 7-14", 2, await helper());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 328, characters 7-14", 2, await run$12());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 329, characters 7-14", 2, await run$13(undefined));
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 330, characters 7-14", 3, await first());
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 331, characters 7-14", 5, await second());
+  });
+  Mocha.test("local open shadowing and local module alias", async () => {
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 335, characters 7-14", 3, await run$14());
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 336, characters 7-14", 2, await run$15());
+  });
+  Mocha.test("nested module signature does not leak, two modules, expr then struct import", async () => {
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 342, characters 9-16", 1, await f());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 343, characters 9-16", 2, await g());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 344, characters 9-16", 1, await g$1());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 345, characters 9-16", 14, await run$16());
+    Test_utils.eq("File \"dynamic_import_positions_test.res\", line 346, characters 9-16", 2, await fromExpr());
+    return Test_utils.eq("File \"dynamic_import_positions_test.res\", line 347, characters 9-16", 4, fromStruct());
   });
 });
+
+let ExprThenStructureImport$FromStruct$make = FromStruct.make;
+
+let ExprThenStructureImport$FromStructAgain$make = FromStructAgain.make;
 
 export {
   topLevelEvalPromise,
@@ -310,6 +411,14 @@ export {
   InPrivate,
   InLocalModuleInsideFn,
   InDefaultParam,
+  Shadow,
+  AfterOpenShadowed,
+  AfterLocalAlias,
+  SignatureClean,
+  TwoModulesInOneItem,
+  ExprThenStructureImport,
   DeduplicatedAcrossBindings,
+  ExprThenStructureImport$FromStruct$make,
+  ExprThenStructureImport$FromStructAgain$make,
 }
 /*  Not a pure module */

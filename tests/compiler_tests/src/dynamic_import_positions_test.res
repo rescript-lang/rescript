@@ -208,6 +208,70 @@ module InDefaultParam = {
   ) => await get()
 }
 
+module Shadow = {
+  module List = Array
+}
+
+module AfterOpenShadowed = {
+  let run = async () => {
+    open Shadow
+    module M = await List
+    M.length([1, 2, 3])
+  }
+}
+
+module AfterLocalAlias = {
+  let run = async () => {
+    module L = List
+    module M = await L
+    M.length(list{1, 2})
+  }
+}
+
+module SignatureClean = {
+  let f = async () => {
+    module M = await List
+    M.length(list{1})
+  }
+
+  module A = {
+    let g = async () => {
+      let n = ref(0)
+      n := 1
+      module M = await List
+      n.contents + M.length(list{1})
+    }
+  }
+
+  include A
+
+  module B: module type of A = {
+    let g = async () => 1
+  }
+}
+
+module TwoModulesInOneItem = {
+  let run = async () => {
+    let base = ref(1)
+    base := base.contents + 1
+    module L = await List
+    module O = await Option
+    base.contents + L.length(list{1, 2}) + O.getOr(Some(10), 0)
+  }
+}
+
+module ExprThenStructureImport = {
+  let fromExpr = async () => {
+    module M = await List
+    M.length(list{1, 2})
+  }
+
+  module FromStruct = await List
+  module FromStructAgain = await List
+
+  let fromStruct = () => FromStruct.length(list{1, 2, 3}) + FromStructAgain.length(list{1})
+}
+
 module DeduplicatedAcrossBindings = {
   let first = async () => {
     let n = ref(1)
@@ -266,4 +330,21 @@ describe(__MODULE__, () => {
     eq(__LOC__, 3, await DeduplicatedAcrossBindings.first())
     eq(__LOC__, 5, await DeduplicatedAcrossBindings.second())
   })
+
+  testAsync("local open shadowing and local module alias", async () => {
+    eq(__LOC__, 3, await AfterOpenShadowed.run())
+    eq(__LOC__, 2, await AfterLocalAlias.run())
+  })
+
+  testAsync(
+    "nested module signature does not leak, two modules, expr then struct import",
+    async () => {
+      eq(__LOC__, 1, await SignatureClean.f())
+      eq(__LOC__, 2, await SignatureClean.g())
+      eq(__LOC__, 1, await SignatureClean.B.g())
+      eq(__LOC__, 14, await TwoModulesInOneItem.run())
+      eq(__LOC__, 2, await ExprThenStructureImport.fromExpr())
+      eq(__LOC__, 4, ExprThenStructureImport.fromStruct())
+    },
+  )
 })

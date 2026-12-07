@@ -85,52 +85,30 @@ let local_module_type_name txt =
   ^ (Longident.flatten txt |> List.fold_left (fun ll l -> ll ^ "_" ^ l) "")
   ^ "__"
 
-(* Per-structure tracking of [module type __M__ = module type of M]
-   declarations generated for unconstrained dynamic imports. [seen] avoids
-   redeclaring the same name in a structure; [pending] holds the declarations
-   recorded while mapping the current structure item (in reverse order) so
-   [structure_mapper] can emit them immediately before that item. *)
-type structure_await_context = {
-  mutable seen: (string, unit) Hashtbl.t option;
-  mutable pending: Ast_structure.t;
-}
-
-(* [module type __List__ = module type of List], the module type a dynamic
-   import of [List] unpacks to, declared once per structure. *)
-let record_local_module_type_decl (ctx : structure_await_context)
-    ({txt; loc} : Longident.t Asttypes.loc) (me : Parsetree.module_expr) =
+(* [module type __List__ = module type of List], the module type a
+   structure-level dynamic import of [List] unpacks to, declared once per
+   structure. *)
+let local_module_type_decl ~seen ({txt; loc} : Longident.t Asttypes.loc)
+    (me : Parsetree.module_expr) =
   let name = local_module_type_name txt in
-  let seen =
-    match ctx.seen with
-    | Some seen -> seen
+  let tbl =
+    match !seen with
+    | Some tbl -> tbl
     | None ->
-      let seen = Hashtbl.create 4 in
-      ctx.seen <- Some seen;
-      seen
+      let tbl = Hashtbl.create 4 in
+      seen := Some tbl;
+      tbl
   in
-  if not (Hashtbl.mem seen name) then (
-    Hashtbl.add seen name ();
-    let decl =
+  if Hashtbl.mem tbl name then []
+  else (
+    Hashtbl.add tbl name ();
+    [
       Ast_helper.(
         Str.modtype ~loc
-          (Mtd.mk ~loc {txt = name; loc} ~typ:(Mty.typeof_ ~loc me)))
-    in
-    ctx.pending <- decl :: ctx.pending)
+          (Mtd.mk ~loc {txt = name; loc} ~typ:(Mty.typeof_ ~loc me)));
+    ])
 
-let take_pending_decls (ctx : structure_await_context) =
-  match ctx.pending with
-  | [] -> []
-  | rev_decls ->
-    ctx.pending <- [];
-    rev_decls
-
-let prepend_rev_decls rev_decls rest =
-  match rev_decls with
-  | [] -> rest
-  | _ -> List.rev_append rev_decls rest
-
-let expr_mapper ~async_context ~await_context (self : mapper)
-    (e : Parsetree.expression) =
+let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
   match e.pexp_desc with
   (* Its output should not be rewritten anymore *)
   | Pexp_regexp {pattern; flags} ->
@@ -425,7 +403,7 @@ let expr_mapper ~async_context ~await_context (self : mapper)
   *)
   (* module M = await List, module M = await (List: ListType) *)
   | Pexp_letmodule (lid, me, expr) -> (
-    let dynamic_import module_type_lid imported =
+    let dynamic_import ?(attrs = e.pexp_attributes) module_type_lid imported =
       {
         e with
         pexp_desc =
@@ -434,19 +412,37 @@ let expr_mapper ~async_context ~await_context (self : mapper)
               Ast_await.create_await_module_expression ~module_type_lid me
                 imported,
               self.expr self expr );
+        pexp_attributes = attrs;
       }
     in
     match Ast_await.awaited_module_path me with
     | Some (module_lid, imported, None) ->
-      (match !await_context with
-      | Some ctx -> record_local_module_type_decl ctx module_lid imported
-      | None -> ());
-      dynamic_import
-        {
-          txt = Lident (local_module_type_name module_lid.txt);
-          loc = module_lid.loc;
-        }
-        imported
+      (* Declare the module type in a local wrapper module right where the
+         import is written, so [imported] is resolved in the local scope (e.g.
+         after a local [open] or local module alias) and nothing enters the
+         enclosing module's signature. *)
+      let wrapper_name = local_module_type_name module_lid.txt in
+      let ghost_loc = {module_lid.loc with loc_ghost = true} in
+      let wrapper_me =
+        Ast_helper.(
+          Mod.structure ~loc:ghost_loc
+            [
+              Str.modtype ~loc:ghost_loc
+                (Mtd.mk ~loc:ghost_loc
+                   {txt = "S"; loc = ghost_loc}
+                   ~typ:(Mty.typeof_ ~loc:module_lid.loc imported));
+            ])
+      in
+      let inner =
+        dynamic_import ~attrs:[]
+          {txt = Ldot (Lident wrapper_name, "S"); loc = module_lid.loc}
+          imported
+      in
+      Ast_helper.Exp.letmodule
+        ~loc:{e.pexp_loc with loc_ghost = true}
+        ~attrs:e.pexp_attributes
+        {txt = wrapper_name; loc = ghost_loc}
+        wrapper_me inner
     | Some (_, imported, Some {pmty_desc = Pmty_ident mtyp_lid}) ->
       dynamic_import mtyp_lid imported
     | Some (_, _, Some _) | None -> default_expr_mapper self e)
@@ -456,10 +452,9 @@ let check_await ~async_context ~loc =
   if !async_context = false then
     Loc_report.raise_errorf ~loc "Await on expression not in an async context"
 
-let expr_mapper ~async_context ~await_context (self : mapper)
-    (e : Parsetree.expression) =
+let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
   let async_saved = !async_context in
-  let result = expr_mapper ~async_context ~await_context self e in
+  let result = expr_mapper ~async_context self e in
   async_context := async_saved;
   let loc = e.pexp_loc in
   match e.pexp_desc with
@@ -515,17 +510,13 @@ let structure_item_mapper (self : mapper) (str : Parsetree.structure_item) :
       (Ast_tuple_pattern_flatten.value_bindings_mapper self vbs)
   | _ -> default_mapper.structure_item self str
 
-type mapper_context = {
-  async_context: bool ref;
-  await_context: structure_await_context option ref;
-}
+type mapper_context = {async_context: bool ref}
 
 (* The mapper itself is shared by compiler requests, but its traversal state
    belongs to the domain running a request. In particular, another domain's
    function body must not change whether an await is accepted here. *)
 let mapper_context_key =
-  Request_local.new_key (fun () ->
-      {async_context = ref true; await_context = ref None})
+  Request_local.new_key (fun () -> {async_context = ref true})
 
 let mapper_context () = Domain.DLS.get mapper_context_key
 
@@ -567,17 +558,17 @@ let expand_reverse (stru : Ast_structure.t) (acc : Ast_structure.t) :
          }
     :: acc)
 
-let rec structure_mapper ~await_ctx (self : mapper) (stru : Ast_structure.t) =
+let rec structure_mapper ~seen (self : mapper) (stru : Ast_structure.t) =
   match stru with
   | [] -> []
   | item :: rest -> (
     match item.pstr_desc with
     | Pstr_extension (({txt = "raw"; loc}, payload), _attrs) ->
       Ast_exp_handle_external.handle_raw_structure loc payload
-      :: structure_mapper ~await_ctx self rest
+      :: structure_mapper ~seen self rest
     | Pstr_raw {name_loc; source} ->
       Ast_exp_handle_external.handle_raw_structure_node ~loc:name_loc source
-      :: structure_mapper ~await_ctx self rest
+      :: structure_mapper ~seen self rest
     (* | Pstr_extension (({txt = "i"}, _),_)
        ->
        structure_mapper self rest *)
@@ -597,10 +588,7 @@ let rec structure_mapper ~await_ctx (self : mapper) (stru : Ast_structure.t) =
               next
           | PSig _ | PTyp _ | PPat _ ->
             Loc_report.raise_errorf ~loc "private extension is not support")
-        | _ ->
-          let rev_decls = take_pending_decls await_ctx in
-          prepend_rev_decls rev_decls
-            (expand_reverse acc (structure_mapper ~await_ctx self rest))
+        | _ -> expand_reverse acc (structure_mapper ~seen self rest)
       in
       aux [] stru
     (* Dynamic import of module transformation: module M = await List *)
@@ -622,61 +610,46 @@ let rec structure_mapper ~await_ctx (self : mapper) (stru : Ast_structure.t) =
           }
         in
         (* Before mapping the rest, which may import the same module *)
-        record_local_module_type_decl await_ctx module_lid imported;
-        let rev_decls = take_pending_decls await_ctx in
-        prepend_rev_decls rev_decls
-          ({
-             item with
-             pstr_desc =
-               Pstr_module
-                 {
-                   mb with
-                   pmb_expr =
-                     Ast_await.create_await_module_expression
-                       ~module_type_lid:safe_module_type_lid mb.pmb_expr
-                       imported;
-                 };
-           }
-          :: structure_mapper ~await_ctx self rest)
+        let module_type_decl =
+          local_module_type_decl ~seen module_lid imported
+        in
+        module_type_decl
+        @
+        (* module M = await List *)
+        {
+          item with
+          pstr_desc =
+            Pstr_module
+              {
+                mb with
+                pmb_expr =
+                  Ast_await.create_await_module_expression
+                    ~module_type_lid:safe_module_type_lid mb.pmb_expr imported;
+              };
+        }
+        :: structure_mapper ~seen self rest
       | Some (_, imported, Some {pmty_desc = Pmty_ident module_type_lid}) ->
         (* module M = await (List: ListType) *)
         let item = self.structure_item self item in
-        let rev_decls = take_pending_decls await_ctx in
-        prepend_rev_decls rev_decls
-          ({
-             item with
-             pstr_desc =
-               Pstr_module
-                 {
-                   mb with
-                   pmb_expr =
-                     Ast_await.create_await_module_expression ~module_type_lid
-                       mb.pmb_expr imported;
-                 };
-           }
-          :: structure_mapper ~await_ctx self rest)
+        {
+          item with
+          pstr_desc =
+            Pstr_module
+              {
+                mb with
+                pmb_expr =
+                  Ast_await.create_await_module_expression ~module_type_lid
+                    mb.pmb_expr imported;
+              };
+        }
+        :: structure_mapper ~seen self rest
       | Some (_, _, Some _) | None ->
-        let item = self.structure_item self item in
-        let rev_decls = take_pending_decls await_ctx in
-        prepend_rev_decls rev_decls
-          (item :: structure_mapper ~await_ctx self rest))
-    | _ ->
-      let item = self.structure_item self item in
-      let rev_decls = take_pending_decls await_ctx in
-      prepend_rev_decls rev_decls (item :: structure_mapper ~await_ctx self rest)
-    )
+        self.structure_item self item :: structure_mapper ~seen self rest)
+    | _ -> self.structure_item self item :: structure_mapper ~seen self rest)
 
-let structure_mapper ~await_context (self : mapper) (stru : Ast_structure.t) =
-  let await_saved = !await_context in
-  let await_ctx = {seen = None; pending = []} in
-  await_context := Some await_ctx;
-  match structure_mapper ~await_ctx self stru with
-  | result ->
-    await_context := await_saved;
-    result
-  | exception exn ->
-    await_context := await_saved;
-    raise exn
+let structure_mapper (self : mapper) (stru : Ast_structure.t) =
+  let seen = ref None in
+  structure_mapper ~seen self stru
 
 (* Outside the dynamic import forms, which the [expr] and [structure] mappers
    rewrite before mapping their children, [await] on a module has no effect.
@@ -716,15 +689,11 @@ let mapper : mapper =
     expr =
       (fun self expression ->
         let context = mapper_context () in
-        expr_mapper ~async_context:context.async_context
-          ~await_context:context.await_context self expression);
+        expr_mapper ~async_context:context.async_context self expression);
     typ = typ_mapper;
     signature_item = signature_item_mapper;
     structure_item = structure_item_mapper;
-    structure =
-      (fun self structure ->
-        let context = mapper_context () in
-        structure_mapper ~await_context:context.await_context self structure);
+    structure = structure_mapper;
     (* Ad-hoc way to internalize stuff *)
     label_declaration =
       (fun self lbl ->
