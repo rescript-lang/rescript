@@ -16,3 +16,4 @@ let { private; as } = options
 let rec as x = 1
 let f [arity:1]~as  = as
 let f [arity:1]?(open= false)  = open
+let f [arity:1]x = match x () with | exception Not_found -> 1 | y -> y

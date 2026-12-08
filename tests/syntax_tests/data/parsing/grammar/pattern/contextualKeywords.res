@@ -18,3 +18,12 @@ let {private, as} = options
 let (rec as x) = 1
 let f = (~as as as) => as
 let f = (~open as open=false) => open
+
+// An exception pattern at the start of a line
+let f = x =>
+  switch x() {
+  | (
+      exception Not_found
+    ) => 1
+  | y => y
+  }
