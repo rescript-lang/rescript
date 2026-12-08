@@ -28,7 +28,11 @@ let rec is_obj_literal (x : _ Flow_ast.Expression.t) : bool =
   | StringLiteral _ | BooleanLiteral _ | NullLiteral _ | NumberLiteral _
   | BigIntLiteral _ | RegExpLiteral _ | ModuleRefLiteral _ ->
     true
-  | Unary {operator = Minus; argument} -> is_obj_literal argument
+  (* Negating anything but a number converts it to a primitive first, which
+     can run code or throw. *)
+  | Unary {operator = Minus; argument = _, (NumberLiteral _ | BigIntLiteral _)}
+    ->
+    true
   | Object {properties} -> List.for_all is_literal_kv properties
   | Array {elements} ->
     List.for_all
@@ -41,8 +45,21 @@ let rec is_obj_literal (x : _ Flow_ast.Expression.t) : bool =
 
 and is_literal_kv (x : _ Flow_ast.Expression.Object.property) =
   match x with
-  | Property (_, Init {value}) -> is_obj_literal value
-  | _ -> false
+  | Property
+      ( _,
+        Init
+          {
+            key =
+              StringLiteral _ | NumberLiteral _ | BigIntLiteral _ | Identifier _;
+            value;
+          } ) ->
+    is_obj_literal value
+  (* A computed key runs code. Methods, accessors and spreads are not
+     literals. *)
+  | Property (_, Init {key = Computed _ | PrivateName _})
+  | Property (_, (Method _ | Get _ | Set _))
+  | SpreadProperty _ ->
+    false
 
 let classify_exp (prog : _ Flow_ast.Expression.t) : Js_raw_info.exp =
   match prog with
