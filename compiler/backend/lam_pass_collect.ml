@@ -90,12 +90,9 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
       (* functor ? *)
       List.iter (fun p -> Hash_ident.replace meta.ident_tbl p Parameter) params;
       collect l
-    | Llet (Variable, _, arg, body) ->
-      (* An [Lassign] may change the variable, so what it is bound to says
-         nothing about its value later. *)
-      collect arg;
-      collect body
-    | Llet ((Strict | Alias | StrictOpt), ident, arg, body) ->
+    | Llet ((Strict | Alias | StrictOpt | Variable), ident, arg, body) ->
+      (* No [Lassign] changes a variable yet: only [Lam_pass_sroa], which
+         runs later, makes them (checked by [Lam_check.check]) *)
       collect_bind Lam_non_rec ident arg;
       collect body
     | Lletrec (bindings, body) ->

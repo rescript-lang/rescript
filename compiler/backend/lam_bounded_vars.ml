@@ -190,20 +190,12 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       let l1 = aux l1 in
       let l2 = aux l2 in
       Lambda.while_ l1 l2
-    | Lassign (v, l) ->
-      let v =
-        match Hash_ident.find_opt map v with
-        | Some (Lvar v) -> v
-        | Some _ ->
-          (* Only let-bound variables are assigned, never the parameters [map]
-             may replace with another term. *)
-          Ext_fmt.failwithf ~loc:__LOC__
-            "%s/%d is assigned, but inlining replaces it with a term that is \
-             not a variable"
-            (Ident.name v) v.stamp
-        | None -> v
-      in
-      Lambda.assign v (aux l)
+    | Lassign (v, _) ->
+      (* Only [Lam_pass_sroa] makes assignments, after every pass that
+         inlines, and no body another module stores has one (checked
+         by [Lam_check.check]) *)
+      Ext_fmt.failwithf ~loc:__LOC__ ": %s/%d is assigned in a body to inline"
+        (Ident.name v) v.stamp
   in
   aux lam
 
