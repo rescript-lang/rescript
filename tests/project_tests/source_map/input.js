@@ -828,6 +828,90 @@ function assertBranchesSourceMap(filename, js, map, decodedMappings) {
     `${filename}: "return exn._1[0];" in tryOrPatternPayload should map to "| OrExnB(x, _) => x"`,
   );
 
+  // Shared destructured field alias (`Pfield` relocated to `switch_loc`) must
+  // not override the arm's more specific `body_loc`.
+  const sharedFieldArmLine = findSingleTokenPosition(
+    branchesSource,
+    "| Branch(Leaf, nodeVal, _) => nodeVal",
+  ).line;
+  const returnT1Pos = findSingleTokenPosition(js, "return t._1;");
+  const returnT1Map = lookupOriginal(
+    decodedMappings,
+    returnT1Pos.line,
+    returnT1Pos.column,
+    "glb",
+  );
+  assert.ok(returnT1Map);
+  assert.equal(
+    returnT1Map.originalLine,
+    sharedFieldArmLine,
+    `${filename}: "return t._1;" in sharedFieldReturn should map to "| Branch(Leaf, nodeVal, _) => nodeVal"`,
+  );
+
+  // Collapsed duplicate-arm branch must map to its arm rather than `switch`.
+  const collapsedSwitchLine = findSingleTokenPosition(
+    branchesSource,
+    "let collapsedDuplicateArm = x =>",
+  ).line;
+  const collapsedPa32Line = findSingleTokenPosition(
+    branchesSource,
+    "| PA(32) => 44",
+  ).line;
+  const collapsedPaAnyLine = findSingleTokenPosition(
+    branchesSource,
+    "| PA(_) => 44",
+  ).line;
+  const return44Pos = findSingleTokenPosition(js, "return 44;");
+  const return44Map = lookupOriginal(
+    decodedMappings,
+    return44Pos.line,
+    return44Pos.column,
+    "glb",
+  );
+  assert.ok(return44Map);
+  assert.ok(
+    return44Map.originalLine === collapsedPa32Line ||
+      return44Map.originalLine === collapsedPaAnyLine,
+    `${filename}: "return 44;" in collapsedDuplicateArm should map to a PA arm (got line ${return44Map.originalLine}, switch at ${collapsedSwitchLine + 1})`,
+  );
+
+  // Tail-position `&&` and `||` preserve `prim_info.loc` on short-circuit arms.
+  const tailAndLine = findSingleTokenPosition(
+    branchesSource,
+    "let tailAnd = (a, b) => a > 0 && b > 0",
+  ).line;
+  const returnFalsePos = findSingleTokenPosition(js, "return false;");
+  const returnFalseMap = lookupOriginal(
+    decodedMappings,
+    returnFalsePos.line,
+    returnFalsePos.column,
+    "glb",
+  );
+  assert.ok(returnFalseMap);
+  assert.equal(
+    returnFalseMap.originalLine,
+    tailAndLine,
+    `${filename}: "return false;" in tailAnd should map to tailAnd line`,
+  );
+
+  const tailOrLine = findSingleTokenPosition(
+    branchesSource,
+    "let tailOr = (a, b) => a > 0 || b > 0",
+  ).line;
+  const returnTruePos = findSingleTokenPosition(js, "return true;");
+  const returnTrueMap = lookupOriginal(
+    decodedMappings,
+    returnTruePos.line,
+    returnTruePos.column,
+    "glb",
+  );
+  assert.ok(returnTrueMap);
+  assert.equal(
+    returnTrueMap.originalLine,
+    tailOrLine,
+    `${filename}: "return true;" in tailOr should map to tailOr line`,
+  );
+
   // 3. Completeness: every line inside branch functions (including dispatch,
   // arms, returns, cases, default, break, and closing braces) is mapped.
   const jsLines = js.split(/\r?\n/);
@@ -943,6 +1027,17 @@ async function assertNodeV8CoverageUsesSourceMap() {
     Branches.tryOrPatternPayload(() => {
       throw { RE_EXN_ID: Branches.OrExnA, _1: 7, _2: 8 };
     });
+    Branches.sharedFieldReturn(0, "Leaf");
+    Branches.sharedFieldReturn(0, "Leaf");
+    Branches.sharedFieldReturn(0, {
+      TAG: "Branch",
+      _0: { TAG: "Branch", _0: "Leaf", _1: 1, _2: "Leaf" },
+      _1: 2,
+      _2: "Leaf",
+    });
+    Branches.collapsedDuplicateArm("PC");
+    Branches.tailAnd(1, 2);
+    Branches.tailOr(0, 1);
   `,
   );
 
@@ -1033,6 +1128,10 @@ async function assertNodeV8CoverageUsesSourceMap() {
       "guardRaisePair",
       "orPatternPayload",
       "tryOrPatternPayload",
+      "sharedFieldReturn",
+      "collapsedDuplicateArm",
+      "tailAnd",
+      "tailOr",
     ]);
 
     for (const fn of scriptCov.functions) {
@@ -1306,6 +1405,65 @@ async function assertNodeV8CoverageUsesSourceMap() {
         r => r.count === 0 && r.startLine === tryOrBLine,
       ),
       "V8 coverage should detect uncovered OrExnB sub-pattern in tryOrPatternPayload",
+    );
+
+    // Shared destructured field alias: executing Leaf and Branch(Branch(...))
+    // must keep both executed arms covered while reporting Branch(Leaf, ...)
+    // as uncovered.
+    const sharedLeafLine = findSingleTokenPosition(
+      branchesSource,
+      "| Leaf => defaultVal",
+    ).line;
+    const sharedBranchLeafLine = findSingleTokenPosition(
+      branchesSource,
+      "| Branch(Leaf, nodeVal, _) => nodeVal",
+    ).line;
+    const sharedBranchOtherLine = findSingleTokenPosition(
+      branchesSource,
+      "| Branch(Branch(_, innerVal, _), nodeVal, _) => nodeVal + innerVal",
+    ).line;
+    assert.ok(
+      resLineInfos[sharedLeafLine].count > 0,
+      "Executed Leaf arm in sharedFieldReturn must stay covered",
+    );
+    assert.ok(
+      resLineInfos[sharedBranchOtherLine].count > 0,
+      "Executed Branch(left, ...) arm in sharedFieldReturn must stay covered",
+    );
+    assert.ok(
+      (remappedByFn.get("sharedFieldReturn") ?? []).some(
+        r => r.count === 0 && r.startLine === sharedBranchLeafLine,
+      ),
+      "V8 coverage should detect uncovered Branch(Leaf, nodeVal, _) arm in sharedFieldReturn",
+    );
+
+    // Collapsed duplicate-arm branch: unexecuted PA branch must map to PA arm,
+    // leaving the executed PC arm covered.
+    const collapsedPa32Line = findSingleTokenPosition(
+      branchesSource,
+      "| PA(32) => 44",
+    ).line;
+    const collapsedPaAnyLine = findSingleTokenPosition(
+      branchesSource,
+      "| PA(_) => 44",
+    ).line;
+    const collapsedPcLine = findSingleTokenPosition(
+      branchesSource,
+      "| PC => 46",
+    ).line;
+    assert.equal(
+      resLineInfos[collapsedPcLine].count,
+      1,
+      "Executed PC arm in collapsedDuplicateArm must stay covered",
+    );
+    assert.ok(
+      (remappedByFn.get("collapsedDuplicateArm") ?? []).some(
+        r =>
+          r.count === 0 &&
+          (r.startLine === collapsedPa32Line ||
+            r.startLine === collapsedPaAnyLine),
+      ),
+      "V8 coverage should detect uncovered collapsed PA arm in collapsedDuplicateArm",
     );
   } finally {
     await fs.rm(driverPath, { force: true });

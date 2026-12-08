@@ -190,3 +190,26 @@ let tryOrPatternPayload = f =>
   | OrExnB(x, _) => x
   | _ => 43
   }
+
+type rec tree =
+  | Leaf
+  | Branch(tree, int, tree)
+
+let sharedFieldReturn = (defaultVal, t) =>
+  switch t {
+  | Leaf => defaultVal
+  | Branch(Leaf, nodeVal, _) => nodeVal
+  | Branch(Branch(_, innerVal, _), nodeVal, _) => nodeVal + innerVal
+  }
+
+let collapsedDuplicateArm = x =>
+  switch x {
+  | PA(32) => 44
+  | PA(_) => 44
+  | PB(_) => 45
+  | PC => 46
+  }
+
+let tailAnd = (a, b) => a > 0 && b > 0
+
+let tailOr = (a, b) => a > 0 || b > 0

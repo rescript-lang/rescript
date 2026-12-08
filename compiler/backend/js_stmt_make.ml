@@ -287,11 +287,13 @@ let if_ ?source_loc ?declaration ?else_ (e : J.expression) (then_ : J.block) : t
           [{statement_desc = Return ret_ifnot; source_loc = s2}] ) ->
         let ret_ifso = with_exp_source_loc s1 ret_ifso in
         let ret_ifnot = with_exp_source_loc s2 ret_ifnot in
-        {
-          statement_desc = Return (E.econd ?source_loc e ret_ifso ret_ifnot);
-          comment = None;
-          source_loc;
-        }
+        let cond = E.econd ?source_loc e ret_ifso ret_ifnot in
+        let stmt_loc =
+          match cond.source_loc with
+          | Some _ as loc -> loc
+          | None -> source_loc
+        in
+        {statement_desc = Return cond; comment = None; source_loc = stmt_loc}
       | _, [{statement_desc = Return _}] ->
         block
           ({
@@ -340,16 +342,27 @@ let if_ ?source_loc ?declaration ?else_ (e : J.expression) (then_ : J.block) : t
         let rhs_ifso = with_exp_source_loc s1 rhs_ifso in
         let lhs_ifnot = with_exp_source_loc s2 lhs_ifnot in
         let cond = E.econd ?source_loc e rhs_ifso lhs_ifnot in
+        let stmt_loc =
+          match cond.source_loc with
+          | Some _ as loc -> loc
+          | None -> source_loc
+        in
         match declaration with
         | Some (kind, id) when Ident.same id var_ifso ->
           declared := true;
-          {(define_variable ~kind var_ifso cond) with source_loc}
-        | _ -> {(exp (E.assign lhs_ifso cond)) with source_loc})
+          {(define_variable ~kind var_ifso cond) with source_loc = stmt_loc}
+        | _ -> {(exp (E.assign lhs_ifso cond)) with source_loc = stmt_loc})
       | ( [{statement_desc = Exp exp_ifso; source_loc = s1}],
           [{statement_desc = Exp exp_ifnot; source_loc = s2}] ) ->
         let exp_ifso = with_exp_source_loc s1 exp_ifso in
         let exp_ifnot = with_exp_source_loc s2 exp_ifnot in
-        {(exp (E.econd ?source_loc e exp_ifso exp_ifnot)) with source_loc}
+        let cond = E.econd ?source_loc e exp_ifso exp_ifnot in
+        let stmt_loc =
+          match cond.source_loc with
+          | Some _ as loc -> loc
+          | None -> source_loc
+        in
+        {(exp cond) with source_loc = stmt_loc}
       | [{statement_desc = If (pred1, ifso1, ifnot1)}], _
         when Js_analyzer.eq_block ifnot1 ifnot ->
         aux (E.and_ e pred1) ifso1 ifnot1

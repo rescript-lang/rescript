@@ -1315,10 +1315,14 @@ let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
        shape matching inspects after assembling the term and lose [else_loc]. *)
     | _ -> make_if ~loc ~then_loc ~else_loc a b c)
 
-let sequor l r = if_ l lambda_true r
+let sequor ~loc l r =
+  let arm_loc = branch_loc loc in
+  if_ ~loc ~then_loc:arm_loc ~else_loc:arm_loc l lambda_true r
 
 (** [l && r] *)
-let sequand l r = if_ l r lambda_false
+let sequand ~loc l r =
+  let arm_loc = branch_loc loc in
+  if_ ~loc ~then_loc:arm_loc ~else_loc:arm_loc l r lambda_false
 
 (** [l && r ] *)
 

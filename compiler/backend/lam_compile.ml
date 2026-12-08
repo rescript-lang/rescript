@@ -27,9 +27,17 @@ module S = Js_stmt_make
 
 let source_map_loc = Js_source_map.source_loc_of_loc
 
+let loc_strictly_encloses (outer : Location.t) (inner : Location.t) =
+  outer.loc_start.pos_fname = inner.loc_start.pos_fname
+  && outer.loc_start.pos_cnum <= inner.loc_start.pos_cnum
+  && inner.loc_end.pos_cnum <= outer.loc_end.pos_cnum
+  && (outer.loc_start.pos_cnum < inner.loc_start.pos_cnum
+     || inner.loc_end.pos_cnum < outer.loc_end.pos_cnum)
+
 let with_exp_source_loc_opt source_loc (exp : J.expression) =
   match (source_loc, exp.source_loc) with
   | Some _, None -> {exp with source_loc}
+  | Some fb, Some ex when loc_strictly_encloses ex fb -> {exp with source_loc}
   | _ -> exp
 
 let with_source_loc loc (exp : J.expression) =
@@ -92,42 +100,32 @@ let with_statement_source_loc source_loc (stmt : J.statement) =
   | Some _ ->
     let inner_loc, statement_desc =
       match stmt.statement_desc with
-      | Return e -> (
-        match e.source_loc with
-        | Some _ as loc -> (loc, stmt.statement_desc)
-        | None -> (source_loc, Return (with_exp_source_loc_opt source_loc e)))
-      | Exp ({expression_desc = Bin (Eq, lhs, rhs)} as exp) -> (
-        match rhs.source_loc with
-        | Some _ as loc -> (loc, stmt.statement_desc)
-        | None ->
-          ( source_loc,
-            Exp
-              {
-                exp with
-                expression_desc =
-                  Bin (Eq, lhs, with_exp_source_loc_opt source_loc rhs);
-              } ))
-      | Exp e -> (
-        match e.source_loc with
-        | Some _ as loc -> (loc, stmt.statement_desc)
-        | None -> (source_loc, Exp (with_exp_source_loc_opt source_loc e)))
-      | Variable ({value = Some e} as vd) -> (
-        match e.source_loc with
-        | Some _ as loc -> (loc, stmt.statement_desc)
-        | None ->
-          ( source_loc,
-            Variable
-              {vd with value = Some (with_exp_source_loc_opt source_loc e)} ))
+      | Return e ->
+        let e' = with_exp_source_loc_opt source_loc e in
+        (e'.source_loc, if e' == e then stmt.statement_desc else Return e')
+      | Exp ({expression_desc = Bin (Eq, lhs, rhs)} as exp) ->
+        let rhs' = with_exp_source_loc_opt source_loc rhs in
+        ( rhs'.source_loc,
+          if rhs' == rhs then stmt.statement_desc
+          else Exp {exp with expression_desc = Bin (Eq, lhs, rhs')} )
+      | Exp e ->
+        let e' = with_exp_source_loc_opt source_loc e in
+        (e'.source_loc, if e' == e then stmt.statement_desc else Exp e')
+      | Variable ({value = Some e} as vd) ->
+        let e' = with_exp_source_loc_opt source_loc e in
+        ( e'.source_loc,
+          if e' == e then stmt.statement_desc
+          else Variable {vd with value = Some e'} )
       | _ -> (source_loc, stmt.statement_desc)
     in
-    {
-      stmt with
-      statement_desc;
-      source_loc =
-        (match stmt.source_loc with
-        | Some _ -> stmt.source_loc
-        | None -> inner_loc);
-    }
+    let stmt_loc =
+      match stmt.source_loc with
+      | Some _ -> stmt.source_loc
+      | None -> inner_loc
+    in
+    if statement_desc == stmt.statement_desc && stmt_loc == stmt.source_loc then
+      stmt
+    else {stmt with statement_desc; source_loc = stmt_loc}
 
 let source_map_loc_of_lam lam =
   if not (Js_source_map.enabled ()) then None
@@ -1519,11 +1517,12 @@ let compile output_prefix =
           (Js_output.append_output lbody
              (Js_output.make
                 (compile_cases ~cxt:new_cxt ~switch_exp:exit_expr handlers))))
-  and compile_sequand (l : Lambda.t) (r : Lambda.t)
+  and compile_sequand (loc : Location.t) (l : Lambda.t) (r : Lambda.t)
       (lambda_cxt : Lam_compile_context.t) =
     if Lam_compile_context.continuation_is_return lambda_cxt.continuation then
-      compile_lambda lambda_cxt (Lambda.sequand l r)
+      compile_lambda lambda_cxt (Lambda.sequand ~loc l r)
     else
+      let source_loc = source_map_loc loc in
       let new_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
       match compile_lambda new_cxt l with
       | {value = None} -> assert false
@@ -1532,7 +1531,8 @@ let compile output_prefix =
         | {value = None} -> assert false
         | {block = []; value = Some r_expr} ->
           Js_output.output_of_block_and_expression lambda_cxt.continuation
-            l_block (E.and_ l_expr r_expr)
+            l_block
+            (with_exp_source_loc_opt source_loc (E.and_ l_expr r_expr))
         | {block = r_block; value = Some r_expr} -> (
           match lambda_cxt.continuation with
           | Assign v ->
@@ -1540,9 +1540,13 @@ let compile output_prefix =
             Js_output.make
               (l_block
               @ [
-                  S.if_ l_expr
+                  S.if_ ?source_loc l_expr
                     (r_block @ [S.assign v r_expr])
-                    ~else_:[S.assign v E.false_];
+                    ~else_:
+                      [
+                        with_statement_source_loc source_loc
+                          (S.assign v E.false_);
+                      ];
                 ])
           | Declare (_kind, v) ->
             (* Refernece Js_output.output_of_block_and_expression *)
@@ -1550,19 +1554,20 @@ let compile output_prefix =
               (l_block
               @ [
                   S.define_variable ~kind:Variable v E.false_;
-                  S.if_ l_expr (r_block @ [S.assign v r_expr]);
+                  S.if_ ?source_loc l_expr (r_block @ [S.assign v r_expr]);
                 ])
           | EffectCall _ | NeedValue _ ->
             let v = Ext_ident.create_tmp () in
             Js_output.make
               ((S.define_variable ~kind:Variable v E.false_ :: l_block)
-              @ [S.if_ l_expr (r_block @ [S.assign v r_expr])])
+              @ [S.if_ ?source_loc l_expr (r_block @ [S.assign v r_expr])])
               ~value:(E.var v)))
-  and compile_sequor (l : Lambda.t) (r : Lambda.t)
+  and compile_sequor (loc : Location.t) (l : Lambda.t) (r : Lambda.t)
       (lambda_cxt : Lam_compile_context.t) =
     if Lam_compile_context.continuation_is_return lambda_cxt.continuation then
-      compile_lambda lambda_cxt (Lambda.sequor l r)
+      compile_lambda lambda_cxt (Lambda.sequor ~loc l r)
     else
+      let source_loc = source_map_loc loc in
       let new_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
       match compile_lambda new_cxt l with
       | {value = None} -> assert false
@@ -1570,7 +1575,7 @@ let compile output_prefix =
         match compile_lambda new_cxt r with
         | {value = None} -> assert false
         | {block = []; value = Some r_expr} ->
-          let exp = E.or_ l_expr r_expr in
+          let exp = with_exp_source_loc_opt source_loc (E.or_ l_expr r_expr) in
           Js_output.output_of_block_and_expression lambda_cxt.continuation
             l_block exp
         | {block = r_block; value = Some r_expr} -> (
@@ -1580,16 +1585,20 @@ let compile output_prefix =
             Js_output.make
               (l_block
               @ [
-                  S.if_ (E.not l_expr)
+                  S.if_ ?source_loc (E.not l_expr)
                     (r_block @ [S.assign v r_expr])
-                    ~else_:[S.assign v E.true_];
+                    ~else_:
+                      [
+                        with_statement_source_loc source_loc (S.assign v E.true_);
+                      ];
                 ])
           | Declare (_kind, v) ->
             Js_output.make
               (l_block
               @ [
                   S.define_variable ~kind:Variable v E.true_;
-                  S.if_ (E.not l_expr) (r_block @ [S.assign v r_expr]);
+                  S.if_ ?source_loc (E.not l_expr)
+                    (r_block @ [S.assign v r_expr]);
                 ])
           | EffectCall _ | NeedValue _ ->
             let v = Ext_ident.create_tmp () in
@@ -1597,7 +1606,8 @@ let compile output_prefix =
               (l_block
               @ [
                   S.define_variable ~kind:Variable v E.true_;
-                  S.if_ (E.not l_expr) (r_block @ [S.assign v r_expr]);
+                  S.if_ ?source_loc (E.not l_expr)
+                    (r_block @ [S.assign v r_expr]);
                 ])
               ~value:(E.var v)))
   (* Note that ``J.While(expression * statement )``
@@ -1901,13 +1911,20 @@ let compile output_prefix =
         with
         | {block = []; value = Some out1}, {block = []; value = Some out2} ->
           (* Invariant: should_return is false*)
+          let cond =
+            econd_with_locs if_source_loc then_source_loc else_source_loc e out1
+              out2
+          in
+          let stmt_loc =
+            match cond.source_loc with
+            | Some _ as loc -> loc
+            | None -> if_source_loc
+          in
           Js_output.make
             (b
             @ [
-                with_statement_source_loc if_source_loc
-                  (S.define_variable ~kind id
-                     (econd_with_locs if_source_loc then_source_loc
-                        else_source_loc e out1 out2));
+                with_statement_source_loc stmt_loc
+                  (S.define_variable ~kind id cond);
               ])
         | _, _ ->
           Js_output.make
@@ -2016,15 +2033,20 @@ let compile output_prefix =
         | ( Maybe_tail_is_return _,
             {block = []; value = Some out1},
             {block = []; value = Some out2} ) ->
-          let stmt =
-            S.return_stmt
-              (econd_with_locs if_source_loc then_source_loc else_source_loc e
-                 out1 out2)
+          let cond =
+            econd_with_locs if_source_loc then_source_loc else_source_loc e out1
+              out2
           in
+          let stmt_loc =
+            match cond.source_loc with
+            | Some _ as loc -> loc
+            | None -> if_source_loc
+          in
+          let stmt = S.return_stmt cond in
           let stmt =
-            match if_source_loc with
+            match stmt_loc with
             | None -> stmt
-            | Some _ -> {stmt with source_loc = if_source_loc}
+            | Some _ -> {stmt with source_loc = stmt_loc}
           in
           Js_output.make (b @ [stmt]) ~output_finished:True
         | _, _, _ ->
@@ -2210,8 +2232,10 @@ let compile output_prefix =
          while ocaml it's an expression, we should remove such things in lambda optimizations
       *)
       | {value = None} -> assert false)
-    | {primitive = Psequand; args = [l; r]; _} -> compile_sequand l r lambda_cxt
-    | {primitive = Psequor; args = [l; r]} -> compile_sequor l r lambda_cxt
+    | {primitive = Psequand; args = [l; r]; loc} ->
+      compile_sequand loc l r lambda_cxt
+    | {primitive = Psequor; args = [l; r]; loc} ->
+      compile_sequor loc l r lambda_cxt
     | {primitive = Pdebugger; args; loc} ->
       (* [debugger(arg)]: the argument is unit, but may have effects, such as
          [debugger(Console.log("x"))], so it runs before the statement. A

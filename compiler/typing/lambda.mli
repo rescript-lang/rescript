@@ -582,9 +582,9 @@ val assign : Ident.t -> t -> t
 
 val not_ : Location.t -> t -> t
 
-val sequor : t -> t -> t
+val sequor : loc:Location.t -> t -> t -> t
 
-val sequand : t -> t -> t
+val sequand : loc:Location.t -> t -> t -> t
 
 val eq_approx : t -> t -> bool
 

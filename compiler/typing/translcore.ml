@@ -1685,7 +1685,8 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
   | Texp_assert cond ->
     if !((Clflags.current ()).noassert) then lambda_unit
     else
-      if_ ~loc:e.exp_loc ~else_loc:(branch_loc e.exp_loc) (transl_exp cond)
+      let loc = branch_loc e.exp_loc in
+      if_ ~loc:e.exp_loc ~then_loc:loc ~else_loc:loc (transl_exp cond)
         lambda_unit (assert_failed e)
 
 and transl_list expr_list = List.map transl_exp expr_list
