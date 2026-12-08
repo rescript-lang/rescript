@@ -33,6 +33,9 @@ type t = (private)
 type t = (private as 'a)
 type t = (private<int>)
 module X: S with type t = (private) = M
+type t = (private as 'a) = {x: int}
+type t = (private) = A | B
+type t = (private<int>) = {x: int}
 
 // Unparenthesized where nothing else is possible
 let rec = 1
