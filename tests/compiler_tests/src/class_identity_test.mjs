@@ -15,6 +15,28 @@ let View = {};
 
 let Slice = {};
 
+let Three = {};
+
+let Scene = {};
+
+let Shapes = {};
+
+function toThree(mesh) {
+  return mesh;
+}
+
+function toObject3D(mesh) {
+  return mesh;
+}
+
+function toScene(meshes) {
+  return meshes;
+}
+
+function toShape(circle) {
+  return circle;
+}
+
 let input = new ClassIdentityInput();
 
 function same(a, b) {
@@ -23,27 +45,34 @@ function same(a, b) {
 
 Mocha.describe("Class_identity_test", () => {
   Mocha.test("a class type coerces to another declaration of its class", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 32, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 33, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 34, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 58, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 59, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 60, characters 7-14", input === input);
   });
   Mocha.test("a class type coerces to a declaration that states fewer classes", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 39, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 40, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 65, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 66, characters 7-14", input === input);
   });
   Mocha.test("two declarations of a class are equal inside other types", () => {
     let elements = [input];
-    Test_utils.eq("File \"class_identity_test.res\", line 46, characters 7-14", 1, elements.length);
+    Test_utils.eq("File \"class_identity_test.res\", line 72, characters 7-14", 1, elements.length);
     let cell = {
       contents: input
     };
-    Test_utils.ok("File \"class_identity_test.res\", line 49, characters 7-14", cell === cell);
+    Test_utils.ok("File \"class_identity_test.res\", line 75, characters 7-14", cell === cell);
   });
 });
 
 export {
   View,
   Slice,
+  Three,
+  Scene,
+  Shapes,
+  toThree,
+  toObject3D,
+  toScene,
+  toShape,
   input,
   same,
 }

@@ -88,6 +88,14 @@ type subtype_context =
       (** Both types are class types ([@instanceOf]), and [missing], nonempty,
           lists the classes [target] states (its class and its declared
           superclasses, nearest first) that [source] does not. *)
+  | Class_of_relative_module of {
+      target: Path.t;
+      class_name: Variant_runtime.Instance.class_name;
+    }
+      (** Both types are class types, and [target] states [class_name], a class
+          of a module path relative to the file that declares it. Another
+          declaration is not known to state that class, also with the same
+          path. *)
   | Record_array_mismatch of {
       array_record_name: Path.t;
       object_record_name: Path.t;

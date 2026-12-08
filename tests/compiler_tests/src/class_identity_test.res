@@ -21,6 +21,32 @@ module Slice = {
   @instanceOf("ClassIdentityElement") type element
 }
 
+// Two packages' declarations of the classes that a module exports
+module Three = {
+  @module("three") @instanceOf("Object3D") type object3D
+  @module("three") @instanceOf("Mesh") type mesh = private object3D
+}
+
+module Scene = {
+  @module("three") @instanceOf("Object3D") type object3D
+  @module("three") @instanceOf("Mesh") type mesh = private object3D
+  @module("three") @instanceOf("SkinnedMesh") type skinnedMesh = private mesh
+}
+
+// The classes of a relative module, which only their own declarations reach
+module Shapes = {
+  @module("./class_identity_shapes.js") @instanceOf("Shape") type shape
+
+  @module("./class_identity_shapes.js") @instanceOf("Circle")
+  type circle = private shape
+}
+
+// These are only type checked: a coercion compiles to its operand
+let toThree = (mesh: Scene.skinnedMesh) => (mesh :> Three.mesh)
+let toObject3D = (mesh: Scene.skinnedMesh) => (mesh :> Three.object3D)
+let toScene = (meshes: array<Three.mesh>) => (meshes :> array<Scene.mesh>)
+let toShape = (circle: Shapes.circle) => (circle :> Shapes.shape)
+
 let input = Class_identity_dom.makeInput()
 
 // Whether two values of any types are the same JavaScript value

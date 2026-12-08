@@ -113,6 +113,10 @@ type subtype_context =
       target_ancestors: Variant_runtime.Instance.class_name list;
       missing: Variant_runtime.Instance.class_name list;
     }
+  | Class_of_relative_module of {
+      target: Path.t;
+      class_name: Variant_runtime.Instance.class_name;
+    }
   | Record_array_mismatch of {
       array_record_name: Path.t;
       object_record_name: Path.t;
@@ -3792,18 +3796,29 @@ let variant_is_subtype env (row_desc : row_desc) (ty : type_expr) =
       && is_base_type Predef.path_string
   | _ -> false
 
-(* The class that the declaration of [t]'s own type constructor states with
-   [@instanceOf]. A type that only abbreviates a class type states none: its
-   values are instances of that class, but not every instance is one of its
-   values. *)
-let own_class env t =
+(* Whether [t] is nothing but a class: its declaration carries [@instanceOf]
+   itself, and is abstract or a private abbreviation of such a type. Every
+   instance of the class is then a value of [t]. A declaration with a record,
+   an object or another abstract type behind it, or one that has its class
+   only from the type it abbreviates, as [@notUndefined type t = private
+   element] does, has values that only its own module makes. *)
+let rec names_class ?(fuel = 100) env t =
   match (repr t).desc with
-  | Tconstr (path, _, _) -> (
+  | Tconstr (path, [], _) when fuel > 0 -> (
     match Env.find_type path env with
-    | {type_shape = Recognized_as (InstanceType (Class {name}))} -> Some name
-    | _ -> None
-    | exception Not_found -> None)
-  | _ -> None
+    | {type_kind = Type_abstract; type_attributes; type_manifest; type_private}
+      -> (
+      match Runtime_attributes.process_runtime_annotation type_attributes with
+      | Some (Instance_of _) -> (
+        match type_manifest with
+        | None -> true
+        | Some body ->
+          type_private = Private
+          && names_class ~fuel:(fuel - 1) env (expand_head env body))
+      | Some (Not_undefined | Type_of _) | None -> false)
+    | _ -> false
+    | exception Not_found -> false)
+  | _ -> false
 
 (* The class of the values of [t] and its declared superclasses, nearest
    first: what the first declaration on its expansion chain that states a
@@ -3828,22 +3843,46 @@ let class_of env t =
    type and the superclasses its declaration states *)
 let stated_classes (name, ancestors) = name :: ancestors
 
-(* For [t2] a class type by its own declaration, and [t1] a class type: the
-   classes [t2] states that [t1] does not. [(t1 :> t2)] holds when there are
-   none. *)
-let classes_not_stated env t1 t2 =
-  match (own_class env t2, class_of env t1) with
-  | Some _, Some source -> (
-    match class_of env t2 with
-    | Some target ->
-      let source_classes = stated_classes source in
-      Some
-        ( source,
-          target,
-          List.filter
-            (fun c -> not (List.mem c source_classes))
-            (stated_classes target) )
-    | None -> None)
+(* A class of a relative module, as in [@module("./shapes.js")], is found
+   from the file that declares the type. The path alone does not say which
+   file that is, so two declarations with the same path may name two classes. *)
+let class_of_relative_module (name : Variant_runtime.Instance.class_name) =
+  match name.module_ with
+  | Some module_ -> External_ffi_types.is_package_relative_path module_
+  | None -> false
+
+(* What the class rule says of [(t1 :> t2)] *)
+type class_coercion =
+  | Stated  (** [t1] states every class [t2] states: the coercion holds *)
+  | Not_stated of {
+      source:
+        Variant_runtime.Instance.class_name
+        * Variant_runtime.Instance.class_name list;
+      target:
+        Variant_runtime.Instance.class_name
+        * Variant_runtime.Instance.class_name list;
+      missing: Variant_runtime.Instance.class_name list;
+    }  (** [missing], nonempty: the classes [t2] states and [t1] does not *)
+  | Relative_module of Variant_runtime.Instance.class_name
+      (** [t1] states the classes of [t2] as written, but this one is of a
+          relative module, which no other declaration is known to state *)
+
+(* The class rule for [t1] a class type and [t2] that names a class, see
+   [names_class]; [None] where it does not apply. *)
+let class_coercion env t1 t2 =
+  match (class_of env t1, class_of env t2) with
+  | Some source, Some target when names_class env t2 -> (
+    let source_classes = stated_classes source in
+    match
+      List.filter
+        (fun c -> not (List.mem c source_classes))
+        (stated_classes target)
+    with
+    | _ :: _ as missing -> Some (Not_stated {source; target; missing})
+    | [] -> (
+      match List.find_opt class_of_relative_module (stated_classes target) with
+      | Some relative -> Some (Relative_module relative)
+      | None -> Some Stated))
   | _ -> None
 
 let rec subtype_rec env trace t1 t2 cstrs =
@@ -3909,33 +3948,41 @@ let rec subtype_rec env trace t1 t2 cstrs =
         with Not_found ->
           (trace, t1, t2, !(current_univar_pairs ()), None) :: cstrs)
       | Tconstr (p1, [], _), Tconstr (p2, [], _)
-        when classes_not_stated env t1 t2 <> None -> (
+        when match class_coercion env t1 t2 with
+             | Some (Stated | Not_stated _) -> true
+             (* The declaration of the class itself is reached through the
+                abbreviations below *)
+             | Some (Relative_module _) -> not (generic_private_abbrev env p1)
+             | None -> false -> (
         (* A class type coerces to another when it states every class the
            other states. Where the two types must be equal (an invariant
            parameter, a mutable field) the check runs both ways, which two
            declarations stating the same classes pass. *)
-        match classes_not_stated env t1 t2 with
-        | Some (_, _, []) | None -> cstrs
+        let refused context =
+          (trace, t1, t2, !(current_univar_pairs ()), Some context) :: cstrs
+        in
+        match class_coercion env t1 t2 with
+        | Some Stated | None -> cstrs
         | Some
-            ( (source_class, source_ancestors),
-              (target_class, target_ancestors),
-              missing ) ->
-          ( trace,
-            t1,
-            t2,
-            !(current_univar_pairs ()),
-            Some
-              (Class_not_stated
-                 {
-                   source = p1;
-                   source_class;
-                   source_ancestors;
-                   target = p2;
-                   target_class;
-                   target_ancestors;
-                   missing;
-                 }) )
-          :: cstrs)
+            (Not_stated
+               {
+                 source = source_class, source_ancestors;
+                 target = target_class, target_ancestors;
+                 missing;
+               }) ->
+          refused
+            (Class_not_stated
+               {
+                 source = p1;
+                 source_class;
+                 source_ancestors;
+                 target = p2;
+                 target_class;
+                 target_ancestors;
+                 missing;
+               })
+        | Some (Relative_module class_name) ->
+          refused (Class_of_relative_module {target = p2; class_name}))
       | Tconstr (p1, _, _), _ when generic_private_abbrev env p1 ->
         subtype_rec env trace (expand_abbrev_opt env t1) t2 cstrs
       | Tconstr (p, [], _), _ when Path.same p Predef.path_unknown ->

@@ -1932,6 +1932,14 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
             "@ A class type coerces to a class type when it states that type's \
              class and all its superclasses. %s does not state %s."
             (Path.name source) (names missing)
+        | Class_of_relative_module {target; class_name} ->
+          fprintf ppf
+            "@ @{<info>%s@} is the class %s. A relative module path names a \
+             file next to the one that declares the type, so another \
+             declaration with the same path is not known to be the same class, \
+             and does not coerce to it."
+            (Path.name target)
+            (Variant_runtime.Instance.class_name_to_string class_name)
         | Record_array_mismatch {array_record_name; object_record_name} ->
           fprintf ppf
             "@ The record @{<info>%s@} is represented as a JavaScript array \
