@@ -102,7 +102,7 @@ let handle_exports (meta : Lam_stats.t) (lambda_exports : Lambda.t list)
           else
             let newid = Ident.rename original_export_id in
             let kind : Lambda.let_kind = Alias in
-            Lam_util.alias_ident_or_global meta newid id NA;
+            Lam_util.alias_ident meta newid id;
             {
               acc with
               export_list = newid :: acc.export_list;
@@ -223,13 +223,3 @@ let coerce_and_group_big_lambda (meta : Lam_stats.t) lam : t * Lam_stats.t =
        TODO: FIXME later
     *)
     assert false
-(* {
-   export_list = meta.exports;
-   export_set = meta.export_idents;
-   export_map = Map_ident.empty ;
-   (** not used in code generation, mostly used
-      for store some information in cmj files *)
-   groups = [Nop lam] ;
-   (* all code to be compiled later = original code + rebound coercions *)
-   }
-   , meta *)

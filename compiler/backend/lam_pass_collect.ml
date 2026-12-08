@@ -58,20 +58,9 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
     | Lprim {primitive = Pnull_undefined_to_opt; args = [(Lvar _ as l)]} ->
       Hash_ident.replace meta.ident_tbl ident
         (OptionalBlock (l, Null_undefined))
-    | Lglobal_module v -> Lam_util.alias_ident_or_global meta ident v (Module v)
-    | Lvar v ->
-      (* if Ident.global v then  *)
-      Lam_util.alias_ident_or_global meta ident v NA
-      (* enven for not subsitution, it still propogate some properties *)
-      (* else () *)
-    | Lfunction {params; body}
-    (* TODO record parameters ident ?, but it will be broken after inlining *)
-      ->
-      (* TODO could be optimized in one pass?
-          -- since collect would iter everywhere,
-          so -- it would still iterate internally
-      *)
-      List.iter (fun p -> Hash_ident.replace meta.ident_tbl p Parameter) params;
+    | Lglobal_module v -> Hash_ident.replace meta.ident_tbl ident (Module v)
+    | Lvar v -> Lam_util.alias_ident meta ident v
+    | Lfunction {body} ->
       let arity = Lam_arity_analysis.get_arity meta lam in
       annotate meta rec_flag ident arity lam;
       collect body
@@ -92,11 +81,8 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
     | Lapply {ap_func = l1; ap_args = ll; _} ->
       collect l1;
       List.iter collect ll
-    | Lfunction {params; body = l} ->
-      (* functor ? *)
-      List.iter (fun p -> Hash_ident.replace meta.ident_tbl p Parameter) params;
-      collect l
-    | Llet ((Strict | Alias | StrictOpt | Variable), ident, arg, body) ->
+    | Lfunction {body = l} -> collect l
+    | Llet ((Strict | Alias | StrictOpt), ident, arg, body) ->
       (* No [Lassign] changes a variable yet: only [Lam_pass_sroa], which
          runs later, makes them (checked by [Lam_check.check]) *)
       collect_bind Lam_non_rec ident arg;
@@ -133,7 +119,10 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
       collect l1;
       collect l2;
       collect l3
-    | Lsequence (l1, l2) ->
+    | Lsequence (l1, l2)
+    (* No [Variable] let exists yet: [Lam_pass_sroa] makes them, after this
+       pass. Record nothing about one, as it can be assigned. *)
+    | Llet (Variable, _, l1, l2) ->
       collect l1;
       collect l2
     | Lbreak | Lcontinue -> ()

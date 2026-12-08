@@ -111,10 +111,6 @@ let pick_branch_loc (existing : Lambda.branch_loc) (inlined : Lambda.branch_loc)
       let y1 = x1 and ... yn = xn in
       handler[x1 <- y1 ; ... ; xn <- yn]
      For the sake of preserving the uniqueness  of bound variables.
-   ASKS: This documentation seems outdated
-     (No alpha conversion of ``handler'' is presently needed, since
-     substitution of several ``(exit i ...)''
-     occurs only when ``handler'' is a variable.)
    Note that 
            for [query] result = 2, 
            the non-inline cost is 
@@ -141,22 +137,9 @@ let pick_branch_loc (existing : Lambda.branch_loc) (inlined : Lambda.branch_loc)
            if it is guaranteed to be non throw, then we can inline
 *)
 
-(** TODO: better heuristics, also if we can group same exit code [j] 
-       in a very early stage -- maybe we can define our enhanced [Lambda] 
-       representation and counter can be more precise, for example [apply] 
-       does not need patch from the compiler
-
-       FIXME:   when inlining, need refresh local bound identifiers
-       #1438 when the action containes bounded variable 
-         to keep the invariant, everytime, we do an inlining,
-         we need refresh, just refreshing once is not enough
-    We need to decide whether inline or not based on post-simplification
-       code, since when we do the substitution 
-       we use the post-simplified expression, it is more consistent
-       TODO: when we do the case merging on the js side, 
-       the j is not very indicative                
-*)
-
+(* Whether to inline is decided on the simplified handler, which is what gets
+   substituted. A handler used more than once is inlined only when it binds no
+   variables, so its copies need no renaming (#1438). *)
 let subst_helper (subst : subst_tbl) (query : int -> int) (lam : Lambda.t) :
     Lambda.t =
   let inlined_loc = ref Lambda.no_branch_loc in
@@ -313,11 +296,3 @@ let simplify_exits (lam : Lambda.t) =
   | None -> lam
   | Some exits ->
     subst_helper (Hash_int.create 17) (Lam_exit_count.count_exit exits) lam
-
-(* Compile-time beta-reduction of functions immediately applied:
-      Lapply(Lfunction(Curried, params, body), args, loc) ->
-        let paramN = argN in ... let param1 = arg1 in body
-      Lapply(Lfunction(Tupled, params, body), [Lprim(Pmakeblock(args))], loc) ->
-        let paramN = argN in ... let param1 = arg1 in body
-   Assumes |args| = |params|.
-*)

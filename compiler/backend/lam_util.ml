@@ -33,9 +33,9 @@
                     `e` remains forbidden.
      Alias      --> emit `const x = e; body` or substitute `e` directly at each
                     use site, removing the binding if convenient.
-     Variable   --> emit a thunked shape like `function() { return e; }` or keep
-                    the original `let` without forcing; evaluation must stay
-                    deferred.
+     Variable   --> a variable that [Lassign] may change, emitted as
+                    `let x = e`. Only [Lam_pass_sroa] makes these, after the
+                    passes that call this function.
 
    The function implements this contract through ordered rewrite clauses:
    - (Return)      [let[k] x = e in x]               ⟶ e
@@ -158,17 +158,11 @@ let refine_let ?original ~kind param (arg : Lambda.t) (l : Lambda.t) : Lambda.t
       o
     | _ -> Lambda.let_ kind param arg l)
 
-let alias_ident_or_global (meta : Lam_stats.t) (k : Ident.t) (v : Ident.t)
-    (v_kind : Lam_id_kind.t) =
-  (* treat rec as Strict, k is assigned to v 
-     {[ let k = v ]}
-  *)
-  match v_kind with
-  | NA -> (
-    match Hash_ident.find_opt meta.ident_tbl v with
-    | None -> ()
-    | Some ident_info -> Hash_ident.replace meta.ident_tbl k ident_info)
-  | ident_info -> Hash_ident.replace meta.ident_tbl k ident_info
+(* [let k = v]: [k] is known as what [v] is *)
+let alias_ident (meta : Lam_stats.t) (k : Ident.t) (v : Ident.t) =
+  match Hash_ident.find_opt meta.ident_tbl v with
+  | None -> ()
+  | Some ident_info -> Hash_ident.replace meta.ident_tbl k ident_info
 
 (* share -- it is safe to share most properties,
     for arity, we might be careful, only [Alias] can share,

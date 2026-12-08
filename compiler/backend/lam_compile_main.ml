@@ -22,9 +22,6 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-(* module E = Js_exp_make  *)
-(* module S = Js_stmt_make   *)
-
 let compile_group output_prefix (meta : Lam_stats.t) (x : Lam_group.t) :
     Js_output.t =
   match x with
@@ -264,10 +261,6 @@ let awaited_units (groups : Lam_group.t list) =
    #3852); they are read off the Lambda term instead. A reference the
    optimizer deletes still has to be imported when the module it names is
    impure. *)
-
-(** Actually simplify_lets is kind of global optimization since it requires you to know whether
-    it's used or not
-*)
 let required_modules (lam : Lambda.t) : unit Lam_module_ident.Hash_set.t =
   let required = Lam_module_ident.Hash_set.create 0 in
   let rec collect (lam : Lambda.t) =
@@ -349,9 +342,7 @@ let compile ?on_optimized_lambda (output_prefix : string)
 
     lam |> d "simplify_exits 2"
     |> Lam_pass_remove_alias.simplify_alias meta
-    |> d "simplify_alias 3"
-    (* we should investigate a better way to put different passes : )*)
-    |> Lam_pass_lets_dce.simplify_lets
+    |> d "simplify_alias 3" |> Lam_pass_lets_dce.simplify_lets
     |> d "simplify_lets" |> Lam_pass_sroa.simplify |> d ~after_sroa:true "sroa"
     |> Lam_pass_exits.simplify_exits
     |> d ~after_sroa:true "simplify_exits 3"

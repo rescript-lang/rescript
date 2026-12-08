@@ -36,7 +36,7 @@ let id_is_for_sure_true_in_boolean (tbl : Lam_stats.ident_tbl) id =
     Eval_false
   | Some
       ( Normal_optional _ | ImmutableBlock _ | Constant _ | Module _
-      | FunctionId _ | Parameter | NA
+      | FunctionId _
       | OptionalBlock (_, (Null | Null_undefined)) )
   | None ->
     Eval_unknown
