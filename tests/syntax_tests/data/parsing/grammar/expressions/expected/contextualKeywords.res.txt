@@ -33,3 +33,12 @@ let f [arity:1]() = {ignore (); open; Belt.x; exception; Foo}
 let f [arity:1]() = {let open Belt in let exception Foo  in 1}
 let x = {let open M in 1}
 ;;for x of xs do () done
+let v = {open}
+let w = f open external exception
+let x = <Dialog open external href={js|x|js} exception />
+let y = open -> f
+let z = open ? external : exception
+let f [arity:1]open = open
+;;open != other
+;;external
+;;Foo.bar ()

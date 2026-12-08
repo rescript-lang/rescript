@@ -124,14 +124,15 @@ let to_string = function
   | DictRows -> "rows of a dict"
 
 let is_signature_item_start = function
-  | Token.At | Let _ | Typ | Include | Module | AtAt | PercentPercent
+  | Token.At | Let _ | Typ | External | Exception | Open | Include | Module
+  | AtAt | PercentPercent
   | Lident ("external" | "exception" | "open") ->
     true
   | _ -> false
 
 let is_atomic_pattern_start = function
   | Token.Int _ | String _ | Codepoint _ | Backtick | Lparen | Lbracket | Lbrace
-  | Underscore | Lident _ | Uident _ | List | Dict | Percent ->
+  | Underscore | Lident _ | Uident _ | List | Dict | Exception | Percent ->
     true
   | _ -> false
 
@@ -163,14 +164,17 @@ let is_jsx_attribute_start = function
   | _ -> false
 
 let is_structure_item_start = function
-  | Token.Let _ | Typ | Include | Module | AtAt | PercentPercent | At -> true
+  | Token.Open | Let _ | Typ | External | Exception | Include | Module | AtAt
+  | PercentPercent | At ->
+    true
   | t when is_expr_start t -> true
   | _ -> false
 
 let is_pattern_start = function
   | Token.Int _ | Float _ | String _ | Codepoint _ | Backtick | True | False
   | Minus | Plus | Lparen | Lbracket | Lbrace | List | Dict | Underscore
-  | DotDotDot | Lident _ | Uident _ | Hash | Percent | Module | At ->
+  | DotDotDot | Lident _ | Uident _ | Hash | Exception | Percent | Module | At
+    ->
     true
   | _ -> false
 
@@ -262,10 +266,10 @@ let is_jsx_child_start = is_atomic_expr_start
 
 let is_block_expr_start = function
   | Token.Assert | At | Await | Backtick | Bang | Break | Codepoint _ | Continue
-  | False | Float _ | For | Forwardslash | ForwardslashDot | Hash | If | Int _
-  | Lbrace | Lbracket | LessThan | Let _ | Lident _ | List | Lparen | Minus
-  | MinusDot | Module | Percent | Plus | PlusDot | String _ | Switch | True
-  | Try | Uident _ | Underscore | While | Dict ->
+  | Exception | False | Float _ | For | Forwardslash | ForwardslashDot | Hash
+  | If | Int _ | Lbrace | Lbracket | LessThan | Let _ | Lident _ | List | Lparen
+  | Minus | MinusDot | Module | Open | Percent | Plus | PlusDot | String _
+  | Switch | True | Try | Uident _ | Underscore | While | Dict ->
     true
   | _ -> false
 

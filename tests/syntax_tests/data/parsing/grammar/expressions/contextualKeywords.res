@@ -67,3 +67,30 @@ let x = {open M; 1}
 for x of xs {
   ()
 }
+
+// At the start of a line each word is still a name, unless what follows on
+// the line makes a declaration of it
+let v = {
+  open
+}
+let w = f(
+  open,
+  external,
+  exception,
+)
+let x =
+  <Dialog
+    open
+    external href="x"
+    exception />
+let y =
+  open->f
+let z = open
+  ? external
+  : exception
+let f = (
+  open
+) => open
+open != other
+external
+Foo.bar()
