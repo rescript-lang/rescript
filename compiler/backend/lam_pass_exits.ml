@@ -83,9 +83,19 @@ type subst_tbl = (Ident.t list * Lambda.t * Lambda.branch_loc) Hash_int.t
 
 let pick_branch_loc (existing : Lambda.branch_loc) (inlined : Lambda.branch_loc)
     =
-  if inlined == Lambda.no_branch_loc || Lambda.has_branch_loc existing then
-    existing
-  else inlined
+  match (existing, inlined) with
+  | _, No_branch_loc -> existing
+  | No_branch_loc, _ -> inlined
+  | Branch_loc e, Branch_loc i ->
+    let has_e_pat = Lambda.has_loc e.pat_loc in
+    let has_e_body = Lambda.has_loc e.body_loc in
+    if has_e_pat && has_e_body then existing
+    else
+      let pat_loc = if has_e_pat then e.pat_loc else i.pat_loc in
+      let body_loc = if has_e_body then e.body_loc else i.body_loc in
+      if pat_loc == e.pat_loc && body_loc == e.body_loc then existing
+      else if pat_loc == i.pat_loc && body_loc == i.body_loc then inlined
+      else Lambda.branch_loc ~pat_loc body_loc
 
 (**
    Simplify  ``catch body with (i ...) handler''
@@ -248,7 +258,13 @@ let subst_helper (subst : subst_tbl) (query : int -> int) (lam : Lambda.t) :
       inlined_loc := Lambda.no_branch_loc;
       let body' = simplif body in
       if e' == e && body' == body then lam else Lambda.let_ kind id e' body'
-    | Lifthenelse (a, b, c, {if_loc; then_loc; else_loc}) ->
+    | Lifthenelse (a, b, c, locs) ->
+      let if_loc, then_loc, else_loc =
+        match locs with
+        | No_if_locs ->
+          (Location.none, Lambda.no_branch_loc, Lambda.no_branch_loc)
+        | If_locs {if_loc; then_loc; else_loc} -> (if_loc, then_loc, else_loc)
+      in
       let a' = simplif_sub a in
       inlined_loc := Lambda.no_branch_loc;
       let b' = simplif b in

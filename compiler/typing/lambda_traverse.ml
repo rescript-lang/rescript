@@ -91,10 +91,14 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
   | Ltryfinally (b, fin) ->
     let b' = f b and fin' = f fin in
     if b' == b && fin' == fin then lam else try_finally b' fin'
-  | Lifthenelse (a, b, c, {if_loc; then_loc; else_loc}) ->
+  | Lifthenelse (a, b, c, locs) -> (
     let a' = f a and b' = f b and c' = f c in
     if a' == a && b' == b && c' == c then lam
-    else if_ ~loc:if_loc ~then_loc ~else_loc a' b' c'
+    else
+      match locs with
+      | No_if_locs -> if_ a' b' c'
+      | If_locs {if_loc; then_loc; else_loc} ->
+        if_ ~loc:if_loc ~then_loc ~else_loc a' b' c')
   | Lsequence (a, b) ->
     let a' = f a and b' = f b in
     if a' == a && b' == b then lam else seq a' b'
@@ -114,29 +118,21 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
     let b' = f b in
     if b' == b then lam else assign id b'
 
-let is_no_branch_loc (loc : branch_loc) =
-  loc == no_branch_loc
-  || (loc.pat_loc = Location.none && loc.body_loc = Location.none)
-
-let is_no_if_locs ({if_loc; then_loc; else_loc} : if_locs) =
-  (if_loc == Location.none || if_loc = Location.none)
-  && is_no_branch_loc then_loc && is_no_branch_loc else_loc
-
 let rec drop_cases_sharing :
     'a. ('a * t * branch_loc) list -> ('a * t * branch_loc) list = function
   | [] as cases -> cases
   | (key, arm, arm_loc) :: tl as cases ->
     let arm' = drop_locations arm in
     let tl' = drop_cases_sharing tl in
-    if arm' == arm && is_no_branch_loc arm_loc && tl' == tl then cases
-    else (key, arm', no_branch_loc) :: tl'
+    if arm' == arm && arm_loc == No_branch_loc && tl' == tl then cases
+    else (key, arm', No_branch_loc) :: tl'
 
 and drop_opt_branch_sharing = function
   | None as opt -> opt
   | Some (arm, arm_loc) as opt ->
     let arm' = drop_locations arm in
-    if arm' == arm && is_no_branch_loc arm_loc then opt
-    else Some (arm', no_branch_loc)
+    if arm' == arm && arm_loc == No_branch_loc then opt
+    else Some (arm', No_branch_loc)
 
 and drop_locations (lam : t) : t =
   let loc = Location.none in
@@ -146,24 +142,21 @@ and drop_locations (lam : t) : t =
        kept for the module that inlines this body *)
     let ap_func' = drop_locations ap_func in
     let ap_args' = Ext_list.map_sharing ap_args drop_locations in
-    if
-      (ap_loc == loc || ap_loc = loc)
-      && ap_func' == ap_func && ap_args' == ap_args
-    then lam
+    if ap_loc == loc && ap_func' == ap_func && ap_args' == ap_args then lam
     else apply ~result_not_nested:ap_result_not_nested ap_func' ap_args' loc
   | Lfunction {params; body; attr; loc = fn_loc} ->
     let body' = drop_locations body in
-    if (fn_loc == loc || fn_loc = loc) && body' == body then lam
+    if fn_loc == loc && body' == body then lam
     else function_ ~loc ~attr ~params ~body:body'
   | Lprim {primitive; args; loc = prim_loc} ->
     let args' = Ext_list.map_sharing args drop_locations in
-    if (prim_loc == loc || prim_loc = loc) && args' == args then lam
+    if prim_loc == loc && args' == args then lam
     else prim ~primitive ~args:args' loc
   | Lifthenelse (a, b, c, locs) ->
     let a' = drop_locations a in
     let b' = drop_locations b in
     let c' = drop_locations c in
-    if a' == a && b' == b && c' == c && is_no_if_locs locs then lam
+    if a' == a && b' == b && c' == c && locs == No_if_locs then lam
     else if_ a' b' c'
   | Lswitch (e, sw) ->
     let e' = drop_locations e in
@@ -173,7 +166,7 @@ and drop_locations (lam : t) : t =
     if
       e' == e && sw_consts' == sw.sw_consts && sw_blocks' == sw.sw_blocks
       && sw_failaction' == sw.sw_failaction
-      && (sw.sw_loc == loc || sw.sw_loc = loc)
+      && sw.sw_loc == loc
     then lam
     else
       switch e'
@@ -188,13 +181,12 @@ and drop_locations (lam : t) : t =
     let e' = drop_locations e in
     let sw' = drop_cases_sharing sw in
     let d' = drop_opt_branch_sharing d in
-    if e' == e && sw' == sw && d' == d && (sw_loc == loc || sw_loc = loc) then
-      lam
+    if e' == e && sw' == sw && d' == d && sw_loc == loc then lam
     else stringswitch e' sw' d'
   | Lstaticcatch (e1, xs, e2, handler_loc) ->
     let e1' = drop_locations e1 in
     let e2' = drop_locations e2 in
-    if e1' == e1 && e2' == e2 && is_no_branch_loc handler_loc then lam
+    if e1' == e1 && e2' == e2 && handler_loc == No_branch_loc then lam
     else staticcatch e1' xs e2'
   | _ -> shallow_map_sharing drop_locations lam
 

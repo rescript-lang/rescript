@@ -725,6 +725,109 @@ function assertBranchesSourceMap(filename, js, map, decodedMappings) {
     `${filename}: "if (n > 100)" should map to guard line ${guardBigLine}`,
   );
 
+  // Guard-raise branches: arms next to a raising arm keep their own mappings.
+  const guardRaiseIfElseLine = findSingleTokenPosition(
+    branchesSource,
+    "    fallbackVal",
+  ).line;
+  const guardRaiseIfReturnPos = findSingleTokenPosition(
+    js,
+    "return fallbackVal;",
+  );
+  const guardRaiseIfReturnMap = lookupOriginal(
+    decodedMappings,
+    guardRaiseIfReturnPos.line,
+    guardRaiseIfReturnPos.column,
+    "glb",
+  );
+  assert.ok(guardRaiseIfReturnMap);
+  assert.equal(
+    guardRaiseIfReturnMap.originalLine,
+    guardRaiseIfElseLine,
+    `${filename}: "return fallbackVal;" in guardRaiseIf should map to else branch line ${guardRaiseIfElseLine}`,
+  );
+
+  const guardRaiseSwitchNilLine = findSingleTokenPosition(
+    branchesSource,
+    "| list{} => accu",
+  ).line;
+  const guardRaisePairNilLine = findSingleTokenPosition(
+    branchesSource,
+    "| (list{}, list{}) => accu",
+  ).line;
+  const returnAccuPositions = findTokenPositions(js, "return accu;");
+  assert.equal(
+    returnAccuPositions.length,
+    2,
+    `${filename} should contain two "return accu;" statements`,
+  );
+  assert.deepEqual(
+    returnAccuPositions.map(pos => {
+      const m = lookupOriginal(decodedMappings, pos.line, pos.column, "glb");
+      assert.ok(
+        m,
+        `${filename}: "return accu;" at ${pos.line}:${pos.column} should be mapped`,
+      );
+      return m.originalLine;
+    }),
+    [guardRaiseSwitchNilLine, guardRaisePairNilLine],
+    `${filename}: "return accu;" in guardRaiseSwitch and guardRaisePair should map to their own arms`,
+  );
+
+  // Or-patterns binding payloads map to their arm/sub-pattern, not the enclosing switch/try.
+  const orPayloadArmLine = findSingleTokenPosition(
+    branchesSource,
+    "| PA(n) | PB(n) => n",
+  ).line;
+  const returnX0Pos = findSingleTokenPosition(js, "return x._0;");
+  const returnX0Map = lookupOriginal(
+    decodedMappings,
+    returnX0Pos.line,
+    returnX0Pos.column,
+    "glb",
+  );
+  assert.ok(returnX0Map);
+  assert.equal(
+    returnX0Map.originalLine,
+    orPayloadArmLine,
+    `${filename}: "return x._0;" in orPatternPayload should map to "| PA(n) | PB(n) => n"`,
+  );
+
+  const tryOrALine = findSingleTokenPosition(
+    branchesSource,
+    "| OrExnA(x, _)",
+  ).line;
+  const tryOrBLine = findSingleTokenPosition(
+    branchesSource,
+    "| OrExnB(x, _) => x",
+  ).line;
+  const returnExn1Pos = findSingleTokenPosition(js, "return exn._1;");
+  const returnExn1Map = lookupOriginal(
+    decodedMappings,
+    returnExn1Pos.line,
+    returnExn1Pos.column,
+    "glb",
+  );
+  assert.ok(returnExn1Map);
+  assert.equal(
+    returnExn1Map.originalLine,
+    tryOrALine,
+    `${filename}: "return exn._1;" in tryOrPatternPayload should map to "| OrExnA(x, _)"`,
+  );
+  const returnExn10Pos = findSingleTokenPosition(js, "return exn._1[0];");
+  const returnExn10Map = lookupOriginal(
+    decodedMappings,
+    returnExn10Pos.line,
+    returnExn10Pos.column,
+    "glb",
+  );
+  assert.ok(returnExn10Map);
+  assert.equal(
+    returnExn10Map.originalLine,
+    tryOrBLine,
+    `${filename}: "return exn._1[0];" in tryOrPatternPayload should map to "| OrExnB(x, _) => x"`,
+  );
+
   // 3. Completeness: every line inside branch functions (including dispatch,
   // arms, returns, cases, default, break, and closing braces) is mapped.
   const jsLines = js.split(/\r?\n/);
@@ -738,12 +841,24 @@ function assertBranchesSourceMap(filename, js, map, decodedMappings) {
     }
     if (currentFn !== "" && line.trim() !== "") {
       // Outside branches, unboxed `let acc = 0.0;` / `return acc;` in
-      // `imperativeSwitch` are bare Llet/Lvar leaves; every line of its switch
-      // (and every line of every other function) must be mapped.
+      // `imperativeSwitch` are bare Llet/Lvar leaves, multi-line exception
+      // object literals have inner fields, and `try`/`catch` boilerplate lines
+      // carry no branch location; every branch and arm line must be mapped.
+      const trimmed = line.trim();
       const isBareRefLeaf =
         currentFn === "imperativeSwitch" &&
-        (line.trim() === "let acc = 0.0;" || line.trim() === "return acc;");
-      if (!isBareRefLeaf) {
+        (trimmed === "let acc = 0.0;" || trimmed === "return acc;");
+      const isExnLiteralLine =
+        trimmed === 'RE_EXN_ID: "Not_found",' ||
+        trimmed === "Error: new Error()" ||
+        trimmed === "};";
+      const isTryBoilerplate =
+        currentFn === "tryOrPatternPayload" &&
+        (trimmed === "try {" ||
+          trimmed === "} catch (raw_exn) {" ||
+          trimmed.startsWith("let exn = Primitive_exceptions.") ||
+          line === "  }");
+      if (!isBareRefLeaf && !isExnLiteralLine && !isTryBoilerplate) {
         assert.ok(
           mappedLines.has(lineIdx),
           `${filename}:${lineIdx + 1} (${currentFn}) should have at least one source map mapping: ${line}`,
@@ -821,6 +936,13 @@ async function assertNodeV8CoverageUsesSourceMap() {
     Branches.multilineSwitch({ TAG: "Circle", _0: 2.0 });
     Branches.lstRef(0, { contents: -1 });
     Branches.lstRefPair({ hd: 1, tl: { hd: 2, tl: 0 } }, { contents: -1 });
+    try { Branches.guardRaiseIf(true, 1); } catch {}
+    try { Branches.guardRaiseSwitch(0, { hd: 1, tl: 0 }); } catch {}
+    try { Branches.guardRaisePair(0, 0, { hd: 1, tl: 0 }); } catch {}
+    Branches.orPatternPayload("PC");
+    Branches.tryOrPatternPayload(() => {
+      throw { RE_EXN_ID: Branches.OrExnA, _1: 7, _2: 8 };
+    });
   `,
   );
 
@@ -906,6 +1028,11 @@ async function assertNodeV8CoverageUsesSourceMap() {
       "multilineSwitch",
       "lstRef",
       "lstRefPair",
+      "guardRaiseIf",
+      "guardRaiseSwitch",
+      "guardRaisePair",
+      "orPatternPayload",
+      "tryOrPatternPayload",
     ]);
 
     for (const fn of scriptCov.functions) {
@@ -1102,6 +1229,84 @@ async function assertNodeV8CoverageUsesSourceMap() {
         `V8 coverage should detect uncovered ${label} ref-assignment arm in lstRefPair`,
       );
     }
+
+    // Arms next to a raising arm: when the raising branch runs, the
+    // fallthrough variable-returning arm must be detected as uncovered.
+    const guardRaiseIfElseLine = findSingleTokenPosition(
+      branchesSource,
+      "    fallbackVal",
+    ).line;
+    assert.ok(
+      (remappedByFn.get("guardRaiseIf") ?? []).some(
+        r => r.count === 0 && r.startLine === guardRaiseIfElseLine,
+      ),
+      "V8 coverage should detect uncovered else arm in guardRaiseIf",
+    );
+
+    const guardRaiseSwitchNilLine = findSingleTokenPosition(
+      branchesSource,
+      "| list{} => accu",
+    ).line;
+    assert.ok(
+      (remappedByFn.get("guardRaiseSwitch") ?? []).some(
+        r => r.count === 0 && r.startLine === guardRaiseSwitchNilLine,
+      ),
+      "V8 coverage should detect uncovered list{} arm in guardRaiseSwitch",
+    );
+
+    const guardRaisePairNilLine = findSingleTokenPosition(
+      branchesSource,
+      "| (list{}, list{}) => accu",
+    ).line;
+    const guardRaisePairConsLine = findSingleTokenPosition(
+      branchesSource,
+      "| (list{a1, ..._}, list{a2, ..._}) => a1 + a2",
+    ).line;
+    const guardRaisePairUncovered = (
+      remappedByFn.get("guardRaisePair") ?? []
+    ).filter(r => r.count === 0);
+    assert.ok(
+      guardRaisePairUncovered.some(r => r.startLine === guardRaisePairNilLine),
+      "V8 coverage should detect uncovered (list{}, list{}) arm in guardRaisePair",
+    );
+    assert.ok(
+      guardRaisePairUncovered.some(r => r.startLine === guardRaisePairConsLine),
+      "V8 coverage should detect uncovered cons-pair arm in guardRaisePair",
+    );
+
+    // Payload-binding or-patterns: unexecuted arm is detected as uncovered, and
+    // in multi-line try/catch or-patterns executing OrExnA keeps OrExnA covered
+    // while reporting OrExnB as uncovered.
+    const orPayloadArmLine = findSingleTokenPosition(
+      branchesSource,
+      "| PA(n) | PB(n) => n",
+    ).line;
+    assert.ok(
+      (remappedByFn.get("orPatternPayload") ?? []).some(
+        r => r.count === 0 && r.startLine === orPayloadArmLine,
+      ),
+      "V8 coverage should detect uncovered PA(n) | PB(n) arm in orPatternPayload",
+    );
+
+    const tryOrALine = findSingleTokenPosition(
+      branchesSource,
+      "| OrExnA(x, _)",
+    ).line;
+    const tryOrBLine = findSingleTokenPosition(
+      branchesSource,
+      "| OrExnB(x, _) => x",
+    ).line;
+    assert.equal(
+      resLineInfos[tryOrALine].count,
+      1,
+      "Executed OrExnA sub-pattern in tryOrPatternPayload must stay covered",
+    );
+    assert.ok(
+      (remappedByFn.get("tryOrPatternPayload") ?? []).some(
+        r => r.count === 0 && r.startLine === tryOrBLine,
+      ),
+      "V8 coverage should detect uncovered OrExnB sub-pattern in tryOrPatternPayload",
+    );
   } finally {
     await fs.rm(driverPath, { force: true });
     await fs.rm(covDir, { recursive: true, force: true });

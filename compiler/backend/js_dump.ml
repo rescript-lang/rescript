@@ -397,29 +397,32 @@ type fn_exp_state =
 
 let default_fn_exp_state = No_name {single_arg = false}
 
-let rec stmt_first_arm_loc (s : J.statement) : Location.t option =
+let rec stmt_first_arm_loc ?skip_loc (s : J.statement) : Location.t option =
   match s.statement_desc with
-  | Block b -> block_first_arm_loc b
+  | Block b -> block_first_arm_loc ?skip_loc b
   | If (_, s1, s2) -> (
     match s.source_loc with
-    | Some _ as loc -> loc
-    | None -> (
-      match block_first_arm_loc s1 with
+    | Some _ as loc when loc <> skip_loc -> loc
+    | fallback -> (
+      match block_first_arm_loc ?skip_loc s1 with
       | Some _ as loc -> loc
-      | None -> block_first_arm_loc s2))
+      | None -> (
+        match block_first_arm_loc ?skip_loc s2 with
+        | Some _ as loc -> loc
+        | None -> fallback)))
   | Int_switch (_, cc, def) -> (
-    match first_case_loc cc with
+    match first_case_loc ?skip_loc cc with
     | Some _ as loc -> loc
     | None -> (
       match def with
-      | Some b -> block_first_arm_loc b
+      | Some b -> block_first_arm_loc ?skip_loc b
       | None -> s.source_loc))
   | String_switch (_, cc, def) -> (
-    match first_case_loc cc with
+    match first_case_loc ?skip_loc cc with
     | Some _ as loc -> loc
     | None -> (
       match def with
-      | Some b -> block_first_arm_loc b
+      | Some b -> block_first_arm_loc ?skip_loc b
       | None -> s.source_loc))
   | Return e | Exp e | Throw e -> (
     match s.source_loc with
@@ -431,24 +434,25 @@ let rec stmt_first_arm_loc (s : J.statement) : Location.t option =
     | None -> e.source_loc)
   | _ -> s.source_loc
 
-and first_case_loc : 'a. ('a * J.case_clause) list -> Location.t option =
-  function
+and first_case_loc :
+    'a. ?skip_loc:Location.t -> ('a * J.case_clause) list -> Location.t option =
+ fun ?skip_loc -> function
   | [] -> None
   | (_, {source_loc; switch_body}) :: rest -> (
     match source_loc with
     | Some _ as loc -> loc
     | None -> (
-      match block_first_arm_loc switch_body with
+      match block_first_arm_loc ?skip_loc switch_body with
       | Some _ as loc -> loc
-      | None -> first_case_loc rest))
+      | None -> first_case_loc ?skip_loc rest))
 
-and block_first_arm_loc (b : J.block) : Location.t option =
+and block_first_arm_loc ?skip_loc (b : J.block) : Location.t option =
   match b with
   | [] -> None
   | s :: rest -> (
-    match stmt_first_arm_loc s with
+    match stmt_first_arm_loc ?skip_loc s with
     | Some _ as loc -> loc
-    | None -> block_first_arm_loc rest)
+    | None -> block_first_arm_loc ?skip_loc rest)
 
 let rec stmt_last_arm_loc (s : J.statement) : Location.t option =
   match s.statement_desc with
@@ -524,11 +528,12 @@ let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
     let rec check (b : J.block) =
       match b with
       | {statement_desc = Block bs} :: rest -> check (bs @ rest)
-      | {
-          statement_desc = If _ | Int_switch _ | String_switch _;
-          source_loc = Some inner;
-        }
-        :: _ ->
+      | [
+       {
+         statement_desc = If _ | Int_switch _ | String_switch _;
+         source_loc = Some inner;
+       };
+      ] ->
         outer = inner
       | {statement_desc = Variable {value = None}; source_loc} :: rest -> (
         match source_loc with
@@ -549,6 +554,29 @@ let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
     in
     check b
 
+let rec is_no_else_if (s : J.statement) =
+  match s.statement_desc with
+  | Block b -> (
+    let rec last = function
+      | [] -> None
+      | [x] -> Some x
+      | _ :: rest -> last rest
+    in
+    match last b with
+    | Some s -> is_no_else_if s
+    | None -> false)
+  | If
+      ( _,
+        _,
+        ([] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}]) )
+    ->
+    true
+  | _ -> false
+
+let mark_after_no_else_if f prev next =
+  if Js_source_map.is_active () && is_no_else_if prev then
+    Js_source_map.mark_source_loc f (stmt_first_arm_loc next)
+
 let brace_vgroup_mapped f ?start_loc ?end_loc ?(end_at_start = false) n action =
   (match start_loc with
   | None -> ()
@@ -557,7 +585,7 @@ let brace_vgroup_mapped f ?start_loc ?end_loc ?(end_at_start = false) n action =
   let v =
     P.vgroup f n (fun _ ->
         P.newline f;
-        action ())
+        P.enclosed f action)
   in
   P.force_newline f;
   (match end_loc with
@@ -1540,7 +1568,9 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
           ~end_at_start:true s1
       else
         let then_start, then_end =
-          ensure_ordered_locs (block_first_arm_loc s1) (block_last_arm_loc s1)
+          ensure_ordered_locs
+            (block_first_arm_loc ?skip_loc:source_loc s1)
+            (block_last_arm_loc s1)
         in
         brace_block_mapped cxt f ?start_loc:then_start ?end_loc:then_end s1
     in
@@ -1556,8 +1586,11 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
       (if source_map_active then
          let else_loc =
            match nest.source_loc with
-           | Some _ as loc -> loc
-           | None -> block_first_arm_loc n1
+           | Some _ as loc when loc <> source_loc -> loc
+           | fallback -> (
+             match block_first_arm_loc ?skip_loc:source_loc n1 with
+             | Some _ as loc -> loc
+             | None -> fallback)
          in
          Js_source_map.mark_source_loc f else_loc);
       P.space f;
@@ -1579,7 +1612,9 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
           ~end_at_start:true s2)
       else
         let else_start, else_end =
-          ensure_ordered_locs (block_first_arm_loc s2) (block_last_arm_loc s2)
+          ensure_ordered_locs
+            (block_first_arm_loc ?skip_loc:source_loc s2)
+            (block_last_arm_loc s2)
         in
         Js_source_map.mark_source_loc f else_start;
         P.space f;
@@ -1906,8 +1941,9 @@ and function_body ?directive (cxt : cxt) f ~return_unit (b : J.block) : unit =
     | _ -> ignore (statement false cxt f s : cxt))
   | [s; {statement_desc = Return {expression_desc = Undefined _}}] ->
     ignore (statement false cxt f s : cxt)
-  | s :: r ->
+  | s :: (next :: _ as r) ->
     let cxt = statement false cxt f s in
+    mark_after_no_else_if f s next;
     P.newline f;
     function_body cxt f r ~return_unit
 
@@ -1921,9 +1957,17 @@ and brace_block_mapped cxt f ?start_loc ?end_loc ?end_at_start b =
 
 (* main entry point *)
 and statements top cxt f b =
-  iter_lst cxt f b
-    (fun cxt f s -> statement top cxt f s)
-    (if top then P.at_least_two_lines else P.newline)
+  let sep = if top then P.at_least_two_lines else P.newline in
+  let rec loop cxt = function
+    | [] -> cxt
+    | [s] -> statement top cxt f s
+    | s :: (next :: _ as rest) ->
+      let cxt = statement top cxt f s in
+      if not top then mark_after_no_else_if f s next;
+      sep f;
+      loop cxt rest
+  in
+  loop cxt b
 
 let string_of_expression (e : J.expression) =
   let buffer = Buffer.create 50 in

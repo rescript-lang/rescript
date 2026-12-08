@@ -53,11 +53,11 @@ let suites =
                (Lambda.const (Lambda.const_int 2))
            in
            match Lam_pass_exits.simplify_exits lam with
-           | Lifthenelse (_, _, _, locs) ->
+           | Lifthenelse (_, _, _, If_locs locs) ->
              assert_equal locs.if_loc if_loc;
              assert_equal locs.then_loc then_loc;
              assert_equal locs.else_loc handler_loc
-           | _ -> assert_failure "expected Lifthenelse" );
+           | _ -> assert_failure "expected Lifthenelse with If_locs" );
          ( "propagates handler branch_loc when inlining staticcatch into switch"
          >:: fun _ ->
            let sw_loc = make_loc 10 0 30 in
@@ -104,4 +104,40 @@ let suites =
              | Some (_, fail_loc) -> assert_equal fail_loc handler_loc
              | None -> assert_failure "expected failaction")
            | _ -> assert_failure "expected Lswitch" );
+         ( "merges sub-pattern pat_loc with inlined handler body_loc"
+         >:: fun _ ->
+           let sw_loc = make_loc 20 0 30 in
+           let sub_pat_loc = make_loc 21 4 10 in
+           let combined_pat_loc = make_loc 21 4 22 in
+           let handler_body_loc = make_loc 22 14 20 in
+           let branch_pat_only =
+             Lambda.branch_loc ~pat_loc:sub_pat_loc Location.none
+           in
+           let handler_loc =
+             Lambda.branch_loc ~pat_loc:combined_pat_loc handler_body_loc
+           in
+           let x = Ident.create "x" in
+           let lam =
+             Lambda.staticcatch ~loc:handler_loc
+               (Lambda.switch (Lambda.var x)
+                  {
+                    sw_consts_full = false;
+                    sw_consts =
+                      [
+                        (Switch_int 0, Lambda.staticraise 11 [], branch_pat_only);
+                      ];
+                    sw_blocks_full = true;
+                    sw_blocks = [];
+                    sw_failaction = None;
+                    sw_dispatch = Switch_direct;
+                    sw_loc;
+                  })
+               (11, [])
+               (Lambda.const (Lambda.const_int 1))
+           in
+           match Lam_pass_exits.simplify_exits lam with
+           | Lswitch (_, {sw_consts = [(_, _, merged_loc)]}) ->
+             assert_equal merged_loc
+               (Lambda.branch_loc ~pat_loc:sub_pat_loc handler_body_loc)
+           | _ -> assert_failure "expected Lswitch with merged branch_loc" );
        ]

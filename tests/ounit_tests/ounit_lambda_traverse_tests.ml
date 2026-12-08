@@ -51,13 +51,16 @@ let nodes : (string * Lambda.t) list =
    [Lapply] and [Lswitch] arms leaves every fixture in the repository byte for
    byte identical. Add a node above when adding a Lambda constructor. *)
 let rec has_location (lam : Lambda.t) =
-  let has_branch_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
-    pat_loc <> Location.none || body_loc <> Location.none
+  let has_branch_loc = function
+    | Lambda.No_branch_loc -> false
+    | Branch_loc {pat_loc; body_loc} ->
+      pat_loc <> Location.none || body_loc <> Location.none
   in
   (match lam with
     | Lapply {ap_loc = loc} | Lfunction {loc} | Lprim {loc} ->
       loc <> Location.none
-    | Lifthenelse (_, _, _, {if_loc; then_loc; else_loc}) ->
+    | Lifthenelse (_, _, _, No_if_locs) -> false
+    | Lifthenelse (_, _, _, If_locs {if_loc; then_loc; else_loc}) ->
       if_loc <> Location.none || has_branch_loc then_loc
       || has_branch_loc else_loc
     | Lswitch (_, {sw_consts; sw_blocks; sw_failaction; sw_loc}) -> (

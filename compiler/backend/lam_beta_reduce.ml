@@ -177,10 +177,14 @@ let rec mark_result (body : Lambda.t) : Lambda.t =
   | Lsequence (first, rest) ->
     let rest' = mark_result rest in
     if rest' == rest then body else Lambda.seq first rest'
-  | Lifthenelse (cond, then_, else_, {if_loc; then_loc; else_loc}) ->
+  | Lifthenelse (cond, then_, else_, locs) -> (
     let then' = mark_result then_ and else' = mark_result else_ in
     if then' == then_ && else' == else_ then body
-    else Lambda.if_ ~loc:if_loc ~then_loc ~else_loc cond then' else'
+    else
+      match locs with
+      | No_if_locs -> Lambda.if_ cond then' else'
+      | If_locs {if_loc; then_loc; else_loc} ->
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc cond then' else')
   | Lswitch (arg, sw) ->
     let consts = mark_cases sw.sw_consts in
     let blocks = mark_cases sw.sw_blocks in

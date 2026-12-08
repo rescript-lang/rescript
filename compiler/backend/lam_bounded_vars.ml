@@ -165,11 +165,14 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       let l1 = aux l1 in
       let l2 = aux l2 in
       Lambda.try_finally l1 l2
-    | Lifthenelse (l1, l2, l3, {if_loc; then_loc; else_loc}) ->
+    | Lifthenelse (l1, l2, l3, locs) -> (
       let l1 = aux l1 in
       let l2 = aux l2 in
       let l3 = aux l3 in
-      Lambda.if_ ~loc:if_loc ~then_loc ~else_loc l1 l2 l3
+      match locs with
+      | No_if_locs -> Lambda.if_ l1 l2 l3
+      | If_locs {if_loc; then_loc; else_loc} ->
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc l1 l2 l3)
     | Lsequence (l1, l2) ->
       let l1 = aux l1 in
       let l2 = aux l2 in

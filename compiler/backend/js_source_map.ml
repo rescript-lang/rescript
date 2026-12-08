@@ -61,8 +61,8 @@ let is_active () = !(Domain.DLS.get current) <> None
 
 let source_loc_of_loc (loc : Location.t) =
   if not (enabled ()) then None
-  else if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then None
-  else Some loc
+  else if Lambda.has_loc loc then Some loc
+  else None
 
 let with_builder builder f =
   let current = Domain.DLS.get current in

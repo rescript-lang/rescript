@@ -701,6 +701,10 @@ let mk_alpha_env arg aliases ids =
         else Ident.create (Ident.name id) ))
     ids
 
+let branch_pat_loc = function
+  | Lambda.No_branch_loc -> Location.none
+  | Branch_loc {pat_loc} -> pat_loc
+
 let rec explode_or_pat arg patl mk_action rem vars aliases = function
   | {pat_desc = Tpat_or (p1, p2, _)} ->
     explode_or_pat arg patl mk_action
@@ -708,12 +712,12 @@ let rec explode_or_pat arg patl mk_action rem vars aliases = function
       vars aliases p1
   | {pat_desc = Tpat_alias (p, id, _)} ->
     explode_or_pat arg patl mk_action rem vars (id :: aliases) p
-  | {pat_desc = Tpat_var (x, _)} ->
+  | {pat_desc = Tpat_var (x, _)} as p ->
     let env = mk_alpha_env arg (x :: aliases) vars in
-    (omega :: patl, mk_action (List.map snd env)) :: rem
+    (omega :: patl, mk_action p.pat_loc (List.map snd env)) :: rem
   | p ->
     let env = mk_alpha_env arg aliases vars in
-    (alpha_pat env p :: patl, mk_action (List.map snd env)) :: rem
+    (alpha_pat env p :: patl, mk_action p.pat_loc (List.map snd env)) :: rem
 
 let pm_free_variables {cases} =
   List.fold_right
@@ -1129,8 +1133,16 @@ and precompile_or argo cls ors args def k =
         let or_num = Lambda_exits.next_raise_count () in
         let new_patl = Parmatch.omega_list patl in
 
-        let mk_new_action vs =
-          unguarded (staticraise or_num (List.map (fun v -> var v) vs))
+        let mk_new_action pat_loc vs =
+          let loc =
+            if others = [] then
+              let pat_loc =
+                if has_loc pat_loc then pat_loc else branch_pat_loc action.loc
+              in
+              branch_loc ~pat_loc Location.none
+            else no_branch_loc
+          in
+          unguarded ~loc (staticraise or_num (List.map (fun v -> var v) vs))
         in
 
         let body, handlers = do_cases rem in
@@ -1463,14 +1475,15 @@ let make_constr_matching p def ctx = function
 
 let rec all_same_pat_loc loc = function
   | [] -> true
-  | (_, act') :: rest -> act'.loc.pat_loc = loc && all_same_pat_loc loc rest
+  | (_, act') :: rest ->
+    branch_pat_loc act'.loc = loc && all_same_pat_loc loc rest
 
 let single_arm_loc cases fallback =
   match cases with
   | [] -> fallback
   | (_, act) :: rest ->
-    let loc = act.loc.pat_loc in
-    if loc <> Location.none && all_same_pat_loc loc rest then loc else fallback
+    let loc = branch_pat_loc act.loc in
+    if has_loc loc && all_same_pat_loc loc rest then loc else fallback
 
 let relocate_cell_args ~switch_loc ~orig_args (cell : cell) =
   if cell.pm.args == orig_args then cell
@@ -2796,16 +2809,20 @@ let rec approx_present v = function
 
 let rec lower_bind v arg lam =
   match lam with
-  | Lifthenelse (cond, ifso, ifnot, {if_loc; then_loc; else_loc}) -> (
+  | Lifthenelse (cond, ifso, ifnot, locs) -> (
     let pcond = approx_present v cond
     and pso = approx_present v ifso
     and pnot = approx_present v ifnot in
+    let rebuild ifso ifnot =
+      match locs with
+      | No_if_locs -> if_ cond ifso ifnot
+      | If_locs {if_loc; then_loc; else_loc} ->
+        if_ ~loc:if_loc ~then_loc ~else_loc cond ifso ifnot
+    in
     match (pcond, pso, pnot) with
     | false, false, false -> lam
-    | false, true, false ->
-      if_ ~loc:if_loc ~then_loc ~else_loc cond (lower_bind v arg ifso) ifnot
-    | false, false, true ->
-      if_ ~loc:if_loc ~then_loc ~else_loc cond ifso (lower_bind v arg ifnot)
+    | false, true, false -> rebuild (lower_bind v arg ifso) ifnot
+    | false, false, true -> rebuild ifso (lower_bind v arg ifnot)
     | _, _, _ -> bind Alias v arg lam)
   | Lswitch (ls, ({sw_consts = [(i, act, loc)]; sw_blocks = []} as sw))
     when not (approx_present v ls) ->
@@ -2925,7 +2942,7 @@ let rec compile_match ~switch_loc repr partial ctx m =
         compile_match ~switch_loc None partial ctx {m with cases = rem}
       in
       ( action_body_with ~fail ~fail_loc action,
-        {pat_loc = action.loc.pat_loc; body_loc = Location.none},
+        branch_loc ~pat_loc:(branch_pat_loc action.loc) Location.none,
         total ))
   | {args = (arg, str) :: argl} ->
     let v, newarg = arg_to_var arg m.cases in

@@ -117,11 +117,14 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         ( Lprim {primitive = Pis_not_none; args = [Lvar id]; loc = prim_loc},
           l2,
           l3,
-          {if_loc; then_loc; else_loc} ) -> (
-      let cond_loc =
-        if (not if_loc.loc_ghost) && if_loc.loc_start.pos_cnum >= 0 then if_loc
-        else prim_loc
+          locs ) -> (
+      let if_loc, then_loc, else_loc =
+        match locs with
+        | No_if_locs ->
+          (Location.none, Lambda.no_branch_loc, Lambda.no_branch_loc)
+        | If_locs {if_loc; then_loc; else_loc} -> (if_loc, then_loc, else_loc)
       in
+      let cond_loc = if Lambda.has_loc if_loc then if_loc else prim_loc in
       match Hash_ident.find_opt meta.ident_tbl id with
       | Some (Constant c) when is_const_some c -> simpl l2
       | Some (ImmutableBlock _ | Normal_optional _) -> simpl l2

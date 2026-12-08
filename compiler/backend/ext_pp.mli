@@ -46,6 +46,8 @@ val group : t -> int -> (unit -> 'a) -> 'a
 
 val vgroup : t -> int -> (unit -> 'a) -> 'a
 
+val enclosed : t -> (unit -> 'a) -> 'a
+
 val paren : t -> (unit -> 'a) -> 'a
 
 val brace : t -> (unit -> 'a) -> 'a

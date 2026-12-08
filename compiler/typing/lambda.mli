@@ -419,9 +419,13 @@ and lambda_apply = private {
           [Lam_beta_reduce.propagate_beta_reduce]. *)
 }
 
-and branch_loc = {pat_loc: Location.t; body_loc: Location.t}
+and branch_loc =
+  | No_branch_loc
+  | Branch_loc of {pat_loc: Location.t; body_loc: Location.t}
 
-and if_locs = {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
+and if_locs =
+  | No_if_locs
+  | If_locs of {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
 
 and switch_key =
   | Switch_int of int
@@ -443,6 +447,7 @@ and 'a switch = {
 
 and lambda_switch = t switch
 
+val has_loc : Location.t -> bool
 val no_branch_loc : branch_loc
 val branch_loc : ?pat_loc:Location.t -> Location.t -> branch_loc
 val has_branch_loc : branch_loc -> bool

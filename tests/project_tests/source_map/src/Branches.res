@@ -149,3 +149,44 @@ let lstRefPair = (l: list<int>, out: ref<int>) => {
   }
   out.contents
 }
+
+let guardRaiseIf = (c, fallbackVal) =>
+  if c {
+    throw(Not_found)
+  } else {
+    fallbackVal
+  }
+
+let guardRaiseSwitch = (accu, l) =>
+  switch l {
+  | list{} => accu
+  | list{_, ..._} => throw(Not_found)
+  }
+
+let guardRaisePair = (accu, l1, l2) =>
+  switch (l1, l2) {
+  | (list{}, list{}) => accu
+  | (list{a1, ..._}, list{a2, ..._}) => a1 + a2
+  | (_, _) => throw(Not_found)
+  }
+
+type payloadOr =
+  | PA(int)
+  | PB(int)
+  | PC
+
+let orPatternPayload = x =>
+  switch x {
+  | PA(n) | PB(n) => n
+  | PC => 42
+  }
+
+exception OrExnA(int, int)
+exception OrExnB((int, int))
+
+let tryOrPatternPayload = f =>
+  try f() catch {
+  | OrExnA(x, _)
+  | OrExnB(x, _) => x
+  | _ => 43
+  }

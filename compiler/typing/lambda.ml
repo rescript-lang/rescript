@@ -401,9 +401,13 @@ and lambda_apply = {
          [Lam_beta_reduce.propagate_beta_reduce]) *)
 }
 
-and branch_loc = {pat_loc: Location.t; body_loc: Location.t}
+and branch_loc =
+  | No_branch_loc
+  | Branch_loc of {pat_loc: Location.t; body_loc: Location.t}
 
-and if_locs = {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
+and if_locs =
+  | No_if_locs
+  | If_locs of {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
 
 and switch_key =
   | Switch_int of int
@@ -428,17 +432,15 @@ and lambda_switch = t switch
 let has_loc (loc : Location.t) =
   (not loc.loc_ghost) && loc.loc_start.pos_cnum >= 0
 
-let no_branch_loc = {pat_loc = Location.none; body_loc = Location.none}
+let no_branch_loc = No_branch_loc
 
 let branch_loc ?(pat_loc = Location.none) body_loc =
-  if pat_loc == Location.none && body_loc == Location.none then no_branch_loc
-  else {pat_loc; body_loc}
+  if pat_loc == Location.none && body_loc == Location.none then No_branch_loc
+  else Branch_loc {pat_loc; body_loc}
 
-let has_branch_loc ({pat_loc; body_loc} as loc : branch_loc) =
-  loc != no_branch_loc && (has_loc pat_loc || has_loc body_loc)
-
-let no_if_locs =
-  {if_loc = Location.none; then_loc = no_branch_loc; else_loc = no_branch_loc}
+let has_branch_loc = function
+  | No_branch_loc -> false
+  | Branch_loc {pat_loc; body_loc} -> has_loc pat_loc || has_loc body_loc
 
 (* This is actually a dummy value
     not necessary "()", it can be used as a place holder for module
@@ -1281,10 +1283,10 @@ let rec eval_const_as_bool (v : structured_constant) : bool option =
 let make_if ~loc ~then_loc ~else_loc (a : t) (b : t) (c : t) : t =
   let locs =
     if
-      loc == Location.none && then_loc == no_branch_loc
-      && else_loc == no_branch_loc
-    then no_if_locs
-    else {if_loc = loc; then_loc; else_loc}
+      loc == Location.none && then_loc == No_branch_loc
+      && else_loc == No_branch_loc
+    then No_if_locs
+    else If_locs {if_loc = loc; then_loc; else_loc}
   in
   Lifthenelse (a, b, c, locs)
 
@@ -1307,11 +1309,10 @@ let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
       match has_boolean_type a with
       | Some loc -> not_ loc a
       | None -> make_if ~loc ~then_loc ~else_loc a b c)
-    (* [if a then raise e else c] could become [(if a then raise e else ()); c],
-       but that is code motion, not normalization: it changes the shape that
-       matching's own exit bookkeeping inspects after the term is assembled,
-       and doing it here leaves static raises without their catch. It is
-       {!Lam_pass_guard_raises} instead. *)
+    (* [if a then raise e else c] becomes [(if a then raise e else ()); c]
+       during JS lowering ({!Lam_compile}), not here: it is code motion rather
+       than normalization, and doing it during construction would change the
+       shape matching inspects after assembling the term and lose [else_loc]. *)
     | _ -> make_if ~loc ~then_loc ~else_loc a b c)
 
 let sequor l r = if_ l lambda_true r

@@ -47,7 +47,6 @@ is named after the pass whose output it holds.
 | 9 | `simplify_lets` | removes and inlines lets by their uses |
 | 10 | `sroa` | turns local refs and mutable records into variables |
 | 11 | `simplify_exits` | |
-| 12 | `guard_raises` | |
 
 `simplify_alias` inlines functions and uses what `collect_info` recorded
 about each variable: what it is bound to, such as a function, a `Some` or a

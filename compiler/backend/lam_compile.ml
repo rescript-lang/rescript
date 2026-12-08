@@ -36,21 +36,27 @@ let with_source_loc loc (exp : J.expression) =
   with_exp_source_loc_opt (source_map_loc loc) exp
 
 let loc_if_valid (loc : Location.t) =
-  if (not loc.loc_ghost) && loc.loc_start.pos_cnum >= 0 then Some loc else None
+  if Lambda.has_loc loc then Some loc else None
 
-let source_map_body_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
+let source_map_body_loc (arm_loc : Lambda.branch_loc) =
   if not (Js_source_map.enabled ()) then None
   else
-    match loc_if_valid body_loc with
-    | Some _ as loc -> loc
-    | None -> loc_if_valid pat_loc
+    match arm_loc with
+    | No_branch_loc -> None
+    | Branch_loc {pat_loc; body_loc} -> (
+      match loc_if_valid body_loc with
+      | Some _ as loc -> loc
+      | None -> loc_if_valid pat_loc)
 
-let source_map_case_loc ({pat_loc; body_loc} : Lambda.branch_loc) =
+let source_map_case_loc (arm_loc : Lambda.branch_loc) =
   if not (Js_source_map.enabled ()) then None
   else
-    match loc_if_valid pat_loc with
-    | Some _ as loc -> loc
-    | None -> loc_if_valid body_loc
+    match arm_loc with
+    | No_branch_loc -> None
+    | Branch_loc {pat_loc; body_loc} -> (
+      match loc_if_valid pat_loc with
+      | Some _ as loc -> loc
+      | None -> loc_if_valid body_loc)
 
 let rec source_loc_of_lam (lam : Lambda.t) =
   match lam with
@@ -61,7 +67,8 @@ let rec source_loc_of_lam (lam : Lambda.t) =
     | Some _ as loc -> loc
     | None -> source_loc_of_lam body)
   | Lletrec (_, body) | Lsequence (_, body) -> source_loc_of_lam body
-  | Lifthenelse (_, _, _, {if_loc}) -> loc_if_valid if_loc
+  | Lifthenelse (_, _, _, No_if_locs) -> None
+  | Lifthenelse (_, _, _, If_locs {if_loc}) -> loc_if_valid if_loc
   | Lstaticcatch (body, _, _, _) | Ltrywith (body, _, _) | Ltryfinally (body, _)
     ->
     source_loc_of_lam body
@@ -145,6 +152,26 @@ let with_branch_block_source_loc (arm_loc : Lambda.branch_loc) lam block =
       | Some _ ->
         let stmt' = with_statement_source_loc loc stmt in
         if stmt' == stmt then block else stmt' :: rest)
+
+let with_branch_output_source_loc (arm_loc : Lambda.branch_loc) lam
+    (out : Js_output.t) =
+  if not (Js_source_map.enabled ()) then out
+  else
+    match out.block with
+    | _ :: _ ->
+      let block = with_branch_block_source_loc arm_loc lam out.block in
+      if block == out.block then out else {out with block}
+    | [] -> (
+      match out.value with
+      | None -> out
+      | Some exp ->
+        let loc =
+          match source_map_body_loc arm_loc with
+          | Some _ as loc -> loc
+          | None -> source_map_loc_of_lam lam
+        in
+        let exp' = with_exp_source_loc_opt loc exp in
+        if exp' == exp then out else {out with value = Some exp'})
 
 let branch_block arm_loc lam out =
   Js_output.output_as_block out |> with_branch_block_source_loc arm_loc lam
@@ -1788,8 +1815,38 @@ let compile output_prefix =
           (aux lambda_cxt
              {lambda_cxt with continuation = EffectCall new_return_type})
   and compile_ifthenelse (predicate : Lambda.t) (t_branch : Lambda.t)
-      (f_branch : Lambda.t) ({if_loc; then_loc; else_loc} : Lambda.if_locs)
+      (f_branch : Lambda.t) (locs : Lambda.if_locs)
       (lambda_cxt : Lam_compile_context.t) =
+    let if_loc, then_loc, else_loc =
+      match locs with
+      | No_if_locs -> (Location.none, Lambda.no_branch_loc, Lambda.no_branch_loc)
+      | If_locs {if_loc; then_loc; else_loc} -> (if_loc, then_loc, else_loc)
+    in
+    match (t_branch, f_branch) with
+    | Lprim {primitive = Praise}, Lconst _ ->
+      (* A constant alternative is already as flat as it gets. *)
+      compile_ifthenelse_branches predicate t_branch f_branch if_loc then_loc
+        else_loc lambda_cxt
+    | Lprim {primitive = Praise}, _ ->
+      (* Lower [if a then raise e else c] as [(if a then raise e else ()); c]
+         here rather than in a Lambda pass so [else_loc] stays attached to
+         [c]. *)
+      let output_l1 =
+        compile_ifthenelse_branches predicate t_branch Lambda.lambda_unit if_loc
+          then_loc Lambda.no_branch_loc
+          {lambda_cxt with continuation = EffectCall Not_tail}
+      in
+      let output_l2 =
+        with_branch_output_source_loc else_loc f_branch
+          (compile_lambda lambda_cxt f_branch)
+      in
+      Js_output.append_output output_l1 output_l2
+    | _ ->
+      compile_ifthenelse_branches predicate t_branch f_branch if_loc then_loc
+        else_loc lambda_cxt
+  and compile_ifthenelse_branches (predicate : Lambda.t) (t_branch : Lambda.t)
+      (f_branch : Lambda.t) (if_loc : Location.t) (then_loc : Lambda.branch_loc)
+      (else_loc : Lambda.branch_loc) (lambda_cxt : Lam_compile_context.t) =
     let has_source_map = Js_source_map.enabled () in
     let if_source_loc = if has_source_map then loc_if_valid if_loc else None in
     let then_source_loc =
