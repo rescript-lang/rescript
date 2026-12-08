@@ -68,5 +68,6 @@
       -
 *)
 
-val collect_info : Lam_stats.t -> Lambda.t -> unit
-(** Modify existing [meta] *)
+val collect_info : Lam_stats.t -> Lambda.t -> bool
+(** Records in [meta] what is known about the variables of the term. Tells
+    whether that added an entry or changed one. *)

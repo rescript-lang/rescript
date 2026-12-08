@@ -273,6 +273,15 @@ let required_modules (lam : Lambda.t) : unit Lam_module_ident.Hash_set.t =
   collect lam;
   required
 
+(* The most inlining rounds a file gets, and the most times the facts are
+   collected again after them. No file of the runtime, Belt and the tests
+   changes in more than 5 rounds, but some code changes in every round: each
+   round inlines one more level of a chain of functors applied one level at a
+   time, and an arity can grow in each collection, as with a function that
+   returns itself through an unboxed type. The cap bounds the work, and the
+   code inlining makes, on such code. *)
+let max_inline_rounds = 6
+
 let compile ?on_optimized_lambda (output_prefix : string)
     ({lambda = lam; exports = export_idents; flat_make_paths} :
       Translmod.implementation) =
@@ -317,35 +326,45 @@ let compile ?on_optimized_lambda (output_prefix : string)
   in
   let lam = d "collapse_var_aliases" lam in
   let lam = Lam_pass_deep_flatten.deep_flatten lam in
-  let lam = d "deep_flatten 1" lam in
+  let lam = d "deep_flatten" lam in
+  let lam = Lam_pass_exits.simplify_exits lam in
+  let lam = d "simplify_exits" lam in
   let meta : Lam_stats.t = Lam_stats.make ~export_idents ~export_ident_sets in
-  let lam =
-    let lam =
-      lam |> Lam_pass_exits.simplify_exits |> d "simplify_exits 1"
-      |> (fun lam ->
-      Lam_pass_collect.collect_info meta lam;
-      if debug_ir then
-        Ir_log.dwarn ~__POS__ "Before simplify_alias: %a@." Lam_stats.print meta;
-      lam)
+  (* Inlining rounds. Each collects what is known about the variables of the
+     term, inlines with it, and brings the inlined code back to the shape the
+     next round expects. They stop at the first round that leaves the term as
+     it was, which the passes give back unchanged when they change nothing. *)
+  let rec rounds round lam =
+    ignore (Lam_pass_collect.collect_info meta lam : bool);
+    if debug_ir then
+      Ir_log.dwarn ~__POS__ "Before simplify_alias %d: %a@." round
+        Lam_stats.print meta;
+    let lam' =
+      lam
       |> Lam_pass_remove_alias.simplify_alias meta
-      |> d "simplify_alias 1" |> Lam_pass_deep_flatten.deep_flatten
-      |> d "deep_flatten 2"
+      |> d (Printf.sprintf "simplify_alias %d" round)
+      |> Lam_pass_deep_flatten.deep_flatten
+      |> d (Printf.sprintf "deep_flatten %d" round)
+      |> Lam_pass_exits.simplify_exits
+      |> d (Printf.sprintf "simplify_exits %d" round)
     in
-    (* Inlining happens *)
-    let () = Lam_pass_collect.collect_info meta lam in
-    let lam = Lam_pass_remove_alias.simplify_alias meta lam in
-    let lam = d "simplify_alias 2" lam in
-    let lam = Lam_pass_deep_flatten.deep_flatten lam in
-    let lam = d "deep_flatten 3" lam in
-    let lam = lam |> Lam_pass_exits.simplify_exits in
-    let () = Lam_pass_collect.collect_info meta lam in
-
-    lam |> d "simplify_exits 2"
-    |> Lam_pass_remove_alias.simplify_alias meta
-    |> d "simplify_alias 3" |> Lam_pass_lets_dce.simplify_lets
-    |> d "simplify_lets" |> Lam_pass_sroa.simplify |> d ~after_sroa:true "sroa"
+    if lam' == lam || round = max_inline_rounds then lam'
+    else rounds (round + 1) lam'
+  in
+  let lam = rounds 1 lam in
+  (* Collecting again can refine what the last collection found without
+     changing the term, such as the arity of a function defined before one it
+     calls. Later passes and the [.cmj] use these arities. *)
+  let rec collect_facts n =
+    if n < max_inline_rounds && Lam_pass_collect.collect_info meta lam then
+      collect_facts (n + 1)
+  in
+  collect_facts 0;
+  let lam =
+    lam |> Lam_pass_lets_dce.simplify_lets |> d "simplify_lets"
+    |> Lam_pass_sroa.simplify |> d ~after_sroa:true "sroa"
     |> Lam_pass_exits.simplify_exits
-    |> d ~after_sroa:true "simplify_exits 3"
+    |> d ~after_sroa:true "simplify_exits after sroa"
     |> fun lam ->
     if debug_ir then
       Ir_log.dwarn ~__POS__ "Before coercion: %a@." Lam_stats.print meta;

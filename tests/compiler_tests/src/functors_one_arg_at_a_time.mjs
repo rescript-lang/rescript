@@ -18,7 +18,7 @@ let M = {
   Eq: Eq
 };
 
-let EQ = Eq({})({});
+let EQ = {};
 
 let MF = {
   F: funarg => (funarg => ({}))
@@ -35,4 +35,4 @@ export {
   MF,
   UseF,
 }
-/* EQ Not a pure module */
+/* No side effect */
