@@ -28,6 +28,10 @@ type implementation = {
   flat_make_paths: flat_make_path list;
       (** The nested [make] values of the final signature, which are also
           exported under [flat_export_name] of their path. *)
+  inline_const_units: Ident.t list;
+      (** The other compilation units whose [@inline] constants [lambda]
+          uses. Their uses are literals in [lambda], which no longer names
+          the units. *)
 }
 
 val transl_implementation :
