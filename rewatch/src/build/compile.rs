@@ -211,6 +211,7 @@ pub fn compile(
                             );
 
                             let cmi_digest = helpers::compute_file_hash(Path::new(&cmi_path));
+                            let cmi_modified = std::fs::metadata(&cmi_path).and_then(|m| m.modified()).ok();
 
                             let package = build_state
                                 .get_package(&module.package_name)
@@ -251,6 +252,17 @@ pub fn compile(
 
                                 _ => false,
                             };
+
+                            // bsc rewrites the .cmi of a module with an interface file on every compile, and
+                            // copying it to lib/ocaml gives it a new time on some platforms. Keep the old
+                            // time when the content is the same: the next build compares it with the .cmt of
+                            // the dependents to find the ones that must compile.
+                            if is_clean_cmi && let Some(cmi_modified) = cmi_modified {
+                                let _ = std::fs::File::options()
+                                    .write(true)
+                                    .open(&cmi_path)
+                                    .and_then(|file| file.set_modified(cmi_modified));
+                            }
 
                             Some((
                                 module_name.to_string(),
@@ -991,7 +1003,7 @@ pub fn mark_modules_with_expired_deps_dirty(build_state: &mut BuildCommandState)
                 let dependent_module = build_state.modules.get(dependent).unwrap();
                 match dependent_module.source_type {
                     SourceType::SourceFile(_) => {
-                        match (module.last_compiled_cmt, module.last_compiled_cmt) {
+                        match (module.last_compiled_cmt, module.last_compiled_cmi) {
                             (None, None) | (Some(_), None) | (None, Some(_)) => {
                                 // println!(
                                 //     "🛑 {} is a dependent of {} but has no cmt/cmi",
@@ -1005,7 +1017,7 @@ pub fn mark_modules_with_expired_deps_dirty(build_state: &mut BuildCommandState)
                         // we compare the last compiled time of the dependent module with the last
                         // compile of the interface of the module it depends on, if the interface
                         // didn't change it doesn't matter
-                        match (dependent_module.last_compiled_cmt, module.last_compiled_cmt) {
+                        match (dependent_module.last_compiled_cmt, module.last_compiled_cmi) {
                             (Some(last_compiled_dependent), Some(last_compiled)) => {
                                 if last_compiled_dependent < last_compiled {
                                     // println!(
@@ -1038,7 +1050,7 @@ pub fn mark_modules_with_expired_deps_dirty(build_state: &mut BuildCommandState)
                             let dependent_module = build_state.modules.get(dependent_of_namespace).unwrap();
 
                             if let (Some(last_compiled_dependent), Some(last_compiled)) =
-                                (dependent_module.last_compiled_cmt, module.last_compiled_cmt)
+                                (dependent_module.last_compiled_cmt, module.last_compiled_cmi)
                                 && last_compiled_dependent < last_compiled
                             {
                                 modules_with_expired_deps.insert(dependent.to_string());

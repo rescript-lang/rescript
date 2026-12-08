@@ -108,6 +108,27 @@ rewatch build &> ../tests/snapshots/bs-dev-dependency-used-by-non-dev-source.txt
 normalize_paths ../tests/snapshots/bs-dev-dependency-used-by-non-dev-source.txt
 git checkout -- packages/with-dev-deps/src/FileToTest.res
 
+# a compile that leaves a module's interface unchanged must not make later builds compile its dependents
+expect_not_compiled() {
+  rewatch build &> /dev/null
+  output=$(rewatch build -v 2>&1)
+  if echo "$output" | grep -q "Compiling file: $2$"; then
+    error "$1: the next build compiled $2 again"
+    exit 1
+  else
+    success "$1: the next build did not compile $2"
+  fi
+}
+rewatch build &> /dev/null
+touch packages/dep02/src/Dep02.res
+expect_not_compiled "Recompiled dependency" Dep01
+echo 'let value: int' > packages/main/src/InternalDep.resi
+rewatch build &> /dev/null
+touch packages/main/src/InternalDep.res
+expect_not_compiled "Recompiled dependency with an interface file" Main
+rm packages/main/src/InternalDep.resi
+rewatch build &> /dev/null
+
 # it should compile dev dependencies
 rewatch clean &> /dev/null
 rewatch build &> /dev/null;

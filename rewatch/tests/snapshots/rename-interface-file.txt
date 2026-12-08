@@ -1,7 +1,7 @@
 [2K No implementation file found for interface file (skipping): src/ModuleWithInterface2.resi
 Cleaned 1/429
 Parsed 2 source files
-Compiled 3 modules
+Compiled 2 modules
 
   [1;33mWarning number 32[0m
   [36m/packages/watch-warnings/src/ModuleA.res[0m:[2m1:5-15[0m
