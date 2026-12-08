@@ -20,6 +20,7 @@
 - Fix constant folding of a `switch` picking the wrong case for `@as(int)` constructors and for coerced variants. https://github.com/rescript-lang/rescript/pull/9318
 - Fix constant folding of comparisons between `@as(int)` constructors and other constructors, and merging of switch arms returning them. https://github.com/rescript-lang/rescript/pull/9319
 - Fix switch arms and `if` branches returning variants or records of coerced types being merged, returning the wrong value. https://github.com/rescript-lang/rescript/pull/9386
+- Fix a function body or functor body copied more than once (an `@inline` function inlined at several call sites, or a functor applied several times) running another copy's branch of a `switch` with or-patterns or an `| exception` case. https://github.com/rescript-lang/rescript/pull/9414
 
 #### :nail_care: Polish
 
