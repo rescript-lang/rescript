@@ -134,7 +134,7 @@ val while_ : ?comment:string -> J.expression -> J.block -> t
 
 val for_ :
   ?comment:string ->
-  J.for_ident_expression option ->
+  J.for_ident_expression ->
   J.finish_ident_expression ->
   J.for_ident ->
   J.for_direction ->

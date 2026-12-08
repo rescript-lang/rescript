@@ -18,7 +18,7 @@ let xx = 6;
 Mocha.test("ppx_apply_test_unary", () => Test_utils.eq("File \"ppx_apply_test.res\", line 12, characters 5-12", u, 3));
 
 function h(a) {
-  return xx(a);
+  return globalThis.xx(a);
 }
 
 Mocha.describe("Ppx_apply_test", () => {
