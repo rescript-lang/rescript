@@ -47,7 +47,7 @@
   18 │ let g = {a:
   19 │ exception Foo
 
-  I'm not sure what to parse here when looking at "open".
+  Did you forget to write an expression here?
 
 
   Syntax error!
@@ -59,7 +59,7 @@
   19 │ exception Foo
   20 │ 
 
-  This let-binding misses an expression
+  I'm not sure what to parse here when looking at "exception".
 
 let f [arity:1]user = {let name = user._ in let age = 2 in age}
 let b = f ([%rescript.exprhole ])

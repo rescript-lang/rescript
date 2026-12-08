@@ -458,6 +458,13 @@ let optional_keyword p word =
     true
   | _ -> false
 
+(* Consume [open], [exception] or [external] starting a declaration: the
+   scanner reads the word as a keyword where it starts a line, see
+   [Scanner.starts_declaration_line], and as an identifier elsewhere. *)
+let expect_declaration_keyword p keyword =
+  if Parser.peek p = keyword then Parser.next p
+  else Parser.expect (Lident (Token.to_string keyword)) p
+
 (* [| A when x =>], [| A if x =>] *)
 let starts_guard p =
   match Parser.peek p with
@@ -468,6 +475,7 @@ let starts_guard p =
 (* [open M], [open! M] *)
 let starts_open p =
   match Parser.peek p with
+  | Open -> true
   | Lident "open" when not (escaped p) -> (
     match Parser.peek2 p with
     | Uident _ | Bang -> true
@@ -477,6 +485,7 @@ let starts_open p =
 (* [external f: ...] *)
 let starts_external p =
   match Parser.peek p with
+  | External -> true
   | Lident "external" when not (escaped p) -> (
     match Parser.peek2 p with
     | Lident _ -> true
@@ -486,6 +495,7 @@ let starts_external p =
 (* [exception E] *)
 let starts_exception_def p =
   match Parser.peek p with
+  | Exception -> true
   | Lident "exception" when not (escaped p) -> (
     match Parser.peek2 p with
     | Uident _ -> true
@@ -497,6 +507,7 @@ let starts_exception_def p =
    variable named [exception] can be aliased, guarded or iterated. *)
 let starts_exception_pattern p =
   match Parser.peek p with
+  | Exception -> true
   | Lident "exception" when not (escaped p) -> (
     match Parser.peek2 p with
     | Lident ("as" | "when" | "of") ->
@@ -592,29 +603,6 @@ let keyword_starts_row ?(optional = false) p =
 (* Whether the current token is on the line of the previous one. *)
 let on_same_line p =
   (Parser.position p).pos_lnum == (Parser.start_pos p).pos_lnum
-
-(* [open M], [exception E] or [external f] starting a line, after an
-   unfinished [x.], [x->], [f(~] or [{a:] on the line before: it is the
-   declaration, as it was when the word was reserved, so the unfinished
-   expression stays visible to error recovery and editor completion. A
-   variable named [open] at the start of a line followed by a module name on
-   the same line is never valid code, so nothing that parses changes. Checked
-   only after a token that needs an operand, never at the start of a
-   statement, where the declaration is parsed instead. *)
-let starts_declaration_on_new_line p =
-  (not (on_same_line p))
-  && (starts_open p || starts_exception_def p || starts_external p)
-  && Parser.lookahead p (fun p ->
-      let line = (Parser.start_pos p).pos_lnum in
-      Parser.next p;
-      (Parser.start_pos p).pos_lnum = line)
-
-(* The operand after [x->] or [{a:] is missing when the next line starts a
-   declaration: see [starts_declaration_on_new_line]. *)
-let missing_operand p =
-  Parser.err ~start_pos:(Parser.position p) p
-    (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
-  Recover.default_expr ()
 
 let report_keyword_pun p ~loc message =
   Parser.err ~start_pos:loc.Location.loc_start ~end_pos:loc.loc_end p
@@ -940,9 +928,6 @@ let parse_field_path ?(after_dot = false) p =
 let parse_value_path_after_dot p =
   let start_pos = Parser.start_pos p in
   match Parser.peek p with
-  | Lident _ when starts_declaration_on_new_line p ->
-    Parser.err p (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
-    Location.mkloc (Longident.Lident "_") (mk_loc start_pos (Parser.position p))
   | Lident _ -> parse_value_path p
   | Uident _ -> fst (parse_field_path ~after_dot:true p)
   | _ when field_keyword_here ~after_dot:true p ->
@@ -1168,7 +1153,7 @@ let parse_module_long_ident ~lowercase p =
 let parse_open_description ~attrs p =
   Parser.leave_breadcrumb p Grammar.OpenDescription;
   let start_pos = Parser.start_pos p in
-  Parser.expect (Lident "open") p;
+  expect_declaration_keyword p Open;
   let override =
     if Parser.optional p Token.Bang then Asttypes.Override else Asttypes.Fresh
   in
@@ -1475,7 +1460,7 @@ let rec parse_pattern ?(alias = true) ?(or_ = true) p =
       let loc = mk_loc start_pos end_pos in
       Parser.next p;
       Ast_helper.Pat.any ~loc ~attrs ()
-    | Lident "exception" when starts_exception_pattern p ->
+    | (Exception | Lident "exception") when starts_exception_pattern p ->
       Parser.next p;
       let pat = parse_pattern ~alias:false ~or_:false p in
       let loc = mk_loc start_pos (Parser.position p) in
@@ -1592,12 +1577,7 @@ and skip_tokens_and_maybe_retry p ~is_start_of_grammar =
         loop p)
     in
     loop p;
-    (* [open M] on a later line is the next declaration, not the retry *)
-    if
-      is_start_of_grammar (Parser.peek p)
-      && not (starts_declaration_on_new_line p)
-    then Some ()
-    else None)
+    if is_start_of_grammar (Parser.peek p) then Some () else None)
 
 (* alias ::= pattern as lident *)
 (* [attrs] were written before [pattern]: with [as], they belong to the alias
@@ -2750,10 +2730,7 @@ and parse_binary_expr ?(context = OrdinaryExpr) ?a p prec =
         (* exponentiation operator is right-associative *)
         if token = Exponentiation then token_prec else token_prec + 1
       in
-      let b =
-        if starts_declaration_on_new_line p then missing_operand p
-        else parse_binary_expr ~context p token_prec
-      in
+      let b = parse_binary_expr ~context p token_prec in
       let loc = mk_loc a.Parsetree.pexp_loc.loc_start b.pexp_loc.loc_end in
       let expr =
         Ast_helper.Exp.apply ~loc
@@ -3382,7 +3359,7 @@ and parse_braced_or_record_expr p =
     match Parser.peek p with
     | Colon ->
       Parser.next p;
-      let field_expr = parse_record_field_value p in
+      let field_expr = parse_expr p in
       Parser.optional p Comma |> ignore;
       let expr =
         parse_record_expr_with_string_keys ~start_pos
@@ -3441,7 +3418,8 @@ and parse_braced_or_record_expr p =
     Due to historical reasons, we always follow 2
   *)
   (* [{open M; ...}] and [{exception E; ...}] are blocks *)
-  | Lident _ when starts_open p || starts_exception_def p ->
+  | (Open | Exception | Lident _) when starts_open p || starts_exception_def p
+    ->
     let expr = parse_expr_block p in
     Parser.expect Rbrace p;
     let loc = mk_loc start_pos (Parser.position p) in
@@ -3481,7 +3459,7 @@ and parse_braced_or_record_expr p =
       | Colon -> (
         Parser.next p;
         let optional = parse_optional_label p in
-        let field_expr = parse_record_field_value p in
+        let field_expr = parse_expr p in
         match Parser.peek p with
         | Rbrace ->
           Parser.next p;
@@ -3694,7 +3672,6 @@ and parse_record_expr_row p :
     | _ -> ()
   in
   match Parser.peek p with
-  | Lident _ when starts_declaration_on_new_line p -> None
   | (Lident _ | Uident _) as start_token ->
     parse_record_expr_field ~attrs ~start_token p
   | token when keyword_starts_row p ->
@@ -3722,10 +3699,6 @@ and parse_record_expr_row p :
     | _ -> None)
   | _ -> None
 
-(* The value after [field:] *)
-and parse_record_field_value p =
-  if starts_declaration_on_new_line p then missing_operand p else parse_expr p
-
 and parse_record_expr_field ~attrs ~start_token p :
     Parsetree.expression Parsetree.record_element option =
   let field, field_is_keyword = parse_field_path p in
@@ -3733,7 +3706,7 @@ and parse_record_expr_field ~attrs ~start_token p :
   | Colon ->
     Parser.next p;
     let optional = parse_optional_label p in
-    let field_expr = parse_record_field_value p in
+    let field_expr = parse_expr p in
     Some {lid = field; x = field_expr; opt = optional}
   | Equal ->
     Parser.err ~start_pos:(Parser.start_pos p) ~end_pos:(Parser.end_pos p) p
@@ -3867,13 +3840,13 @@ and parse_expr_block_item p =
       let expr = parse_expr_block p in
       let loc = mk_loc start_pos (Parser.position p) in
       Ast_helper.Exp.letmodule ~loc name body expr)
-  | Lident "exception" when starts_exception_def p ->
+  | (Exception | Lident "exception") when starts_exception_def p ->
     let extension_constructor = parse_exception_def ~attrs p in
     parse_newline_or_semicolon_expr_block p;
     let block_expr = parse_expr_block p in
     let loc = mk_loc start_pos (Parser.position p) in
     Ast_helper.Exp.letexception ~loc extension_constructor block_expr
-  | Lident "open" when starts_open p ->
+  | (Open | Lident "open") when starts_open p ->
     let od = parse_open_description ~attrs p in
     parse_newline_or_semicolon_expr_block p;
     let block_expr = parse_expr_block p in
@@ -4361,7 +4334,7 @@ and parse_argument2 p : argument option =
     match Parser.peek p with
     | token
       when match token with
-           | Lident _ -> not (starts_declaration_on_new_line p)
+           | Lident _ -> true
            (* only on the line of the [~], see [parse_label_name] *)
            | token -> is_keyword_name token && on_same_line p -> (
       let start_pos = Parser.start_pos p in
@@ -6710,7 +6683,7 @@ and parse_external_def ~attrs ~start_pos p =
   Fun.protect
     ~finally:(fun () -> Parser.eat_breadcrumb p)
     (fun () ->
-      Parser.expect (Lident "external") p;
+      expect_declaration_keyword p External;
       let name, loc = parse_lident p in
       let name = Location.mkloc name loc in
       Parser.expect ~grammar:Grammar.TypeExpression Colon p;
@@ -6795,7 +6768,7 @@ and parse_constr_def ~parse_attrs p =
  *  constr ::= long_uident *)
 and parse_exception_def ~attrs p =
   let start_pos = Parser.start_pos p in
-  Parser.expect (Lident "exception") p;
+  expect_declaration_keyword p Exception;
   let _, name, kind = parse_constr_def ~parse_attrs:false p in
   let loc = mk_loc start_pos (Parser.position p) in
   Ast_helper.Te.constructor ~loc ~attrs name kind
@@ -6821,7 +6794,7 @@ and parse_structure_item_region pending_structure_items p =
   | [] -> (
     let attrs = parse_attributes p in
     match Parser.peek p with
-    | Lident "open" when starts_open p ->
+    | (Open | Lident "open") when starts_open p ->
       let open_description = parse_open_description ~attrs p in
       parse_newline_or_semicolon_structure p;
       let loc = mk_loc start_pos (Parser.position p) in
@@ -6846,7 +6819,7 @@ and parse_structure_item_region pending_structure_items p =
         let loc = mk_loc start_pos (Parser.position p) in
         Parser.end_region p;
         Some (Ast_helper.Str.type_extension ~loc ext))
-    | Lident "external" when starts_external p -> (
+    | (External | Lident "external") when starts_external p -> (
       let external_def, inline_types = parse_external_def ~attrs ~start_pos p in
       parse_newline_or_semicolon_structure p;
       let loc = mk_loc start_pos (Parser.position p) in
@@ -6859,7 +6832,7 @@ and parse_structure_item_region pending_structure_items p =
         let primitive_item = Ast_helper.Str.primitive ~loc external_def in
         pending_structure_items := primitive_item :: !pending_structure_items;
         Some type_item)
-    | Lident "exception" when starts_exception_def p ->
+    | (Exception | Lident "exception") when starts_exception_def p ->
       let exception_def = parse_exception_def ~attrs p in
       parse_newline_or_semicolon_structure p;
       let loc = mk_loc start_pos (Parser.position p) in
@@ -7517,7 +7490,7 @@ and parse_signature_item_region pending_signature_items p =
         let loc = mk_loc start_pos (Parser.position p) in
         Parser.end_region p;
         Some (Ast_helper.Sig.type_extension ~loc ext))
-    | Lident "external" when not (escaped p) -> (
+    | (External | Lident "external") when not (escaped p) -> (
       let external_def, inline_types = parse_external_def ~attrs ~start_pos p in
       parse_newline_or_semicolon_signature p;
       let loc = mk_loc start_pos (Parser.position p) in
@@ -7530,12 +7503,12 @@ and parse_signature_item_region pending_signature_items p =
         let value_item = Ast_helper.Sig.value ~loc external_def in
         pending_signature_items := value_item :: !pending_signature_items;
         Some type_item)
-    | Lident "exception" when not (escaped p) ->
+    | (Exception | Lident "exception") when not (escaped p) ->
       let exception_def = parse_exception_def ~attrs p in
       parse_newline_or_semicolon_signature p;
       let loc = mk_loc start_pos (Parser.position p) in
       Some (Ast_helper.Sig.exception_ ~loc exception_def)
-    | Lident "open" when not (escaped p) ->
+    | (Open | Lident "open") when not (escaped p) ->
       let open_description = parse_open_description ~attrs p in
       parse_newline_or_semicolon_signature p;
       let loc = mk_loc start_pos (Parser.position p) in

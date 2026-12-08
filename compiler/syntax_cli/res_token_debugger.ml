@@ -18,6 +18,7 @@ let dump_tokens filename =
     let token_str =
       match token with
       | Res_token.Await -> "Await"
+      | Res_token.Open -> "Open"
       | Res_token.True -> "True"
       | Res_token.False -> "False"
       | Res_token.Break -> "Break"
@@ -51,6 +52,7 @@ let dump_tokens filename =
       | Res_token.Colon -> "Colon"
       | Res_token.Comma -> "Comma"
       | Res_token.Eof -> "Eof"
+      | Res_token.Exception -> "Exception"
       | Res_token.Backslash -> "Backslash"
       | Res_token.Forwardslash -> "Forwardslash"
       | Res_token.ForwardslashDot -> "ForwardslashDot"
@@ -81,6 +83,7 @@ let dump_tokens filename =
       | Res_token.Switch -> "Switch"
       | Res_token.EqualGreater -> "EqualGreater"
       | Res_token.MinusGreater -> "MinusGreater"
+      | Res_token.External -> "External"
       | Res_token.Typ -> "Typ"
       | Res_token.Include -> "Include"
       | Res_token.Module -> "Module"

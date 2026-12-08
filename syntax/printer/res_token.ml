@@ -2,6 +2,7 @@ module Comment = Res_comment
 
 type t =
   | Await
+  | Open
   | Break
   | Continue
   | True
@@ -35,6 +36,7 @@ type t =
   | Colon
   | Comma
   | Eof
+  | Exception
   | Backslash [@live]
   | Forwardslash
   | ForwardslashDot
@@ -64,6 +66,7 @@ type t =
   | Switch
   | EqualGreater
   | MinusGreater
+  | External
   | Typ
   | Include
   | Module
@@ -116,6 +119,7 @@ let precedence = function
 
 let to_string = function
   | Await -> "await"
+  | Open -> "open"
   | Break -> "break"
   | Continue -> "continue"
   | True -> "true"
@@ -161,6 +165,7 @@ let to_string = function
   | Regex (pattern, flags) -> "regex: /" ^ pattern ^ "/" ^ flags
   | Forwardslash -> "/"
   | ForwardslashDot -> "/."
+  | Exception -> "exception"
   | Hash -> "#"
   | HashEqual -> "#="
   | GreaterThan -> ">"
@@ -179,6 +184,7 @@ let to_string = function
   | Switch -> "switch"
   | EqualGreater -> "=>"
   | MinusGreater -> "->"
+  | External -> "external"
   | Typ -> "type"
   | Include -> "include"
   | Module -> "module"
@@ -237,9 +243,9 @@ let keyword_table = function
 [@@throws Not_found]
 
 let is_keyword = function
-  | Await | Break | Continue | And | Assert | Else | False | For | If | In
-  | Include | Land | Let _ | List | Lor | Module | Switch | True | Try | Typ
-  | While | Dict ->
+  | Await | Break | Continue | And | Assert | Else | Exception | External
+  | False | For | If | In | Include | Land | Let _ | List | Lor | Module | Open
+  | Switch | True | Try | Typ | While | Dict ->
     true
   | _ -> false
 
@@ -247,7 +253,13 @@ let is_keyword = function
    only where the grammar uses them (see [Res_core]): [as], [constraint],
    [exception], [external], [mutable], [of], [open], [private], [rec] and
    [when]. Like [async], [catch] or [nonrec], each can name a variable, a field
-   or a label elsewhere. *)
+   or a label elsewhere.
+
+   [open], [exception] and [external] are scanned as the tokens [Open],
+   [Exception] and [External] where they start a line as a declaration: see
+   [Res_scanner.starts_declaration_line]. There the word can't be a name, so
+   these tokens are keywords like the reserved words, and error recovery
+   treats them alike. *)
 
 (* The text of a reserved word, for the positions where the grammar expects a
    name that no variable is bound to: a record field, an argument label, a JSX
@@ -260,6 +272,8 @@ let keyword_name = function
   | Break -> Some "break"
   | Continue -> Some "continue"
   | Else -> Some "else"
+  | Exception -> Some "exception"
+  | External -> Some "external"
   | False -> Some "false"
   | For -> Some "for"
   | If -> Some "if"
@@ -267,6 +281,7 @@ let keyword_name = function
   | Include -> Some "include"
   | Let _ -> Some "let"
   | Module -> Some "module"
+  | Open -> Some "open"
   | Switch -> Some "switch"
   | True -> Some "true"
   | Try -> Some "try"

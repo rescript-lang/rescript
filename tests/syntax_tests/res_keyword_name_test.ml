@@ -518,6 +518,77 @@ let check_escaped_keyword_position word template =
       ~source
       ("tree:\n" ^ tree escaped)
 
+(* Lines that leave something unfinished. A declaration on the next line
+   starts a new item, as it did when its word was reserved: the scanner reads
+   [open], [exception] and [external] as keywords at the start of such a
+   line. *)
+let unfinished_lines =
+  [
+    "let a =";
+    "let a = f(";
+    "let a = f(x,";
+    "let a = f(~";
+    "let a = f(~x=";
+    "let a = [1, 2,";
+    "let a = (1,";
+    "let a = list{1,";
+    "let a = dict{\"x\": 1,";
+    "let a = {x: 1,";
+    "let a = {x:";
+    "let a = {...r,";
+    "let a = x.";
+    "let a = x->";
+    "let a = x +";
+    "let a = x[";
+    "let a = cond ?";
+    "let a = cond ? 1 :";
+    "let a = x =>";
+    "let a = (x, y) =>";
+    "let a = <div>";
+    "let a = <div";
+    "let a = <div x=";
+    "let a = !";
+    "let a = await";
+    "let a = switch";
+    "let a = assert";
+    "let a:";
+    "let a: array<";
+    "let a: (int,";
+    "let {a,";
+    "type t =";
+    "type t = (int,";
+    "type t = {a: int,";
+    "type t = {a:";
+    "type t = A(";
+    "module M =";
+    "module M = F(";
+    "exception";
+    "external f:";
+  ]
+
+let declarations =
+  [
+    "open Belt";
+    "open! Belt";
+    "exception E";
+    "exception E(int)";
+    "external f: int => int = \"f\"";
+    "external \\\"f\": int = \"f\"";
+  ]
+
+let ends_with ~suffix text =
+  let n = String.length suffix and m = String.length text in
+  m >= n && String.sub text (m - n) n = suffix
+
+let check_declaration_after_unfinished line declaration =
+  let rest = declaration ^ "\nlet after = 1\n" in
+  let source = line ^ "\n" ^ rest in
+  if not (ends_with ~suffix:(tree (parse rest)) (tree (parse source))) then
+    fail ~seed:0
+      ~what:"a declaration after an unfinished line is not kept as an item"
+      ~source
+      ("tree:\n" ^ tree (parse source))
+
 let run () =
   let programs = 2000 in
   for seed = 1 to programs do
@@ -552,4 +623,8 @@ let run () =
         (shorthands word);
       List.iter (check_escaped_keyword_position word) keyword_positions)
     contextual_words;
+  List.iter
+    (fun line ->
+      List.iter (check_declaration_after_unfinished line) declarations)
+    unfinished_lines;
   Printf.printf "✅ reserved words as names (%d random programs)\n" programs
