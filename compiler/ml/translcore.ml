@@ -1216,7 +1216,7 @@ and transl_record loc env fields repres opt_init_expr =
       (* Take a shallow copy of the init record, then mutate the fields
          of the copy *)
       let copy_id = Ident.create "newrecord" in
-      let update_field cont (lbl, definition, _opt) =
+      let update_field (lbl, definition, _opt) cont =
         match definition with
         | Kept _type -> cont
         | Overridden (_lid, expr) ->
@@ -1241,7 +1241,9 @@ and transl_record loc env fields repres opt_init_expr =
             Pgenval,
             copy_id,
             Lprim (Pduprecord, [transl_exp init_expr], loc),
-            Array.fold_left update_field (Lvar copy_id) fields ))
+            (* The fields are set in declaration order, so the overrides are
+               evaluated in that order *)
+            Array.fold_right update_field fields (Lvar copy_id) ))
 
 and transl_match e arg pat_expr_list exn_pat_expr_list partial =
   let id = Typecore.name_pattern "exn" exn_pat_expr_list
