@@ -135,4 +135,22 @@ let pass =
   in
   {super with block = (fun self statements -> block self [] statements)}
 
-let program program = pass.program pass program
+(* Most programs have no rest: those are left alone rather than rebuilt *)
+let has_record_rest (program : J.program) =
+  let super = Js_record_iter.super in
+  let self =
+    {
+      super with
+      expression =
+        (fun self e ->
+          match e.expression_desc with
+          | Record_rest _ -> raise_notrace Exit
+          | _ -> super.expression self e);
+    }
+  in
+  match self.program self program with
+  | () -> false
+  | exception Exit -> true
+
+let program program =
+  if has_record_rest program then pass.program pass program else program
