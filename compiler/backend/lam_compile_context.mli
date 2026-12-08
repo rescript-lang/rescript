@@ -75,6 +75,11 @@ type t = {
   switch_depth: int;
   loop_stack: loop_frame list;
   loop_label_counter: int ref;
+  in_value_attempt: bool;
+      (** Compiling a branch of an [if] as a value, to try [c ? a : b]. The
+          attempt fails if the branch needs a statement, so an [if] that needs
+          one stops it early. [false] again in a function body, whose
+          statements don't make the branch a statement. *)
 }
 
 val empty_handler_map : jmp_table

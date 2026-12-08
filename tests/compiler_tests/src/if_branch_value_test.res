@@ -1,7 +1,7 @@
-// An `if` whose branches both compile to values becomes `c ? a : b`. A branch
-// that starts with a binding is not tried as a value, as it never is one, so
-// the loop in `loop` is the first one compiled and is labelled `loop_0`. A
-// record spread and an empty `let rec` still become values.
+// An `if` whose branches both compile to values becomes `c ? a : b`. A record
+// spread and an empty `let rec` still become values. The attempt stops at the
+// first nested `if` that needs statements, and a branch that failed is not
+// tried again, so nested `if`s compile in linear time.
 open Mocha
 open Test_utils
 
@@ -99,7 +99,106 @@ let emptyRec = (c, y) =>
     },
   )
 
+let g = x => x * 2
+
+// Each level needs statements, from the `let` in its else branch
+let inCall = (c, d, i) =>
+  g(
+    if c {
+      g(
+        if d {
+          i
+        } else {
+          let z = g(i)
+          z + z
+        },
+      )
+    } else {
+      let z = g(i)
+      z + z
+    },
+  )
+
+// `h(1, c ? (d ? 1 : 2) : 3)`
+let nestedValues = (c, d) =>
+  h(
+    1,
+    if c {
+      if d {
+        1
+      } else {
+        2
+      }
+    } else {
+      3
+    },
+  )
+
+let apply: (int => int, int) => int = %raw(`(f, x) => f(x)`)
+
+// The statements of a function body don't make the function a statement:
+// `apply(c ? (x => {…}) : (x => x + 1 | 0), y)`
+let withFunction = (c, d, y) =>
+  apply(
+    if c {
+      x =>
+        if d {
+          let z = g(x)
+          z + z
+        } else {
+          x
+        }
+    } else {
+      x => x + 1
+    },
+    y,
+  )
+
+let log = []
+
+// The inner `if` needs statements, so the outer one is a statement too
+let statement = (c, d, i) => {
+  if c {
+    if d {
+      let z = g(i)
+      log->Array.push(z)
+      log->Array.push(z + 1)
+    } else {
+      log->Array.push(2)
+    }
+  } else {
+    log->Array.push(3)
+  }
+  log->Array.length
+}
+
+// The tail call in the nested `if` still loops
+let rec count = (c, n, acc) =>
+  if n > 0 {
+    if c {
+      count(c, n - 1, acc + 1)
+    } else {
+      let z = g(acc)
+      z + n
+    }
+  } else {
+    acc
+  }
+
 describe(__MODULE__, () => {
+  test("nested ifs", () => {
+    eq(__LOC__, inCall(true, true, 3), 12)
+    eq(__LOC__, inCall(true, false, 3), 48)
+    eq(__LOC__, inCall(false, true, 3), 24)
+    eq(__LOC__, nestedValues(true, false), 12)
+    eq(__LOC__, withFunction(true, false, 4), 4)
+    eq(__LOC__, withFunction(true, true, 4), 16)
+    eq(__LOC__, withFunction(false, true, 4), 5)
+    eq(__LOC__, statement(true, true, 1), 2)
+    eq(__LOC__, statement(false, true, 1), 3)
+    eq(__LOC__, count(true, 3, 0), 3)
+    eq(__LOC__, count(false, 3, 1), 5)
+  })
   test("loop", () => {
     eq(__LOC__, loop(true, [0, 2, 0, 0, 0, 1]), 3)
     eq(__LOC__, loop(false, []), 1)

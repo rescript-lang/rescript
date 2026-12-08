@@ -358,6 +358,26 @@ export const stressInputs = {
     lines.push("");
     return lines.join("\n");
   },
+  // `if`s, each in a call argument in the branch of the one around it, with
+  // a `let` in the other branch. Exponential in the depth.
+  NestedIfInCall: () => {
+    const depth = 16;
+    let body = "i";
+    for (let i = 0; i < depth; i++) {
+      body = `g(if c${i % 2} { ${body} } else { let z = g(${i}); z + z })`;
+    }
+    return `@val external g: int => int = "g"\nlet f = (c0, c1, i) => ${body}\n`;
+  },
+  // `if`s, each in the branch of the one around it, with a `let` in the
+  // innermost branch. Cubic in the depth.
+  NestedIf: () => {
+    const depth = 80;
+    let body = "let z = g(i)\n  z + z";
+    for (let i = 0; i < depth; i++) {
+      body = `if c${i % 2} {\n  ${body}\n} else {\n  g(${i})\n}`;
+    }
+    return `@val external g: int => int = "g"\nlet f = (c0, c1, i) => {\n${body}\n}\n`;
+  },
 };
 
 /**

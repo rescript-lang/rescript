@@ -647,16 +647,43 @@ let spreads_in_place (parts : J.expression list) =
   in
   in_place
 
-(* A binding compiles to a declaration statement, so a branch that starts with
-   one is never a plain value. The exception is a record spread, which
-   [try_compile_record_spread] can turn into an object literal. *)
-let starts_with_binding (lam : Lambda.t) =
-  match lam with
-  | Llet (_, _, Lprim {primitive = Pduprecord}, _) -> false
-  | Llet _ | Lletrec (_ :: _, _) -> true
+(* Raised in a value attempt (see [in_value_attempt]) by an [if] that needs
+   statements: the attempt fails anyway, and stopping it keeps nested
+   attempts from compiling the same branches again and again. *)
+exception Not_a_value
+
+(* Lambda nodes by identity *)
+module Lambda_tbl = Hashtbl.Make (struct
+  type t = Lambda.t
+
+  let equal = ( == )
+  let hash = Hashtbl.hash
+end)
+
+let same_tail (a : Lam_compile_context.tail_type)
+    (b : Lam_compile_context.tail_type) =
+  match (a, b) with
+  | Not_tail, Not_tail
+  | Maybe_tail_is_return Tail_in_try, Maybe_tail_is_return Tail_in_try ->
+    true
+  | ( Maybe_tail_is_return (Tail_with_name a),
+      Maybe_tail_is_return (Tail_with_name b) ) -> (
+    a.in_staticcatch = b.in_staticcatch
+    &&
+    match (a.label, b.label) with
+    | None, None -> true
+    | Some a, Some b -> a == b
+    | _ -> false)
   | _ -> false
 
 let compile output_prefix =
+  (* The branches that failed a value attempt, with the tail type of the
+     attempt. An [if] is compiled again when the [if] around it falls back to
+     statements, and its branches aren't tried again. Created on first use,
+     as most groups have no such branch. *)
+  let not_values : Lam_compile_context.tail_type Lambda_tbl.t Lazy.t =
+    lazy (Lambda_tbl.create 16)
+  in
   (* When compiling a read from another module, a nested source path like
      Other.A.B.make reaches this point as nested module-field reads:
 
@@ -781,6 +808,7 @@ let compile output_prefix =
             jmp_table = Lam_compile_context.empty_handler_map;
             switch_depth = 0;
             loop_stack = [];
+            in_value_attempt = false;
           }
           body
       in
@@ -1841,16 +1869,42 @@ let compile output_prefix =
           (aux lambda_cxt
              {lambda_cxt with continuation = EffectCall new_return_type})
   (* [branch] compiled to try [c ? a : b], which needs a value without
-     statements. A branch that starts with a binding never is one, and gets
-     [Js_output.dummy] instead: it is compiled again in another context, so
-     compiling it here would repeat that for each enclosing [if]. *)
+     statements, or [Js_output.dummy] when it isn't one. The attempt stops at
+     the first nested [if] that needs statements, and a branch that failed is
+     not compiled again. When the [if] is itself part of an attempt, it needs
+     statements now, so it raises [Not_a_value] instead. *)
   and compile_branch_as_value (cxt : Lam_compile_context.t) (branch : Lambda.t)
       =
-    if starts_with_binding branch then Js_output.dummy
-    else compile_lambda cxt branch
+    let tail =
+      match cxt.continuation with
+      | NeedValue tail -> tail
+      | EffectCall _ | Declare _ | Assign _ -> assert false
+    in
+    let not_a_value () =
+      if cxt.in_value_attempt then raise Not_a_value else Js_output.dummy
+    in
+    let failed () =
+      Lambda_tbl.add (Lazy.force not_values) branch tail;
+      not_a_value ()
+    in
+    if
+      Lazy.is_val not_values
+      && List.exists (same_tail tail)
+           (Lambda_tbl.find_all (Lazy.force not_values) branch)
+    then not_a_value ()
+    else
+      match compile_lambda {cxt with in_value_attempt = true} branch with
+      | {block = []; value = Some _} as output -> output
+      | _ -> failed ()
+      | exception Not_a_value -> failed ()
   and compile_ifthenelse (predicate : Lambda.t) (t_branch : Lambda.t)
       (f_branch : Lambda.t) (locs : Lambda.if_locs)
       (lambda_cxt : Lam_compile_context.t) =
+    (match lambda_cxt.continuation with
+    | (Declare _ | Assign _) when lambda_cxt.in_value_attempt ->
+      (* Compiles to statements in every case *)
+      raise Not_a_value
+    | _ -> ());
     let if_loc, then_loc, else_loc =
       match locs with
       | No_if_locs -> (Location.none, Lambda.no_branch_loc, Lambda.no_branch_loc)
@@ -2327,6 +2381,7 @@ let compile output_prefix =
                                (Tail_with_name
                                   {label = None; in_staticcatch = false}));
                         jmp_table = Lam_compile_context.empty_handler_map;
+                        in_value_attempt = false;
                       }
                       body))))
       | _ -> assert false)
@@ -2559,6 +2614,7 @@ let compile output_prefix =
                       jmp_table = Lam_compile_context.empty_handler_map;
                       switch_depth = 0;
                       loop_stack = [];
+                      in_value_attempt = false;
                     }
                     body))))
     | Lapply appinfo -> compile_apply appinfo lambda_cxt
