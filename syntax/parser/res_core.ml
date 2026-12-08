@@ -435,13 +435,15 @@ let is_keyword_name token = Token.keyword_name token <> None
    one of these, so [open belt], [exception foo] and [external "f"] are
    misspelled declarations, and reading them as such keeps the errors about
    the module name, the constructor or the binding. *)
+let next_on_same_line p =
+  Parser.lookahead p (fun p ->
+      let line = (Parser.start_pos p).pos_lnum in
+      Parser.next p;
+      (Parser.start_pos p).pos_lnum = line)
+
 let misspelled_declaration p =
   match Parser.peek2 p with
-  | Lident _ | String _ | Int _ ->
-    Parser.lookahead p (fun p ->
-        let line = (Parser.start_pos p).pos_lnum in
-        Parser.next p;
-        (Parser.start_pos p).pos_lnum = line)
+  | Lident _ | String _ | Int _ -> next_on_same_line p
   | _ -> false
 
 (* Whether the current token is a name written escaped, as in [\"open"]. An
@@ -479,16 +481,19 @@ let starts_open p =
   | Lident "open" when not (escaped p) -> (
     match Parser.peek2 p with
     | Uident _ | Bang -> true
+    | At -> next_on_same_line p
     | _ -> misspelled_declaration p)
   | _ -> false
 
-(* [external f: ...] *)
+(* [external f: ...]. A capitalised name or an attribute on the line of the
+   word is a misspelled declaration too: [external F: int = "f"]. *)
 let starts_external p =
   match Parser.peek p with
   | External -> true
   | Lident "external" when not (escaped p) -> (
     match Parser.peek2 p with
     | Lident _ -> true
+    | Uident _ | At -> next_on_same_line p
     | _ -> misspelled_declaration p)
   | _ -> false
 
@@ -499,6 +504,7 @@ let starts_exception_def p =
   | Lident "exception" when not (escaped p) -> (
     match Parser.peek2 p with
     | Uident _ -> true
+    | At -> next_on_same_line p
     | _ -> misspelled_declaration p)
   | _ -> false
 
@@ -534,6 +540,8 @@ let starts_type_rec p =
   | Lident "rec" when not (escaped p) -> (
     match Parser.peek2 p with
     | Lident _ | Uident _ -> true
+    (* [type rec @attr t]: an attribute goes before [type] *)
+    | At -> next_on_same_line p
     | _ -> false)
   | _ -> false
 
