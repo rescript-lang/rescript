@@ -9,4 +9,4 @@ export {
   a,
   M,
 }
-/* M Not a pure module */
+/* a Not a pure module */

@@ -19,4 +19,4 @@ export {
   f11,
   f12,
 }
-/* f11 Not a pure module */
+/* f8 Not a pure module */
