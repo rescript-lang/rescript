@@ -338,6 +338,26 @@ export const stressInputs = {
     lines.push("}", "");
     return lines.join("\n");
   },
+  // Switches on options, each in the arm that binds the value of the one
+  // around it, like a decoder that reads one field after another.
+  NestedOptionSwitch: () => {
+    const depth = 80;
+    const lines = ["let parse = (d: dict<string>) =>"];
+    for (let i = 0; i < depth; i++) {
+      const indent = "  ".repeat(i + 1);
+      lines.push(`${indent}switch d->Dict.get("f${i}") {`);
+      lines.push(`${indent}| Some(v${i}) =>`);
+    }
+    const values = Array.from({ length: depth }, (_, i) => `v${i}`);
+    lines.push(`${"  ".repeat(depth + 1)}Ok([${values.join(", ")}])`);
+    for (let i = depth - 1; i >= 0; i--) {
+      const indent = "  ".repeat(i + 1);
+      lines.push(`${indent}| None => Error("missing f${i}")`);
+      lines.push(`${indent}}`);
+    }
+    lines.push("");
+    return lines.join("\n");
+  },
 };
 
 /**
