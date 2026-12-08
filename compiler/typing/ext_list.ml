@@ -279,20 +279,6 @@ let split_at_last (x : 'a list) =
     let rev, last = split_at_last_aux [] rest in
     (a0 :: a1 :: a2 :: a3 :: a4 :: rev, last)
 
-(**
-   can not do loop unroll due to state combination
-*)
-let filter_mapi xs f =
-  let rec aux i xs =
-    match xs with
-    | [] -> []
-    | y :: ys -> (
-      match f y i with
-      | None -> aux (i + 1) ys
-      | Some z -> z :: aux (i + 1) ys)
-  in
-  aux 0 xs
-
 let rec rev_map_append l1 l2 f =
   match l1 with
   | [] -> l2

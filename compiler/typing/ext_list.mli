@@ -80,8 +80,6 @@ val split_at_last : 'a list -> 'a list * 'a
     It is equivalent to [split_at (List.length l - 1) l ]
 *)
 
-val filter_mapi : 'a list -> ('a -> int -> 'b option) -> 'b list
-
 (**
 
    {[length xs = length ys + n ]}

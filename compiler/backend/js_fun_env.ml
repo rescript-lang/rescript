@@ -68,14 +68,6 @@ let mark_unused t i = t.used_mask.(i) <- true
 
 let get_unused t i = t.used_mask.(i)
 
-(* let get_length t = Array.length t.used_mask *)
-
-let get_mutable_params (params : Ident.t list) (x : t) =
-  match x.immutable_mask with
-  | All_immutable_and_no_tail_call -> []
-  | Immutable_mask xs ->
-    Ext_list.filter_mapi params (fun p i -> if not xs.(i) then Some p else None)
-
 let get_unbounded t = t.unbounded
 
 let set_unbounded env v = env.unbounded <- v

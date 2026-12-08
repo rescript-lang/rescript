@@ -429,11 +429,7 @@ let compile ?on_optimized_lambda (output_prefix : string)
        ~imports:
          (if !((Js_config.current ()).all_module_aliases) then []
           else Lam_compile_env.side_effect_modules may_required_modules)
-  |> j "external_shadow"
-  |> (fun js ->
-  ignore @@ Js_pass_scope.program js;
-  js)
-  |> Js_shake.shake_program |> j "shake"
+  |> j "external_shadow" |> Js_shake.shake_program |> j "shake"
   |> fun (program : J.program) ->
   let external_module_ids : Lam_module_ident.t list =
     if !((Js_config.current ()).all_module_aliases) then []

@@ -22,6 +22,9 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-(** A module to do scope analysis over JS IR *)
+(** Records in the environment of each function its free variables
+    ([Js_fun_env.set_unbounded]) and its unused parameters
+    ([Js_fun_env.mark_unused]). [Js_shake] runs it, as the last pass, and the
+    printer reads them too. *)
 
-val program : J.program -> Set_ident.t
+val program : J.program -> unit
