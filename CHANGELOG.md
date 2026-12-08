@@ -20,6 +20,7 @@
 - Fix constant folding of a `switch` picking the wrong case for `@as(int)` constructors and for coerced variants. https://github.com/rescript-lang/rescript/pull/9318
 - Fix constant folding of comparisons between `@as(int)` constructors and other constructors, and merging of switch arms returning them. https://github.com/rescript-lang/rescript/pull/9319
 - Fix switch arms and `if` branches returning variants or records of coerced types being merged, returning the wrong value. https://github.com/rescript-lang/rescript/pull/9386
+- Fix a tagged template call whose result is unused being removed, so its tag function never ran, the payload of a `@string` variant argument being evaluated twice, and `@taggedTemplate` externals called with non-literal strings crashing the compiler. https://github.com/rescript-lang/rescript/pull/9420
 
 #### :nail_care: Polish
 
