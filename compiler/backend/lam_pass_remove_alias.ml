@@ -56,6 +56,282 @@ let is_const_some (cst : Lambda.structured_constant) : bool =
    [@inline] are always inlined. *)
 let max_inline_depth = 4
 
+(* Case-of-case for options.
+
+   Once inlined, a chain like [x->Option.map(f)->Option.getOr(d)] is
+   {[ let y = if x is Some then Some(f(x)) else None in
+      if y is Some then val(y) else d ]}
+   The second test only finds out which branch of the first one ran.
+   [fold_option_test] moves it into those branches:
+   {[ if x is Some then f(x) else d ]}
+   A branch that ends in [Some(e)] takes the [Some] side, with [e] for the
+   payload. A branch that ends in [None] takes the other side. A branch that
+   ends in any other option tests it there. This is what a hand-written
+   [switch] compiles to. The pass works bottom-up, so a chain folds from its
+   first helper on, and each fold gives the next one known branches. *)
+
+(* How a branch of an option-valued term ends *)
+type option_leaf =
+  | Leaf_some of Lambda.t * [`Boxed | `Unboxed | `Value of Lambda.t]
+      (** [Some(payload)]: built with [Psome], with [Psome_not_nest], whose
+          value is the payload itself, or a variable known to be a [Some],
+          which is its own value *)
+  | Leaf_none
+  | Leaf_unknown  (** any other option, tested where it is *)
+  | Leaf_jump  (** a branch that does not return: a static exit or a raise *)
+
+exception Not_foldable
+
+(* Whether [z] is recorded as a [Some] whose value is its payload *)
+let is_unboxed_some (tbl : Lam_stats.ident_tbl) z =
+  match Hash_ident.find_opt tbl z with
+  | Some (Normal_optional {not_nested}) -> not_nested
+  | _ -> false
+
+(* Record [p], a variable the fold binds to the payload of such a [Some], as
+   that [Some]: an option that is its own payload. The fold puts [p] in
+   place of the option, and the record of the option goes with it. With this
+   record, a test of [p] the fold does not see, through an alias or in code
+   inlined in a later round, is still resolved, and the next fold knows [p]
+   as a leaf. [collect_info] keeps the record for the next rounds and copies
+   it to the aliases of [p]. *)
+let record_unboxed_some (tbl : Lam_stats.ident_tbl) p =
+  Hash_ident.replace tbl p
+    (Normal_optional {payload = Lambda.var p; not_nested = true})
+
+let option_leaf ~tbl ~some_vars (lam : Lambda.t) : option_leaf =
+  match lam with
+  | Lprim {primitive = Psome; args = [e]} -> Leaf_some (e, `Boxed)
+  | Lprim {primitive = Psome_not_nest; args = [e]} -> Leaf_some (e, `Unboxed)
+  | Lconst (Const_js_undefined _) -> Leaf_none
+  | Lvar z when is_unboxed_some tbl z -> Leaf_some (lam, `Unboxed)
+  | Lvar z when List.exists (Ident.same z) some_vars ->
+    Leaf_some
+      ( Lambda.prim ~primitive:Pval_from_option ~args:[lam] Location.none,
+        `Value lam )
+  | Lstaticraise _ | Lprim {primitive = Praise} -> Leaf_jump
+  | Lvar _ | Lconst _ | Lapply _ | Lprim _ | Lglobal_module _ -> Leaf_unknown
+  | Lfunction _ | Lassign _ | Lletrec _ | Ltrywith _ | Ltryfinally _ | Lwhile _
+  | Lfor _ | Lfor_of _ | Lfor_await_of _ | Lbreak | Lcontinue
+  (* the branches, which [map_option_leaves] enters *)
+  | Llet _ | Lsequence _ | Lifthenelse _ | Lswitch _ | Lstringswitch _
+  | Lstaticcatch _ ->
+    raise_notrace Not_foldable
+
+(* The most nodes a fold visits in each of two walks: the walk of the
+   option it tests, whose branches hold the folds of the helpers before it,
+   and the rewrite of the two branches of the test, where a chain written
+   with [let]s holds the rest of the chain. Without a bound, a chain of n
+   helpers would take time quadratic in n. *)
+let max_option_walk = 500
+
+(* [lam] with [f] applied to the leaf of each branch. In the then branch of
+   [if z is Some], [z] is known to be [Some]. A branch that ends in a [try],
+   a loop, a function or a [let rec] raises [Not_foldable], as these are not
+   walked, and so does a walk longer than [max_option_walk]. *)
+let map_option_leaves ~tbl (f : option_leaf -> Lambda.t -> Lambda.t)
+    (lam : Lambda.t) : Lambda.t =
+  let budget = ref max_option_walk in
+  let rec go some_vars (lam : Lambda.t) : Lambda.t =
+    decr budget;
+    if !budget < 0 then raise_notrace Not_foldable;
+    match lam with
+    | Llet (kind, id, e, body) ->
+      let body' = go some_vars body in
+      if body' == body then lam else Lambda.let_ kind id e body'
+    | Lsequence (e, rest) ->
+      let rest' = go some_vars rest in
+      if rest' == rest then lam else Lambda.seq e rest'
+    | Lifthenelse (cond, then_, else_, locs) -> (
+      let then' =
+        match cond with
+        | Lprim {primitive = Pis_not_none; args = [Lvar z]} ->
+          go (z :: some_vars) then_
+        | _ -> go some_vars then_
+      in
+      let else' = go some_vars else_ in
+      if then' == then_ && else' == else_ then lam
+      else
+        match locs with
+        | No_if_locs -> Lambda.if_ cond then' else'
+        | If_locs {if_loc; then_loc; else_loc} ->
+          Lambda.if_ ~loc:if_loc ~then_loc ~else_loc cond then' else')
+    | Lswitch (arg, sw) ->
+      let consts = cases some_vars sw.sw_consts in
+      let blocks = cases some_vars sw.sw_blocks in
+      let fail = default some_vars sw.sw_failaction in
+      if
+        consts == sw.sw_consts && blocks == sw.sw_blocks
+        && fail == sw.sw_failaction
+      then lam
+      else
+        Lambda.switch arg
+          {sw with sw_consts = consts; sw_blocks = blocks; sw_failaction = fail}
+    | Lstringswitch (arg, cs, d, loc) ->
+      let cs' = cases some_vars cs and d' = default some_vars d in
+      if cs' == cs && d' == d then lam else Lambda.stringswitch ~loc arg cs' d'
+    | Lstaticcatch (body, exit, handler, loc) ->
+      let body' = go some_vars body and handler' = go some_vars handler in
+      if body' == body && handler' == handler then lam
+      else Lambda.staticcatch ~loc body' exit handler'
+    | _ -> f (option_leaf ~tbl ~some_vars lam) lam
+  and cases :
+      'k.
+      Ident.t list ->
+      ('k * Lambda.t * Lambda.branch_loc) list ->
+      ('k * Lambda.t * Lambda.branch_loc) list =
+   fun some_vars cs ->
+    Ext_list.map_sharing cs (fun ((k, arm, loc) as case) ->
+        let arm' = go some_vars arm in
+        if arm' == arm then case else (k, arm', loc))
+  and default some_vars d =
+    match d with
+    | None -> d
+    | Some (arm, loc) ->
+      let arm' = go some_vars arm in
+      if arm' == arm then d else Some (arm', loc)
+  in
+  go [] lam
+
+(* Whether [lam] may be copied: a variable, or a constant that allocates
+   nothing *)
+let is_small (lam : Lambda.t) =
+  match lam with
+  | Lvar _ -> true
+  | Lconst c -> not (Lambda.const_is_allocating c)
+  | _ -> false
+
+(* [lam] with the option [y] known to be [Some(payload)], or [None] when
+   [payload] is [None]. [value ()] gives the code for [y] itself. Both may be
+   copied, so they are variables or constants. *)
+let subst_known_option ~budget y ~(payload : Lambda.t option)
+    ~(value : unit -> Lambda.t) (lam : Lambda.t) : Lambda.t =
+  let rec go (lam : Lambda.t) : Lambda.t =
+    decr budget;
+    if !budget < 0 then raise_notrace Not_foldable;
+    match (lam, payload) with
+    | Lprim {primitive = Pis_not_none; args = [Lvar v]}, _ when Ident.same v y
+      ->
+      Lambda.const (if payload <> None then Const_js_true else Const_js_false)
+    | ( Lprim
+          {
+            primitive = Pval_from_option | Pval_from_option_not_nest;
+            args = [Lvar v];
+          },
+        Some payload )
+      when Ident.same v y ->
+      payload
+    | Lvar v, _ when Ident.same v y -> value ()
+    | _ -> Lambda_traverse.shallow_map_sharing go lam
+  in
+  go lam
+
+(* [e] if it may be copied, else a variable that [bind] binds to [e] *)
+let share name (e : Lambda.t) : Lambda.t * (Lambda.t -> Lambda.t) =
+  if is_small e then (e, Fun.id)
+  else
+    let id = Ident.rename name in
+    (Lambda.var id, Lam_util.refine_let ~kind:Strict id e)
+
+(* [let y = c in if y is Some then a else b], with the test moved into the
+   branches of [c]. [None] when no branch of [c] is known to be [Some] or
+   [None], when [a] would be needed twice, when [b] would be needed twice
+   and may not be copied, when [a] needs [y] itself where [c] builds a boxed
+   [Some], or when a walk is longer than [max_option_walk]. *)
+let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
+    Lambda.t option =
+  let a_is_y =
+    match a with
+    | Lvar v -> Ident.same v y
+    | _ -> false
+  in
+  let known = ref 0 and somes = ref 0 and nones = ref 0 in
+  let count leaf lam =
+    (match leaf with
+    | Leaf_some _ ->
+      incr known;
+      incr somes
+    | Leaf_none ->
+      incr known;
+      incr nones
+    | Leaf_unknown ->
+      incr somes;
+      incr nones
+    | Leaf_jump -> ());
+    lam
+  in
+  match map_option_leaves ~tbl count c with
+  | exception Not_foldable -> None
+  | _ when !known = 0 || !somes > 1 -> None
+  | _ when !nones > 1 && not (is_small b) -> None
+  | _ -> (
+    let budget = ref max_option_walk in
+    match
+      subst_known_option ~budget y ~payload:None
+        ~value:(fun () -> Lambda.const Lambda.const_shape_none)
+        b
+    with
+    | exception Not_foldable -> None
+    | b -> (
+      let some_branch ~payload ~value =
+        subst_known_option ~budget y ~payload:(Some payload) ~value a
+      in
+      (* The test that stays is the one the fold moved, so it keeps its
+       locations *)
+      let if_ cond then_ else_ =
+        match (locs : Lambda.if_locs) with
+        | No_if_locs -> Lambda.if_ cond then_ else_
+        | If_locs {if_loc; then_loc; else_loc} ->
+          Lambda.if_ ~loc:if_loc ~then_loc ~else_loc cond then_ else_
+      in
+      let fold_leaf leaf lam =
+        match leaf with
+        | Leaf_jump -> lam
+        | Leaf_none -> b
+        (* The [Some] side is [y] itself, as in [orElse], or in [getOr] on
+           an option that is not nested, whose
+           [val_from_option_not_nest(y)] is [y]: the leaf stays an option
+           that the next fold knows to be a [Some] *)
+        | Leaf_some (e, `Unboxed) when a_is_y ->
+          (* A [let], not [bind], which would give [e] back. Keeping
+             [Psome_not_nest(e)] would leave a [Some] where the value is
+             used, which costs a temporary in the JavaScript, as in
+             inline_twin_test's [throws] and [nestedChains] *)
+          let p = Ident.rename y in
+          record_unboxed_some tbl p;
+          Lambda.let_ Strict p e (Lambda.var p)
+        | Leaf_some (e, kind) -> (
+          let payload, bind = share y e in
+          match kind with
+          | `Unboxed ->
+            (* The value of the option is its payload, so a new variable for
+             the payload is a [Some] too *)
+            (match payload with
+            | Lvar p when payload != e -> record_unboxed_some tbl p
+            | _ -> ());
+            bind (some_branch ~payload ~value:(fun () -> payload))
+          | `Value value -> bind (some_branch ~payload ~value:(fun () -> value))
+          | `Boxed ->
+            bind
+              (some_branch ~payload ~value:(fun () ->
+                   raise_notrace Not_foldable)))
+        | Leaf_unknown ->
+          let value, bind = share y lam in
+          let payload, bind_payload =
+            share y
+              (Lambda.prim ~primitive:Pval_from_option ~args:[value]
+                 Location.none)
+          in
+          bind
+            (if_
+               (Lambda.prim ~primitive:Pis_not_none ~args:[value] Location.none)
+               (bind_payload (some_branch ~payload ~value:(fun () -> value)))
+               b)
+      in
+      match map_option_leaves ~tbl fold_leaf c with
+      | exception Not_foldable -> None
+      | folded -> Some folded))
+
 let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
   let inline_depth = ref 0 in
   (* The variables bound to a value of another module, as in [let f = M.f]
@@ -73,25 +349,76 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
           _ ) ->
       Hash_ident.replace module_values id value;
       Lambda_traverse.shallow_map_sharing simpl lam
-    (* [let id = Some(v) in body]: record [id] as [Some(v)] for the unwrap
-       case below. [collect_info] made a record before this pass, but with
-       the old [v]; simplifying [v] may make it a constant or a variable
-       (e.g. [f()] inlined to [41]). So the record is made here, after [v]
-       and before [body], also for a [Some] argument bound to the parameter
-       of a call inlined here. [kind] is never [Variable]: only
-       [Lam_pass_sroa], which runs later, makes those. *)
-    | Llet
-        ( kind,
-          id,
-          Lprim
-            {primitive = (Psome | Psome_not_nest) as primitive; args = [v]; loc},
-          body ) ->
-      let v' = simpl v in
-      Hash_ident.replace meta.ident_tbl id
-        (Normal_optional {payload = v'; not_nested = primitive = Psome_not_nest});
-      let body' = simpl body in
-      if v' == v && body' == body then lam
-      else Lambda.let_ kind id (Lambda.prim ~primitive ~args:[v'] loc) body'
+    (* [let y = c in k], in three steps.
+
+       1. If [c] is [Some(v)], [y] is recorded as that [Some] once [c] is
+       simplified and before [k] is, for the test and unwrap cases below.
+       [collect_info] made a record before this pass, but with the old [v];
+       simplifying [v] may make it a constant or a variable (e.g. [f()]
+       inlined to [41]). This also covers a [Some] argument bound to the
+       parameter of a call inlined here.
+
+       2. If [k] then is a test of [y], [fold_option_test] moves it into the
+       branches of [c].
+
+       3. A consequence of step 1: when [c] is [Some(v)], the record has
+       resolved the tests of [y] in [k] already, so step 2 sees none. All
+       of [k] is then the [Some] side, and the fold is given it as such. The
+       record alone would keep [y] bound to the [Some]: an unwrap of [y]
+       stays a call when [v] may not be copied, and [y] read as a value
+       stays the [Some], which hides a constant [v] from the code after it.
+       The fold binds [v] and puts it in their place.
+
+       An exported [y] keeps its binding, so only step 1 applies to it.
+       [kind] is never [Variable]: only [Lam_pass_sroa], which runs later,
+       makes those. *)
+    | Llet (kind, y, c, k) -> (
+      let c' = simpl c in
+      let is_some =
+        match c' with
+        | Lprim {primitive = (Psome | Psome_not_nest) as primitive; args = [v]}
+          ->
+          Hash_ident.replace meta.ident_tbl y
+            (Normal_optional
+               {payload = v; not_nested = primitive = Psome_not_nest});
+          true
+        | _ -> false
+      in
+      let k' = simpl k in
+      let folded =
+        if Set_ident.mem y meta.export_idents then None
+        else
+          match k' with
+          | Lifthenelse
+              (Lprim {primitive = Pis_not_none; args = [Lvar v]}, a, b, locs)
+            when Ident.same v y ->
+            fold_option_test ~tbl:meta.ident_tbl ~locs y c' a b
+          | _ when is_some ->
+            (* No branch of [c'] is [None], so the [None] side goes nowhere *)
+            fold_option_test ~tbl:meta.ident_tbl ~locs:No_if_locs y c' k'
+              (Lambda.const Lambda.const_shape_none)
+          | _ -> None
+      in
+      match folded with
+      | Some lam -> lam
+      | None -> if c' == c && k' == k then lam else Lambda.let_ kind y c' k')
+    (* The same for an option tested where it is built, as in
+       [Option.isSome(Option.map(x, f))] *)
+    | Lprim {primitive = Pis_not_none; args = [c]; loc}
+      when match c with
+           | Lvar _ -> false
+           | _ -> true -> (
+      let c' = simpl c in
+      match
+        fold_option_test ~tbl:meta.ident_tbl ~locs:No_if_locs
+          (Ident.create "opt") c'
+          (Lambda.const Const_js_true)
+          (Lambda.const Const_js_false)
+      with
+      | Some lam -> lam
+      | None ->
+        if c' == c then lam
+        else Lambda.prim ~primitive:Pis_not_none ~args:[c'] loc)
     | Lapply {ap_func = Lvar v; ap_args; ap_loc; ap_result_not_nested}
       when Hash_ident.mem module_values v ->
       simpl

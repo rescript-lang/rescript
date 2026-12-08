@@ -69,6 +69,62 @@ let flatMapN = (o, f) =>
   | None => None
   }
 
+@inline
+let filterI = (o, p) =>
+  switch o {
+  | Some(v) as o if p(v) => o
+  | _ => None
+  }
+
+@inline(never)
+let filterN = (o, p) =>
+  switch o {
+  | Some(v) as o if p(v) => o
+  | _ => None
+  }
+
+@inline
+let mapOrI = (o, d, f) =>
+  switch o {
+  | Some(v) => f(v)
+  | None => d
+  }
+
+@inline(never)
+let mapOrN = (o, d, f) =>
+  switch o {
+  | Some(v) => f(v)
+  | None => d
+  }
+
+@inline
+let orElseI = (o, other) =>
+  switch o {
+  | Some(_) as o => o
+  | None => other
+  }
+
+@inline(never)
+let orElseN = (o, other) =>
+  switch o {
+  | Some(_) as o => o
+  | None => other
+  }
+
+@inline
+let isSomeI = o =>
+  switch o {
+  | Some(_) => true
+  | None => false
+  }
+
+@inline(never)
+let isSomeN = o =>
+  switch o {
+  | Some(_) => true
+  | None => false
+  }
+
 @inline let bothI = (a, b, f) => (f(a), f(b))
 @inline(never) let bothN = (a, b, f) => (f(a), f(b))
 

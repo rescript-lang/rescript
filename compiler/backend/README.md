@@ -65,6 +65,26 @@ rewrites, so by its end some entries describe an earlier term.
 back to the shape the next round expects. `simplify_lets` and `sroa`
 compute what they need themselves.
 
+`simplify_alias` also folds an option that is only tested, as in a chain
+of `Option` helpers: in `let y = c in if y is Some then a else b`, it moves
+the test into the branches of `c`. A branch that ends in `Some(e)` takes
+`a`, with `e` for the payload. One that ends in `None` takes `b`. One that
+ends in any other option tests it there. The fold needs a branch of `c`
+known to be `Some` or `None`, and `a` in at most one branch. `b` may go in
+several branches when it is a variable or a constant that allocates
+nothing. Anything else stops the fold. The pass works bottom-up, so a chain
+folds from its first helper on. Each fold walks the branches of `c`, which
+hold the folds before it, and rewrites `a` and `b`, which in a chain
+written with `let`s hold the rest of it. Both walks are bounded, which
+keeps long chains linear.
+
+When `c` is `Some(e)` itself, the pass records `y` as that `Some` before it
+simplifies the code after the `let`, which resolves the tests of `y` there.
+All of that code is then the `Some` side, and the fold puts the payload in
+place of `y` and of its unwraps. A variable the fold binds to the payload of
+a `Some` that is not nested is recorded as such a `Some` itself, so a test
+of it in a later round is resolved too.
+
 There is one cross-module inlining phase: `simplify_alias` inlines a full
 call of another module's `@inline` function or functor, whose body that
 module stored in its `.cmj`, also through a variable bound to it, as in

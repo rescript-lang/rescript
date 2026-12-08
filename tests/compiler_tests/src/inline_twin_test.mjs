@@ -4,14 +4,17 @@ import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Inline_twin_lib from "./inline_twin_lib.mjs";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.mjs";
+
+let Negative = /* @__PURE__ */Primitive_exceptions.create("Inline_twin_test.Negative");
 
 function genSomeAfter(p, q, q2) {
   let r = q;
-  let o = Primitive_option.some(r);
+  let o = r;
   r = q2;
   return [
     [
-      Primitive_option.valFromOption(o),
+      o,
       p
     ],
     r
@@ -51,8 +54,7 @@ function mapToOpt(x, f) {
 }
 
 function someSome(x) {
-  let o = Primitive_option.some(Primitive_option.some(x));
-  return Primitive_option.valFromOption(o);
+  return Primitive_option.some(x);
 }
 
 function flatMapNested(x, f) {
@@ -95,6 +97,125 @@ function effects(x, f, g) {
   ];
 }
 
+function chains(x, g, p) {
+  let log = [];
+  let tap = (tag, v) => {
+    log.push(tag);
+    return v;
+  };
+  let o = x !== undefined ? tap("a", (x << 1)) : undefined;
+  let d = tap("a default", -1);
+  let a = o !== undefined ? o : d;
+  let b;
+  if (x !== undefined) {
+    let o$1 = tap("b", g(x));
+    b = o$1 !== undefined ? tap("b map", o$1 + 1 | 0) : 0;
+  } else {
+    b = 0;
+  }
+  let c = x !== undefined && tap("c", p(x)) ? (tap("c map", x), true) : false;
+  let d$1;
+  if (x !== undefined) {
+    let o$2 = g(tap("d", x - 1 | 0));
+    d$1 = o$2 !== undefined ? tap("d mapOr", o$2 * 3 | 0) : -2;
+  } else {
+    d$1 = -2;
+  }
+  let o$3 = x !== undefined ? tap("e", x) : undefined;
+  let other = tap("e other", 7);
+  let o$4 = o$3 !== undefined ? o$3 : other;
+  let e = o$4 !== undefined ? o$4 : 0;
+  return [
+    a,
+    b,
+    c,
+    d$1,
+    e,
+    log
+  ];
+}
+
+function nestedChains(x, g) {
+  let a = x !== undefined ? Primitive_option.valFromOption(x) : -1;
+  let b = x !== undefined ? g(Primitive_option.valFromOption(x)) !== undefined : false;
+  let c;
+  if (x !== undefined) {
+    let o = g(Primitive_option.valFromOption(x));
+    c = o !== undefined ? Primitive_option.valFromOption(o) !== undefined : false;
+  } else {
+    c = false;
+  }
+  let o$1 = x !== undefined ? Primitive_option.some(Primitive_option.valFromOption(x)) : undefined;
+  let d = o$1 !== undefined ? o$1 : 0;
+  return [
+    a,
+    b,
+    c,
+    d
+  ];
+}
+
+function genChains(x, f, other) {
+  let o = x !== undefined ? Primitive_option.some(f(Primitive_option.valFromOption(x))) : undefined;
+  return [
+    o !== undefined ? o : other,
+    x !== undefined ? (f(Primitive_option.valFromOption(x)), true) : false
+  ];
+}
+
+function largeNone(x, g) {
+  let v = x !== undefined ? g(x) : undefined;
+  if (v !== undefined) {
+    return v;
+  }
+  let a = [
+    1,
+    2,
+    3
+  ];
+  a.push(4);
+  return a.reduce((s, v) => s + v | 0, 0);
+}
+
+function throws(x) {
+  try {
+    if (x === undefined) {
+      return 0;
+    }
+    if (x > 0) {
+      return x;
+    }
+    throw {
+      RE_EXN_ID: Negative,
+      Error: new Error()
+    };
+  } catch (raw_exn) {
+    let exn = Primitive_exceptions.internalToException(raw_exn);
+    if (exn.RE_EXN_ID === Negative) {
+      return -1;
+    }
+    throw exn;
+  }
+}
+
+function someElsewhere(o, flag) {
+  let a = o !== undefined ? o : 0;
+  let b = flag ? o !== undefined : false;
+  return [
+    a,
+    b
+  ];
+}
+
+function dictHas(x, mk, r) {
+  if (x === undefined) {
+    return false;
+  }
+  r.contents = "zz";
+  let o = mk();
+  return r.contents in o;
+}
+
 let I = {
   genSomeAfter: genSomeAfter,
   someNested: someNested,
@@ -104,7 +225,14 @@ let I = {
   mapToOpt: mapToOpt,
   someSome: someSome,
   flatMapNested: flatMapNested,
-  effects: effects
+  effects: effects,
+  chains: chains,
+  nestedChains: nestedChains,
+  genChains: genChains,
+  largeNone: largeNone,
+  throws: throws,
+  someElsewhere: someElsewhere,
+  dictHas: dictHas
 };
 
 function genSomeAfter$1(p, q, q2) {
@@ -178,6 +306,97 @@ function effects$1(x, f, g) {
   ];
 }
 
+function chains$1(x, g, p) {
+  let log = [];
+  let tap = (tag, v) => {
+    log.push(tag);
+    return v;
+  };
+  let a = Inline_twin_lib.getOrN(Inline_twin_lib.mapN(x, v => tap("a", (v << 1))), tap("a default", -1));
+  let b = Inline_twin_lib.getOrN(Inline_twin_lib.mapN(Inline_twin_lib.flatMapN(x, v => tap("b", g(v))), v => tap("b map", v + 1 | 0)), 0);
+  let c = Inline_twin_lib.isSomeN(Inline_twin_lib.mapN(Inline_twin_lib.filterN(x, v => tap("c", p(v))), v => tap("c map", v)));
+  let d = Inline_twin_lib.mapOrN(Inline_twin_lib.flatMapN(Inline_twin_lib.mapN(x, v => tap("d", v - 1 | 0)), g), -2, v => tap("d mapOr", v * 3 | 0));
+  let e = Inline_twin_lib.getOrN(Inline_twin_lib.orElseN(Inline_twin_lib.mapN(x, v => tap("e", v)), tap("e other", 7)), 0);
+  return [
+    a,
+    b,
+    c,
+    d,
+    e,
+    log
+  ];
+}
+
+function nestedChains$1(x, g) {
+  let a = Inline_twin_lib.getOrN(Inline_twin_lib.mapN(x, o => o), -1);
+  let b = Inline_twin_lib.isSomeN(Inline_twin_lib.flatMapN(x, g));
+  let c = Inline_twin_lib.getOrN(Inline_twin_lib.mapN(Inline_twin_lib.flatMapN(x, g), Inline_twin_lib.isSomeN), false);
+  let d = Inline_twin_lib.orElseN(Inline_twin_lib.flatMapN(Inline_twin_lib.mapN(x, o => Primitive_option.some(o)), o => o), 0);
+  return [
+    a,
+    b,
+    c,
+    d
+  ];
+}
+
+function genChains$1(x, f, other) {
+  return [
+    Inline_twin_lib.orElseN(Inline_twin_lib.mapN(x, f), other),
+    Inline_twin_lib.isSomeN(Inline_twin_lib.mapN(x, f))
+  ];
+}
+
+function largeNone$1(x, g) {
+  let v = Inline_twin_lib.flatMapN(x, g);
+  if (v !== undefined) {
+    return v;
+  }
+  let a = [
+    1,
+    2,
+    3
+  ];
+  a.push(4);
+  return a.reduce((s, v) => s + v | 0, 0);
+}
+
+function throws$1(x) {
+  try {
+    return Inline_twin_lib.getOrN(Inline_twin_lib.mapN(x, v => {
+      if (v > 0) {
+        return v;
+      }
+      throw {
+        RE_EXN_ID: Negative,
+        Error: new Error()
+      };
+    }), 0);
+  } catch (raw_exn) {
+    let exn = Primitive_exceptions.internalToException(raw_exn);
+    if (exn.RE_EXN_ID === Negative) {
+      return -1;
+    }
+    throw exn;
+  }
+}
+
+function someElsewhere$1(o, flag) {
+  let a = Inline_twin_lib.getOrN(Inline_twin_lib.mapN(o, x => x), 0);
+  let b = Inline_twin_lib.isSomeN(flag ? o : undefined);
+  return [
+    a,
+    b
+  ];
+}
+
+function dictHas$1(x, mk, r) {
+  return Inline_twin_lib.mapOrN(Inline_twin_lib.mapN(x, param => {
+    r.contents = "zz";
+    return mk();
+  }), false, dd => r.contents in dd);
+}
+
 let N = {
   genSomeAfter: genSomeAfter$1,
   someNested: someNested$1,
@@ -187,7 +406,14 @@ let N = {
   mapToOpt: mapToOpt$1,
   someSome: someSome$1,
   flatMapNested: flatMapNested$1,
-  effects: effects$1
+  effects: effects$1,
+  chains: chains$1,
+  nestedChains: nestedChains$1,
+  genChains: genChains$1,
+  largeNone: largeNone$1,
+  throws: throws$1,
+  someElsewhere: someElsewhere$1,
+  dictHas: dictHas$1
 };
 
 function twin(name, run) {
@@ -217,12 +443,45 @@ Mocha.describe("Inline_twin_test", () => {
   twin("flatMapNested Some(None)", C => C.flatMapNested(Primitive_option.some(undefined), v => v));
   twin("flatMapNested Some", C => C.flatMapNested(2, v => v));
   twin("effects", C => C.effects(1, v => (v << 1), "g"));
+  twin("chains None", C => C.chains(undefined, v => v, param => true));
+  twin("chains Some", C => C.chains(2, v => v + 10 | 0, v => v > 1));
+  twin("chains Some, g None, p false", C => C.chains(2, param => {}, param => false));
+  twin("nestedChains None", C => C.nestedChains(undefined, o => Primitive_option.some(o)));
+  twin("nestedChains Some(None)", C => C.nestedChains(Primitive_option.some(undefined), o => Primitive_option.some(o)));
+  twin("nestedChains Some(Some)", C => C.nestedChains(1, o => Primitive_option.some(o)));
+  twin("nestedChains g None", C => C.nestedChains(1, param => {}));
+  twin("genChains None", C => C.genChains(undefined, v => v, 5));
+  twin("genChains Some(None)", C => C.genChains(0, v => {
+    if (v > 0) {
+      return v;
+    }
+  }, 5));
+  twin("genChains Some(Some)", C => C.genChains(1, v => {
+    if (v > 0) {
+      return v;
+    }
+  }, undefined));
+  twin("genChains unit", C => C.genChains(1, param => {}, undefined));
+  twin("largeNone None", C => C.largeNone(undefined, v => v));
+  twin("largeNone g None", C => C.largeNone(1, param => {}));
+  twin("largeNone Some", C => C.largeNone(1, v => v));
+  twin("throws None", C => C.throws(undefined));
+  twin("throws Some", C => C.throws(1));
+  twin("throws Some negative", C => C.throws(-1));
+  twin("someElsewhere None", C => C.someElsewhere(undefined, true));
+  twin("someElsewhere Some", C => C.someElsewhere(3, true));
+  twin("dictHas", C => C.dictHas(1, () => ({
+    k: 1
+  }), {
+    contents: "k"
+  }));
 });
 
 let Lib;
 
 export {
   Lib,
+  Negative,
   I,
   N,
   twin,

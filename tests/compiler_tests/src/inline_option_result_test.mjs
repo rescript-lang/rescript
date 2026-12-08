@@ -137,15 +137,11 @@ function castResult(opt) {
 }
 
 function castArgument(opt) {
-  return (
-    opt !== undefined ? Primitive_option.some(undefined) : undefined
-  ) !== undefined;
+  return opt !== undefined;
 }
 
 function castInBlock(opt) {
-  return (
-    opt !== undefined ? Primitive_option.some(undefined) : undefined
-  ) !== undefined;
+  return opt !== undefined;
 }
 
 function nestedSome(a) {
@@ -292,14 +288,8 @@ Mocha.describe("Inline_option_result_test", () => {
     Test_utils.eq("File \"inline_option_result_test.res\", line 192, characters 7-14", undefined, undefined);
     Test_utils.eq("File \"inline_option_result_test.res\", line 193, characters 7-14", true, true);
     Test_utils.eq("File \"inline_option_result_test.res\", line 194, characters 7-14", false, false);
-    let opt = hide(1);
-    Test_utils.eq("File \"inline_option_result_test.res\", line 195, characters 7-14", (
-      opt !== undefined ? Primitive_option.some(undefined) : undefined
-    ) !== undefined, true);
-    let opt$1 = hide(undefined);
-    Test_utils.eq("File \"inline_option_result_test.res\", line 196, characters 7-14", (
-      opt$1 !== undefined ? Primitive_option.some(undefined) : undefined
-    ) !== undefined, false);
+    Test_utils.eq("File \"inline_option_result_test.res\", line 195, characters 7-14", hide(1) !== undefined, true);
+    Test_utils.eq("File \"inline_option_result_test.res\", line 196, characters 7-14", hide(undefined) !== undefined, false);
     Test_utils.eq("File \"inline_option_result_test.res\", line 197, characters 7-14", nestedSome(hide(-1)), Primitive_option.some(undefined));
     Test_utils.eq("File \"inline_option_result_test.res\", line 198, characters 7-14", nestedSome(hide(1)), 1);
     Test_utils.eq("File \"inline_option_result_test.res\", line 199, characters 7-14", keepCastMap(hide(1)), Primitive_option.some(undefined));

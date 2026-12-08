@@ -67,10 +67,9 @@ function nextOpt() {
 }
 
 function nested() {
-  let opt = Primitive_option.some(nextOpt());
-  let opt$1 = Primitive_option.valFromOption(opt);
-  if (opt$1 !== undefined) {
-    return opt$1;
+  let opt = nextOpt();
+  if (opt !== undefined) {
+    return opt;
   } else {
     return -1;
   }
@@ -81,8 +80,7 @@ function nextNullable() {
 }
 
 function nullable() {
-  let opt = Primitive_option.some(nextNullable());
-  Primitive_option.valFromOption(opt);
+  nextNullable();
   return true;
 }
 
@@ -114,7 +112,7 @@ Mocha.describe("Option_some_arg_test", () => {
     Test_utils.eq("File \"option_some_arg_test.res\", line 102, characters 7-14", 2, nested());
     Test_utils.eq("File \"option_some_arg_test.res\", line 103, characters 7-14", 2, calls.contents);
   });
-  Mocha.test("payload can be undefined", () => Test_utils.eq("File \"option_some_arg_test.res\", line 106, characters 7-14", true, nullable()));
+  Mocha.test("payload can be undefined", () => Test_utils.eq("File \"option_some_arg_test.res\", line 106, characters 7-14", true, (nextNullable(), true)));
   Mocha.test("polymorphic payload", () => {
     Test_utils.eq("File \"option_some_arg_test.res\", line 109, characters 7-14", [1], [1]);
     Test_utils.eq("File \"option_some_arg_test.res\", line 110, characters 7-14", [undefined], [undefined]);
