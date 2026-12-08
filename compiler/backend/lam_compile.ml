@@ -647,6 +647,15 @@ let spreads_in_place (parts : J.expression list) =
   in
   in_place
 
+(* A binding compiles to a declaration statement, so a branch that starts with
+   one is never a plain value. The exception is a record spread, which
+   [try_compile_record_spread] can turn into an object literal. *)
+let starts_with_binding (lam : Lambda.t) =
+  match lam with
+  | Llet (_, _, Lprim {primitive = Pduprecord}, _) -> false
+  | Llet _ | Lletrec (_ :: _, _) -> true
+  | _ -> false
+
 let compile output_prefix =
   (* When compiling a read from another module, a nested source path like
      Other.A.B.make reaches this point as nested module-field reads:
@@ -1831,6 +1840,14 @@ let compile output_prefix =
         Js_output.make
           (aux lambda_cxt
              {lambda_cxt with continuation = EffectCall new_return_type})
+  (* [branch] compiled to try [c ? a : b], which needs a value without
+     statements. A branch that starts with a binding never is one, and gets
+     [Js_output.dummy] instead: it is compiled again in another context, so
+     compiling it here would repeat that for each enclosing [if]. *)
+  and compile_branch_as_value (cxt : Lam_compile_context.t) (branch : Lambda.t)
+      =
+    if starts_with_binding branch then Js_output.dummy
+    else compile_lambda cxt branch
   and compile_ifthenelse (predicate : Lambda.t) (t_branch : Lambda.t)
       (f_branch : Lambda.t) (locs : Lambda.if_locs)
       (lambda_cxt : Lam_compile_context.t) =
@@ -1882,8 +1899,8 @@ let compile output_prefix =
       match lambda_cxt.continuation with
       | NeedValue _ -> (
         match
-          ( compile_lambda lambda_cxt t_branch,
-            compile_lambda lambda_cxt f_branch )
+          ( compile_branch_as_value lambda_cxt t_branch,
+            compile_branch_as_value lambda_cxt f_branch )
         with
         | {block = []; value = Some out1}, {block = []; value = Some out2} ->
           (* speical optimization *)
@@ -1913,8 +1930,8 @@ let compile output_prefix =
       | Declare (kind, id) -> (
         let declare_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
         match
-          ( compile_lambda declare_cxt t_branch,
-            compile_lambda declare_cxt f_branch )
+          ( compile_branch_as_value declare_cxt t_branch,
+            compile_branch_as_value declare_cxt f_branch )
         with
         | {block = []; value = Some out1}, {block = []; value = Some out2} ->
           (* Invariant: should_return is false*)
@@ -1964,8 +1981,8 @@ let compile output_prefix =
         in
         match
           ( should_return,
-            compile_lambda context1 t_branch,
-            compile_lambda context1 f_branch )
+            compile_branch_as_value context1 t_branch,
+            compile_branch_as_value context1 f_branch )
         with
         (* see PR#83 *)
         | ( Not_tail,
