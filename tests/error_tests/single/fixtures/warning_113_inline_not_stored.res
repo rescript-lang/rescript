@@ -6,6 +6,15 @@ let rec helper = x => x > 10 ? x : helper(x + 1)
 @module("./h.js") external raw: int => int = "raw"
 @inline let relative = x => raw(x)
 
+@inline
+let sumTo = n => {
+  let total = ref(0)
+  for i in 0 to n {
+    total := total.contents + i
+  }
+  total.contents
+}
+
 // Silenced where it is bound: no warning.
 @warning("-113") @inline let silenced = x => helper(x)
 

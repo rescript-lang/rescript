@@ -287,14 +287,17 @@ let compile ?on_optimized_lambda (output_prefix : string)
   let diagnostics =
     if debug_ir then Some (Ir_diagnostics.create ~output_prefix) else None
   in
-  let d pass lam =
+  let d ?(after_sroa = false) pass lam =
     (match diagnostics with
     | Some diagnostics ->
       Ir_diagnostics.dump_lam diagnostics ~pass lam;
       Ir_log.dwarn ~__POS__ "START CHECKING PASS %s@." pass
     | None -> ());
     if !((Js_config.current ()).check_lam) || debug_ir then (
-      ignore @@ Lam_check.check ~file:(Loc_report.get_input_name ()) ~pass lam;
+      ignore
+      @@ Lam_check.check
+           ~file:(Loc_report.get_input_name ())
+           ~pass ~after_sroa lam;
       if debug_ir then Ir_log.dwarn ~__POS__ "FINISH CHECKING PASS %s@." pass);
     lam
   in
@@ -349,9 +352,11 @@ let compile ?on_optimized_lambda (output_prefix : string)
     |> d "simplify_alias 3"
     (* we should investigate a better way to put different passes : )*)
     |> Lam_pass_lets_dce.simplify_lets
-    |> d "simplify_lets" |> Lam_pass_sroa.simplify |> d "sroa"
-    |> Lam_pass_exits.simplify_exits |> d "simplify_exits 3"
-    |> Lam_pass_guard_raises.guard_raises |> d "guard_raises"
+    |> d "simplify_lets" |> Lam_pass_sroa.simplify |> d ~after_sroa:true "sroa"
+    |> Lam_pass_exits.simplify_exits
+    |> d ~after_sroa:true "simplify_exits 3"
+    |> Lam_pass_guard_raises.guard_raises
+    |> d ~after_sroa:true "guard_raises"
     |> fun lam ->
     if debug_ir then
       Ir_log.dwarn ~__POS__ "Before coercion: %a@." Lam_stats.print meta;
