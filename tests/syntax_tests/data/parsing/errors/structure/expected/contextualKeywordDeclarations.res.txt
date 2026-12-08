@@ -23,6 +23,17 @@
 
   Did you mean `Belt` instead of `belt`?
 
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/contextualKeywordDeclarations.res:19:10
+
+  17 │ open @attr Belt
+  18 │ exception @attr E
+  19 │ type rec @attr t = int
+  20 │ 
+
+  I'm not sure what to parse here when looking at "@".
+
 open _
 ;;belt
 exception _ 
@@ -30,3 +41,13 @@ exception _
 external int : [%rescript.typehole ] = "f"
 let f [arity:1]() = {let open _ in belt; 1}
 let x = 1
+external int : [%rescript.typehole ] = "f"
+external attr : f
+;;int = {js|f|js}
+open _
+;;Belt[@@attr ]
+exception _ 
+;;E[@@attr ]
+type _
+;;attr
+;;t = int
