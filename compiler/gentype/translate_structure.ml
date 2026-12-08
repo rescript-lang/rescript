@@ -266,6 +266,12 @@ and translate_structure_item ~config ~output_file_relative ~resolver ~type_env
          (translate_value_binding ~config ~output_file_relative ~resolver
             ~type_env)
     |> Translation.combine
+  | {str_desc = Tstr_primitive ({val_val = {val_kind}} as value_description)}
+    when Types.is_module_field val_kind ->
+    (* An [@inline] constant, which its module also exports *)
+    value_description
+    |> Translate_signature.translate_value_field ~config ~output_file_relative
+         ~resolver ~type_env
   | {str_desc = Tstr_primitive value_description} ->
     (* external declaration *)
     value_description

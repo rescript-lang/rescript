@@ -50,7 +50,10 @@ let value_descriptions ~loc env name (vd1 : Types.value_description)
       let p1 = normalize_primitive ~env vd1.val_type p1 in
       let p2 = normalize_primitive ~env vd2.val_type p2 in
       if Primitive.coercible p1 p2 then Tcoerce_none else raise Dont_match
-    | Val_prim p, _ ->
+    | Val_prim {prim_kind = Kind_inline_const _}, Val_reg ->
+      (* The constant is also a field of the implementation *)
+      Tcoerce_none
+    | Val_prim p, Val_reg ->
       let pc =
         {
           pc_desc = p;
@@ -61,8 +64,8 @@ let value_descriptions ~loc env name (vd1 : Types.value_description)
         }
       in
       Tcoerce_primitive pc
-    | _, Val_prim _ -> raise Dont_match
-    | _, _ -> Tcoerce_none
+    | Val_reg, Val_prim _ -> raise Dont_match
+    | Val_reg, Val_reg -> Tcoerce_none
   else raise Dont_match
 
 (* Inclusion between "private" annotations *)

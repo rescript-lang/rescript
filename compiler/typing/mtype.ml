@@ -41,11 +41,7 @@ and strengthen_sig ~aliasable env sg p pos =
   match sg with
   | [] -> []
   | (Sig_value (_, desc) as sigelt) :: rem ->
-    let nextpos =
-      match desc.val_kind with
-      | Val_prim _ -> pos
-      | _ -> pos + 1
-    in
+    let nextpos = if is_module_field desc.val_kind then pos + 1 else pos in
     sigelt :: strengthen_sig ~aliasable env rem p nextpos
   | Sig_type (id, {type_kind = Type_abstract}, _)
     :: (Sig_type (id', {type_private = Private}, _) :: _ as rem)
@@ -207,11 +203,7 @@ and type_paths_sig env p pos sg =
   match sg with
   | [] -> []
   | Sig_value (_id, decl) :: rem ->
-    let pos' =
-      match decl.val_kind with
-      | Val_prim _ -> pos
-      | _ -> pos + 1
-    in
+    let pos' = if is_module_field decl.val_kind then pos + 1 else pos in
     type_paths_sig env p pos' rem
   | Sig_type (id, _decl, _) :: rem ->
     Pdot (p, Ident.name id, nopos) :: type_paths_sig env p pos rem

@@ -1,1 +1,0 @@
-- `Int.Constants.minValue` and `maxValue` are now `@inline` constants, so ReScript code using them gets the number itself. JavaScript code that reads them from the runtime's `Stdlib_Int` module gets `undefined`.
