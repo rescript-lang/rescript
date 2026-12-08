@@ -62,7 +62,8 @@ compute what they need themselves.
 
 There is one cross-module inlining phase: `simplify_alias` inlines a full
 call of another module's `@inline` function or functor, whose body that
-module stored in its `.cmj`. A call it leaves alone is compiled as a call.
+module stored in its `.cmj`, also through a variable bound to it, as in
+`let f = M.f`. A call it leaves alone is compiled as a call.
 Inlining at the JavaScript level (`js_pass_tailcall_inline.ml`) is a
 separate step for local functions.
 
