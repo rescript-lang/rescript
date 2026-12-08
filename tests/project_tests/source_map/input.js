@@ -875,41 +875,54 @@ function assertBranchesSourceMap(filename, js, map, decodedMappings) {
     `${filename}: "return 44;" in collapsedDuplicateArm should map to a PA arm (got line ${return44Map.originalLine}, switch at ${collapsedSwitchLine + 1})`,
   );
 
-  // Tail-position `&&` and `||` preserve `prim_info.loc` on short-circuit arms.
+  // Tail-position `&&` and `||` preserve `prim_info.loc` on short-circuit arms
+  // (using the decision start line on multiline operands).
   const tailAndLine = findSingleTokenPosition(
     branchesSource,
     "let tailAnd = (a, b) => a > 0 && b > 0",
   ).line;
-  const returnFalsePos = findSingleTokenPosition(js, "return false;");
-  const returnFalseMap = lookupOriginal(
-    decodedMappings,
-    returnFalsePos.line,
-    returnFalsePos.column,
-    "glb",
-  );
-  assert.ok(returnFalseMap);
+  const tailAndMultiFirstLine = findSingleTokenPosition(
+    branchesSource,
+    "a > 10 &&",
+  ).line;
+  const returnFalsePositions = findTokenPositions(js, "return false;");
   assert.equal(
-    returnFalseMap.originalLine,
-    tailAndLine,
-    `${filename}: "return false;" in tailAnd should map to tailAnd line`,
+    returnFalsePositions.length,
+    2,
+    `${filename} should contain two "return false;" statements`,
+  );
+  assert.deepEqual(
+    returnFalsePositions.map(pos => {
+      const m = lookupOriginal(decodedMappings, pos.line, pos.column, "glb");
+      assert.ok(m);
+      return m.originalLine;
+    }),
+    [tailAndLine, tailAndMultiFirstLine],
+    `${filename}: "return false;" in tailAnd and tailAndMulti should map to their decision lines`,
   );
 
   const tailOrLine = findSingleTokenPosition(
     branchesSource,
     "let tailOr = (a, b) => a > 0 || b > 0",
   ).line;
-  const returnTruePos = findSingleTokenPosition(js, "return true;");
-  const returnTrueMap = lookupOriginal(
-    decodedMappings,
-    returnTruePos.line,
-    returnTruePos.column,
-    "glb",
-  );
-  assert.ok(returnTrueMap);
+  const tailOrMultiFirstLine = findSingleTokenPosition(
+    branchesSource,
+    "a > 10 ||",
+  ).line;
+  const returnTruePositions = findTokenPositions(js, "return true;");
   assert.equal(
-    returnTrueMap.originalLine,
-    tailOrLine,
-    `${filename}: "return true;" in tailOr should map to tailOr line`,
+    returnTruePositions.length,
+    2,
+    `${filename} should contain two "return true;" statements`,
+  );
+  assert.deepEqual(
+    returnTruePositions.map(pos => {
+      const m = lookupOriginal(decodedMappings, pos.line, pos.column, "glb");
+      assert.ok(m);
+      return m.originalLine;
+    }),
+    [tailOrLine, tailOrMultiFirstLine],
+    `${filename}: "return true;" in tailOr and tailOrMulti should map to their decision lines`,
   );
 
   // 3. Completeness: every line inside branch functions (including dispatch,
@@ -1038,6 +1051,9 @@ async function assertNodeV8CoverageUsesSourceMap() {
     Branches.collapsedDuplicateArm("PC");
     Branches.tailAnd(1, 2);
     Branches.tailOr(0, 1);
+    Branches.tailAndMulti(11, 21);
+    Branches.tailOrMulti(0, 31);
+    Branches.reorderedPolyVar("B");
   `,
   );
 
@@ -1132,6 +1148,9 @@ async function assertNodeV8CoverageUsesSourceMap() {
       "collapsedDuplicateArm",
       "tailAnd",
       "tailOr",
+      "tailAndMulti",
+      "tailOrMulti",
+      "reorderedPolyVar",
     ]);
 
     for (const fn of scriptCov.functions) {
@@ -1464,6 +1483,47 @@ async function assertNodeV8CoverageUsesSourceMap() {
             r.startLine === collapsedPaAnyLine),
       ),
       "V8 coverage should detect uncovered collapsed PA arm in collapsedDuplicateArm",
+    );
+
+    // Multiline tail `&&` / `||`: unexecuted synthesized short-circuit arms
+    // must NOT mark the executed second-operand line uncovered.
+    const tailAndMultiSecondLine = findSingleTokenPosition(
+      branchesSource,
+      "b > 20",
+    ).line;
+    const tailOrMultiSecondLine = findSingleTokenPosition(
+      branchesSource,
+      "b > 30",
+    ).line;
+    assert.ok(
+      resLineInfos[tailAndMultiSecondLine].count > 0,
+      "Executed second operand line in tailAndMulti must stay covered",
+    );
+    assert.ok(
+      resLineInfos[tailOrMultiSecondLine].count > 0,
+      "Executed second operand line in tailOrMulti must stay covered",
+    );
+
+    // Reordered polymorphic-variant else-if chain (`#C`, `#B`, `#A` lowered as
+    // `if B ... else if C ... else A`): executing `#B` must keep `#B` covered
+    // and report `#A` uncovered rather than sweeping `#C..#A` over `#B`.
+    const polyBLine = findSingleTokenPosition(
+      branchesSource,
+      "| #B => 201",
+    ).line;
+    const polyALine = findSingleTokenPosition(
+      branchesSource,
+      "| #A => 200",
+    ).line;
+    assert.ok(
+      resLineInfos[polyBLine].count > 0,
+      "Executed #B arm in reorderedPolyVar must stay covered",
+    );
+    assert.ok(
+      (remappedByFn.get("reorderedPolyVar") ?? []).some(
+        r => r.count === 0 && r.startLine === polyALine,
+      ),
+      "V8 coverage should detect uncovered #A arm in reorderedPolyVar",
     );
   } finally {
     await fs.rm(driverPath, { force: true });

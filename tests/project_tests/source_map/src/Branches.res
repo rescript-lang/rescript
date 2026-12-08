@@ -213,3 +213,14 @@ let collapsedDuplicateArm = x =>
 let tailAnd = (a, b) => a > 0 && b > 0
 
 let tailOr = (a, b) => a > 0 || b > 0
+
+let tailAndMulti = (a, b) => a > 10 && b > 20
+
+let tailOrMulti = (a, b) => a > 10 || b > 30
+
+let reorderedPolyVar = x =>
+  switch x {
+  | #C => 202
+  | #B => 201
+  | #A => 200
+  }

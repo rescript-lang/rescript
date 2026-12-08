@@ -28,11 +28,17 @@ module S = Js_stmt_make
 let source_map_loc = Js_source_map.source_loc_of_loc
 
 let loc_strictly_encloses (outer : Location.t) (inner : Location.t) =
-  outer.loc_start.pos_fname = inner.loc_start.pos_fname
+  inner.loc_start.pos_cnum < inner.loc_end.pos_cnum
+  && outer.loc_start.pos_fname = inner.loc_start.pos_fname
   && outer.loc_start.pos_cnum <= inner.loc_start.pos_cnum
   && inner.loc_end.pos_cnum <= outer.loc_end.pos_cnum
   && (outer.loc_start.pos_cnum < inner.loc_start.pos_cnum
      || inner.loc_end.pos_cnum < outer.loc_end.pos_cnum)
+
+let source_map_loc_start (loc : Location.t) =
+  match source_map_loc loc with
+  | Some l -> Some {l with Location.loc_end = l.loc_start}
+  | None -> None
 
 let with_exp_source_loc_opt source_loc (exp : J.expression) =
   match (source_loc, exp.source_loc) with
@@ -1544,7 +1550,7 @@ let compile output_prefix =
                     (r_block @ [S.assign v r_expr])
                     ~else_:
                       [
-                        with_statement_source_loc source_loc
+                        with_statement_source_loc (source_map_loc_start loc)
                           (S.assign v E.false_);
                       ];
                 ])
@@ -1589,7 +1595,8 @@ let compile output_prefix =
                     (r_block @ [S.assign v r_expr])
                     ~else_:
                       [
-                        with_statement_source_loc source_loc (S.assign v E.true_);
+                        with_statement_source_loc (source_map_loc_start loc)
+                          (S.assign v E.true_);
                       ];
                 ])
           | Declare (_kind, v) ->

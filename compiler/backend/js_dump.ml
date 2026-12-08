@@ -521,6 +521,21 @@ let ensure_ordered_locs start_loc end_loc =
     (Some s, Some s)
   | _ -> (start_loc, end_loc)
 
+let unwrap_else_if (b : J.block) =
+  match b with
+  | [({statement_desc = If _} as nest)]
+  | [{statement_desc = Block [({statement_desc = If _} as nest)]}] ->
+    Some nest
+  | _ -> None
+
+type else_if_chain = {
+  outer_loc: Location.t;
+  tail_start: Location.t option;
+  tail_end_cnum: int option;
+  max_earlier_end: int option;
+  has_earlier_dispatch: bool;
+}
+
 let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
   match outer_loc with
   | None -> false
@@ -553,6 +568,83 @@ let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
       | _ -> false
     in
     check b
+
+let same_switch_chain_tail (outer_loc : Location.t) (s2 : J.block) :
+    Location.t option * int option =
+  let outer_opt = Some outer_loc in
+  let block_tail b =
+    if is_same_dispatch_block outer_opt b then
+      (outer_opt, Some outer_loc.Location.loc_start.pos_cnum)
+    else
+      let tail_start, tail_end =
+        ensure_ordered_locs
+          (block_first_arm_loc ~skip_loc:outer_loc b)
+          (block_last_arm_loc b)
+      in
+      (tail_start, Option.map (fun l -> l.Location.loc_end.pos_cnum) tail_end)
+  in
+  let rec walk b =
+    match unwrap_else_if b with
+    | Some ({statement_desc = If (_, n1, n2); source_loc = nest_loc} as nest) ->
+      if nest_loc = outer_opt then
+        match n2 with
+        | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] ->
+          block_tail n1
+        | _ -> walk n2
+      else
+        let tail_start =
+          match nest_loc with
+          | Some _ -> nest_loc
+          | None -> stmt_first_arm_loc ~skip_loc:outer_loc nest
+        in
+        let tail_end = stmt_last_arm_loc nest in
+        (tail_start, Option.map (fun l -> l.Location.loc_end.pos_cnum) tail_end)
+    | Some _ -> assert false
+    | None -> block_tail b
+  in
+  walk s2
+
+let update_else_if_chain (chain : else_if_chain) ~s1_is_dispatch ~then_start
+    ~then_end : else_if_chain =
+  if chain.has_earlier_dispatch || s1_is_dispatch then
+    {chain with has_earlier_dispatch = true}
+  else
+    match (then_start, then_end, chain.tail_end_cnum) with
+    | Some ts, Some te, Some tail_end
+      when ts.Location.loc_start.pos_fname = chain.outer_loc.loc_start.pos_fname
+           && te.Location.loc_end.pos_fname
+              = chain.outer_loc.loc_start.pos_fname ->
+      if ts.Location.loc_start.pos_cnum <= tail_end then
+        let end_cnum = te.Location.loc_end.pos_cnum in
+        let max_earlier_end =
+          match chain.max_earlier_end with
+          | Some prev when prev >= end_cnum -> chain.max_earlier_end
+          | _ -> Some end_cnum
+        in
+        {chain with max_earlier_end}
+      else chain
+    | None, _, _ | _, None, _ | _, _, None -> chain
+    | _ -> {chain with has_earlier_dispatch = true}
+
+let pick_same_switch_else_loc (chain : else_if_chain)
+    (cand_start : Location.t option) : Location.t option =
+  let safe =
+    (not chain.has_earlier_dispatch)
+    &&
+    match (cand_start, chain.tail_end_cnum) with
+    | Some cs, Some te
+      when cs.Location.loc_start.pos_fname = chain.outer_loc.loc_start.pos_fname
+           && cs.Location.loc_start.pos_cnum <= te -> (
+      match chain.max_earlier_end with
+      | Some prev_end -> prev_end < cs.Location.loc_start.pos_cnum
+      | None -> true)
+    | _ -> false
+  in
+  if safe then cand_start
+  else
+    match chain.tail_start with
+    | Some _ as loc -> loc
+    | None -> Some chain.outer_loc
 
 let rec is_no_else_if (s : J.statement) =
   match s.statement_desc with
@@ -1554,73 +1646,7 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
     ipp_comment f L.end_block;
     cxt
   | Variable l -> variable_declaration top cxt f l
-  | If (e, s1, s2) -> (
-    (* TODO: always brace those statements *)
-    let source_map_active = Js_source_map.is_active () in
-    P.string f L.if_;
-    P.space f;
-    let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
-    P.space f;
-    let cxt =
-      if not source_map_active then brace_block cxt f s1
-      else if is_same_dispatch_block source_loc s1 then
-        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
-          ~end_at_start:true s1
-      else
-        let then_start, then_end =
-          ensure_ordered_locs
-            (block_first_arm_loc ?skip_loc:source_loc s1)
-            (block_last_arm_loc s1)
-        in
-        brace_block_mapped cxt f ?start_loc:then_start ?end_loc:then_end s1
-    in
-    match s2 with
-    | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] -> cxt
-    | [({statement_desc = If (_, n1, _)} as nest)]
-    | [
-        {
-          statement_desc = Block [({statement_desc = If (_, n1, _); _} as nest)];
-          _;
-        };
-      ] ->
-      (if source_map_active then
-         let else_loc =
-           match nest.source_loc with
-           | Some _ as loc when loc <> source_loc -> loc
-           | fallback -> (
-             match block_first_arm_loc ?skip_loc:source_loc n1 with
-             | Some _ as loc -> loc
-             | None -> fallback)
-         in
-         Js_source_map.mark_source_loc f else_loc);
-      P.space f;
-      P.string f L.else_;
-      P.space f;
-      statement false cxt f nest
-    | _ :: _ as s2 ->
-      if not source_map_active then (
-        P.space f;
-        P.string f L.else_;
-        P.space f;
-        brace_block cxt f s2)
-      else if is_same_dispatch_block source_loc s2 then (
-        Js_source_map.mark_source_loc f source_loc;
-        P.space f;
-        P.string f L.else_;
-        P.space f;
-        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
-          ~end_at_start:true s2)
-      else
-        let else_start, else_end =
-          ensure_ordered_locs
-            (block_first_arm_loc ?skip_loc:source_loc s2)
-            (block_last_arm_loc s2)
-        in
-        Js_source_map.mark_source_loc f else_start;
-        P.space f;
-        P.string f L.else_;
-        P.space f;
-        brace_block_mapped cxt f ?start_loc:else_start ?end_loc:else_end s2)
+  | If (e, s1, s2) -> pp_if ?source_loc cxt f e s1 s2
   | While (label, e, s) ->
     (*  FIXME: print scope as well *)
     let cxt =
@@ -1946,6 +1972,114 @@ and function_body ?directive (cxt : cxt) f ~return_unit (b : J.block) : unit =
     mark_after_no_else_if f s next;
     P.newline f;
     function_body cxt f r ~return_unit
+
+and pp_if ?chain ?source_loc cxt f e s1 s2 =
+  (* TODO: always brace those statements *)
+  let source_map_active = Js_source_map.is_active () in
+  P.string f L.if_;
+  P.space f;
+  let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
+  P.space f;
+  let s1_is_dispatch, then_start, then_end, cxt =
+    if not source_map_active then (false, None, None, brace_block cxt f s1)
+    else if is_same_dispatch_block source_loc s1 then
+      ( true,
+        source_loc,
+        source_loc,
+        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
+          ~end_at_start:true s1 )
+    else
+      let then_start, then_end =
+        ensure_ordered_locs
+          (block_first_arm_loc ?skip_loc:source_loc s1)
+          (block_last_arm_loc s1)
+      in
+      ( false,
+        then_start,
+        then_end,
+        brace_block_mapped cxt f ?start_loc:then_start ?end_loc:then_end s1 )
+  in
+  match s2 with
+  | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] -> cxt
+  | _ -> (
+    match unwrap_else_if s2 with
+    | Some
+        ({statement_desc = If (ne, n1, n2); comment; source_loc = nest_loc} as
+         nest) -> (
+      if not source_map_active then (
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        statement false cxt f nest)
+      else
+        match (source_loc, nest_loc) with
+        | Some outer_loc, Some nl when outer_loc = nl ->
+          let chain =
+            match chain with
+            | Some c when c.outer_loc = outer_loc -> c
+            | _ ->
+              let tail_start, tail_end_cnum =
+                same_switch_chain_tail outer_loc s2
+              in
+              {
+                outer_loc;
+                tail_start;
+                tail_end_cnum;
+                max_earlier_end = None;
+                has_earlier_dispatch = false;
+              }
+          in
+          let chain =
+            update_else_if_chain chain ~s1_is_dispatch ~then_start ~then_end
+          in
+          let cand_start = block_first_arm_loc ~skip_loc:outer_loc n1 in
+          let else_loc = pick_same_switch_else_loc chain cand_start in
+          Js_source_map.mark_source_loc f else_loc;
+          P.space f;
+          P.string f L.else_;
+          P.space f;
+          pp_comment_option f comment;
+          Js_source_map.mark_source_loc f nest_loc;
+          pp_if ~chain ?source_loc:nest_loc cxt f ne n1 n2
+        | _ ->
+          let else_loc =
+            match nest_loc with
+            | Some _ as loc when loc <> source_loc -> loc
+            | fallback -> (
+              match block_first_arm_loc ?skip_loc:source_loc n1 with
+              | Some _ as loc -> loc
+              | None -> fallback)
+          in
+          Js_source_map.mark_source_loc f else_loc;
+          P.space f;
+          P.string f L.else_;
+          P.space f;
+          statement false cxt f nest)
+    | Some _ -> assert false
+    | None ->
+      if not source_map_active then (
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block cxt f s2)
+      else if is_same_dispatch_block source_loc s2 then (
+        Js_source_map.mark_source_loc f source_loc;
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
+          ~end_at_start:true s2)
+      else
+        let else_start, else_end =
+          ensure_ordered_locs
+            (block_first_arm_loc ?skip_loc:source_loc s2)
+            (block_last_arm_loc s2)
+        in
+        Js_source_map.mark_source_loc f else_start;
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block_mapped cxt f ?start_loc:else_start ?end_loc:else_end s2)
 
 and brace_block cxt f b =
   (* This one is for '{' *)

@@ -1315,14 +1315,26 @@ let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
        shape matching inspects after assembling the term and lose [else_loc]. *)
     | _ -> make_if ~loc ~then_loc ~else_loc a b c)
 
+let loc_start_only (loc : Location.t) =
+  if has_loc loc then {loc with loc_end = loc.loc_start} else loc
+
+let loc_end_only (loc : Location.t) =
+  if has_loc loc then {loc with loc_start = loc.loc_end} else loc
+
 let sequor ~loc l r =
-  let arm_loc = branch_loc loc in
-  if_ ~loc ~then_loc:arm_loc ~else_loc:arm_loc l lambda_true r
+  (* Keep synthesized short-circuit branches zero-width so multiline `||`
+     never sweeps across an executed operand on another line. *)
+  if_ ~loc
+    ~then_loc:(branch_loc (loc_start_only loc))
+    ~else_loc:(branch_loc (loc_end_only loc))
+    l lambda_true r
 
 (** [l && r] *)
 let sequand ~loc l r =
-  let arm_loc = branch_loc loc in
-  if_ ~loc ~then_loc:arm_loc ~else_loc:arm_loc l r lambda_false
+  if_ ~loc
+    ~then_loc:(branch_loc (loc_end_only loc))
+    ~else_loc:(branch_loc (loc_start_only loc))
+    l r lambda_false
 
 (** [l && r ] *)
 
