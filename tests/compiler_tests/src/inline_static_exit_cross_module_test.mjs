@@ -58,19 +58,11 @@ function both(x, y, flag) {
     exit = 1;
   }
   if (exit === 1) {
-    tmp = "t";
+    tmp = flag ? "t" : "a" + x.toString() + (x + y | 0).toString();
   }
-  let tmp$1;
-  let exit$1 = 0;
-  if (x !== 0 && y !== 0) {
-    tmp$1 = "other";
-  } else {
-    exit$1 = 1;
-  }
-  if (exit$1 === 1) {
-    tmp$1 = flag ? "t" : "a" + x.toString() + (x + y | 0).toString();
-  }
-  return tmp + " " + tmp$1;
+  return (
+    x !== 0 && y !== 0 ? "other" : "t"
+  ) + " " + tmp;
 }
 
 let r = "t";

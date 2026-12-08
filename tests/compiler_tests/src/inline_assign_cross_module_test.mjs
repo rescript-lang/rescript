@@ -14,12 +14,13 @@ function addBumped(x, y) {
   if (x > 3) {
     r = (r << 1);
   }
+  let tmp = r;
   let r$1 = y;
   r$1 = r$1 + 1 | 0;
   if (y > 3) {
     r$1 = (r$1 << 1);
   }
-  return r + r$1 | 0;
+  return tmp + r$1 | 0;
 }
 
 function bumpConstants() {

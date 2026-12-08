@@ -162,19 +162,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       | {
        persistent_closed_lambda = Some (Lfunction ({params; body} as lfunction));
       }
-      (* be more cautious when do cross module inlining *)
+      (* A body stored in the other module's .cmj: only [@inline] functions
+         and functors store one, and every full call of it is inlined *)
         when List.compare_lengths params args = 0
-             && List.for_all
-                  (fun (arg : Lambda.t) ->
-                    match arg with
-                    | Lvar p
-                    | Lprim {primitive = Pnot_nested_option; args = [Lvar p]}
-                      -> (
-                      match Hash_ident.find_opt meta.ident_tbl p with
-                      | Some v -> v <> Parameter
-                      | None -> true)
-                    | _ -> true)
-                  args
              && Lambda.lfunction_can_be_inlined lfunction ->
         (* Like the inlining in [Lam_compile]: an argument without side
            effects that the body reads once takes the parameter's place,
