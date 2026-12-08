@@ -20,6 +20,7 @@
 - Fix constant folding of a `switch` picking the wrong case for `@as(int)` constructors and for coerced variants. https://github.com/rescript-lang/rescript/pull/9318
 - Fix constant folding of comparisons between `@as(int)` constructors and other constructors, and merging of switch arms returning them. https://github.com/rescript-lang/rescript/pull/9319
 - Fix switch arms and `if` branches returning variants or records of coerced types being merged, returning the wrong value. https://github.com/rescript-lang/rescript/pull/9386
+- Fix a self tail call evaluating its arguments right to left instead of left to right (an argument compiled to statements still runs first), a self tail call of a `()` function dropping its argument's side effects, and the compiler crashing on a self tail call whose argument count a cast such as `Obj.magic` makes differ from the parameter count. https://github.com/rescript-lang/rescript/pull/9419
 
 #### :nail_care: Polish
 
