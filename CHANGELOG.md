@@ -20,6 +20,7 @@
 - Fix constant folding of a `switch` picking the wrong case for `@as(int)` constructors and for coerced variants. https://github.com/rescript-lang/rescript/pull/9318
 - Fix constant folding of comparisons between `@as(int)` constructors and other constructors, and merging of switch arms returning them. https://github.com/rescript-lang/rescript/pull/9319
 - Fix switch arms and `if` branches returning variants or records of coerced types being merged, returning the wrong value. https://github.com/rescript-lang/rescript/pull/9386
+- Fix `compare(a, b)` compared with `0` being folded into a JS comparison for records, tuples, arrays, options and floats, and folding to the wrong result for negative int constants. https://github.com/rescript-lang/rescript/pull/9400
 
 #### :nail_care: Polish
 
