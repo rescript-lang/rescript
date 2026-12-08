@@ -339,7 +339,7 @@ Test.run([
     54
   ],
   "getTimeZoneTransition with a transition"
-], !(opt == null) ? Primitive_option.some(opt.toString()) : undefined, eq, "2024-03-10T03:00:00-04:00[America/New_York]");
+], !(opt == null) ? opt.toString() : undefined, eq, "2024-03-10T03:00:00-04:00[America/New_York]");
 
 Test.run([
   [

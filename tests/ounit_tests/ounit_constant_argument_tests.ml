@@ -54,7 +54,8 @@ let suites =
          ( "an argument with an identity is bound once, not copied" >:: fun _ ->
            let b = Ident.create "b" in
            let lam =
-             Lam_beta_reduce.propagate_beta_reduce (meta ()) [b] (same b)
+             Lam_beta_reduce.propagate_beta_reduce ~result_not_nested:false
+               (meta ()) [b] (same b)
                [Lambda.const block]
            in
            OUnit.assert_equal ~printer:string_of_int 1 (count_constants lam);
@@ -66,7 +67,8 @@ let suites =
          ( "a nested none argument is repeated" >:: fun _ ->
            let b = Ident.create "b" in
            let lam =
-             Lam_beta_reduce.propagate_beta_reduce (meta ()) [b] (same b)
+             Lam_beta_reduce.propagate_beta_reduce ~result_not_nested:false
+               (meta ()) [b] (same b)
                [Lambda.const nested_none]
            in
            match lam with

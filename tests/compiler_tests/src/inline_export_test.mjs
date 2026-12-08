@@ -18,7 +18,7 @@ let mappedNested = Primitive_option.some(Primitive_option.valFromOption(nested))
 
 function mapValue(opt) {
   if (opt !== undefined) {
-    return Primitive_option.some(opt + 1 | 0);
+    return opt + 1 | 0;
   }
 }
 
@@ -87,40 +87,64 @@ try {
   fromCatch = e.RE_EXN_ID === "JsExn" ? Stdlib_JsExn.message(e._1) : undefined;
 }
 
+function mapPairValue(o, f) {
+  let r = o !== undefined ? f(o) : undefined;
+  return [
+    r,
+    1
+  ];
+}
+
 Mocha.describe("@inline across modules", () => {
   Mocha.test("Option helpers", () => {
-    Test_utils.eq("File \"inline_export_test.res\", line 30, characters 7-14", mapped, 3);
-    Test_utils.eq("File \"inline_export_test.res\", line 31, characters 7-14", flatMapped, 4);
-    Test_utils.eq("File \"inline_export_test.res\", line 32, characters 7-14", mappedNested, Primitive_option.some(undefined));
-    Test_utils.eq("File \"inline_export_test.res\", line 33, characters 7-14", Primitive_option.some(2 + 1 | 0), 3);
-    Test_utils.eq("File \"inline_export_test.res\", line 34, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_export_test.res\", line 35, characters 7-14", 2 + 2 | 0, 4);
-    Test_utils.eq("File \"inline_export_test.res\", line 36, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_export_test.res\", line 31, characters 7-14", mapped, 3);
+    Test_utils.eq("File \"inline_export_test.res\", line 32, characters 7-14", flatMapped, 4);
+    Test_utils.eq("File \"inline_export_test.res\", line 33, characters 7-14", mappedNested, Primitive_option.some(undefined));
+    Test_utils.eq("File \"inline_export_test.res\", line 34, characters 7-14", 2 + 1 | 0, 3);
+    Test_utils.eq("File \"inline_export_test.res\", line 35, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_export_test.res\", line 36, characters 7-14", 2 + 2 | 0, 4);
+    Test_utils.eq("File \"inline_export_test.res\", line 37, characters 7-14", undefined, undefined);
     visited.push(5);
-    Test_utils.eq("File \"inline_export_test.res\", line 38, characters 7-14", visited, [
+    Test_utils.eq("File \"inline_export_test.res\", line 39, characters 7-14", visited, [
       4,
       5
     ]);
   });
   Mocha.test("only marked exports are inlined", () => {
-    Test_utils.eq("File \"inline_export_test.res\", line 41, characters 7-14", 4, 4);
-    Test_utils.eq("File \"inline_export_test.res\", line 42, characters 7-14", fromOrdinary, 4);
-    Test_utils.eq("File \"inline_export_test.res\", line 43, characters 7-14", fromCatch, "boom");
+    Test_utils.eq("File \"inline_export_test.res\", line 42, characters 7-14", 4, 4);
+    Test_utils.eq("File \"inline_export_test.res\", line 43, characters 7-14", fromOrdinary, 4);
+    Test_utils.eq("File \"inline_export_test.res\", line 44, characters 7-14", fromCatch, "boom");
+    let r = 2 + 1 | 0;
+    Test_utils.eq("File \"inline_export_test.res\", line 45, characters 7-14", [
+      r,
+      1
+    ], [
+      3,
+      1
+    ]);
+    let r$1;
+    Test_utils.eq("File \"inline_export_test.res\", line 46, characters 7-14", [
+      r$1,
+      1
+    ], [
+      undefined,
+      1
+    ]);
   });
   Mocha.test("additional Option helpers", () => {
-    Test_utils.eq("File \"inline_export_test.res\", line 46, characters 7-14", 4, 4);
-    Test_utils.eq("File \"inline_export_test.res\", line 47, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_export_test.res\", line 48, characters 7-14", undefined, undefined);
-    Test_utils.eq("File \"inline_export_test.res\", line 49, characters 7-14", 3, 3);
-    Test_utils.eq("File \"inline_export_test.res\", line 50, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_export_test.res\", line 51, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_export_test.res\", line 52, characters 7-14", 0, 0);
-    Test_utils.eq("File \"inline_export_test.res\", line 53, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_export_test.res\", line 54, characters 7-14", 3, 3);
-    Test_utils.eq("File \"inline_export_test.res\", line 55, characters 7-14", true, true);
-    Test_utils.eq("File \"inline_export_test.res\", line 56, characters 7-14", false, false);
-    Test_utils.eq("File \"inline_export_test.res\", line 57, characters 7-14", false, false);
+    Test_utils.eq("File \"inline_export_test.res\", line 49, characters 7-14", 4, 4);
+    Test_utils.eq("File \"inline_export_test.res\", line 50, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_export_test.res\", line 51, characters 7-14", undefined, undefined);
+    Test_utils.eq("File \"inline_export_test.res\", line 52, characters 7-14", 3, 3);
+    Test_utils.eq("File \"inline_export_test.res\", line 53, characters 7-14", 0, 0);
+    Test_utils.eq("File \"inline_export_test.res\", line 54, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 55, characters 7-14", 0, 0);
+    Test_utils.eq("File \"inline_export_test.res\", line 56, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 57, characters 7-14", 3, 3);
     Test_utils.eq("File \"inline_export_test.res\", line 58, characters 7-14", true, true);
+    Test_utils.eq("File \"inline_export_test.res\", line 59, characters 7-14", false, false);
+    Test_utils.eq("File \"inline_export_test.res\", line 60, characters 7-14", false, false);
+    Test_utils.eq("File \"inline_export_test.res\", line 61, characters 7-14", true, true);
   });
   Mocha.test("eager fallback arguments", () => {
     let effects = [];
@@ -137,12 +161,12 @@ Mocha.describe("@inline across modules", () => {
       return 0;
     };
     getDefault();
-    Test_utils.eq("File \"inline_export_test.res\", line 74, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 77, characters 7-14", 2, 2);
     mapDefault();
-    Test_utils.eq("File \"inline_export_test.res\", line 75, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 78, characters 7-14", 2, 2);
     other();
-    Test_utils.eq("File \"inline_export_test.res\", line 76, characters 7-14", 2, 2);
-    Test_utils.eq("File \"inline_export_test.res\", line 77, characters 7-14", effects, [
+    Test_utils.eq("File \"inline_export_test.res\", line 79, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 80, characters 7-14", effects, [
       "getOr",
       "mapOr",
       "orElse"
@@ -170,5 +194,6 @@ export {
   fromExport,
   fromOrdinary,
   fromCatch,
+  mapPairValue,
 }
 /*  Not a pure module */

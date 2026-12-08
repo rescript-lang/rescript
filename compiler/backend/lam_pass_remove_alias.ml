@@ -157,6 +157,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
               } as l1;
           ap_args = args;
           ap_loc;
+          ap_result_not_nested;
         } -> (
       match Lam_compile_env.query_external_id_info ident fld_name with
       | {
@@ -173,25 +174,32 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         in
         simpl
           (record_assigned
-             (Lam_beta_reduce.propagate_beta_reduce_with_map (current_meta ())
+             (Lam_beta_reduce.propagate_beta_reduce_with_map
+                ~result_not_nested:ap_result_not_nested (current_meta ())
                 param_map params body args))
       | _ ->
         let fn = simpl l1 in
         let args' = Ext_list.map_sharing args simpl in
-        if fn == l1 && args' == args then lam else Lambda.apply fn args' ap_loc)
+        if fn == l1 && args' == args then lam
+        else
+          Lambda.apply ~result_not_nested:ap_result_not_nested fn args' ap_loc)
     (* Function inlining interact with other optimizations...
 
        - parameter attributes
        - scope issues
        - code bloat
     *)
-    | Lapply {ap_func = Lvar v as fn; ap_args = args; ap_loc} -> (
+    | Lapply
+        {ap_func = Lvar v as fn; ap_args = args; ap_loc; ap_result_not_nested}
+      -> (
       (* Check info for always inlining *)
       let ap_args = Ext_list.map_sharing args simpl in
       let[@local] normal () =
         let fn' = simpl fn in
         if fn' == fn && ap_args == args then lam
-        else Lambda.apply fn' ap_args ap_loc
+        else
+          Lambda.apply ~result_not_nested:ap_result_not_nested fn' ap_args
+            ap_loc
       in
       match Hash_ident.find_opt meta.ident_tbl v with
       | Some
@@ -214,8 +222,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
             (* Ir_log.dwarn __LOC__ "beta .. %s/%d" v.name v.stamp ; *)
             simpl
               (record_assigned
-                 (Lam_beta_reduce.propagate_beta_reduce (current_meta ()) params
-                    body ap_args))
+                 (Lam_beta_reduce.propagate_beta_reduce
+                    ~result_not_nested:ap_result_not_nested (current_meta ())
+                    params body ap_args))
           else if Lam_analysis.ok_to_inline_fun_when_app m ap_args then
             let param_map =
               Lam_closure.is_closed_with_map meta.export_idents params body
@@ -227,7 +236,8 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
               | Lam_rec ->
                 record_assigned
                   (Lam_beta_reduce.propagate_beta_reduce_with_map
-                     (current_meta ()) param_map params body ap_args)
+                     ~result_not_nested:ap_result_not_nested (current_meta ())
+                     param_map params body ap_args)
               | Lam_self_rec -> normal ()
               | Lam_non_rec ->
                 if
@@ -244,6 +254,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
                     simpl
                       (record_assigned
                          (Lam_beta_reduce.propagate_beta_reduce_with_map
+                            ~result_not_nested:ap_result_not_nested
                             (current_meta ()) param_map params body ap_args))
                   in
                   decr inline_depth;
@@ -253,7 +264,11 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         else normal ()
       | Some _ | None -> normal ())
     | Lapply
-        {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
+        {
+          ap_func = Lfunction ({params; body} as lfunction);
+          ap_args = args;
+          ap_result_not_nested;
+        }
       when List.compare_lengths params args = 0
            && Lambda.lfunction_can_be_inlined lfunction ->
       let _, param_map =
@@ -261,7 +276,8 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       in
       simpl
         (record_assigned
-           (Lam_beta_reduce.propagate_beta_reduce_with_map (current_meta ())
+           (Lam_beta_reduce.propagate_beta_reduce_with_map
+              ~result_not_nested:ap_result_not_nested (current_meta ())
               param_map params body args))
     | Lstringswitch (l, sw, d) -> (
       let known_constant =

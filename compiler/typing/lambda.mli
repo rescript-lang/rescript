@@ -407,7 +407,16 @@ and lfunction = {
 
 and prim_info = private {primitive: primitive; args: t list; loc: Location.t}
 
-and lambda_apply = private {ap_func: t; ap_args: t list; ap_loc: Location.t}
+and lambda_apply = private {
+  ap_func: t;
+  ap_args: t list;
+  ap_loc: Location.t;
+  ap_result_not_nested: bool;
+      (** The call's own type is [option<t>], where [t] cannot be [undefined]:
+          a body inlined here returns a [Some(v)] as [v], without
+          [Primitive_option.some]. Set by the translation of a call and by
+          [Lam_beta_reduce.propagate_beta_reduce]. *)
+}
 
 and switch_key =
   | Switch_int of int
@@ -494,7 +503,7 @@ val may_skip_operands : primitive -> bool
     depending on its value, as [&&] and [||] do. Others evaluate all of them,
     left to right. *)
 
-val apply : t -> t list -> Location.t -> t
+val apply : ?result_not_nested:bool -> t -> t list -> Location.t -> t
 
 val function_ :
   loc:Location.t ->

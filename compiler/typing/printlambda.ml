@@ -252,7 +252,8 @@ let rec lam ppf = function
   | Lconst cst -> struct_const ppf cst
   | Lapply ap ->
     let lams ppf largs = List.iter (fun l -> fprintf ppf "@ %a" lam l) largs in
-    fprintf ppf "@[<2>(apply@ %a%a)@]" lam ap.ap_func lams ap.ap_args
+    let mark = if ap.ap_result_not_nested then " #result_not_nested" else "" in
+    fprintf ppf "@[<2>(apply%s@ %a%a)@]" mark lam ap.ap_func lams ap.ap_args
   | Lfunction {params; body; attr} ->
     let pr_params ppf params =
       List.iter (fun param -> fprintf ppf "@ %a" Ident.print param) params
