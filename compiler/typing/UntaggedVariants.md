@@ -261,6 +261,12 @@ packages:
 - The relation is reflexive and transitive, because $`\subseteq`$ is. Each
   value of $`t_1`$ is an instance of every class in $`K(t_1)`$, as its
   declarations state, so of the class $`t_2`$ names.
+- The compiler cannot check a JavaScript class hierarchy, so it trusts the
+  class and the superclasses a declaration states, like the type of an
+  external. What a declaration states wrongly holds for its values in every
+  package: the values of `@instanceOf("Node") type node = private element`,
+  which calls `Element` a superclass of `Node`, coerce to any declaration of
+  `Element`.
 - A type with something else behind it names no class, so nothing coerces
   into it by this rule, and it coerces out with the classes of the type it
   abbreviates. That is a private abbreviation without an annotation of its
@@ -272,6 +278,10 @@ packages:
 - Where a coercion needs equal types, an invariant parameter as in
   `array<_>` and `ref<_>` or a mutable field, the rule applies both ways, so
   the two types state the same classes: $`K(t_1) = K(t_2)`$.
+- The rule is for `:>` only. Type equality, signature matching and the types
+  of patterns still take two declarations of a class as two types.
+- A class type with parameters, such as `Map.t<'k, 'v>`, is not covered: it
+  coerces along its own abbreviations only, as before.
 - A class of a relative module, as in `@module("./shapes.js")`, is found from
   the file that declares the type, and the path does not say which file that
   is. Two declarations with the same path may name two classes, so nothing
