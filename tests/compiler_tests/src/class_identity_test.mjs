@@ -106,6 +106,12 @@ Mocha.describe("Class_identity_test", () => {
     received = true;
     Test_utils.ok("File \"class_identity_test.res\", line 111, characters 7-14", received);
   });
+  Mocha.test("a callback is accepted with a parameter annotated as another declaration", () => {
+    let received;
+    let event = new ClassIdentityEvent();
+    received = event;
+    Test_utils.ok("File \"class_identity_test.res\", line 118, characters 7-14", received === event);
+  });
 });
 
 export {

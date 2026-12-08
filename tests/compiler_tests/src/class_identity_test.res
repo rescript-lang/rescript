@@ -110,4 +110,11 @@ describe(__MODULE__, () => {
     View.handle(listener, Class_identity_dom.makeEvent())
     ok(__LOC__, received.contents)
   })
+
+  test("a callback is accepted with a parameter annotated as another declaration", () => {
+    let received = ref(None)
+    let event = Class_identity_dom.makeEvent()
+    View.handle((event: Class_identity_dom.event) => received := Some(event), event)
+    ok(__LOC__, same(received.contents, event))
+  })
 })

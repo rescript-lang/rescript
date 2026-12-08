@@ -2767,8 +2767,8 @@ and type_expect_ ?deprecated_context ~context ~class_coercion
     in
     rue (peel env newtypes)
   | Pexp_fun {newtypes = []; params; body = sfun_body; async} ->
-    type_function ~async loc sexp.pexp_attributes env ty_expected params
-      sfun_body
+    type_function ~async ~class_coercion loc sexp.pexp_attributes env
+      ty_expected params sfun_body
   | Pexp_regexp _ -> assert false (* Lowered by the built-in frontend mapper. *)
   | Pexp_template {source_segments; values} ->
     begin_def ();
@@ -3921,7 +3921,7 @@ and type_newtype ~loc ~env ~name (type_body : Env.t -> Typedtree.expression) =
      an expression node in the typed tree. *)
   {body with exp_loc = loc; exp_type = ety}
 
-and type_function ~async loc attrs env ty_expected_
+and type_function ~async ?(class_coercion = false) loc attrs env ty_expected_
     (sparams : Parsetree.fun_param list) sbody =
   (* Desugar optional-parameter defaults: the parameter becomes a fresh
      [*opt_<label>*] variable and the original pattern is bound in a
@@ -4066,6 +4066,16 @@ and type_function ~async loc attrs env ty_expected_
     | Ppat_alias (spat, _) -> is_var spat
     | _ -> false
   in
+  let annotated_variable spat =
+    match spat.Parsetree.ppat_desc with
+    | Ppat_constraint (spat, {ptyp_desc}) -> (
+      is_var spat
+      &&
+      match ptyp_desc with
+      | Ptyp_poly _ -> false
+      | _ -> true)
+    | _ -> false
+  in
   let init_env () =
     begin_def ();
     Ident.set_current_time (get_current_level ());
@@ -4095,11 +4105,30 @@ and type_function ~async loc attrs env ty_expected_
       in
       if propagate then begin_def ();
       let pattern_force = ref [] in
-      let pat, ext_env, force, unpacks =
+      let (pat, ext_env, force, unpacks), class_coerced =
         let partial = if erase_either then Some false else None in
         let ty_arg_i = instance ?partial env ty_arg_c in
-        type_pattern ~lev env spat ty_arg_i
+        if class_coercion && annotated_variable spat then
+          (* The function is written at a site that declares its type, see
+             [unify_exp_at_argument], and the parameter is annotated, as in
+             [(event: Dom.event) => ...]. As for a function bound before, the
+             annotation may differ from the declared type when the two are
+             equal up to class declarations: the parameter then has the
+             annotated type, and the function the declared one. The pattern
+             is typed alone, and its type is checked against the declared one
+             here, as [type_pat] does for other annotations. *)
+          let ((pat, _, _, _) as typed) =
+            type_pattern ~lev env spat (newvar ())
+          in
+          match unify_pat_types spat.ppat_loc env pat.pat_type ty_arg_i with
+          | () -> (typed, false)
+          | exception Error (_, _, Pattern_type_clash _)
+            when Ctype.equal_up_to_class_declarations env ty_arg_i pat.pat_type
+            ->
+            (typed, true)
+        else (type_pattern ~lev env spat ty_arg_i, false)
       in
+      let ty_arg_c = if class_coerced then pat.pat_type else ty_arg_c in
       pattern_force := force @ !pattern_force;
       let ty_arg' = newvar () in
       unify_pat ext_env pat ty_arg';
@@ -4107,7 +4136,7 @@ and type_function ~async loc attrs env ty_expected_
         Parmatch.pressure_variants env [pat];
         iter_pattern finalize_variant pat);
       List.iter (fun f -> f ()) !pattern_force;
-      if propagate || erase_either then
+      if (propagate || erase_either) && not class_coerced then
         unify_pat ext_env pat (instance env ty_arg_c);
       if propagate then (
         iter_pattern (fun {pat_type = t} -> unify_var env t (newvar ())) pat;

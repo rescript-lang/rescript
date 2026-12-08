@@ -320,11 +320,14 @@ class: `array<A.element>` for `array<B.element>`, `A.event => unit` for
 `B.event => unit`. Inside another type a class type that states more classes
 is not accepted, so `option<WebAPI.input>` for `option<ReactDOM.element>`
 keeps its `:>`, which says what is meant. The argument then has the expected
-type. Elsewhere the expected type can come from a neighbouring expression,
-such as the other branch of an `if`, and the result would depend on their
-order, so `:>` is written there, as for an assignment to a mutable field.
-Programs that compiled before keep their types, since the rule only applies
-where unification fails.
+type. A function written at such a site is accepted like one bound before:
+in `View.handle((event: Dom.event) => ..., event)` the parameter has the
+annotated type, which is equal to the declared `View.event` up to class
+declarations, and the function has the declared type. Elsewhere the expected
+type can come from a neighbouring expression, such as the other branch of an
+`if`, and the result would depend on their order, so `:>` is written there,
+as for an assignment to a mutable field. Programs that compiled before keep
+their types, since the rule only applies where unification fails.
 
 | Coercion | Error | Fixture |
 | --- | --- | --- |
@@ -339,6 +342,7 @@ where unification fails.
 | `first ? a : b` with two declarations of one class | This has type: Dom.element But this ternary is expected to return: View.element | `class_identity_branches.res` |
 | `option<Dom.input>` passed for `option<View.element>` | The incompatible parts: Dom.input vs View.element ... use the coercion operator | `class_identity_nested_subclass.res` |
 | `ref.current = el` with another declaration of the field's class | You're assigning something to this field that has type: Dom.element ... use the coercion operator | `class_identity_set_field.res` |
+| `View.each((input: Dom.input) => ..., element)` for a parameter `View.element => unit` | This pattern matches values of type Dom.input but a pattern was expected which matches values of type View.element | `class_identity_callback_subclass.res` |
 
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be
@@ -395,7 +399,7 @@ written (Known bugs).
   `variant_runtime.ml:Instance`;
   `lam_compile_external_call.ml:class_constructor`; coercions:
   `ctype.ml:class_coercion`, `coerces_between_class_declarations`,
-  `typecore.ml:unify_exp_at_argument`.
+  `typecore.ml:unify_exp_at_argument`, `type_function`.
 - Tests: `spec_test` rules 4 and 5;
   `tests/compiler_tests/src/untagged_runtime_annotations_test.res`,
   `untagged_runtime_annotations_shadow_test.res`,

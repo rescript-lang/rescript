@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/class_identity_callback_subclass.res[0m:[2m12:57-72[0m
+
+  10 [2m│[0m 
+  11 [2m│[0m // The callback is called with elements, which are not all inputs
+  [1;31m12[0m [2m│[0m let focusInputs = (element: View.element) => View.each(([1;31minput: Dom.inpu[0m
+     [2m│[0m [1;31mt) => ignore(input), element)[0m
+  13 [2m│[0m 
+
+  This pattern matches values of type [1;31mDom.input[0m
+  but a pattern was expected which matches values of type [1;33mView.element[0m
