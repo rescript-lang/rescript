@@ -1522,18 +1522,11 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
       match td.ptype_manifest with
       | None -> Doc.nil
       | Some typ ->
-        let typ_doc = print_typ_expr ~state typ cmt_tbl in
-        (* [type t = private as 'a] would declare a private type *)
-        let typ_doc =
-          if Parsetree_viewer.typ_starts_with_lident "private" typ then
-            add_parens typ_doc
-          else typ_doc
-        in
         Doc.concat
           [
             Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
             print_private_flag td.ptype_private;
-            typ_doc;
+            print_manifest ~state typ cmt_tbl;
           ])
     | Ptype_open ->
       Doc.concat
@@ -1562,7 +1555,7 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
             Doc.concat
               [
                 Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
-                print_typ_expr ~state typ cmt_tbl;
+                print_manifest ~state typ cmt_tbl;
               ]
         in
         Doc.concat
@@ -1581,7 +1574,7 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
           Doc.concat
             [
               Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
-              print_typ_expr ~state typ cmt_tbl;
+              print_manifest ~state typ cmt_tbl;
             ]
       in
       Doc.concat
@@ -1596,6 +1589,14 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
   Doc.group
     (Doc.concat
        [attrs; prefix; type_name; type_params; manifest_and_kind; constraints])
+
+(* The type after the [=] of a type declaration. [type t = private as 'a]
+   would declare a private type, also before the [=] of a record or variant
+   that the declaration re-exports. *)
+and print_manifest ~state typ cmt_tbl =
+  let doc = print_typ_expr ~state typ cmt_tbl in
+  if Parsetree_viewer.typ_starts_with_lident "private" typ then add_parens doc
+  else doc
 
 and print_type_declaration2 ?inline_record_definitions ~state ~rec_flag
     (td : Parsetree.type_declaration) cmt_tbl i =
