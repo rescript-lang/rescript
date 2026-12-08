@@ -700,6 +700,20 @@ let transl_dynamic_import loc (arg : Typedtree.expression) : Lambda.t =
       ~arg_types ~return_wrapper p val_type
   | _ -> prim ~primitive:(Pimport (import_source_of_arg arg)) ~args:[] loc
 
+(* The compilation units whose [@inline] constants this unit uses. A use is
+   replaced by the literal, so the Lambda no longer names the unit; the
+   backend still imports it when it has side effects. *)
+let inline_const_units_key = Request_local.new_key (fun () -> ref [])
+let inline_const_units () : Ident.t list ref =
+  Domain.DLS.get inline_const_units_key
+
+let record_inline_const_unit loc env path =
+  (* normalized like [Transl_path.transl_value_path], so a module alias or an
+     open names the unit itself *)
+  let unit = Path.head (Env.normalize_path_prefix (Some loc) env path) in
+  if Ident.persistent unit then
+    inline_const_units () := unit :: !(inline_const_units ())
+
 let transl_external_application loc env (p : Primitive.description)
     ~(val_type : type_expr) argl : Lambda.t =
   match p.prim_kind with
@@ -1308,7 +1322,10 @@ let rec transl_exp e =
 
 and transl_exp0 (e : Typedtree.expression) : Lambda.t =
   match e.exp_desc with
-  | Texp_ident (_, _, ({val_kind = Val_prim p} as vd)) ->
+  | Texp_ident (path, _, ({val_kind = Val_prim p} as vd)) ->
+    (match p.prim_kind with
+    | Kind_inline_const _ -> record_inline_const_unit e.exp_loc e.exp_env path
+    | Kind_external _ | Kind_intrinsic -> ());
     transl_primitive e.exp_loc p e.exp_env e.exp_type ~val_type:vd.val_type
   | Texp_ident (path, _, {val_kind = Val_reg}) ->
     Transl_path.transl_value_path ~loc:e.exp_loc e.exp_env path

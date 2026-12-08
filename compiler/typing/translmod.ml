@@ -515,16 +515,19 @@ type implementation = {
   lambda: Lambda.t;
   exports: Ident.t list;
   flat_make_paths: flat_make_path list;
+  inline_const_units: Ident.t list;
 }
 
 let transl_implementation module_name final_env signature (str, cc) =
   export_identifiers () := [];
+  Translcore.inline_const_units () := [];
   let module_id = Ident.create_persistent module_name in
   let body, _ = transl_struct Location.none [] cc (global_path module_id) str in
   {
     lambda = body;
     exports = !(export_identifiers ());
     flat_make_paths = flat_make_paths final_env signature;
+    inline_const_units = !(Translcore.inline_const_units ());
   }
 
 let flat_export_name path =
