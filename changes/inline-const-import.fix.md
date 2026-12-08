@@ -1,0 +1,1 @@
+- Run the top-level code of a module when another module uses only its `@inline` values.
