@@ -68,7 +68,15 @@ let free_variables (export_idents : Set_ident.t) (params : stats Map_ident.t)
     if not (Set_ident.mem v !local_set) then fv := adjust !fv cur_pos v
   in
 
-  let rec iter (top : position) (lam : Lambda.t) =
+  let rec iter_cases :
+      'a. position -> ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+   fun top cases ->
+    match cases with
+    | [] -> ()
+    | (_, case, _) :: tl ->
+      iter top case;
+      iter_cases top tl
+  and iter (top : position) (lam : Lambda.t) =
     match lam with
     | Lvar v -> used top v
     | Lconst _ -> ()
@@ -98,22 +106,22 @@ let free_variables (export_idents : Set_ident.t) (params : stats Map_ident.t)
         ) -> (
       iter top arg;
       let top = Lam_var_stats.new_position_after_lam arg top in
-      List.iter (fun (_, case) -> iter top case) sw_consts;
-      List.iter (fun (_, case) -> iter top case) sw_blocks;
+      iter_cases top sw_consts;
+      iter_cases top sw_blocks;
       match sw_failaction with
       | None -> ()
-      | Some x ->
+      | Some (x, _) ->
         if sw_consts_full || sw_blocks_full then iter top x else iter sink_pos x
       )
-    | Lstringswitch (arg, cases, default) -> (
+    | Lstringswitch (arg, cases, default, _) -> (
       iter top arg;
       let top = Lam_var_stats.new_position_after_lam arg top in
-      List.iter (fun (_, act) -> iter top act) cases;
+      iter_cases top cases;
       match default with
       | None -> ()
-      | Some x -> iter top x)
+      | Some (x, _) -> iter top x)
     | Lstaticraise (_, args) -> List.iter (iter sink_pos) args
-    | Lstaticcatch (e1, (_, vars), e2) ->
+    | Lstaticcatch (e1, (_, vars), e2, _) ->
       iter sink_pos e1;
       local_add_list vars;
       iter sink_pos e2
@@ -125,7 +133,7 @@ let free_variables (export_idents : Set_ident.t) (params : stats Map_ident.t)
     | Ltryfinally (e1, e2) ->
       iter top e1;
       iter sink_pos e2
-    | Lifthenelse (e1, e2, e3) ->
+    | Lifthenelse (e1, e2, e3, _) ->
       iter top e1;
       let top = Lam_var_stats.new_position_after_lam e1 top in
       iter top e2;

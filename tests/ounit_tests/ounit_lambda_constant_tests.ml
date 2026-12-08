@@ -32,15 +32,17 @@ let variant_switch ~constructors ~cases ~default : Lambda.lambda_switch =
   in
   let keys =
     List.map (fun (case, result) ->
-        (Lambda.Switch_constructor case, action result))
+        (Lambda.Switch_constructor case, action result, Lambda.no_branch_loc))
   in
   {
     sw_consts_full = List.length consts = Variant_runtime.num_constants layout;
     sw_consts = keys consts;
     sw_blocks_full = List.length blocks = Variant_runtime.num_blocks layout;
     sw_blocks = keys blocks;
-    sw_failaction = Option.map action default;
+    sw_failaction =
+      Option.map (fun d -> (action d, Lambda.no_branch_loc)) default;
     sw_dispatch = Switch_variant (Variant_runtime.matching_facts layout);
+    sw_loc = Location.none;
   }
 
 let assert_fold sw value expected =
@@ -198,7 +200,7 @@ let switch_tests =
           sw with
           sw_blocks = [];
           sw_blocks_full = false;
-          sw_failaction = Some (action "default");
+          sw_failaction = Some (action "default", Lambda.no_branch_loc);
         }
       in
       assert_fold sw

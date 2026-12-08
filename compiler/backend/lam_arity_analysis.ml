@@ -108,18 +108,23 @@ let rec get_arity (meta : Lam_stats.t) (lam : Lambda.t) : Lam_arity.t =
           sw_consts_full = _;
         } ) ->
     all_lambdas meta
-      (let rest = Ext_list.map_append sw_consts (List.map snd sw_blocks) snd in
+      (let rest =
+         Ext_list.map_append sw_consts
+           (List.map (fun (_, e, _) -> e) sw_blocks)
+           (fun (_, e, _) -> e)
+       in
        match sw_failaction with
        | None -> rest
-       | Some x -> x :: rest)
-  | Lstringswitch (_, sw, d) -> (
+       | Some (x, _) -> x :: rest)
+  | Lstringswitch (_, sw, d, _) -> (
+    let bodies = List.map (fun (_, e, _) -> e) sw in
     match d with
-    | None -> all_lambdas meta (List.map snd sw)
-    | Some v -> all_lambdas meta (v :: List.map snd sw))
-  | Lstaticcatch (_, _, handler) -> get_arity meta handler
+    | None -> all_lambdas meta bodies
+    | Some (v, _) -> all_lambdas meta (v :: bodies))
+  | Lstaticcatch (_, _, handler, _) -> get_arity meta handler
   | Ltrywith (l1, _, l2) -> all_lambdas meta [l1; l2]
   | Ltryfinally (body, _) -> get_arity meta body
-  | Lifthenelse (_, l2, l3) -> all_lambdas meta [l2; l3]
+  | Lifthenelse (_, l2, l3, _) -> all_lambdas meta [l2; l3]
   | Lsequence (_, l2) -> get_arity meta l2
   | Lstaticraise _ (* since it will not be in tail position *) -> Lam_arity.na
   | Lbreak | Lcontinue -> Lam_arity.non_function_arity_info

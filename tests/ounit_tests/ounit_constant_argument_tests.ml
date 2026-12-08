@@ -33,11 +33,13 @@ let switch_on v ~fail =
   Lambda.switch (Lambda.var v)
     {
       sw_consts_full = false;
-      sw_consts = [(Switch_int 1, Lambda.const (Const_int 1l))];
+      sw_consts =
+        [(Switch_int 1, Lambda.const (Const_int 1l), Lambda.no_branch_loc)];
       sw_blocks_full = false;
       sw_blocks = [];
-      sw_failaction = fail;
+      sw_failaction = Option.map (fun lam -> (lam, Lambda.no_branch_loc)) fail;
       sw_dispatch = Switch_direct;
+      sw_loc = loc;
     }
 
 (* [let v = <block> in switch v { ... }], after the alias pass *)

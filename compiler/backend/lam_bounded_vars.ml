@@ -80,11 +80,7 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
     | None -> i
   in
   (* order matters, especially for let bindings *)
-  let rec option_map op =
-    match op with
-    | None -> None
-    | Some x -> Some (aux x)
-  and aux (lam : Lambda.t) : Lambda.t =
+  let rec aux (lam : Lambda.t) : Lambda.t =
     match lam with
     | Lvar v -> (
       match Hash_ident.find_opt map v with
@@ -105,7 +101,7 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       let params = List.map rebind params in
       let body = aux body in
       Lambda.function_ ~loc ~params ~body ~attr
-    | Lstaticcatch (l1, (i, xs), l2) ->
+    | Lstaticcatch (l1, (i, xs), l2, loc) ->
       let i' =
         if i < 0 then Lambda_exits.next_negative_raise_count ()
         else Lambda_exits.next_raise_count ()
@@ -116,7 +112,7 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       exits := outer;
       let xs = List.map rebind xs in
       let l2 = aux l2 in
-      Lambda.staticcatch l1 (i', xs) l2
+      Lambda.staticcatch ~loc l1 (i', xs) l2
     | Lfor (ident, l1, l2, dir, l3) ->
       let ident = rebind ident in
       let l1 = aux l1 in
@@ -142,29 +138,23 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       let fn = aux ap_func in
       let args = List.map aux ap_args in
       Lambda.apply ~result_not_nested:ap_result_not_nested fn args ap_loc
-    | Lswitch
-        ( l,
-          {
-            sw_failaction;
-            sw_consts;
-            sw_blocks;
-            sw_blocks_full;
-            sw_consts_full;
-            sw_dispatch;
-          } ) ->
+    | Lswitch (l, sw) ->
       let l = aux l in
       Lambda.switch l
         {
-          sw_consts = Ext_list.map_snd sw_consts aux;
-          sw_blocks = Ext_list.map_snd sw_blocks aux;
-          sw_consts_full;
-          sw_blocks_full;
-          sw_failaction = option_map sw_failaction;
-          sw_dispatch;
+          sw with
+          sw_consts =
+            List.map (fun (k, arm, loc) -> (k, aux arm, loc)) sw.sw_consts;
+          sw_blocks =
+            List.map (fun (k, arm, loc) -> (k, aux arm, loc)) sw.sw_blocks;
+          sw_failaction =
+            Option.map (fun (arm, loc) -> (aux arm, loc)) sw.sw_failaction;
         }
-    | Lstringswitch (l, sw, d) ->
+    | Lstringswitch (l, sw, d, loc) ->
       let l = aux l in
-      Lambda.stringswitch l (Ext_list.map_snd sw aux) (option_map d)
+      Lambda.stringswitch ~loc l
+        (List.map (fun (k, arm, arm_loc) -> (k, aux arm, arm_loc)) sw)
+        (Option.map (fun (arm, arm_loc) -> (aux arm, arm_loc)) d)
     | Lstaticraise (i, ls) -> Lambda.staticraise (find_exit i) (List.map aux ls)
     | Ltrywith (l1, v, l2) ->
       let l1 = aux l1 in
@@ -175,11 +165,14 @@ let rewrite (map : _ Hash_ident.t) (lam : Lambda.t) : Lambda.t =
       let l1 = aux l1 in
       let l2 = aux l2 in
       Lambda.try_finally l1 l2
-    | Lifthenelse (l1, l2, l3) ->
+    | Lifthenelse (l1, l2, l3, locs) -> (
       let l1 = aux l1 in
       let l2 = aux l2 in
       let l3 = aux l3 in
-      Lambda.if_ l1 l2 l3
+      match locs with
+      | No_if_locs -> Lambda.if_ l1 l2 l3
+      | If_locs {if_loc; then_loc; else_loc} ->
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc l1 l2 l3)
     | Lsequence (l1, l2) ->
       let l1 = aux l1 in
       let l2 = aux l2 in

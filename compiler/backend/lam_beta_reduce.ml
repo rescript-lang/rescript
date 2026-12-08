@@ -73,7 +73,7 @@ let read_before_effects param (body : Lambda.t) =
     | Lsequence (a, b) ->
       walk a;
       walk b
-    | Lifthenelse (cond, then_, else_) ->
+    | Lifthenelse (cond, then_, else_, _) ->
       walk cond;
       let before = !effects in
       walk then_;
@@ -177,13 +177,17 @@ let rec mark_result (body : Lambda.t) : Lambda.t =
   | Lsequence (first, rest) ->
     let rest' = mark_result rest in
     if rest' == rest then body else Lambda.seq first rest'
-  | Lifthenelse (cond, then_, else_) ->
+  | Lifthenelse (cond, then_, else_, locs) -> (
     let then' = mark_result then_ and else' = mark_result else_ in
     if then' == then_ && else' == else_ then body
-    else Lambda.if_ cond then' else'
+    else
+      match locs with
+      | No_if_locs -> Lambda.if_ cond then' else'
+      | If_locs {if_loc; then_loc; else_loc} ->
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc cond then' else')
   | Lswitch (arg, sw) ->
-    let consts = Ext_list.map_snd_sharing sw.sw_consts mark_result in
-    let blocks = Ext_list.map_snd_sharing sw.sw_blocks mark_result in
+    let consts = mark_cases sw.sw_consts in
+    let blocks = mark_cases sw.sw_blocks in
     let fail = mark_option sw.sw_failaction in
     if
       consts == sw.sw_consts && blocks == sw.sw_blocks
@@ -192,15 +196,15 @@ let rec mark_result (body : Lambda.t) : Lambda.t =
     else
       Lambda.switch arg
         {sw with sw_consts = consts; sw_blocks = blocks; sw_failaction = fail}
-  | Lstringswitch (arg, cases, default) ->
-    let cases' = Ext_list.map_snd_sharing cases mark_result in
+  | Lstringswitch (arg, cases, default, loc) ->
+    let cases' = mark_cases cases in
     let default' = mark_option default in
     if cases' == cases && default' == default then body
-    else Lambda.stringswitch arg cases' default'
-  | Lstaticcatch (rest, handler_id, handler) ->
+    else Lambda.stringswitch ~loc arg cases' default'
+  | Lstaticcatch (rest, handler_id, handler, loc) ->
     let rest' = mark_result rest and handler' = mark_result handler in
     if rest' == rest && handler' == handler then body
-    else Lambda.staticcatch rest' handler_id handler'
+    else Lambda.staticcatch ~loc rest' handler_id handler'
   | Ltrywith (rest, id, handler) ->
     let rest' = mark_result rest and handler' = mark_result handler in
     if rest' == rest && handler' == handler then body
@@ -217,12 +221,23 @@ let rec mark_result (body : Lambda.t) : Lambda.t =
   | Lbreak | Lcontinue ->
     body
 
-and mark_option (lam : Lambda.t option) =
+and mark_cases :
+    'a.
+    ('a * Lambda.t * Lambda.branch_loc) list ->
+    ('a * Lambda.t * Lambda.branch_loc) list = function
+  | [] -> []
+  | ((k, arm, loc) as hd) :: tl as cases ->
+    let arm' = mark_result arm in
+    let tl' = mark_cases tl in
+    if arm' == arm && tl' == tl then cases
+    else (if arm' == arm then hd else (k, arm', loc)) :: tl'
+
+and mark_option (lam : (Lambda.t * Lambda.branch_loc) option) =
   match lam with
   | None -> lam
-  | Some l ->
+  | Some (l, loc) ->
     let l' = mark_result l in
-    if l' == l then lam else Some l'
+    if l' == l then lam else Some (l', loc)
 
 (* The body of a function inlined at a call: [result_not_nested] is the
    call's own mark ([ap_result_not_nested]) *)

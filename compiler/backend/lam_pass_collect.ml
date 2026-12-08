@@ -79,6 +79,12 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
       collect x;
       if Set_ident.mem ident meta.export_idents then
         annotate meta rec_flag ident (Lam_arity_analysis.get_arity meta x) lam
+  and collect_cases : 'a. ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+    function
+    | [] -> ()
+    | (_, e, _) :: tl ->
+      collect e;
+      collect_cases tl
   and collect (lam : Lambda.t) =
     match lam with
     | Lconst _ -> ()
@@ -103,23 +109,27 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
       collect body
     | Lglobal_module _ -> ()
     | Lprim {args; _} -> List.iter collect args
-    | Lswitch (l, {sw_failaction; sw_consts; sw_blocks}) ->
+    | Lswitch (l, {sw_failaction; sw_consts; sw_blocks}) -> (
       collect l;
-      Ext_list.iter_snd sw_consts collect;
-      Ext_list.iter_snd sw_blocks collect;
-      Option.iter collect sw_failaction
-    | Lstringswitch (l, sw, d) ->
+      collect_cases sw_consts;
+      collect_cases sw_blocks;
+      match sw_failaction with
+      | None -> ()
+      | Some (e, _) -> collect e)
+    | Lstringswitch (l, sw, d, _) -> (
       collect l;
-      Ext_list.iter_snd sw collect;
-      Option.iter collect d
+      collect_cases sw;
+      match d with
+      | None -> ()
+      | Some (e, _) -> collect e)
     | Lstaticraise (_code, ls) -> List.iter collect ls
-    | Lstaticcatch (l1, (_, _), l2) ->
+    | Lstaticcatch (l1, (_, _), l2, _) ->
       collect l1;
       collect l2
     | Ltrywith (l1, _, l2) | Ltryfinally (l1, l2) ->
       collect l1;
       collect l2
-    | Lifthenelse (l1, l2, l3) ->
+    | Lifthenelse (l1, l2, l3, _) ->
       collect l1;
       collect l2;
       collect l3

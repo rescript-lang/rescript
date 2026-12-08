@@ -355,8 +355,6 @@ let compile ?on_optimized_lambda (output_prefix : string)
     |> d "simplify_lets" |> Lam_pass_sroa.simplify |> d ~after_sroa:true "sroa"
     |> Lam_pass_exits.simplify_exits
     |> d ~after_sroa:true "simplify_exits 3"
-    |> Lam_pass_guard_raises.guard_raises
-    |> d ~after_sroa:true "guard_raises"
     |> fun lam ->
     if debug_ir then
       Ir_log.dwarn ~__POS__ "Before coercion: %a@." Lam_stats.print meta;

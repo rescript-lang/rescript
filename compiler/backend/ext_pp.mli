@@ -46,6 +46,8 @@ val group : t -> int -> (unit -> 'a) -> 'a
 
 val vgroup : t -> int -> (unit -> 'a) -> 'a
 
+val enclosed : t -> (unit -> 'a) -> 'a
+
 val paren : t -> (unit -> 'a) -> 'a
 
 val brace : t -> (unit -> 'a) -> 'a
@@ -74,6 +76,8 @@ val in_operator_forbidden : t -> bool
     parentheses, brackets or braces. *)
 
 val newline : t -> unit
+
+val force_newline : t -> unit
 
 val at_least_two_lines : t -> unit
 

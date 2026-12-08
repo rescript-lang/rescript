@@ -92,7 +92,15 @@ let collect_occurs lam : occ_tbl =
         ())
   in
 
-  let rec count (bv : local_tbl) (lam : Lambda.t) =
+  let rec count_cases :
+      'a. local_tbl -> ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+   fun bv cases ->
+    match cases with
+    | [] -> ()
+    | (_, l, _) :: tl ->
+      count bv l;
+      count_cases bv tl
+  and count (bv : local_tbl) (lam : Lambda.t) =
     match lam with
     | Lfunction {body = l} -> count Map_ident.empty l
     (* when entering a function local [bv]
@@ -146,13 +154,13 @@ let collect_occurs lam : occ_tbl =
     | Lswitch (l, sw) ->
       count_default bv sw;
       count bv l;
-      List.iter (fun (_, l) -> count bv l) sw.sw_consts;
-      List.iter (fun (_, l) -> count bv l) sw.sw_blocks
-    | Lstringswitch (l, sw, d) -> (
+      count_cases bv sw.sw_consts;
+      count_cases bv sw.sw_blocks
+    | Lstringswitch (l, sw, d, _) -> (
       count bv l;
-      List.iter (fun (_, l) -> count bv l) sw;
+      count_cases bv sw;
       match d with
-      | Some d -> count bv d
+      | Some (d, _) -> count bv d
       | None -> ())
     (* x2 for native backend *)
     (* begin match sw with *)
@@ -160,13 +168,13 @@ let collect_occurs lam : occ_tbl =
     (* | _ -> count bv d ; count bv d *)
     (* end *)
     | Lstaticraise (_i, ls) -> List.iter (count bv) ls
-    | Lstaticcatch (l1, (_i, _), l2) ->
+    | Lstaticcatch (l1, (_i, _), l2, _) ->
       count bv l1;
       count bv l2
     | Ltrywith (l1, _, l2) | Ltryfinally (l1, l2) ->
       count bv l1;
       count bv l2
-    | Lifthenelse (l1, l2, l3) ->
+    | Lifthenelse (l1, l2, l3, _) ->
       count bv l1;
       count bv l2;
       count bv l3
@@ -177,7 +185,7 @@ let collect_occurs lam : occ_tbl =
   and count_default bv sw =
     match sw.sw_failaction with
     | None -> ()
-    | Some al ->
+    | Some (al, _) ->
       if (not sw.sw_consts_full) && not sw.sw_blocks_full then (
         (* default action will occur twice in native code *)
         count bv al;

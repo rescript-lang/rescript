@@ -22,12 +22,20 @@ open Lambda
 
 (* Preserve the option wrapper so unchanged switch defaults do not rebuild
    their parent node. *)
-let option_map_sharing option f =
+let option_branch_map_sharing option f =
   match option with
   | None -> option
-  | Some value ->
+  | Some (value, loc) ->
     let mapped = f value in
-    if mapped == value then option else Some mapped
+    if mapped == value then option else Some (mapped, loc)
+
+let rec map_cases_sharing cases f =
+  match cases with
+  | [] -> cases
+  | (key, value, loc) :: tl ->
+    let mapped = f value in
+    let tl' = map_cases_sharing tl f in
+    if mapped == value && tl' == tl then cases else (key, mapped, loc) :: tl'
 
 (** [shallow_map_sharing f lam] rewrites [lam]'s immediate children with [f]
     and rebuilds the node through its smart constructor, so the result is
@@ -55,9 +63,9 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
     if args' == args then lam else prim ~primitive ~args:args' loc
   | Lswitch (e, sw) ->
     let e' = f e in
-    let consts = Ext_list.map_snd_sharing sw.sw_consts f in
-    let blocks = Ext_list.map_snd_sharing sw.sw_blocks f in
-    let fail = option_map_sharing sw.sw_failaction f in
+    let consts = map_cases_sharing sw.sw_consts f in
+    let blocks = map_cases_sharing sw.sw_blocks f in
+    let fail = option_branch_map_sharing sw.sw_failaction f in
     if
       e' == e && consts == sw.sw_consts && blocks == sw.sw_blocks
       && fail == sw.sw_failaction
@@ -65,27 +73,32 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
     else
       switch e'
         {sw with sw_consts = consts; sw_blocks = blocks; sw_failaction = fail}
-  | Lstringswitch (e, cases, d) ->
+  | Lstringswitch (e, cases, d, loc) ->
     let e' = f e in
-    let cases' = Ext_list.map_snd_sharing cases f in
-    let d' = option_map_sharing d f in
+    let cases' = map_cases_sharing cases f in
+    let d' = option_branch_map_sharing d f in
     if e' == e && cases' == cases && d' == d then lam
-    else stringswitch e' cases' d'
+    else stringswitch ~loc e' cases' d'
   | Lstaticraise (i, args) ->
     let args' = Ext_list.map_sharing args f in
     if args' == args then lam else staticraise i args'
-  | Lstaticcatch (b, h, hd) ->
+  | Lstaticcatch (b, h, hd, loc) ->
     let b' = f b and hd' = f hd in
-    if b' == b && hd' == hd then lam else staticcatch b' h hd'
+    if b' == b && hd' == hd then lam else staticcatch ~loc b' h hd'
   | Ltrywith (b, id, h) ->
     let b' = f b and h' = f h in
     if b' == b && h' == h then lam else try_ b' id h'
   | Ltryfinally (b, fin) ->
     let b' = f b and fin' = f fin in
     if b' == b && fin' == fin then lam else try_finally b' fin'
-  | Lifthenelse (a, b, c) ->
+  | Lifthenelse (a, b, c, locs) -> (
     let a' = f a and b' = f b and c' = f c in
-    if a' == a && b' == b && c' == c then lam else if_ a' b' c'
+    if a' == a && b' == b && c' == c then lam
+    else
+      match locs with
+      | No_if_locs -> if_ a' b' c'
+      | If_locs {if_loc; then_loc; else_loc} ->
+        if_ ~loc:if_loc ~then_loc ~else_loc a' b' c')
   | Lsequence (a, b) ->
     let a' = f a and b' = f b in
     if a' == a && b' == b then lam else seq a' b'
@@ -105,19 +118,76 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
     let b' = f b in
     if b' == b then lam else assign id b'
 
-let rec drop_locations (lam : t) : t =
+let rec drop_cases_sharing :
+    'a. ('a * t * branch_loc) list -> ('a * t * branch_loc) list = function
+  | [] as cases -> cases
+  | (key, arm, arm_loc) :: tl as cases ->
+    let arm' = drop_locations arm in
+    let tl' = drop_cases_sharing tl in
+    if arm' == arm && arm_loc == No_branch_loc && tl' == tl then cases
+    else (key, arm', No_branch_loc) :: tl'
+
+and drop_opt_branch_sharing = function
+  | None as opt -> opt
+  | Some (arm, arm_loc) as opt ->
+    let arm' = drop_locations arm in
+    if arm' == arm && arm_loc == No_branch_loc then opt
+    else Some (arm', No_branch_loc)
+
+and drop_locations (lam : t) : t =
   let loc = Location.none in
   match lam with
-  | Lapply {ap_func; ap_args; ap_result_not_nested} ->
+  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested} ->
     (* The mark is a fact about the value at this module's types, so it is
        kept for the module that inlines this body *)
-    apply ~result_not_nested:ap_result_not_nested (drop_locations ap_func)
-      (List.map drop_locations ap_args)
-      loc
-  | Lfunction {params; body; attr} ->
-    function_ ~loc ~attr ~params ~body:(drop_locations body)
-  | Lprim {primitive; args} ->
-    prim ~primitive ~args:(List.map drop_locations args) loc
+    let ap_func' = drop_locations ap_func in
+    let ap_args' = Ext_list.map_sharing ap_args drop_locations in
+    if ap_loc == loc && ap_func' == ap_func && ap_args' == ap_args then lam
+    else apply ~result_not_nested:ap_result_not_nested ap_func' ap_args' loc
+  | Lfunction {params; body; attr; loc = fn_loc} ->
+    let body' = drop_locations body in
+    if fn_loc == loc && body' == body then lam
+    else function_ ~loc ~attr ~params ~body:body'
+  | Lprim {primitive; args; loc = prim_loc} ->
+    let args' = Ext_list.map_sharing args drop_locations in
+    if prim_loc == loc && args' == args then lam
+    else prim ~primitive ~args:args' loc
+  | Lifthenelse (a, b, c, locs) ->
+    let a' = drop_locations a in
+    let b' = drop_locations b in
+    let c' = drop_locations c in
+    if a' == a && b' == b && c' == c && locs == No_if_locs then lam
+    else if_ a' b' c'
+  | Lswitch (e, sw) ->
+    let e' = drop_locations e in
+    let sw_consts' = drop_cases_sharing sw.sw_consts in
+    let sw_blocks' = drop_cases_sharing sw.sw_blocks in
+    let sw_failaction' = drop_opt_branch_sharing sw.sw_failaction in
+    if
+      e' == e && sw_consts' == sw.sw_consts && sw_blocks' == sw.sw_blocks
+      && sw_failaction' == sw.sw_failaction
+      && sw.sw_loc == loc
+    then lam
+    else
+      switch e'
+        {
+          sw with
+          sw_consts = sw_consts';
+          sw_blocks = sw_blocks';
+          sw_failaction = sw_failaction';
+          sw_loc = loc;
+        }
+  | Lstringswitch (e, sw, d, sw_loc) ->
+    let e' = drop_locations e in
+    let sw' = drop_cases_sharing sw in
+    let d' = drop_opt_branch_sharing d in
+    if e' == e && sw' == sw && d' == d && sw_loc == loc then lam
+    else stringswitch e' sw' d'
+  | Lstaticcatch (e1, xs, e2, handler_loc) ->
+    let e1' = drop_locations e1 in
+    let e2' = drop_locations e2 in
+    if e1' == e1 && e2' == e2 && handler_loc == No_branch_loc then lam
+    else staticcatch e1' xs e2'
   | _ -> shallow_map_sharing drop_locations lam
 
 (*
@@ -158,16 +228,16 @@ let make_key e =
     | Lprim {primitive = p; args = es; loc = _} ->
       prim ~primitive:p ~args:(tr_recs env es) Location.none
     | Lswitch (e, sw) -> switch (tr_rec env e) (tr_sw env sw)
-    | Lstringswitch (e, sw, d) ->
+    | Lstringswitch (e, sw, d, _) ->
       stringswitch (tr_rec env e)
-        (List.map (fun (s, e) -> (s, tr_rec env e)) sw)
+        (List.map (fun (s, e, _) -> (s, tr_rec env e, no_branch_loc)) sw)
         (tr_opt env d)
     | Lstaticraise (i, es) -> staticraise i (tr_recs env es)
-    | Lstaticcatch (e1, xs, e2) ->
+    | Lstaticcatch (e1, xs, e2, _) ->
       staticcatch (tr_rec env e1) xs (tr_rec env e2)
     | Ltrywith (e1, x, e2) -> try_ (tr_rec env e1) x (tr_rec env e2)
     | Ltryfinally (e1, e2) -> try_finally (tr_rec env e1) (tr_rec env e2)
-    | Lifthenelse (cond, ifso, ifnot) ->
+    | Lifthenelse (cond, ifso, ifnot, _) ->
       if_ (tr_rec env cond) (tr_rec env ifso) (tr_rec env ifnot)
     | Lsequence (e1, e2) -> seq (tr_rec env e1) (tr_rec env e2)
     | Lbreak -> break
@@ -180,16 +250,33 @@ let make_key e =
   and tr_sw env sw =
     {
       sw with
-      sw_consts = List.map (fun (i, e) -> (i, tr_rec env e)) sw.sw_consts;
-      sw_blocks = List.map (fun (i, e) -> (i, tr_rec env e)) sw.sw_blocks;
+      sw_consts =
+        List.map
+          (fun (i, e, _) -> (i, tr_rec env e, no_branch_loc))
+          sw.sw_consts;
+      sw_blocks =
+        List.map
+          (fun (i, e, _) -> (i, tr_rec env e, no_branch_loc))
+          sw.sw_blocks;
       sw_failaction = tr_opt env sw.sw_failaction;
+      sw_loc = Location.none;
     }
   and tr_opt env = function
     | None -> None
-    | Some e -> Some (tr_rec env e)
+    | Some (e, _) -> Some (tr_rec env e, no_branch_loc)
   in
 
   try Some (tr_rec Ident.empty e) with Not_simple -> None
+
+let rec exists_cases cases f =
+  match cases with
+  | [] -> false
+  | (_, e, _) :: tl -> f e || exists_cases tl f
+
+let exists_opt_branch opt f =
+  match opt with
+  | None -> false
+  | Some (e, _) -> f e
 
 (* Does any immediate child satisfy [f]? Short-circuits. *)
 let shallow_exists (f : t -> bool) (lam : t) : bool =
@@ -201,18 +288,14 @@ let shallow_exists (f : t -> bool) (lam : t) : bool =
   | Lletrec (decl, body) -> f body || Ext_list.exists_snd decl f
   | Lprim {args} -> List.exists f args
   | Lswitch (arg, {sw_consts; sw_blocks; sw_failaction}) ->
-    f arg
-    || Ext_list.exists_snd sw_consts f
-    || Ext_list.exists_snd sw_blocks f
-    || Option.fold ~none:false ~some:f sw_failaction
-  | Lstringswitch (arg, cases, default) ->
-    f arg
-    || Ext_list.exists_snd cases f
-    || Option.fold ~none:false ~some:f default
+    f arg || exists_cases sw_consts f || exists_cases sw_blocks f
+    || exists_opt_branch sw_failaction f
+  | Lstringswitch (arg, cases, default, _) ->
+    f arg || exists_cases cases f || exists_opt_branch default f
   | Lstaticraise (_, args) -> List.exists f args
-  | Lstaticcatch (e1, _, e2) -> f e1 || f e2
+  | Lstaticcatch (e1, _, e2, _) -> f e1 || f e2
   | Ltrywith (e1, _, e2) | Ltryfinally (e1, e2) -> f e1 || f e2
-  | Lifthenelse (e1, e2, e3) -> f e1 || f e2 || f e3
+  | Lifthenelse (e1, e2, e3, _) -> f e1 || f e2 || f e3
   | Lsequence (e1, e2) -> f e1 || f e2
   | Lwhile (e1, e2) -> f e1 || f e2
   | Lfor (_, e1, e2, _, e3) -> f e1 || f e2 || f e3
@@ -238,7 +321,7 @@ let free_ids get l =
     | Llet (_str, id, _arg, _body) -> fv := Set_ident.remove id !fv
     | Lletrec (decl, _body) ->
       List.iter (fun (id, _exp) -> fv := Set_ident.remove id !fv) decl
-    | Lstaticcatch (_e1, (_, vars), _e2) ->
+    | Lstaticcatch (_e1, (_, vars), _e2, _) ->
       List.iter (fun id -> fv := Set_ident.remove id !fv) vars
     | Ltrywith (_e1, exn, _e2) -> fv := Set_ident.remove exn !fv
     | Lfor (v, _e1, _e2, _dir, _e3) -> fv := Set_ident.remove v !fv
