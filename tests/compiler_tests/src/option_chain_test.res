@@ -250,6 +250,211 @@ let orElseAfterSwitchSwitch = (k: int, a: option<int>, b: option<int>, c: option
   }
 }
 
+// The Some(_) pattern binds the payload it does not use. w is a variable,
+// so it may be copied into both branches.
+let orElseIgnored = (a: option<int>, b: option<int>, w: int) =>
+  switch a->Option.orElse(b) {
+  | Some(_) => w
+  | None => 0
+  }
+
+let orElseIgnoredSwitch = (a: option<int>, b: option<int>, w: int) =>
+  switch a {
+  | Some(_) => w
+  | None =>
+    switch b {
+    | Some(_) => w
+    | None => 0
+    }
+  }
+
+// orElse(a) runs where a is known to be None, so it is None there and not
+// tested again. The Some(x + 1) stays a Some for getOr.
+let orElseKnownNone = (a: option<int>, b: option<int>) =>
+  switch a {
+  | Some(x) => Some(x + 1)
+  | None => b
+  }
+  ->Option.orElse(a)
+  ->Option.getOr(0)
+
+let orElseKnownNoneSwitch = (a: option<int>, b: option<int>) =>
+  switch a {
+  | Some(x) => x + 1
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => 0
+    }
+  }
+
+// The option is built by a switch on a variant, an int or a string. Each
+// case moves its own test.
+type color = Red | Green | Blue
+
+let variantSwitch = (c: color, f: unit => int) =>
+  switch c {
+  | Red => Some(f())
+  | Green | Blue => None
+  }
+  ->Option.map(v => v + 1)
+  ->Option.getOr(0)
+
+let variantSwitchSwitch = (c: color, f: unit => int) =>
+  switch c {
+  | Red => f() + 1
+  | Green | Blue => 0
+  }
+
+let intSwitch = (k: int, f: unit => int) =>
+  switch k {
+  | 0 => Some(f())
+  | 1 => None
+  | 2 => None
+  | _ => None
+  }
+  ->Option.map(v => v + 1)
+  ->Option.getOr(0)
+
+let intSwitchSwitch = (k: int, f: unit => int) =>
+  switch k {
+  | 0 => f() + 1
+  | _ => 0
+  }
+
+let stringSwitch = (s: string, f: unit => int) =>
+  switch s {
+  | "a" => Some(f())
+  | "b" => None
+  | _ => None
+  }
+  ->Option.map(v => v + 1)
+  ->Option.getOr(0)
+
+let stringSwitchSwitch = (s: string, f: unit => int) =>
+  switch s {
+  | "a" => f() + 1
+  | _ => 0
+  }
+
+// A constant Some is known too.
+let constSomes = (s: string) =>
+  switch s {
+  | "a" => Some(1)
+  | "b" => Some(2)
+  | _ => None
+  }->Option.getOr(0)
+
+let constSomesSwitch = (s: string) =>
+  switch s {
+  | "a" => 1
+  | "b" => 2
+  | _ => 0
+  }
+
+// A branch that throws gives no option, so it stays as it is. It is not
+// an option the fold does not know, so b may still be one.
+exception Negative
+
+let throwing = (x: option<int>, b: option<int>) =>
+  switch x {
+  | Some(v) if v > 0 => Some(v)
+  | Some(_) => throw(Negative)
+  | None => b
+  }->Option.getOr(0)
+
+let throwingSwitch = (x: option<int>, b: option<int>) =>
+  switch x {
+  | Some(v) if v > 0 => v
+  | Some(_) => throw(Negative)
+  | None =>
+    switch b {
+    | Some(w) => w
+    | None => 0
+    }
+  }
+
+// The default case is shared by several patterns and too large to copy,
+// so the switch reaches it by a jump. The test moves into it once.
+let sharedDefault = (u: option<user>, g: int => unit) =>
+  switch u {
+  | Some({email: Some(e), age: Some(a)}) => Some(String.length(e) + a)
+  | _ =>
+    g(1)
+    g(2)
+    None
+  }->Option.getOr(0)
+
+let sharedDefaultSwitch = (u: option<user>, g: int => unit) =>
+  switch u {
+  | Some({email: Some(e), age: Some(a)}) => String.length(e) + a
+  | _ =>
+    g(1)
+    g(2)
+    0
+  }
+
+// In the Some(None) branch, a is not None, and in the None branch it is.
+// Only the None branch knows a, so the nested Some stays as it is.
+let knownNoneNested = (a: option<option<int>>, b: option<option<int>>) =>
+  switch a {
+  | Some(None) => a
+  | Some(Some(x)) => Some(Some(x + 1))
+  | None => b
+  }
+  ->Option.orElse(a)
+  ->Option.getOr(Some(-1))
+
+let knownNoneNestedSwitch = (a: option<option<int>>, b: option<option<int>>) =>
+  switch a {
+  | Some(None) => None
+  | Some(Some(x)) => Some(x + 1)
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => Some(-1)
+    }
+  }
+
+// A constant Some(None) or Some() is boxed, so it is tested where it is.
+let boxedConst = (s: string) =>
+  switch s {
+  | "a" => Some(None)
+  | "b" => Some(Some(1))
+  | _ => None
+  }->Option.getOr(Some(0))
+
+let boxedConstSwitch = (s: string) =>
+  switch s {
+  | "a" => None
+  | "b" => Some(1)
+  | _ => Some(0)
+  }
+
+let boxedConstIsSome = (s: string) =>
+  switch s {
+  | "a" => Some(None)
+  | _ => None
+  }->Option.isSome
+
+let boxedConstIsSomeSwitch = (s: string) => s == "a"
+
+let unitConstIsSome = (k: bool) => (k ? Some() : None)->Option.isSome
+
+// The payloads may be options themselves.
+let polyChain = (a: option<'a>, f: 'a => 'b, b: option<'b>, d: 'b) =>
+  a->Option.map(f)->Option.orElse(b)->Option.getOr(d)
+
+let polyChainSwitch = (a: option<'a>, f: 'a => 'b, b: option<'b>, d: 'b) =>
+  switch a {
+  | Some(x) => f(x)
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => d
+    }
+  }
+
 open Mocha
 open Test_utils
 
@@ -345,6 +550,8 @@ describe(__MODULE__, () => {
           b => {
             eq(__LOC__, orElse(a, b), orElseSwitch(a, b))
             eq(__LOC__, orElseIsSome(a, b), Option.isSome(a) || Option.isSome(b))
+            eq(__LOC__, orElseIgnored(a, b, 7), orElseIgnoredSwitch(a, b, 7))
+            eq(__LOC__, orElseKnownNone(a, b), orElseKnownNoneSwitch(a, b))
             opts->Array.forEach(c => eq(__LOC__, orElseTwice(a, b, c), orElseTwiceSwitch(a, b, c)))
           },
         ),
@@ -374,5 +581,74 @@ describe(__MODULE__, () => {
             ),
         ),
     )
+  })
+
+  test("switches equal their switches", () => {
+    let f = () => 41
+    [Red, Green, Blue]->Array.forEach(
+      c => eq(__LOC__, variantSwitch(c, f), variantSwitchSwitch(c, f)),
+    )
+    eq(__LOC__, variantSwitch(Red, f), 42)
+    [0, 1, 2, 3, -1]->Array.forEach(k => eq(__LOC__, intSwitch(k, f), intSwitchSwitch(k, f)))
+    eq(__LOC__, intSwitch(0, f), 42)
+    ["a", "b", "c"]->Array.forEach(
+      s => {
+        eq(__LOC__, stringSwitch(s, f), stringSwitchSwitch(s, f))
+        eq(__LOC__, constSomes(s), constSomesSwitch(s))
+      },
+    )
+    eq(__LOC__, stringSwitch("a", f), 42)
+    eq(__LOC__, (constSomes("a"), constSomes("b"), constSomes("c")), (1, 2, 0))
+    [None, Some(3)]->Array.forEach(
+      x => [None, Some(4)]->Array.forEach(b => eq(__LOC__, throwing(x, b), throwingSwitch(x, b))),
+    )
+    eq(__LOC__, (throwing(Some(3), None), throwing(None, Some(4)), throwing(None, None)), (3, 4, 0))
+    eq(
+      __LOC__,
+      try throwing(Some(-1), None) catch {
+      | Negative => -1
+      },
+      -1,
+    )
+    let calls = []
+    let g = i => calls->Array.push(i)
+    let users = [
+      None,
+      Some({name: "a", email: Some("ab"), age: Some(3)}),
+      Some({name: "b", email: None, age: Some(3)}),
+      Some({name: "c", email: Some("c"), age: None}),
+    ]
+    users->Array.forEach(u => eq(__LOC__, sharedDefault(u, g), sharedDefaultSwitch(u, g)))
+    eq(__LOC__, users->Array.map(u => sharedDefault(u, g)), [0, 5, 0, 0])
+    eq(__LOC__, calls->Array.length, 18)
+  })
+
+  test("nested and boxed options equal their switches", () => {
+    let nested = [None, Some(None), Some(Some(0))]
+    nested->Array.forEach(
+      a =>
+        nested->Array.forEach(b => eq(__LOC__, knownNoneNested(a, b), knownNoneNestedSwitch(a, b))),
+    )
+    eq(__LOC__, knownNoneNested(Some(None), None), None)
+    eq(__LOC__, knownNoneNested(None, Some(None)), None)
+    ["a", "b", "c"]->Array.forEach(
+      s => {
+        eq(__LOC__, boxedConst(s), boxedConstSwitch(s))
+        eq(__LOC__, boxedConstIsSome(s), boxedConstIsSomeSwitch(s))
+      },
+    )
+    eq(__LOC__, (boxedConst("a"), boxedConstIsSome("a")), (None, true))
+    eq(__LOC__, (unitConstIsSome(true), unitConstIsSome(false)), (true, false))
+    let fs = [x => x, _ => None]
+    fs->Array.forEach(
+      f =>
+        nested->Array.forEach(
+          a =>
+            nested->Array.forEach(
+              b => eq(__LOC__, polyChain(a, f, b, Some(9)), polyChainSwitch(a, f, b, Some(9))),
+            ),
+        ),
+    )
+    eq(__LOC__, polyChain(Some(None), x => x, Some(Some(1)), Some(9)), None)
   })
 })
