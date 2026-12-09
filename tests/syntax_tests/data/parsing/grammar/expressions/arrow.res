@@ -110,3 +110,11 @@ type f = int => unit;
 let a = fn(_ => (): f);
 
 let returnsArrayOption = (): option<array<string>> => Some(["foo"])
+
+let constrainedTuple = ((1, 2): (int, int))
+let constrainedUnitQualified = ((): M.t)
+let constrainedUnitTuple = ((): (int, int))
+let constrainedUnitTypeVar = ((): 'a)
+let arrowReturnTuple = (x): (int, int) => (x, x)
+let arrowReturnObj = (x): {"a": int} => {"a": x}
+let arrowReturnFn = (x): (int => int) => y => x + y

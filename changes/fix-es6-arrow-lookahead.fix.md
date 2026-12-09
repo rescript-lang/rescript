@@ -1,0 +1,1 @@
+- Fix arrow-function lookahead in the parser so `(async(1): int)`, `async => async + 1`, `((1, 2): (int, int))`, and other parenthesized type-constrained expressions parse and round-trip through the formatter.
