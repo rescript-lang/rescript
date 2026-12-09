@@ -87,13 +87,7 @@ let rec for_type_signature_item ~(env : Shared_types.Env.t)
             name = name.txt;
             kind =
               (match type_kind with
-              | Type_abstract -> (
-                match type_manifest with
-                | Some {desc = Tconstr (path, args, _)} ->
-                  Abstract (Some (path, args))
-                | Some {desc = Ttuple items} -> Tuple items
-                (* TODO dig *)
-                | _ -> Abstract None)
+              | Type_abstract -> Type.abstract_kind type_manifest
               | Type_open -> Open
               | Type_variant (constructors, _) ->
                 Variant
@@ -601,13 +595,12 @@ let rec for_structure_item ~(env : Shared_types.Env.t) ~(exported : Exported.t)
     bindings
     |> List.iter (fun {Typedtree.vb_expr} -> scan_let_modules ~env vb_expr);
     !items
-  | Tstr_module
-      {mb_id; mb_attributes; mb_loc; mb_name = name; mb_expr = {mod_desc}}
+  | Tstr_module {mb_id; mb_attributes; mb_loc; mb_name = name; mb_expr}
     when not
            (String.length name.txt >= 6
            && (String.sub name.txt 0 6 = "local_") [@doesNotThrow])
          (* %%private generates a dummy module called local_... *) ->
-    let item = for_module ~env mod_desc name.txt in
+    let item = for_module ~env mb_expr name.txt in
     let declared =
       add_declared ~item ~name ~extent:mb_loc ~stamp:(Ident.binding_time mb_id)
         ~env mb_attributes
@@ -676,7 +669,7 @@ let rec for_structure_item ~(env : Shared_types.Env.t) ~(exported : Exported.t)
         decl |> for_type_declaration ~env ~exported ~rec_status)
   | _ -> []
 
-and for_module ~env mod_desc module_name =
+and for_module ~env ({mod_desc; mod_type} : Typedtree.module_expr) module_name =
   match mod_desc with
   | Tmod_ident (path, _lident) -> Ident path
   | Tmod_structure structure ->
@@ -694,9 +687,16 @@ and for_module ~env mod_desc module_name =
           ~extent:arg_name.loc ~stamp ~module_path:NotVisible false []
       in
       Stamps.add_module env.stamps stamp declared);
-    for_module ~env result_expr.mod_desc module_name
-  | Tmod_apply (functor_, _arg, _coercion) ->
-    for_module ~env functor_.mod_desc module_name
+    for_module ~env result_expr module_name
+  | Tmod_apply (functor_, _arg, _coercion) -> (
+    let functor_kind = for_module ~env functor_ module_name in
+    match mod_type with
+    | Mty_signature signature when not (Applied.names_application signature) ->
+      Applied (functor_kind, signature)
+    (* Paths through applications in the signature cannot be resolved; the
+       members keep the body's types, as for a partial application. *)
+    | Mty_signature _ | Mty_ident _ | Mty_alias _ | Mty_functor _ ->
+      functor_kind)
   | Tmod_unpack (_expr, module_type) ->
     let env = env |> Env.add_module ~name:module_name in
     for_type_module ~name:module_name ~env module_type
@@ -707,10 +707,10 @@ and for_module ~env mod_desc module_name =
        e.g. `Make` in `Make(Arg)` after `module Make = Fn.MakeSet`, in an
        implicit constraint with the expanded signature. Keep the alias, so
        that paths through it resolve to the module it names. *)
-    for_module ~env expr.mod_desc module_name
+    for_module ~env expr module_name
   | Tmod_constraint (expr, typ, constraint_, _coercion) ->
     (* TODO do this better I think *)
-    let mod_kind = for_module ~env expr.mod_desc module_name in
+    let mod_kind = for_module ~env expr module_name in
     let env = env |> Env.add_module ~name:module_name in
     let mod_type_kind =
       match constraint_ with
@@ -732,7 +732,7 @@ and scan_let_modules ~env (e : Typedtree.expression) =
     (match expression.exp_desc with
     | Texp_letmodule (id, name, mexpr, _body) ->
       let stamp = Ident.binding_time id in
-      let item = for_module ~env mexpr.mod_desc name.txt in
+      let item = for_module ~env mexpr name.txt in
       let declared =
         Process_attributes.new_declared ~item ~extent:name.loc ~name ~stamp
           ~module_path:NotVisible false []
