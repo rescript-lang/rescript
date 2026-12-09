@@ -1131,19 +1131,41 @@ module Codegen = struct
             Ast_helper.Exp.case pat (mk_todo_exp ())))
 end
 
-let get_module_path_relative_to_env ~debug ~(env : Query_env.t) ~env_from_item
-    path =
-  match path with
-  | _ :: path_rev ->
+(* The path of the module that declares the type [type_path], whose paths
+   resolve in [env_from_item]. *)
+let get_module_path_relative_to_env ~debug ~(env : Query_env.t)
+    ~(env_from_item : Query_env.t) type_path =
+  let print found path_from_env =
+    if debug then
+      Printf.printf "CPPipe path_from_env:%s found:%b\n"
+        (path_from_env |> String.concat ".")
+        found
+  in
+  match (Utils.expand_path type_path, env_from_item.applied) with
+  | [], _ -> None
+  | _ :: path_rev, Some ({root_env; root_name} as applied) ->
+    (* A type of a functor application names the application's members as
+       [Resolve_path.make_path] reads them: they are reached through the
+       application, not through the functor's body. Anything else is in the
+       scope of the file applying the functor. The path is qualified with that
+       file, as it is looked up from [env_from_item], in the functor's file. *)
+    let found, path_from_env =
+      match Applied.binding_path applied (Resolve_path.path_head type_path) with
+      | Some prefix ->
+        Query_env.path_from_env root_env
+          ((root_name :: prefix) @ List.rev path_rev)
+      | None -> Query_env.path_from_env root_env (List.rev path_rev)
+    in
+    print found path_from_env;
+    if path_from_env = [] then None
+    else Some (root_env.file.module_name :: path_from_env)
+  | _ :: path_rev, None ->
     (* type path is relative to the completion environment
        express it from the root of the file *)
     let found, path_from_env =
       Query_env.path_from_env env_from_item (List.rev path_rev)
     in
-    if debug then
-      Printf.printf "CPPipe path_from_env:%s found:%b\n"
-        (path_from_env |> String.concat ".")
-        found;
+    print found path_from_env;
     if path_from_env = [] then None
     else if
       env.file.module_name <> env_from_item.file.module_name && found
@@ -1151,7 +1173,6 @@ let get_module_path_relative_to_env ~debug ~(env : Query_env.t) ~env_from_item
          But only if the path belongs to the env from completion *)
     then Some (env_from_item.file.module_name :: path_from_env)
     else Some path_from_env
-  | _ -> None
 
 let remove_opens_from_completion_path ~raw_opens ~package completion_path =
   let rec remove_raw_open raw_open module_path =
