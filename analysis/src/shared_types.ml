@@ -76,6 +76,14 @@ module Type = struct
     name: string;
     attributes: Parsetree.attributes;
   }
+
+  (* The kind of an abstract type, from its manifest. *)
+  let abstract_kind (manifest : Types.type_expr option) =
+    match manifest with
+    | Some {desc = Tconstr (path, args, _)} -> Abstract (Some (path, args))
+    | Some {desc = Ttuple items} -> Tuple items
+    (* TODO dig *)
+    | _ -> Abstract None
 end
 
 module Exported = struct
@@ -149,7 +157,15 @@ module Module = struct
     deprecated: string option;
   }
 
-  and t = Ident of Path.t | Structure of structure | Constraint of t * t
+  and t =
+    | Ident of Path.t
+    | Structure of structure
+    | Constraint of t * t
+    | Applied of t * Types.signature
+        (** A functor application [F(X)]: the functor, whose body declares the
+            members, and the signature the compiler computed for the
+            application, which has the members' types with [X] for the
+            parameter. *)
 end
 
 module Declared = struct
@@ -277,14 +293,35 @@ module File = struct
 end
 
 module Query_env : sig
-  type t = private {
+  (* A functor application [F(X)], or a module nested in it. [root_env] is
+     the env the application [Applied (root_functor, root_signature)] is a
+     member of, in the file that applies the functor, whose scope the
+     signature's types are in. [path] names the nested module from the
+     application, and [signature] is its signature. *)
+  type applied = {
+    root_env: t;
+    root_functor: Module.t;
+    root_signature: Types.signature;
+    path: string list;
+    signature: Types.signature;
+  }
+
+  and t = private {
     file: File.t;
     exported: Exported.t;
     path_rev: path;
     parent: t option;
+    applied: applied option;
+        (** When the structure is the body of a functor reached through an
+            application, or a module nested in it, the application. Only the
+            application's types may be resolved in such an env: paths in
+            them are in the applying file's scope, while paths in the body's
+            own declarations, such as module aliases, are in the body's. *)
   }
   val from_file : File.t -> t
   val enter_structure : t -> Module.structure -> t
+  val set_applied_if_some : t -> applied option -> t
+  val without_applied : t -> t
 
   (* Express a path starting from the module represented by the env.
      E.g. the env is at A.B.C and the path is D.
@@ -292,15 +329,30 @@ module Query_env : sig
      Or A.B.D or A.D or D if it's in one of its parents. *)
   val path_from_env : t -> path -> bool * path
 end = struct
-  type t = {
+  type applied = {
+    root_env: t;
+    root_functor: Module.t;
+    root_signature: Types.signature;
+    path: string list;
+    signature: Types.signature;
+  }
+
+  and t = {
     file: File.t;
     exported: Exported.t;
     path_rev: path;
     parent: t option;
+    applied: applied option;
   }
 
   let from_file (file : File.t) =
-    {file; exported = file.structure.exported; path_rev = []; parent = None}
+    {
+      file;
+      exported = file.structure.exported;
+      path_rev = [];
+      parent = None;
+      applied = None;
+    }
 
   (* Prune a path and find a parent environment that contains the module name *)
   let rec prune_path path_rev env name =
@@ -320,7 +372,255 @@ end = struct
   let enter_structure env (structure : Module.structure) =
     let name = structure.name in
     let path_rev = name :: snd (prune_path env.path_rev env name) in
-    {env with exported = structure.exported; path_rev; parent = Some env}
+    {
+      env with
+      exported = structure.exported;
+      path_rev;
+      parent = Some env;
+      applied = None;
+    }
+
+  let set_applied_if_some env applied =
+    match applied with
+    | None -> env
+    | Some _ -> {env with applied}
+
+  let without_applied env = {env with applied = None}
+end
+
+(* The members of a functor application are the declarations of the functor's
+   body, whose types mention the parameter. Where a member's type is shown,
+   take it from the application's signature instead, by name. *)
+module Applied = struct
+  (* Whether the types of [signature] name a module by an application path,
+     such as [F(X).t], which no source can write. The compiler does so when a
+     functor's argument is itself an application. The manifest the compiler
+     gives each type of an application, such as [type t = F(X).t], is not
+     counted: it is left out where the types are shown (see [retype_type]). *)
+  let names_application (signature : Types.signature) =
+    let seen = Hashtbl.create 8 in
+    let rec type_expr (typ : Types.type_expr) =
+      let typ = Btype.repr typ in
+      if not (Hashtbl.mem seen typ.id) then (
+        Hashtbl.add seen typ.id ();
+        (match typ.desc with
+        | Tconstr (path, _, _) when Path.flatten path = `Contains_apply ->
+          raise_notrace Exit
+        | _ -> ());
+        Btype.iter_type_expr type_expr typ)
+    in
+    let rec signature_item (item : Types.signature_item) =
+      match item with
+      | Sig_value (_, {val_type}) -> type_expr val_type
+      | Sig_type (_, decl, _) ->
+        (match decl.type_manifest with
+        | Some {desc = Tconstr (path, args, _)}
+          when Path.flatten path = `Contains_apply ->
+          List.iter type_expr args
+        | Some manifest -> type_expr manifest
+        | None -> ());
+        Btype.iter_type_expr_kind type_expr decl.type_kind
+      | Sig_typext (_, {ext_args}, _) ->
+        Btype.iter_type_expr_cstr_args type_expr ext_args
+      | Sig_module (_, {md_type = Mty_signature signature}, _) ->
+        List.iter signature_item signature
+      | Sig_module _ | Sig_modtype _ -> ()
+    in
+    match List.iter signature_item signature with
+    | () -> false
+    | exception Exit -> true
+
+  let find_value (signature : Types.signature) name =
+    List.find_map
+      (function
+        | Types.Sig_value (id, {val_type}) when Ident.name id = name ->
+          Some val_type
+        | _ -> None)
+      signature
+
+  let find_type (signature : Types.signature) name =
+    List.find_map
+      (function
+        | Types.Sig_type (id, decl, _) when Ident.name id = name -> Some decl
+        | _ -> None)
+      signature
+
+  let find_module (signature : Types.signature) name =
+    List.find_map
+      (function
+        | Types.Sig_module (id, {md_type = Mty_signature signature}, _)
+          when Ident.name id = name ->
+          Some signature
+        | _ -> None)
+      signature
+
+  (* The application seen in its member module [name]. *)
+  let enter (applied : Query_env.applied) name =
+    find_module applied.signature name
+    |> Option.map (fun signature ->
+        {applied with path = applied.path @ [name]; signature})
+
+  (* The application [Applied (functor_, signature)], a member of [env]. *)
+  let root ~env functor_ signature : Query_env.applied =
+    {
+      root_env = env;
+      root_functor = functor_;
+      root_signature = signature;
+      path = [];
+      signature;
+    }
+
+  (* The application that holds the member at [path] in the application
+     [Applied (functor_, signature)], a member of [env]: the nested module
+     that the names before the last one name. *)
+  let holder ~env functor_ signature path =
+    let rec loop applied path =
+      match path with
+      | [] | [_] -> Some applied
+      | name :: path ->
+        Option.bind (enter applied name) (fun applied -> loop applied path)
+    in
+    loop (root ~env functor_ signature) path
+
+  let retype_fields fields (label_declarations : Types.label_declaration list) =
+    fields
+    |> List.map (fun (field : field) ->
+        match
+          List.find_opt
+            (fun (ld : Types.label_declaration) ->
+              Ident.name ld.ld_id = field.fname.txt)
+            label_declarations
+        with
+        | Some ld -> {field with typ = ld.ld_type}
+        | None -> field)
+
+  let retype_constructor decl
+      (constructor_declarations : Types.constructor_declaration list)
+      (constructor : Constructor.t) =
+    match
+      List.find_opt
+        (fun (cd : Types.constructor_declaration) ->
+          Ident.name cd.cd_id = constructor.cname.txt)
+        constructor_declarations
+    with
+    | None -> constructor
+    | Some cd ->
+      let args =
+        match (constructor.args, cd.cd_args) with
+        | Args args, Cstr_tuple types when List.length args = List.length types
+          ->
+          Args (List.map2 (fun (_, loc) typ -> (typ, loc)) args types)
+        | InlineRecord fields, Cstr_record label_declarations ->
+          InlineRecord (retype_fields fields label_declarations)
+        | (Args _ | InlineRecord _), (Cstr_tuple _ | Cstr_record _) ->
+          constructor.args
+      in
+      {
+        constructor with
+        args;
+        res = cd.cd_res;
+        type_decl = (fst constructor.type_decl, decl);
+      }
+
+  let retype_type (item : Type.t) (decl : Types.type_declaration) =
+    (* When the functor and its argument are paths, the compiler names each
+       record, variant and abstract type of the application by a path that no
+       source can write, such as [F(X).t]. Leave that manifest out. *)
+    let decl =
+      match decl.type_manifest with
+      | Some {desc = Tconstr (path, _, _)}
+        when Path.flatten path = `Contains_apply ->
+        {decl with type_manifest = None}
+      | _ -> decl
+    in
+    (* Keep the location of the declaration the type stands for. *)
+    let decl = {decl with type_loc = item.decl.type_loc} in
+    let kind : Type.kind =
+      match (item.kind, decl.type_kind) with
+      | (Abstract _ | Tuple _), Type_abstract ->
+        Type.abstract_kind decl.type_manifest
+      | Record fields, Type_record (label_declarations, _) ->
+        Record (retype_fields fields label_declarations)
+      | Variant constructors, Type_variant (constructor_declarations, _) ->
+        Variant
+          (constructors
+          |> List.map (retype_constructor decl constructor_declarations))
+      (* The application's signature has the shape of the body. *)
+      | (Abstract _ | Tuple _ | Open | Record _ | Variant _), _ -> item.kind
+    in
+    {item with decl; kind}
+
+  (* A member of the structure [env] lists, with the types of the application
+     it is reached through, if any. *)
+  let value_type (env : Query_env.t) name typ =
+    Option.bind env.applied (fun {signature} -> find_value signature name)
+    |> Option.value ~default:typ
+
+  let type_declared (env : Query_env.t) (declared : Type.t Declared.t) =
+    match
+      Option.bind env.applied (fun {signature} ->
+          find_type signature declared.name.txt)
+    with
+    | Some decl -> {declared with item = retype_type declared.item decl}
+    | None -> declared
+
+  (* The application seen in the member module [name] of [env]. *)
+  let member_module (env : Query_env.t) name =
+    Option.bind env.applied (fun applied -> enter applied name)
+
+  let binds (signature : Types.signature) ident =
+    List.exists
+      (function
+        | Types.Sig_type (id, _, _) | Sig_module (id, _, _) | Sig_modtype (id, _)
+          ->
+          Ident.same id ident
+        | Sig_value _ | Sig_typext _ -> false)
+      signature
+
+  (* The path from the application to the module whose signature binds
+     [ident], if the path headed by [ident] names a member of the module
+     [applied] stands for or of a module enclosing it in the application:
+     the types of the signatures name the other members by their
+     identifiers. The innermost binding wins. *)
+  let binding_path ({root_signature; path} : Query_env.applied) ident =
+    let rec loop signature prefix path found =
+      let found = if binds signature ident then Some prefix else found in
+      match path with
+      | [] -> found
+      | name :: path -> (
+        match find_module signature name with
+        | Some signature -> loop signature (prefix @ [name]) path found
+        | None -> found)
+    in
+    loop root_signature [] path None
+
+  (* The env to look up a stamp in that a path of the application's types
+     resolves to: the applying file's. *)
+  let stamp_env (env : Query_env.t) =
+    match env.applied with
+    | Some {root_env} -> Query_env.from_file root_env.file
+    | None -> env
+
+  (* An item of the functor's body, with the types of [signature]. *)
+  let module_item signature (item : Module.item) =
+    match item.kind with
+    | Value _ -> (
+      match find_value signature item.name with
+      | Some typ -> {item with kind = Value typ}
+      | None -> item)
+    | Type (type_, rec_status) -> (
+      match find_type signature item.name with
+      | Some decl ->
+        {item with kind = Type (retype_type type_ decl, rec_status)}
+      | None -> item)
+    | Module {type_; is_module_type} -> (
+      match find_module signature item.name with
+      | Some signature ->
+        {
+          item with
+          kind = Module {type_ = Applied (type_, signature); is_module_type};
+        }
+      | None -> item)
 end
 
 type type_arg_context = {

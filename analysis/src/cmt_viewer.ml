@@ -56,6 +56,7 @@ let dump ~full =
     | Constraint (m1, m2) ->
       dump_module indent m1;
       dump_module indent m2
+    | Applied (m, _signature) -> dump_module indent m
   in
 
   printf "\n";

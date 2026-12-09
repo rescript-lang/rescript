@@ -232,6 +232,9 @@ let rec resolve_module_reference ?(paths_seen = []) ~state ~file ~package
   | Constraint (_moduleItem, module_type_item) ->
     resolve_module_reference ~paths_seen ~state ~file ~package
       {declared with item = module_type_item}
+  | Applied (functor_, _signature) ->
+    resolve_module_reference ~paths_seen ~state ~file ~package
+      {declared with item = functor_}
   | Ident path -> (
     let env = Query_env.from_file file in
     match Resolve_path.from_compiler_path ~env path with
@@ -243,7 +246,7 @@ let rec resolve_module_reference ?(paths_seen = []) ~state ~file ~package
         match Stamps.find_module env.file.stamps stamp with
         | None -> None
         | Some md -> Some (env.file, Some md)))
-    | Global (module_name, path) -> (
+    | Global (module_name, path, _applied) -> (
       match Process_cmt.file_for_module ~state ~package module_name with
       | None -> None
       | Some file -> (
@@ -260,7 +263,8 @@ let rec resolve_module_reference ?(paths_seen = []) ~state ~file ~package
     | Stamp stamp -> (
       match Stamps.find_module file.stamps stamp with
       | None -> None
-      | Some ({item = Ident path} as md) when not (List.mem path paths_seen) ->
+      | Some ({item = Ident path | Applied (Ident path, _)} as md)
+        when not (List.mem path paths_seen) ->
         (* avoid possible infinite loops *)
         resolve_module_reference ~state ~file ~package
           ~paths_seen:(path :: paths_seen) md
@@ -390,6 +394,7 @@ let dig_constructor ~state ~env ~package path =
   match Resolve_path.resolve_from_compiler_path ~state ~env ~package path with
   | NotFound -> None
   | Stamp stamp -> (
+    let env = Applied.stamp_env env in
     match Stamps.find_type env.file.stamps stamp with
     | None -> None
     | Some t -> Some (env, t))
@@ -399,7 +404,7 @@ let dig_constructor ~state ~env ~package path =
     | Some stamp -> (
       match Stamps.find_type env.file.stamps stamp with
       | None -> None
-      | Some t -> Some (env, t)))
+      | Some t -> Some (env, Applied.type_declared env t)))
   | _ -> None
 
 let type_definition_for_loc_item ~state ~full:{file; package} loc_item =

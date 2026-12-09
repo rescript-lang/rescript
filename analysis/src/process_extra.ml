@@ -52,7 +52,7 @@ let rec include_origin ~(file : File.t) stamp (tip : Tip.t) =
       | Some source_stamp when source_stamp <> stamp ->
         include_origin ~file source_stamp tip
       | Some _ | None -> Origin stamp)
-    | Global (module_name, path) -> Other_file (module_name, path)
+    | Global (module_name, path, _applied) -> Other_file (module_name, path)
     | Stamp _ | GlobalMod _ | NotFound -> Origin stamp)
   | None -> Origin stamp
 
@@ -196,7 +196,7 @@ let add_for_path ~env ~extra path lident loc typ tip =
       add_reference ~extra stamp ident_loc;
       LocalReference (stamp, tip)
     | NotFound -> NotFound
-    | Global (module_name, path) ->
+    | Global (module_name, path, _applied) ->
       add_external_reference ~extra module_name path tip ident_loc;
       GlobalReference (module_name, path, tip)
     | Exported (env, name) -> (
@@ -223,7 +223,7 @@ let add_for_path_parent ~env ~extra path loc =
       add_reference ~extra stamp loc;
       LModule (LocalReference (stamp, Module))
     | NotFound -> LModule NotFound
-    | Global (module_name, path) ->
+    | Global (module_name, path, _applied) ->
       add_external_reference ~extra module_name path Module loc;
       LModule (GlobalReference (module_name, path, Module))
     | Exported (env, name) -> (
@@ -238,7 +238,7 @@ let add_for_path_parent ~env ~extra path loc =
 let get_type_at_path ~env path =
   match Resolve_path.from_compiler_path ~env path with
   | GlobalMod _ -> `Not_found
-  | Global (module_name, path) -> `Global (module_name, path)
+  | Global (module_name, path, _applied) -> `Global (module_name, path)
   | NotFound -> `Not_found
   | Exported (env, name) -> (
     match Exported.find env.exported Exported.Type name with

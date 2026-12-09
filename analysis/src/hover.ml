@@ -34,7 +34,9 @@ let show_module_top_level ~docstring ~is_type ~name
   in
   Some (doc ^ full)
 
-let rec show_module ~state ~docstring ~(file : File.t) ~package ~name
+(* [applied] is the signature of the functor application the module is the
+   body of, whose types are shown. *)
+let rec show_module ?applied ~state ~docstring ~(file : File.t) ~package ~name
     (declared : Module.t Declared.t option) =
   match declared with
   | None ->
@@ -45,11 +47,20 @@ let rec show_module ~state ~docstring ~(file : File.t) ~package ~name
       | ExportedModule {is_type} -> is_type
       | _ -> false
     in
+    let items =
+      match applied with
+      | Some signature -> items |> List.map (Applied.module_item signature)
+      | None -> items
+    in
     show_module_top_level ~docstring ~is_type ~name items
   | Some ({item = Constraint (_moduleItem, module_type_item)} as declared) ->
     (* show the interface *)
-    show_module ~state ~docstring ~file ~name ~package
+    show_module ?applied ~state ~docstring ~file ~name ~package
       (Some {declared with item = module_type_item})
+  | Some ({item = Applied (functor_, signature)} as declared) ->
+    let applied = Some (Option.value applied ~default:signature) in
+    show_module ?applied ~state ~docstring ~file ~name ~package
+      (Some {declared with item = functor_})
   | Some ({item = Ident path} as declared) -> (
     match
       References.resolve_module_reference ~state ~file ~package declared
@@ -57,7 +68,7 @@ let rec show_module ~state ~docstring ~(file : File.t) ~package ~name
     | None -> Some ("Unable to resolve module reference " ^ Path.name path)
     | Some (file, declared) ->
       (* Continue in the file that declares the module the alias names. *)
-      show_module ~state ~docstring ~file ~name ~package declared)
+      show_module ?applied ~state ~docstring ~file ~name ~package declared)
 
 type extracted_type = {
   name: string;
@@ -68,10 +79,10 @@ type extracted_type = {
   loc: Warnings.loc;
 }
 
-let find_relevant_types_from_type ~state ~file ~package typ =
+let find_relevant_types_from_type ?env ~state ~file ~package typ =
   (* Expand definitions of types mentioned in typ.
      If typ itself is a record or variant, search its body *)
-  let env = Query_env.from_file file in
+  let env = Option.value env ~default:(Query_env.from_file file) in
   let env_to_search, types_to_search =
     match typ |> Shared.dig_constructor with
     | Some path -> (
@@ -118,8 +129,8 @@ let is_inline_record_definition (decl : Types.type_declaration) path =
       | Types.Record {type_name} -> type_name = Path.last path)
     decl.type_inlined_types
 
-let expand_types ~state ~file ~package ~supports_markdown_links typ =
-  match find_relevant_types_from_type ~state typ ~file ~package with
+let expand_types ?env ~state ~file ~package ~supports_markdown_links typ =
+  match find_relevant_types_from_type ?env ~state typ ~file ~package with
   | {decl; path} :: _ when is_inline_record_definition decl path ->
     (* We print inline record types just with their definition, not the constr pointing
     to them, since that doesn't make sense to show the user. *)
@@ -161,11 +172,12 @@ let expand_types ~state ~file ~package ~supports_markdown_links typ =
           ^ link_to_type_definition_str ^ "\n"),
       `Default )
 
-(* Produces a hover with relevant types expanded in the main type being hovered. *)
-let hover_with_expanded_types ~state ~file ~package ~supports_markdown_links
-    ?docstring ?constructor typ =
+(* Produces a hover with relevant types expanded in the main type being hovered.
+   [env] is where the type's paths resolve, by default the file. *)
+let hover_with_expanded_types ?env ~state ~file ~package
+    ~supports_markdown_links ?docstring ?constructor typ =
   let expanded_types, expansion_type =
-    expand_types ~state ~file ~package ~supports_markdown_links typ
+    expand_types ?env ~state ~file ~package ~supports_markdown_links typ
   in
   match expansion_type with
   | `Default ->
@@ -214,9 +226,9 @@ let get_hover_via_completions ~state ~debug ~source ~kind_file ~pos ~for_hover
         Completion_back_end.completions_get_type_env2 ~state ~debug ~full
           ~raw_opens ~opens ~pos completions
       with
-      | Some (typ, _env) ->
+      | Some (typ, env) ->
         let type_string =
-          hover_with_expanded_types ~state ~file ~package ~docstring
+          hover_with_expanded_types ~env ~state ~file ~package ~docstring
             ~supports_markdown_links typ
         in
         Some type_string
@@ -229,14 +241,32 @@ let get_hover_via_completions ~state ~debug ~source ~kind_file ~pos ~for_hover
         Completion_back_end.completions_get_type_env2 ~state ~debug ~full
           ~raw_opens ~opens ~pos completions
       with
-      | Some (typ, _env) ->
+      | Some (typ, env) ->
         let type_string =
-          hover_with_expanded_types ~state ~file ~package
+          hover_with_expanded_types ~env ~state ~file ~package
             ~supports_markdown_links typ
         in
         Some type_string
       | None -> None)
     | _ -> None)
+
+(* A module at its declaration or at a use. *)
+let show_declared_module ~state ~file ~package (md : Module.t Declared.t) =
+  match md.item with
+  | Applied _ ->
+    (* An application shows its own members, not the functor's. *)
+    show_module ~state ~docstring:md.docstring ~name:md.name.txt ~file ~package
+      (Some md)
+  | Ident _ | Structure _ | Constraint _ -> (
+    match References.resolve_module_reference ~state ~file ~package md with
+    | None -> None
+    | Some (file, declared) ->
+      let name, docstring =
+        match declared with
+        | Some d -> (d.name.txt, d.docstring)
+        | None -> (file.module_name, file.structure.docstring)
+      in
+      show_module ~state ~docstring ~name ~file ~package declared)
 
 let new_hover ~state ~full:{file; package} ~supports_markdown_links loc_item =
   match loc_item.loc_type with
@@ -255,16 +285,7 @@ let new_hover ~state ~full:{file; package} ~supports_markdown_links loc_item =
     -> (
     match Stamps.find_module file.stamps stamp with
     | None -> None
-    | Some md -> (
-      match References.resolve_module_reference ~state ~file ~package md with
-      | None -> None
-      | Some (file, declared) ->
-        let name, docstring =
-          match declared with
-          | Some d -> (d.name.txt, d.docstring)
-          | None -> (file.module_name, file.structure.docstring)
-        in
-        show_module ~state ~docstring ~name ~file declared ~package))
+    | Some md -> show_declared_module ~state ~file ~package md)
   | LModule (GlobalReference (module_name, path, tip)) -> (
     match Process_cmt.file_for_module ~state ~package module_name with
     | None -> None
@@ -275,18 +296,7 @@ let new_hover ~state ~full:{file; package} ~supports_markdown_links loc_item =
       | Some (_env, _name, stamp) -> (
         match Stamps.find_module file.stamps stamp with
         | None -> None
-        | Some md -> (
-          match
-            References.resolve_module_reference ~state ~file ~package md
-          with
-          | None -> None
-          | Some (file, declared) ->
-            let name, docstring =
-              match declared with
-              | Some d -> (d.name.txt, d.docstring)
-              | None -> (file.module_name, file.structure.docstring)
-            in
-            show_module ~state ~docstring ~name ~file ~package declared))))
+        | Some md -> show_declared_module ~state ~file ~package md)))
   | LModule NotFound -> None
   | TopLevelModule name -> (
     match Process_cmt.file_for_module ~state ~package name with
