@@ -76,10 +76,8 @@ end
 module Cli_arg_processor = struct
   let process_file ~is_interface ~width ~recover ~target ~jsx_version
       ~jsx_module ~test_ast_conversion filename =
-    let len = String.length filename in
     let process_interface =
-      is_interface
-      || (len > 0 && (String.get [@doesNotThrow]) filename (len - 1) = 'i')
+      is_interface || String.ends_with ~suffix:Literals.suffix_resi filename
     in
     let source = lazy (File_io.load_file filename) in
     let load_source () = Lazy.force source in
