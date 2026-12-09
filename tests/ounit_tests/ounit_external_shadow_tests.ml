@@ -28,6 +28,7 @@ let switch_on_global () =
       block = [statement (Int_switch (E.js_global "g", [(1, case body)], None))];
       exports = [];
       export_set = Set_ident.empty;
+      assignable = Set_ident.empty;
     }
   in
   Js_pass_external_shadow.program ~imports:[] program
@@ -46,6 +47,7 @@ let read_global_with_import ~dynamic_import =
         ];
       exports = [];
       export_set = Set_ident.empty;
+      assignable = Set_ident.empty;
     }
   in
   let import =

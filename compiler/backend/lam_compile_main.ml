@@ -436,7 +436,14 @@ let compile ?on_optimized_lambda (output_prefix : string)
   in
   let meta_exports = meta.exports in
   let export_set = Set_ident.of_list meta_exports in
-  let js : J.program = {exports = meta_exports; export_set; block = body} in
+  let js : J.program =
+    {
+      exports = meta_exports;
+      export_set;
+      assignable = meta.assignable;
+      block = body;
+    }
+  in
   js |> j "initial" |> Js_pass_flatten.program |> j "flatten"
   |> Js_pass_tailcall_inline.tailcall_inline ~assignable:meta.assignable
   |> j "inline_and_shake" |> Js_pass_record_rest.program |> j "record_rest"
