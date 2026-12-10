@@ -22,11 +22,15 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-val flow_deli_offset : string option -> int
-
 val check_flow_errors :
   loc:Location.t ->
   offset:int ->
   source:string ->
+  ?written:string ->
+  ?written_offset:(int -> int) ->
   (Loc.t * Parse_error.t) list ->
   unit
+(** Report the first of Flow's [errors] in [source], the JavaScript code Flow
+    parsed, as a warning. The code is written in the file from [offset] bytes
+    after the start of [loc], as [written] (by default [source]);
+    [written_offset] turns an offset in [source] into one in [written]. *)
