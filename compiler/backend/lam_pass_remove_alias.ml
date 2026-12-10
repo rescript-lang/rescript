@@ -28,7 +28,10 @@ let id_is_for_sure_true_in_boolean (tbl : Lam_stats.ident_tbl) id =
   match Hash_ident.find_opt tbl id with
   | Some
       (Normal_optional
-         (Lconst (Const_js_false | Const_js_null | Const_js_undefined _))) ->
+         {
+           payload =
+             Lconst (Const_js_false | Const_js_null | Const_js_undefined _);
+         }) ->
     Eval_false
   | Some (Constant Const_js_true) -> Eval_true
   | Some (Constant (Const_int i)) -> if i = 0l then Eval_false else Eval_true
@@ -70,6 +73,25 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
           _ ) ->
       Hash_ident.replace module_values id value;
       Lambda_traverse.shallow_map_sharing simpl lam
+    (* [let id = Some(v) in body]: record [id] as [Some(v)] for the unwrap
+       case below. [collect_info] made a record before this pass, but with
+       the old [v]; simplifying [v] may make it a constant or a variable
+       (e.g. [f()] inlined to [41]). So the record is made here, after [v]
+       and before [body], also for a [Some] argument bound to the parameter
+       of a call inlined here. [kind] is never [Variable]: only
+       [Lam_pass_sroa], which runs later, makes those. *)
+    | Llet
+        ( kind,
+          id,
+          Lprim
+            {primitive = (Psome | Psome_not_nest) as primitive; args = [v]; loc},
+          body ) ->
+      let v' = simpl v in
+      Hash_ident.replace meta.ident_tbl id
+        (Normal_optional {payload = v'; not_nested = primitive = Psome_not_nest});
+      let body' = simpl body in
+      if v' == v && body' == body then lam
+      else Lambda.let_ kind id (Lambda.prim ~primitive ~args:[v'] loc) body'
     | Lapply {ap_func = Lvar v; ap_args; ap_loc; ap_result_not_nested}
       when Hash_ident.mem module_values v ->
       simpl
@@ -108,10 +130,14 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       | Some (OptionalBlock (l, _)) -> l
       (* [v] bound to [Some(l)]: unwrapping gives back [l], whether or not
          it was nested. Only substitute forms that are safe to repeat. *)
-      | Some (Normal_optional (Lvar _ as l)) -> l
-      | Some (Normal_optional (Lconst c as l))
+      | Some (Normal_optional {payload = Lvar _ as l}) -> l
+      | Some (Normal_optional {payload = Lconst c as l})
         when not (Lambda.const_is_allocating c) ->
         l
+      (* [v] bound to [some_not_nest(l)]: the option is [l] as it is, so
+         [v] itself is the payload *)
+      | Some (Normal_optional {not_nested = true}) -> lvar
+      (* The type at the unwrap says the option is its payload *)
       | _ -> if p = Pval_from_option_not_nest then lvar else x)
     | Lifthenelse
         ( Lprim {primitive = Pis_not_none; args = [Lvar id]; loc = prim_loc},

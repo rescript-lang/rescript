@@ -36,7 +36,7 @@ type element = NA | SimpleForm of Lambda.t
 type boxed_nullable = Null | Null_undefined
 
 type t =
-  | Normal_optional of Lambda.t (* Some [x] *)
+  | Normal_optional of {payload: Lambda.t; not_nested: bool}
   | OptionalBlock of Lambda.t * boxed_nullable
   | ImmutableBlock of element array
   | Constant of Lambda.structured_constant
