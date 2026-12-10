@@ -731,11 +731,9 @@ let loc_kind_of_prim_name = function
 
 let lam_of_loc kind loc =
   let loc_start = loc.Location.loc_start in
-  let file, lnum, cnum = Location.get_pos_info loc_start in
+  let file, lnum, cnum = Utf16_column.pos_info loc_start in
   let file = Filename.basename file in
-  let enum =
-    loc.Location.loc_end.Lexing.pos_cnum - loc_start.Lexing.pos_cnum + cnum
-  in
+  let enum = cnum + Utf16_column.length loc_start loc.Location.loc_end in
   match kind with
   | Loc_POS ->
     const
@@ -883,7 +881,7 @@ let extract_constant = function
 
 let assert_failed exp =
   let fname, line, char =
-    Location.get_pos_info exp.exp_loc.Location.loc_start
+    Utf16_column.pos_info exp.exp_loc.Location.loc_start
   in
   let fname = Filename.basename fname in
   prim ~primitive:Praise

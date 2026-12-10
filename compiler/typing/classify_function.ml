@@ -113,12 +113,12 @@ let parse_exp (code : string) =
   in
   (prog, errors, ends_in_line_comment)
 
-let classify ?(check : (Location.t * int) option) (prog : string) :
+let classify ?(check : (Location.t * int) option) (source : string) :
     Js_raw_info.exp =
-  let prog, errors, _ = parse_exp prog in
+  let prog, errors, _ = parse_exp source in
   match (check, errors) with
   | Some (loc, offset), _ :: _ ->
-    Bs_flow_ast_utils.check_flow_errors ~loc ~offset errors;
+    Bs_flow_ast_utils.check_flow_errors ~loc ~offset ~source errors;
     Js_exp_unknown
   | Some _, [] | None, [] -> classify_exp prog
   | None, _ :: _ -> Js_exp_unknown

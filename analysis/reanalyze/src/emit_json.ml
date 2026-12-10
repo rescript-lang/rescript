@@ -19,7 +19,7 @@ let emit_item ~ppf ~name ~kind ~file ~range ~message =
   fprintf ppf "  \"message\": %s" (json_string message)
 
 let loc_to_pos (loc : Location.t) =
-  (loc.loc_start.pos_lnum - 1, loc.loc_start.pos_cnum - loc.loc_start.pos_bol)
+  (loc.loc_start.pos_lnum - 1, Utf16_column.of_position loc.loc_start)
 
 let emit_annotate ~pos ~text ~action =
   let line, character = pos in

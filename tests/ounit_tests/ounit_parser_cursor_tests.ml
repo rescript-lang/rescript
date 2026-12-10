@@ -55,7 +55,7 @@ let suites =
            Res_parser.finish p;
            OUnit.assert_equal position (Res_parser.position p);
            OUnit.assert_equal 2 (List.length p.comments) );
-         ( "progress uses the consumed position across UTF-16 and rollback"
+         ( "progress uses the consumed position across non-ASCII and rollback"
          >:: fun _ ->
            let p = Res_parser.make "\"😀\"\r\nx" "test.res" in
            let position = Res_parser.position p in
@@ -66,7 +66,7 @@ let suites =
            OUnit.assert_equal (Some ())
              (Res_parser.check_progress ~position ~result:() p);
            let position = Res_parser.position p in
-           OUnit.assert_equal 4 position.pos_cnum;
+           OUnit.assert_equal 6 position.pos_cnum;
            OUnit.assert_equal 1 position.pos_lnum;
            Res_parser.lookahead p (fun p -> Res_parser.next p);
            OUnit.assert_equal position (Res_parser.position p);
@@ -171,10 +171,10 @@ let suites =
            Res_parser.next p;
            OUnit.assert_equal (Res_token.Lident "after") (Res_parser.peek p);
            OUnit.assert_equal [] p.diagnostics );
-         ( "lookahead restores UTF-16 and CRLF positions" >:: fun _ ->
+         ( "lookahead restores non-ASCII and CRLF positions" >:: fun _ ->
            let p = Res_parser.make "\"😀\"\r\n/.x/g name" "test.res" in
            Res_parser.next p;
-           OUnit.assert_equal 4 (Res_parser.position p).pos_cnum;
+           OUnit.assert_equal 6 (Res_parser.position p).pos_cnum;
            let start = Res_parser.start_pos p in
            OUnit.assert_equal 2 start.pos_lnum;
            OUnit.assert_equal 8 start.pos_bol;
@@ -222,7 +222,7 @@ let suites =
            Res_parser.next p;
            Res_parser.next p;
            let opening = Res_parser.start_pos p in
-           OUnit.assert_equal 6 opening.pos_cnum;
+           OUnit.assert_equal 8 opening.pos_cnum;
            Res_parser.next_regex_token p;
            OUnit.assert_equal opening (Res_parser.start_pos p);
            Res_parser.next p;

@@ -3163,8 +3163,7 @@ let compile_matching ~switch_loc repr handler_fun arg pat_act_list partial =
     lambda
 
 let partial_function loc () =
-  (* [Location.get_pos_info] is too expensive *)
-  let fname, line, char = Location.get_pos_info loc.Location.loc_start in
+  let fname, line, char = Utf16_column.pos_info loc.Location.loc_start in
   let fname = Filename.basename fname in
   prim ~primitive:Praise
     ~args:

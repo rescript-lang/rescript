@@ -22,10 +22,38 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-let offset_pos ({pos_lnum; pos_bol; pos_cnum} as loc : Lexing.position)
+(* Flow counts a column in code points. [source] is the raw code as written
+   in the file, starting [first_line_offset] bytes after [loc]. *)
+let offset_pos ~source ({pos_lnum; pos_cnum} as loc : Lexing.position)
     ({line; column} : Loc.position) first_line_offset : Lexing.position =
-  if line = 1 then {loc with pos_cnum = pos_cnum + column + first_line_offset}
-  else {loc with pos_lnum = pos_lnum + line - 1; pos_cnum = pos_bol + column}
+  let length = String.length source in
+  let rec line_start i line =
+    if line <= 1 then i
+    else
+      match String.index_from_opt source i '\n' with
+      | Some newline -> line_start (newline + 1) (line - 1)
+      | None -> length
+  in
+  let rec skip_code_points i n =
+    if n <= 0 || i >= length then i
+    else
+      let rec next i =
+        if i < length && Char.code source.[i] land 0xC0 = 0x80 then next (i + 1)
+        else i
+      in
+      skip_code_points (next (i + 1)) (n - 1)
+  in
+  let start = pos_cnum + first_line_offset in
+  let bol = line_start 0 line in
+  let cnum = start + skip_code_points bol column in
+  if line = 1 then {loc with pos_cnum = cnum}
+  else
+    {
+      loc with
+      pos_lnum = pos_lnum + line - 1;
+      pos_bol = start + bol;
+      pos_cnum = cnum;
+    }
 
 let flow_deli_offset deli =
   match deli with
@@ -34,7 +62,7 @@ let flow_deli_offset deli =
 (* length of "{|"*)
 
 (* Here the loc is  the payload loc *)
-let check_flow_errors ~(loc : Location.t) ~offset
+let check_flow_errors ~(loc : Location.t) ~offset ~source
     (errors : (Loc.t * Parse_error.t) list) : unit =
   match errors with
   | [] -> ()
@@ -43,7 +71,7 @@ let check_flow_errors ~(loc : Location.t) ~offset
     Loc_report.prerr_warning
       {
         loc with
-        loc_start = offset_pos loc_start start offset;
-        loc_end = offset_pos loc_start _end offset;
+        loc_start = offset_pos ~source loc_start start offset;
+        loc_end = offset_pos ~source loc_start _end offset;
       }
       (Bs_ffi_warning (Parse_error.PP.error first_error))

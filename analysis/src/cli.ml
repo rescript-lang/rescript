@@ -3,12 +3,35 @@ let print_string json =
 let print_null () = `Null |> print_string
 let print_list l = `List l |> print_string
 
+(* An editor buffer. Its positions count bytes, which the editor reads in
+   UTF-16 code units: [Utf16_column] counts them in this text. *)
+let read_buffer file =
+  let source = Files.read_file file in
+  Option.iter (Utf16_column.set_source ~file:Res_driver.source_filename) source;
+  source
+
+(* A position the editor gives in a file on disk. The editor doesn't count a
+   byte order mark, and the scanner doesn't count it in the first line's
+   columns. *)
+let pos_in_file ~path pos =
+  match Files.read_file path with
+  | Some text ->
+    let bom = "\xEF\xBB\xBF" in
+    let text =
+      if String.starts_with ~prefix:bom text then
+        String.sub text 3 (String.length text - 3)
+      else text
+    in
+    Pos.of_editor ~text pos
+  | None -> pos
+
 let completion ~state ~debug ~path ~pos ~current_file =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
   let kind_file = Files.classify_source_file current_file in
-  match Files.read_file current_file with
+  match read_buffer current_file with
   | None | Some "" -> print_null ()
   | Some source ->
+    let pos = Pos.of_editor ~text:source pos in
     Commands.completion ~state ~debug ~source ~kind_file ~pos ~full
     |> List.map (fun c -> Lsp.Types.CompletionItem.yojson_of_t c)
     |> print_list
@@ -22,7 +45,7 @@ let completion_resolve ~state ~path ~module_path =
 let inlayhint ~state ~path ~pos ~max_length ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
   let kind_file = Files.classify_source_file path in
-  match Files.read_file path with
+  match read_buffer path with
   | None -> print_null ()
   | Some source -> (
     match
@@ -37,7 +60,7 @@ let inlayhint ~state ~path ~pos ~max_length ~debug =
 let code_lens ~state ~path ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
   let kind_file = Files.classify_source_file path in
-  match Files.read_file path with
+  match read_buffer path with
   | None -> print_null ()
   | Some source -> (
     match Hint.code_lens ~source ~kind_file ~full ~debug with
@@ -48,9 +71,10 @@ let code_lens ~state ~path ~debug =
 let hover ~state ~path ~pos ~current_file ~debug ~supports_markdown_links =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
   let kind_file = Files.classify_source_file current_file in
-  match Files.read_file current_file with
+  match read_buffer current_file with
   | None -> print_null ()
   | Some source -> (
+    let pos = Pos.of_editor ~text:source pos in
     match
       Commands.hover ~source ~kind_file ~pos ~debug ~supports_markdown_links
         ~state ~full
@@ -62,9 +86,10 @@ let signature_help ~state ~path ~pos ~current_file ~debug
     ~allow_for_constructor_payloads =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
   let kind_file = Files.classify_source_file current_file in
-  match Files.read_file current_file with
+  match read_buffer current_file with
   | None -> print_null ()
   | Some source -> (
+    let pos = Pos.of_editor ~text:source pos in
     match
       Commands.signature_help ~source ~kind_file ~pos
         ~allow_for_constructor_payloads ~full ~state ~debug
@@ -74,9 +99,11 @@ let signature_help ~state ~path ~pos ~current_file ~debug
 
 let code_action ~state ~path ~start_pos ~end_pos ~current_file ~debug =
   let kind_file = Files.classify_source_file current_file in
-  match Files.read_file current_file with
+  match read_buffer current_file with
   | None -> print_null ()
   | Some source ->
+    let start_pos = Pos.of_editor ~text:source start_pos in
+    let end_pos = Pos.of_editor ~text:source end_pos in
     Xform.extract_code_actions ~state ~path ~start_pos ~end_pos ~source
       ~kind_file
       ~full:(Cmt.load_full_cmt_from_path ~state ~path)
@@ -86,19 +113,21 @@ let code_action ~state ~path ~start_pos ~end_pos ~current_file ~debug =
 
 let definition ~state ~path ~pos ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
-
+  let pos = pos_in_file ~path pos in
   match Commands.definition ~state ~full ~pos ~debug with
   | None -> print_null ()
   | Some location -> location |> Lsp.Types.Location.yojson_of_t |> print_string
 
 let type_definition ~state ~path ~pos ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
+  let pos = pos_in_file ~path pos in
   match Commands.type_definition ~state ~full ~pos ~debug with
   | None -> print_null ()
   | Some location -> location |> Lsp.Types.Location.yojson_of_t |> print_string
 
 let references ~state ~path ~pos ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
+  let pos = pos_in_file ~path pos in
   let all_locs = Commands.references ~state ~full ~pos ~debug in
   if all_locs = [] then print_null ()
   else
@@ -108,6 +137,7 @@ let references ~state ~path ~pos ~debug =
 
 let rename ~state ~path ~pos ~new_name ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
+  let pos = pos_in_file ~path pos in
   match Commands.rename ~state ~full ~pos ~new_name ~debug with
   | Some {documentChanges = Some document_changes} ->
     document_changes
@@ -122,6 +152,7 @@ let rename ~state ~path ~pos ~new_name ~debug =
 
 let prepare_rename ~state ~path ~pos ~debug =
   let full = Cmt.load_full_cmt_from_path ~state ~path in
+  let pos = pos_in_file ~path pos in
   match Commands.prepare_rename ~full ~pos ~debug with
   | None -> print_null ()
   | Some {range; placeholder = None} ->
@@ -135,7 +166,7 @@ let prepare_rename ~state ~path ~pos ~debug =
     |> print_string
 
 let format ~path =
-  match Files.read_file path with
+  match read_buffer path with
   | None -> print_null ()
   | Some source -> (
     let kind_file = Files.classify_source_file path in
@@ -147,7 +178,7 @@ let format ~path =
     | Error _ -> print_null ())
 
 let diagnostic_syntax ~path =
-  match Files.read_file path with
+  match read_buffer path with
   | None -> print_list []
   | Some source ->
     let kind_file = Files.classify_source_file path in
@@ -156,7 +187,7 @@ let diagnostic_syntax ~path =
     |> print_list
 
 let semantic_tokens ~path =
-  match Files.read_file path with
+  match read_buffer path with
   | None -> print_null ()
   | Some source ->
     let kind_file = Files.classify_source_file path in
@@ -164,7 +195,7 @@ let semantic_tokens ~path =
     Lsp.Types.SemanticTokens.yojson_of_t tokens |> print_string
 
 let document_symbol ~path =
-  match Files.read_file path with
+  match read_buffer path with
   | None -> print_null ()
   | Some source ->
     let kind_file = Files.classify_source_file path in
@@ -350,9 +381,9 @@ let test ~state ~path =
                 ("Xform " ^ path ^ " start: " ^ Pos.to_string start_pos
                ^ ", end: " ^ Pos.to_string end_pos);
 
-            let source =
-              Files.read_file current_file |> Option.value ~default:""
-            in
+            let source = read_buffer current_file |> Option.value ~default:"" in
+            let start_pos = Pos.of_editor ~text:source start_pos in
+            let end_pos = Pos.of_editor ~text:source end_pos in
             let full = Cmt.load_full_cmt_from_path ~state ~path in
             let kind_file = Files.classify_source_file current_file in
             let code_actions =
@@ -427,9 +458,10 @@ let test ~state ~path =
             print_endline
               ("Codemod AddMissingCases" ^ path ^ " " ^ string_of_int line ^ ":"
              ^ string_of_int col);
-            let source = Files.read_file path |> Option.value ~default:"" in
-            Codemod.transform ~source ~pos:(line, col) ~debug:true
-              ~typ:AddMissingCases ~hint
+            let source = read_buffer path |> Option.value ~default:"" in
+            let pos = Pos.of_editor ~text:source (line, col) in
+            Codemod.transform ~source ~pos ~debug:true ~typ:AddMissingCases
+              ~hint
             |> print_endline
           | "dia" -> diagnostic_syntax ~path
           | "hin" ->
@@ -451,7 +483,8 @@ let test ~state ~path =
               ("Dump AST " ^ path ^ " " ^ string_of_int line ^ ":"
              ^ string_of_int col);
             let current_file = create_current_file () in
-            Dump_ast.dump ~pos:(line, col) ~current_file;
+            let pos = pos_in_file ~path:current_file (line, col) in
+            Dump_ast.dump ~pos ~current_file;
             Sys.remove current_file
           | "sem" -> semantic_tokens ~path
           | _ -> ());

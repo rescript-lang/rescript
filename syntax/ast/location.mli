@@ -23,6 +23,9 @@ type t = {loc_start: Lexing.position; loc_end: Lexing.position; loc_ghost: bool}
    If [pos_lnum = -1], then [pos_bol = 0]. Use [pos_cnum] and
      re-parse the file to get the line and character numbers.
    Else all fields are correct.
+   [pos_cnum] and [pos_bol] are byte offsets, so [pos_cnum - pos_bol] is a
+   column in bytes. A column shown outside the compiler, such as in an error
+   message, counts UTF-16 code units: see [Utf16_column].
 *)
 
 val none : t
@@ -30,8 +33,6 @@ val none : t
 
 val in_file : string -> t
 (** Return an empty ghost range located in a given file. *)
-
-val get_pos_info : Lexing.position -> string * int * int (* file, line, char *)
 
 type 'a loc = {txt: 'a; loc: t}
 

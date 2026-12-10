@@ -315,6 +315,8 @@ Examples:
               (* Re-read config from rescript.json to detect changes.
                  If changed, recreate the entire reactive pipeline from scratch. *)
               Run_config.reset ();
+              (* Columns are counted in the files as they are now. *)
+              Utf16_column.forget_sources ();
               Paths.Config.process_config ();
               let new_snapshot = Run_config.snapshot () in
               if

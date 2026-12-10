@@ -143,8 +143,8 @@ exception RescriptParsingErrors of loc_err_info list
 module Error_ret = struct
   let loc_error_attributes ~(type_ : string) ~(full_msg : string)
       ~(short_msg : string) (loc : Location.t) =
-    let _file, line, startchar = Location.get_pos_info loc.Location.loc_start in
-    let _file, endline, endchar = Location.get_pos_info loc.Location.loc_end in
+    let _file, line, startchar = Utf16_column.pos_info loc.Location.loc_start in
+    let _file, endline, endchar = Utf16_column.pos_info loc.Location.loc_end in
     Js.Unsafe.
       [|
         ("fullMsg", inject @@ Js.string full_msg);
@@ -406,8 +406,8 @@ module Compile = struct
     let open Typedtree in
     let create_type_hint_obj loc kind hint =
       let open Location in
-      let _, startline, startcol = Location.get_pos_info loc.loc_start in
-      let _, endline, endcol = Location.get_pos_info loc.loc_end in
+      let _, startline, startcol = Utf16_column.pos_info loc.loc_start in
+      let _, endline, endcol = Utf16_column.pos_info loc.loc_end in
       Js.Unsafe.(
         obj
           [|
@@ -618,6 +618,7 @@ module Compile = struct
       reset_compiler ();
       Warnings.parse_options false warn_flags;
       let filename = get_filename ~lang config.filename in
+      Utf16_column.set_source ~file:filename str;
       let modulename = "Playground" in
       let impl = rescript_parse ~filename in
       (Clflags.current ()).open_modules := open_modules;
@@ -735,6 +736,7 @@ module Compile = struct
   let syntax_format ?(filename : string option) ~(from : Lang.t) ~(to_ : Lang.t)
       (src : string) =
     let filename = get_filename ~lang:from filename in
+    Utf16_column.set_source ~file:filename src;
     try
       let code =
         match (from, to_) with

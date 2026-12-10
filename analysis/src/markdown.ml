@@ -9,11 +9,10 @@ let make_goto_command link =
     (link.start_pos.character + 1)
 
 let go_to_definition_text ~uri ~pos =
-  let start_line, start_col = Pos.of_lexing pos in
   "\nGo to: "
   ^ make_goto_command
       {
         label = "Type definition";
         file = Uri.to_string uri;
-        start_pos = {line = start_line; character = start_col};
+        start_pos = Loc.lsp_position pos;
       }
