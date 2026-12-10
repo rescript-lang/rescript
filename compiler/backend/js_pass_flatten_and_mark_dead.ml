@@ -326,8 +326,8 @@ let subst_map (assignable : Set_ident.t)
     there is no need to add another pass
 *)
 
-let program ~assignable (js : J.program) =
-  let obj = subst_map assignable (Hash_ident.create 32) in
+let program (js : J.program) =
+  let obj = subst_map js.assignable (Hash_ident.create 32) in
   let js = obj.program obj js in
   mark_dead_code js
 (* |> mark_dead_code *)

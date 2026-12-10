@@ -2118,13 +2118,9 @@ let statements ~assignable top cxt f b =
   let cell = Domain.DLS.get assignable_key in
   let saved = !cell in
   cell := assignable;
-  match statements top cxt f b with
-  | result ->
-    cell := saved;
-    result
-  | exception exn ->
-    cell := saved;
-    raise exn
+  Fun.protect
+    ~finally:(fun () -> cell := saved)
+    (fun () -> statements top cxt f b)
 
 let string_of_expression (e : J.expression) =
   let buffer = Buffer.create 50 in
