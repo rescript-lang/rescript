@@ -27,12 +27,10 @@ let print_res ~ignore_parse_errors ~is_interface ~filename source =
       parse_result.parsetree
 [@@throws Syntax_driver.Already_reported]
 
-(* print the given file named input to from "language" to res, general interface exposed by the compiler *)
+(* Format the .res or .resi file named input, general interface exposed by the
+   compiler *)
 let print ?(ignore_parse_errors = false) input =
-  let is_interface =
-    let len = String.length input in
-    len > 0 && String.unsafe_get input (len - 1) = 'i'
-  in
+  let is_interface = String.ends_with ~suffix:Literals.suffix_resi input in
   let source = File_io.load_file input in
   (* Keep a byte order mark, which the scanner skips *)
   Res_scanner.byte_order_mark source
