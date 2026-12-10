@@ -280,8 +280,6 @@ let propagate_beta_reduce ~result_not_nested (meta : Lam_stats.t)
           when Lambda.is_immutable_block info ->
           Hash_ident.replace meta.ident_tbl param
             (Lam_util.kind_of_lambda_block args)
-        | Lprim {primitive = Psome | Psome_not_nest; args = [v]; _} ->
-          Hash_ident.replace meta.ident_tbl param (Normal_optional v)
         | _ -> ());
         Lam_util.refine_let ~kind:Strict param arg l)
       new_body rest_bindings
@@ -331,8 +329,6 @@ let propagate_beta_reduce_with_map ~result_not_nested (meta : Lam_stats.t)
           when Lambda.is_immutable_block info ->
           Hash_ident.replace meta.ident_tbl param
             (Lam_util.kind_of_lambda_block args)
-        | Lprim {primitive = Psome | Psome_not_nest; args = [v]} ->
-          Hash_ident.replace meta.ident_tbl param (Normal_optional v)
         | _ -> ());
         Lam_util.refine_let ~kind:Strict param arg l)
       new_body rest_bindings

@@ -32,7 +32,9 @@
    physically: on a term that did not change, they are the same. *)
 let same_kind (a : Lam_id_kind.t) (b : Lam_id_kind.t) =
   match (a, b) with
-  | Normal_optional l, Normal_optional l' -> l == l'
+  | ( Normal_optional {payload; not_nested},
+      Normal_optional {payload = payload'; not_nested = not_nested'} ) ->
+    payload == payload' && not_nested = not_nested'
   | OptionalBlock (l, n), OptionalBlock (l', n') -> l == l' && n = n'
   | ImmutableBlock elements, ImmutableBlock elements' ->
     Array.length elements = Array.length elements'
@@ -82,8 +84,9 @@ let collect_info (meta : Lam_stats.t) (lam : Lambda.t) =
       when Lambda.is_immutable_block info ->
       set ident (Lam_util.kind_of_lambda_block ls);
       List.iter collect ls
-    | Lprim {primitive = Psome | Psome_not_nest; args = [v]} ->
-      set ident (Normal_optional v);
+    | Lprim {primitive = (Psome | Psome_not_nest) as primitive; args = [v]} ->
+      set ident
+        (Normal_optional {payload = v; not_nested = primitive = Psome_not_nest});
       collect v
     | Lprim {primitive = Pnull_to_opt; args = [(Lvar _ as l)]; _} ->
       set ident (OptionalBlock (l, Null))

@@ -48,7 +48,9 @@ type boxed_nullable = Null | Null_undefined
        [Lif(v/1)] will be translated into [Lif (v/2 === undefined )]
 *)
 type t =
-  | Normal_optional of Lambda.t
+  | Normal_optional of {payload: Lambda.t; not_nested: bool}
+      (** [Some(payload)]. [not_nested]: made by [Psome_not_nest], so the
+          option is the payload as it is. *)
   | OptionalBlock of Lambda.t * boxed_nullable
   | ImmutableBlock of element array
   | Constant of Lambda.structured_constant

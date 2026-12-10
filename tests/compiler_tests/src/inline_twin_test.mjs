@@ -84,7 +84,7 @@ function effects(x, f, g) {
   let c = eff("e", 3) - x | 0;
   eff("f", x);
   let o = eff("g", x);
-  let o$1 = Primitive_option.some(f(Primitive_option.valFromOption(o)));
+  let o$1 = Primitive_option.some(f(o));
   return [
     a$1,
     b$2,
