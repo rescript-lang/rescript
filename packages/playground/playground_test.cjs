@@ -162,6 +162,16 @@ assert.equal(disabledResult.type, "success");
 assert.equal(disabledResult.source_map, undefined);
 assert.doesNotMatch(disabledResult.js_code, /\/\/# sourceMappingURL=/);
 
+// Columns count UTF-16 units in each compile's own source, so a source and
+// its ASCII twin map alike, in any order.
+assert.equal(compiler.setSourceMapMode("linked"), true);
+const asciiSource = 'let s = "eeeeeeee"; let f = x => x\n';
+const nonAsciiSource = 'let s = "éééééééé"; let f = x => x\n';
+const mappings = [asciiSource, nonAsciiSource, asciiSource, nonAsciiSource].map(
+  (source) => JSON.parse(compiler.rescript.compile(source).source_map).mappings,
+);
+assert.deepEqual(new Set(mappings).size, 1);
+
 console.log("-- Playground source map test complete --");
 
 // Error messages keep their ANSI color codes, which the playground renders,

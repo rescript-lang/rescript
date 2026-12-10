@@ -395,7 +395,9 @@ module Compile = struct
     Experimental_features.reset ();
     flush_warning_buffer () |> ignore;
     Warnings.reset_fatal ();
-    Env.reset_cache_toplevel ()
+    Env.reset_cache_toplevel ();
+    (* The playground reuses one request state, and the source changes. *)
+    Utf16_column.forget_sources ()
 
   (* Collects the type information from the typed_tree, so we can use that
    * data to display types on hover etc.
@@ -736,6 +738,7 @@ module Compile = struct
   let syntax_format ?(filename : string option) ~(from : Lang.t) ~(to_ : Lang.t)
       (src : string) =
     let filename = get_filename ~lang:from filename in
+    Utf16_column.forget_sources ();
     Utf16_column.set_source ~file:filename src;
     try
       let code =
