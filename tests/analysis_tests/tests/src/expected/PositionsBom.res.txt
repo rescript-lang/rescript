@@ -7,3 +7,5 @@ Definition src/PositionsBom.res 0:25
   "uri": "file:///PositionsBom.res"
 }
 
+{ "data": [ 0, 4, 3, 1, 0, 0, 13, 3, 1, 0, 0, 6, 3, 1, 0 ] }
+

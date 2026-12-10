@@ -5,6 +5,11 @@ let of_lexing {Lexing.pos_lnum; pos_cnum; pos_bol} =
 
 let to_string (loc, col) = Printf.sprintf "%d:%d" loc col
 
+(* The scanner skips a byte order mark, and an editor doesn't count it, so the
+   first line starts after it. *)
+let first_line_start text =
+  if String.starts_with ~prefix:"\xEF\xBB\xBF" text then 3 else 0
+
 let offset_of_line text line =
   let ln = String.length text in
   let rec loop i lno =
@@ -15,7 +20,7 @@ let offset_of_line text line =
       | _ -> loop (i + 1) lno
   in
   match line with
-  | 0 -> Some 0
+  | 0 -> Some (first_line_start text)
   | _ -> loop 0 0
 
 let position_to_offset text (line, character) =
@@ -54,7 +59,7 @@ let of_editor ~text ((line, character) as pos) =
    positions. *)
 let to_editor_in text =
   let line_starts =
-    let starts = ref [0] in
+    let starts = ref [first_line_start text] in
     String.iteri (fun i c -> if c = '\n' then starts := (i + 1) :: !starts) text;
     Array.of_list (List.rev !starts)
   in

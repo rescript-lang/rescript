@@ -10,19 +10,10 @@ let read_buffer file =
   Option.iter (Utf16_column.set_source ~file:Res_driver.source_filename) source;
   source
 
-(* A position the editor gives in a file on disk. The editor doesn't count a
-   byte order mark, and the scanner doesn't count it in the first line's
-   columns. *)
+(* A position the editor gives in a file on disk. *)
 let pos_in_file ~path pos =
   match Files.read_file path with
-  | Some text ->
-    let bom = "\xEF\xBB\xBF" in
-    let text =
-      if String.starts_with ~prefix:bom text then
-        String.sub text 3 (String.length text - 3)
-      else text
-    in
-    Pos.of_editor ~text pos
+  | Some text -> Pos.of_editor ~text pos
   | None -> pos
 
 let completion ~state ~debug ~path ~pos ~current_file =
