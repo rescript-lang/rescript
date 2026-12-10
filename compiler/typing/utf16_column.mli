@@ -10,8 +10,15 @@
 val of_position : Lexing.position -> int
 (** Return the column of a position in UTF-16 code units. The text of the
     position's file is read once per request, unless {!set_source} gave it.
-    When the file can't be read, or is now shorter than the position, the
-    byte column is returned. *)
+    The line is found by its number, so a position from a [.cmt] file older
+    than its source still converts on the lines that didn't change. When the
+    file can't be read, or the position no longer fits its line, the byte
+    column is returned. *)
+
+val line_starts : string -> int array
+(** Where each line of a text starts, as the scanner counts lines: a line ends
+    at LF, or at a CR not followed by LF, and the first line starts after a
+    byte order mark. *)
 
 val length : Lexing.position -> Lexing.position -> int
 (** Return the number of UTF-16 code units from one position to a later one

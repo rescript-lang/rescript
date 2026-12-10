@@ -5,19 +5,20 @@ let of_lexing {Lexing.pos_lnum; pos_cnum; pos_bol} =
 
 let to_string (loc, col) = Printf.sprintf "%d:%d" loc col
 
-(* Where each line of [text] starts, as the scanner counts lines: a line ends
-   at LF, or at a CR not followed by LF. The scanner skips a byte order mark,
-   and an editor doesn't count it, so the first line starts after it. *)
-let line_starts text =
-  let length = String.length text in
-  let starts = ref [] in
-  String.iteri
-    (fun i c ->
-      if c = '\n' || (c = '\r' && (i + 1 >= length || text.[i + 1] <> '\n'))
-      then starts := (i + 1) :: !starts)
-    text;
-  let first = if String.starts_with ~prefix:"\xEF\xBB\xBF" text then 3 else 0 in
-  Array.of_list (first :: List.rev !starts)
+(* The scanner's lines; see [Utf16_column.line_starts]. *)
+let line_starts = Utf16_column.line_starts
+
+(* Where the line starting at [bol] ends, before its line break. *)
+let rec line_end text i =
+  if i >= String.length text || text.[i] = '\n' || text.[i] = '\r' then i
+  else line_end text (i + 1)
+
+(* The text of each line, without its line break, as the scanner counts
+   lines. *)
+let lines text =
+  Array.map
+    (fun bol -> String.sub text bol (line_end text bol - bol))
+    (line_starts text)
 
 let offset_of_line text line =
   let starts = line_starts text in
@@ -34,12 +35,7 @@ let position_to_offset text (line, character) =
 let line_text text line =
   match offset_of_line text line with
   | Some bol when bol <= String.length text ->
-    let rec eol i =
-      if i >= String.length text || text.[i] = '\n' || text.[i] = '\r' then i
-      else eol (i + 1)
-    in
-    let eol = eol bol in
-    Some (String.sub text bol (eol - bol))
+    Some (String.sub text bol (line_end text bol - bol))
   | _ -> None
 
 (* An editor counts a line's characters in UTF-16 code units, a position in

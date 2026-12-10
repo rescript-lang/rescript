@@ -27,4 +27,15 @@ let suites =
                ("x\r\xC3\xA9 a", (1, 3), (1, 2));
                ("\xEF\xBB\xBF\xF0\x9F\x8C\x8F a", (0, 5), (0, 3));
              ] );
+         ( "a stale position is found by its line number" >:: fun _ ->
+           (* Built from "/* é */\n/* é */ x", then the first line grew by
+              12 bytes. [x] is at byte 9 of line 2, UTF-16 column 8. *)
+           Utf16_column.set_source ~file:"stale.res"
+             "/* \xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9 */\n\
+              /* \xC3\xA9 */ x";
+           let pos : Lexing.position =
+             {pos_fname = "stale.res"; pos_lnum = 2; pos_bol = 9; pos_cnum = 18}
+           in
+           OUnit.assert_equal ~printer:string_of_int 8
+             (Utf16_column.of_position pos) );
        ]
