@@ -380,6 +380,19 @@ let utf16_length s =
   in
   loop 0 0
 
+let utf8_offset_of_utf16_index s index =
+  let len = String.length s in
+  let rec loop byte_index utf16_index =
+    if byte_index >= len then len
+    else if Char.code (String.unsafe_get s byte_index) land 0xc0 = 0x80 then
+      loop (byte_index + 1) utf16_index
+    else if utf16_index >= index then byte_index
+    else
+      loop (byte_index + 1)
+        (utf16_index + utf16_units (String.get_utf_8_uchar s byte_index))
+  in
+  loop 0 0
+
 let code_point_at_utf16_index s index =
   if index < 0 then None
   else

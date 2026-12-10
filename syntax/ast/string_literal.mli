@@ -106,6 +106,12 @@ val utf16_length : string -> int
 (** Return the number of UTF-16 code units in a semantic UTF-8 string, matching
     JavaScript's [String.length]. *)
 
+val utf8_offset_of_utf16_index : string -> int -> int
+(** Return the byte offset of a UTF-16 code unit index into a UTF-8 string,
+    such as a column of the scanner, which counts like this: a continuation
+    byte adds nothing, any other byte the units of the character it starts.
+    An index past the end gives the string's length. *)
+
 val code_point_at_utf16_index : string -> int -> int option
 (** Return the result of JavaScript's [String.codePointAt] for a UTF-16 code
     unit index into a semantic UTF-8 string. *)
