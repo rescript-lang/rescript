@@ -98,6 +98,10 @@ val encode_char_source : int -> string
     use braced Unicode escape spelling so compiler-generated ghost patterns and
     legacy PPX output remain printable. *)
 
+val utf16_units : Uchar.utf_decode -> int
+(** Return the number of UTF-16 code units of a decoded character: 2 above
+    U+FFFF, else 1. An invalid sequence decodes to U+FFFD, so it counts 1. *)
+
 val utf16_length : string -> int
 (** Return the number of UTF-16 code units in a semantic UTF-8 string, matching
     JavaScript's [String.length]. *)
