@@ -365,16 +365,31 @@ let decode_utf8_uchar_exn s index =
   if Uchar.utf_decode_is_valid decoded then decoded
   else raise (Invalid_utf8 "Invalid UTF-8 sequence")
 
+let utf16_units decoded =
+  Uchar.utf_16_byte_length (Uchar.utf_decode_uchar decoded) / 2
+
 let utf16_length s =
   let len = String.length s in
   let rec loop length index =
     if index = len then length
     else
       let decoded = decode_utf8_uchar_exn s index in
-      let codepoint = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
       loop
-        (length + if codepoint > 0xffff then 2 else 1)
+        (length + utf16_units decoded)
         (index + Uchar.utf_decode_length decoded)
+  in
+  loop 0 0
+
+let utf8_offset_of_utf16_index s index =
+  let len = String.length s in
+  let rec loop byte_index utf16_index =
+    if byte_index >= len then len
+    else if Char.code (String.unsafe_get s byte_index) land 0xc0 = 0x80 then
+      loop (byte_index + 1) utf16_index
+    else if utf16_index >= index then byte_index
+    else
+      loop (byte_index + 1)
+        (utf16_index + utf16_units (String.get_utf_8_uchar s byte_index))
   in
   loop 0 0
 
@@ -392,7 +407,7 @@ let code_point_at_utf16_index s index =
           Some (0xdc00 + ((codepoint - 0x10000) land 0x3ff))
         else
           loop
-            (utf16_index + if codepoint > 0xffff then 2 else 1)
+            (utf16_index + utf16_units decoded)
             (byte_index + Uchar.utf_decode_length decoded)
     in
     loop 0 0

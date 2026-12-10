@@ -817,6 +817,17 @@ let suites =
            assert_code_point_at "a😀b" 2 (Some 0xde00);
            assert_code_point_at "a😀b" 3 (Some 0x62);
            assert_code_point_at "a😀b" 4 None );
+         ( "byte offsets of UTF-16 indices" >:: fun _ ->
+           let offset = String_literal.utf8_offset_of_utf16_index "aé😀b" in
+           assert_int_equal 0 (offset 0);
+           assert_int_equal 1 (offset 1);
+           assert_int_equal 3 (offset 2);
+           assert_int_equal 7 (offset 3);
+           assert_int_equal 7 (offset 4);
+           assert_int_equal 8 (offset 5);
+           assert_int_equal 8 (offset 9);
+           assert_int_equal 1
+             (String_literal.utf8_offset_of_utf16_index "\xffa" 1) );
          ( "Lambda string length uses UTF-16 units" >:: fun _ ->
            Lambda.prim ~primitive:Lambda.Pstringlength
              ~args:[semantic_string "a😀b"]

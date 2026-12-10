@@ -54,14 +54,7 @@ let update_position t s =
         | _ ->
           let decoded = String.get_utf_8_uchar s i in
           let width = Uchar.utf_decode_length decoded in
-          let utf16_units =
-            if
-              Uchar.utf_decode_is_valid decoded
-              && Uchar.to_int (Uchar.utf_decode_uchar decoded) > 0xffff
-            then 2
-            else 1
-          in
-          t.column <- t.column + utf16_units;
+          t.column <- t.column + String_literal.utf16_units decoded;
           loop (i + width)
     in
     loop 0

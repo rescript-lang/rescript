@@ -71,6 +71,13 @@ module Source_file_extractor = struct
     if line_start < 0 || line_start > line_end || line_end >= Array.length lines
     then []
     else
+      (* Columns count UTF-16 code units; [String.sub] takes bytes. *)
+      let col_start =
+        String_literal.utf8_offset_of_utf16_index lines.(line_start) col_start
+      in
+      let col_end =
+        String_literal.utf8_offset_of_utf16_index lines.(line_end) col_end
+      in
       let base = min col_start (leading_spaces lines.(line_start)) in
       let in_literal = literal_lines lines ~line_start ~col_start ~line_end in
       let reindent n line =
@@ -139,12 +146,13 @@ let attributes_start ~extractor (type_decl : Types.type_declaration) pos_start =
          else
            let line, col = Loc.start loc in
            let col =
-             if
-               col > 0
-               && line < Array.length extractor
-               && col <= String.length extractor.(line)
-               && extractor.(line).[col - 1] = '@'
-             then col - 1
+             if col > 0 && line < Array.length extractor then
+               let text = extractor.(line) in
+               let byte = String_literal.utf8_offset_of_utf16_index text col in
+               if
+                 byte > 0 && byte <= String.length text && text.[byte - 1] = '@'
+               then col - 1
+               else col
              else col
            in
            min pos_start (line, col))

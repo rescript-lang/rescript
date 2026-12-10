@@ -79,12 +79,8 @@ let next scanner =
     if byte land 0xc0 = 0x80 then 0
     else if byte < 0x80 then 1
     else
-      let decoded = String.get_utf_8_uchar scanner.src scanner.offset in
-      if
-        Uchar.utf_decode_is_valid decoded
-        && Uchar.to_int (Uchar.utf_decode_uchar decoded) > 0xffff
-      then 2
-      else 1
+      String_literal.utf16_units
+        (String.get_utf_8_uchar scanner.src scanner.offset)
   in
   (* A line ends at LF, or at a CR not followed by LF. CRLF ends a line once,
      at its LF. *)
