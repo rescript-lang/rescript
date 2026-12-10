@@ -227,6 +227,15 @@ let suites =
            OUnit.assert_equal opening (Res_parser.start_pos p);
            Res_parser.next p;
            OUnit.assert_equal 10 (Res_parser.position p).pos_cnum );
+         ( "a quote at the end of a line counts the line once" >:: fun _ ->
+           let scanner = Res_scanner.make ~filename:"test.res" "'\nx" in
+           OUnit.assert_equal Res_token.SingleQuote
+             (let _, _, token = Res_scanner.scan scanner in
+              token);
+           let start, _, token = Res_scanner.scan scanner in
+           OUnit.assert_equal (Res_token.Lident "x") token;
+           OUnit.assert_equal ~printer:string_of_int 2 start.pos_lnum;
+           OUnit.assert_equal ~printer:string_of_int 2 start.pos_bol );
          ( "context-independent angle tokens" >:: fun _ ->
            let scanner = Res_scanner.make ~filename:"test.res" ">>= <<" in
            let rec tokens acc =

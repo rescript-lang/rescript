@@ -1,0 +1,1 @@
+- Fix errors being reported a line too low after a `'` at the end of a line.

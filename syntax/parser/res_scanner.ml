@@ -1009,6 +1009,8 @@ let rec scan scanner =
       | ch, _ ->
         next scanner;
         let offset = scanner.offset in
+        let line_offset = scanner.line_offset in
+        let lnum = scanner.lnum in
         let codepoint, length =
           Res_utf8.decode_code_point scanner.offset scanner.src
             (String.length scanner.src)
@@ -1023,8 +1025,11 @@ let rec scan scanner =
           next scanner;
           Token.Codepoint {c = codepoint; original = contents})
         else (
+          (* Undo the lookahead, which may have passed a line end. *)
           scanner.ch <- ch;
           scanner.offset <- offset;
+          scanner.line_offset <- line_offset;
+          scanner.lnum <- lnum;
           SingleQuote))
     | '!' -> (
       match (peek scanner, peek2 scanner) with
