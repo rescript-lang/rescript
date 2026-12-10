@@ -5,23 +5,23 @@ let of_lexing {Lexing.pos_lnum; pos_cnum; pos_bol} =
 
 let to_string (loc, col) = Printf.sprintf "%d:%d" loc col
 
-(* The scanner skips a byte order mark, and an editor doesn't count it, so the
-   first line starts after it. *)
-let first_line_start text =
-  if String.starts_with ~prefix:"\xEF\xBB\xBF" text then 3 else 0
+(* Where each line of [text] starts, as the scanner counts lines: a line ends
+   at LF, or at a CR not followed by LF. The scanner skips a byte order mark,
+   and an editor doesn't count it, so the first line starts after it. *)
+let line_starts text =
+  let length = String.length text in
+  let starts = ref [] in
+  String.iteri
+    (fun i c ->
+      if c = '\n' || (c = '\r' && (i + 1 >= length || text.[i + 1] <> '\n'))
+      then starts := (i + 1) :: !starts)
+    text;
+  let first = if String.starts_with ~prefix:"\xEF\xBB\xBF" text then 3 else 0 in
+  Array.of_list (first :: List.rev !starts)
 
 let offset_of_line text line =
-  let ln = String.length text in
-  let rec loop i lno =
-    if i >= ln then None
-    else
-      match text.[i] with
-      | '\n' -> if lno = line - 1 then Some (i + 1) else loop (i + 1) (lno + 1)
-      | _ -> loop (i + 1) lno
-  in
-  match line with
-  | 0 -> Some (first_line_start text)
-  | _ -> loop 0 0
+  let starts = line_starts text in
+  if line >= 0 && line < Array.length starts then Some starts.(line) else None
 
 let position_to_offset text (line, character) =
   match offset_of_line text line with
@@ -34,11 +34,11 @@ let position_to_offset text (line, character) =
 let line_text text line =
   match offset_of_line text line with
   | Some bol when bol <= String.length text ->
-    let eol =
-      match String.index_from_opt text bol '\n' with
-      | Some eol -> eol
-      | None -> String.length text
+    let rec eol i =
+      if i >= String.length text || text.[i] = '\n' || text.[i] = '\r' then i
+      else eol (i + 1)
     in
+    let eol = eol bol in
     Some (String.sub text bol (eol - bol))
   | _ -> None
 
@@ -58,11 +58,7 @@ let of_editor ~text ((line, character) as pos) =
    columns. Applied to [text] alone, it finds the lines once for many
    positions. *)
 let to_editor_in text =
-  let line_starts =
-    let starts = ref [first_line_start text] in
-    String.iteri (fun i c -> if c = '\n' then starts := (i + 1) :: !starts) text;
-    Array.of_list (List.rev !starts)
-  in
+  let line_starts = line_starts text in
   fun ((line, character) as pos) ->
     if line < 0 || line >= Array.length line_starts then pos
     else
