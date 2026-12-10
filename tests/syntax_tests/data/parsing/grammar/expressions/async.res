@@ -65,6 +65,10 @@ let parenthesizedGuard = v =>
 // Calls to a function named async inside a type constraint
 let constrainedAsyncCall = (async(1): int)
 let constrainedAsyncUnitCall = (async(): M.t)
+let constrainedAsyncIndex = arr[async(1): int]
+let constrainedAsyncDictSpread = dict{...async(1): dict<int>}
+let constrainedAsyncCoerced = (async(1): int :> float)
+module UnpackAsyncWith = unpack(async(1): s with type t = int)
 
 // A parameter named async
 let asyncParam = async => async + 1

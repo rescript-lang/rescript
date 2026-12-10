@@ -14,3 +14,6 @@ let constraintAttributeOperand = (@foo (v: int)) + 1
 let constraintAttributeBraced = {(@foo (v: b))}
 let constrainedTuple = ((1, 2): (int, int))
 let constrainedUnitQualified = ((): M.t)
+let constrainedInArray = [((1, 2): (int, int))]
+let constrainedInList = list{((1, 2): (int, int))}
+let constrainedCoerced = (((1, 2): t) :> u)

@@ -87,3 +87,10 @@ let constrainedUnitTypeVar = (() : 'a)
 let arrowReturnTuple [arity:1]x = ((x, x) : (int * int))
 let arrowReturnObj [arity:1]x = ({"a": x} : < a: int   > )
 let arrowReturnFn [arity:1]x = (fun [arity:1]y -> x + y : int -> int (a:1))
+let constrainedInArray = [|((1, 2) : (int * int))|]
+let constrainedInList = [((1, 2) : (int * int))]
+let constrainedCoerced = (((1, 2) : t) :> u)
+let constrainedPartialCall = foo ((1, 2) : (int * int)) ...
+module UnpackLowerWith = (val (x : (module s with type t = int)))
+let unpackUpperBeforeBlock [arity:1]() =
+  {let module M = (val (x : (module S))) in {foo ()}}

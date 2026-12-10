@@ -1705,14 +1705,37 @@ and parse_ternary_expr left_operand p =
     Ast_helper.Exp.ternary ~loc left_operand true_branch false_branch
   | _ -> left_operand
 
+(* After `(...):` outside a ternary, distinguish an arrow return type from a
+   type-constrained expression (e.g. `(async(1): int)`, `[(1, 2): (int, int)]`,
+   `unpack((x): s with type t = int)`). A valid return type followed by `=>`,
+   `{`, `->`, or a same-line expression body (other than `with` in `unpack`)
+   commits to arrow parsing so a missing `=>` still reports
+   `Did you forget a '=>' here?`. *)
 and has_arrow_return_type ~in_ternary state =
   (not in_ternary)
   &&
   match Parser.peek state with
-  | Colon ->
+  | Colon -> (
     Parser.next state;
-    ignore (parse_typ_expr ~es6_arrow:false state);
-    Parser.peek state = EqualGreater
+    match Parser.peek state with
+    | EqualGreater -> true
+    | _ -> (
+      Parser.begin_region state;
+      let diagnostics_before = state.diagnostics in
+      ignore (parse_typ_expr ~es6_arrow:false state);
+      let typ_ok = state.diagnostics == diagnostics_before in
+      Parser.end_region state;
+      match Parser.peek state with
+      | EqualGreater -> true
+      | Lbrace | MinusGreater -> typ_ok
+      | token
+        when typ_ok
+             && (Parser.start_pos state).pos_lnum
+                == (Parser.position state).pos_lnum
+             && token <> Lident "with"
+             && Grammar.is_expr_start token ->
+        true
+      | _ -> false))
   | _ -> false
 
 and is_lparen_es6_arrow_expression ~in_ternary state =
