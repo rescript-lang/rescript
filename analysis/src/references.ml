@@ -225,15 +225,21 @@ let alternate_declared ~state ~file ~package declared tip =
       |> Option.map (fun declared ->
           (alternate.file, alternate.extra, declared)))
 
-let rec resolve_module_reference ?(paths_seen = []) ~state ~file ~package
+(* The module [declared] stands for, following aliases. Unless
+   [through_applications], an alias of a functor application in this file
+   stops at the application. *)
+let rec resolve_module_reference ?(paths_seen = [])
+    ?(through_applications = true) ~state ~file ~package
     (declared : Module.t Declared.t) =
   match declared.item with
   | Structure _ -> Some (file, Some declared)
   | Constraint (_moduleItem, module_type_item) ->
-    resolve_module_reference ~paths_seen ~state ~file ~package
+    resolve_module_reference ~paths_seen ~through_applications ~state ~file
+      ~package
       {declared with item = module_type_item}
-  | Applied (functor_, _signature) ->
-    resolve_module_reference ~paths_seen ~state ~file ~package
+  | Applied (functor_, _module_type) ->
+    resolve_module_reference ~paths_seen ~through_applications ~state ~file
+      ~package
       {declared with item = functor_}
   | Ident path -> (
     let env = Query_env.from_file file in
@@ -263,12 +269,19 @@ let rec resolve_module_reference ?(paths_seen = []) ~state ~file ~package
     | Stamp stamp -> (
       match Stamps.find_module file.stamps stamp with
       | None -> None
-      | Some ({item = Ident path | Applied (Ident path, _)} as md)
-        when not (List.mem path paths_seen) ->
-        (* avoid possible infinite loops *)
-        resolve_module_reference ~state ~file ~package
-          ~paths_seen:(path :: paths_seen) md
-      | Some md -> Some (file, Some md))
+      | Some md -> (
+        let alias =
+          match md.item with
+          | Ident path -> Some path
+          | Applied (Ident path, _) when through_applications -> Some path
+          | Applied _ | Structure _ | Constraint _ -> None
+        in
+        match alias with
+        | Some path when not (List.mem path paths_seen) ->
+          (* avoid possible infinite loops *)
+          resolve_module_reference ~through_applications ~state ~file ~package
+            ~paths_seen:(path :: paths_seen) md
+        | Some _ | None -> Some (file, Some md)))
     | GlobalMod name -> (
       match Process_cmt.file_for_module ~state ~package name with
       | None -> None

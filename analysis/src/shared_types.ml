@@ -155,17 +155,19 @@ module Module = struct
     exported: Exported.t;
     items: item list;
     deprecated: string option;
+    functor_params: (Ident.t * Types.module_type option) list;
+        (** the parameters, such as [O: Ord], when this is a functor's result *)
   }
 
   and t =
     | Ident of Path.t
     | Structure of structure
     | Constraint of t * t
-    | Applied of t * Types.signature
+    | Applied of t * Types.module_type
         (** A functor application [F(X)]: the functor, whose body declares the
-            members, and the signature the compiler computed for the
-            application, which has the members' types with [X] for the
-            parameter. *)
+            members, and the module type the compiler computed for the
+            application. Its signature has the members' types with [X] for
+            the parameter; a partial application's is a functor type. *)
 end
 
 module Declared = struct
@@ -294,10 +296,11 @@ end
 
 module Query_env : sig
   (* A functor application [F(X)], or a module nested in it. [root_env] is
-     the env the application [Applied (root_functor, root_signature)] is a
-     member of, in the file that applies the functor, whose scope the
-     signature's types are in, and [root_name] is the application's name
-     there. [path] names the nested module from the application, and
+     the env the application
+     [Applied (root_functor, Mty_signature root_signature)] is a member of,
+     in the file that applies the functor, whose scope the signature's types
+     are in, and [root_name] is the application's name there. [path] names
+     the nested module from the application, and
      [signature] is its signature. *)
   type applied = {
     root_env: t;
@@ -463,8 +466,8 @@ module Applied = struct
     |> Option.map (fun signature ->
         {applied with path = applied.path @ [name]; signature})
 
-  (* The application [Applied (functor_, signature)], the member [name] of
-     [env]. *)
+  (* The application [Applied (functor_, Mty_signature signature)], the
+     member [name] of [env]. *)
   let root ~env ~name functor_ signature : Query_env.applied =
     {
       root_env = env;
@@ -476,8 +479,8 @@ module Applied = struct
     }
 
   (* The application that holds the member at [path] in the application
-     [Applied (functor_, signature)], the member [name] of [env]: the nested module
-     that the names before the last one name. *)
+     [Applied (functor_, Mty_signature signature)], the member [name] of
+     [env]: the nested module that the names before the last one name. *)
   let holder ~env ~name functor_ signature path =
     let rec loop applied path =
       match path with
@@ -623,7 +626,9 @@ module Applied = struct
       | Some signature ->
         {
           item with
-          kind = Module {type_ = Applied (type_, signature); is_module_type};
+          kind =
+            Module
+              {type_ = Applied (type_, Mty_signature signature); is_module_type};
         }
       | None -> item)
 end

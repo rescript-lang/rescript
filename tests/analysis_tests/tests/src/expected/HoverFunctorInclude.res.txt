@@ -1,0 +1,43 @@
+Definition src/HoverFunctorInclude.res 5:13
+{
+  "range": {
+    "end": { "character": 10, "line": 79 },
+    "start": { "character": 6, "line": 79 }
+  },
+  "uri": "file:///HoverFunctor.res"
+}
+
+Hover src/HoverFunctorInclude.res 8:6
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nI.t\n```\n\n---\n\n```\n \n```\n```rescript\ntype I.t = (HoverFunctor.IntOrd.t, HoverFunctor.StrOrd.t)\n```\nGo to: [Type definition](HoverFunctor.res#L79,3)\n"
+  }
+}
+
+Definition src/HoverFunctorInclude.res 12:44
+{
+  "range": {
+    "end": { "character": 10, "line": 79 },
+    "start": { "character": 6, "line": 79 }
+  },
+  "uri": "file:///HoverFunctor.res"
+}
+
+Definition src/HoverFunctorInclude.res 15:37
+{
+  "range": {
+    "end": { "character": 15, "line": 77 },
+    "start": { "character": 7, "line": 77 }
+  },
+  "uri": "file:///HoverFunctor.res"
+}
+
+Hover src/HoverFunctorInclude.res 18:7
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nmodule BothAlias: {\n  type t = (HoverFunctor.IntOrd.t, HoverFunctor.StrOrd.t)\n  let make: (HoverFunctor.IntOrd.t, HoverFunctor.StrOrd.t) => t\n}\n```"
+  }
+}
+
