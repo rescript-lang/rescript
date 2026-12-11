@@ -90,7 +90,9 @@ type t =
   | Ffi_obj_create of External_arg_spec.obj_params
 
 let is_package_relative_path (x : string) =
-  Ext_string.starts_with x "./" || Ext_string.starts_with x "../"
+  x = "." || x = ".."
+  || Ext_string.starts_with x "./"
+  || Ext_string.starts_with x "../"
 
 let valid_global_name ?loc txt =
   if not (Js_reserved_map.is_js_identifier txt) then

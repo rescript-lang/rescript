@@ -9,6 +9,7 @@
 
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import * as path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { setup } from "#dev/process";
@@ -136,6 +137,16 @@ await check(
   ["square", "circle", "plain"],
 );
 
+// "." and ".." are relative paths, of a directory. The module that declares
+// the type writes the path as it is, in the one import of its external and
+// its check. Another directory imports the directory, once for the two
+// modules that name it, and calls their externals through the modules, since
+// "." is another directory there. Node only resolves a directory for
+// CommonJS, so the ES modules are not run.
+assert.deepEqual(await jsImports("src/shapes/Dir.mjs"), ["."]);
+assert.deepEqual(await jsImports("src/shapes/sub/Up.mjs"), [".."]);
+assert.deepEqual(await jsImports("src/app/Dirs.mjs"), ["../shapes/"]);
+
 // The CommonJS output is not beside the sources, and neither is the
 // dependency's: a file is imported from the output of its directory, where
 // an external of that directory imports it
@@ -147,6 +158,28 @@ assert.deepEqual(await jsImports("lib/js/src/app/Classes.cjs"), [
   "shapes-dep/lib/js/src/hex/dep_shapes.js",
 ]);
 assert.deepEqual(await jsImports("lib/js/src/Top.cjs"), ["./shapes/shapes.js"]);
+assert.deepEqual(await jsImports("lib/js/src/shapes/Dir.cjs"), ["."]);
+assert.deepEqual(await jsImports("lib/js/src/shapes/sub/Up.cjs"), [".."]);
+assert.deepEqual(await jsImports("lib/js/src/app/Dirs.cjs"), ["../shapes/"]);
+
+// With the module of the directory in that output, the checks run
+const commonjsShapes = path.join(import.meta.dirname, "lib/js/src/shapes");
+await fs.writeFile(
+  path.join(commonjsShapes, "package.json"),
+  '{ "type": "commonjs" }\n',
+);
+await fs.writeFile(
+  path.join(commonjsShapes, "index.js"),
+  "exports.Ring = class Ring {};\n",
+);
+const require = createRequire(import.meta.url);
+const ringOrPlain = ["ring", "plain"];
+assert.deepEqual(require("./lib/js/src/shapes/Dir.cjs").kinds, ringOrPlain);
+assert.deepEqual(require("./lib/js/src/shapes/sub/Up.cjs").kinds, ringOrPlain);
+assert.deepEqual(require("./lib/js/src/app/Dirs.cjs").kinds, [
+  ...ringOrPlain,
+  ...ringOrPlain,
+]);
 
 // A file that is compiled without a package leaves the path as it is
 // written, also in the check of another file, and imports a file of a
