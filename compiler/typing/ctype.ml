@@ -3960,6 +3960,10 @@ let rec subtype_rec ~steps env trace t1 t2 cstrs =
                 else subtype_rec ~steps env ((t1, t2) :: trace) t1 t2 cstrs
               else if cn then
                 subtype_rec ~steps env ((t2, t1) :: trace) t2 t1 cstrs
+              else if steps = Same_classes then
+                (* [:>] may change an unused parameter, such as the tag of a
+                   phantom type; equality may not *)
+                subtype_rec ~steps env ((t1, t2) :: trace) t1 t2 cstrs
               else cstrs)
             cstrs decl.type_variance (List.combine tl1 tl2)
         with Not_found ->
