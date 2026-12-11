@@ -340,6 +340,18 @@ val subtype : Env.t -> type_expr -> type_expr -> unit -> unit
     invoking the returned function. Specialized cases may perform speculative
     unification while constructing the constraints. *)
 
+val equal_up_to_class_declarations : Env.t -> type_expr -> type_expr -> bool
+(** Whether two types are equal up to class types ([@instanceOf]) that state
+    the same classes, so that one is accepted for the other in any position.
+    When the answer is no, the types are left as they were. *)
+
+val coerces_between_class_declarations : Env.t -> type_expr -> type_expr -> bool
+(** Whether an expression of the first type is accepted where the second is
+    expected, as if [:>] were written, at a site that declares the type it
+    expects: both are class types ([@instanceOf]) and the first coerces to the
+    second, or [equal_up_to_class_declarations] holds. When the answer is no,
+    the types are left as they were. *)
+
 val nondep_type : Env.t -> Ident.t -> type_expr -> type_expr
 (* Return a type equivalent to the given type but without
    references to the given module identifier. Raise [Not_found]

@@ -2494,6 +2494,53 @@ let unify_exp ~context env exp expected_ty =
   let loc = proper_exp_loc exp in
   unify_exp_types ~context loc env exp.exp_type expected_ty
 
+(* [unify_exp] for an expression at a site that declares the type it expects:
+   the parameter of a function, a field of a record being built (a JSX prop is
+   one), the payload of a constructor. Only there is a class type accepted for
+   another declaration of its class, or of one of its superclasses, without a
+   written coercion: the expression is then typed as if [(exp :> expected_ty)]
+   were written. Elsewhere the expected type may come from a neighbouring
+   expression, such as the other branch of an [if], and which of the two types
+   the result has would depend on their order. *)
+let unify_exp_at_argument ~context env exp expected_ty =
+  try
+    unify_exp ~context env exp expected_ty;
+    exp
+  with
+  | Error (_, _, Expr_type_clash _)
+  when Ctype.coerces_between_class_declarations env exp.exp_type expected_ty
+  ->
+    {exp with exp_type = expected_ty}
+
+(* [unify_exp] for an element of an array or a tuple written at a site that
+   declares its type, see [unify_exp_at_argument]. The element's expected type
+   is inside the declared one, so as for a value bound before, only a
+   declaration that states the same classes is accepted: a subclass keeps its
+   written coercion. *)
+let unify_exp_inside_argument ~context env exp expected_ty =
+  try
+    unify_exp ~context env exp expected_ty;
+    exp
+  with
+  | Error (_, _, Expr_type_clash _)
+  when Ctype.equal_up_to_class_declarations env exp.exp_type expected_ty
+  ->
+    {exp with exp_type = expected_ty}
+
+(* Where an expression is written, for the class coercions made without [:>] *)
+type class_site =
+  | Elsewhere
+  | At_site
+      (** At a site that declares its type, see [unify_exp_at_argument] *)
+  | Inside_site
+      (** An element of an array or tuple literal written at such a site, see
+          [unify_exp_inside_argument] *)
+
+(* The site of an element of a literal written at [site] *)
+let inside_site = function
+  | Elsewhere -> Elsewhere
+  | At_site | Inside_site -> Inside_site
+
 let is_ignore ~env funct =
   match funct.exp_desc with
   | Texp_ident (_, _, {val_kind = Val_prim {Primitive.prim_name = "%ignore"}})
@@ -2580,8 +2627,8 @@ let rec type_exp ?deprecated_context ~context ?recarg env sexp =
    In the principal case, [type_expected'] may be at generic_level.
 *)
 
-and type_expect ~context ?deprecated_context ?recarg ?match_context env sexp
-    ty_expected =
+and type_expect ~context ?deprecated_context ?(class_coercion = Elsewhere)
+    ?recarg ?match_context env sexp ty_expected =
   (* Special errors for braced identifiers passed to records *)
   let context =
     match sexp.pexp_desc with
@@ -2592,8 +2639,8 @@ and type_expect ~context ?deprecated_context ?recarg ?match_context env sexp
   let previous_saved_types = Cmt_format.get_saved_types () in
   let exp =
     Builtin_attributes.warning_scope sexp.pexp_attributes (fun () ->
-        type_expect_ ?deprecated_context ~context ?recarg ?match_context env
-          sexp ty_expected)
+        type_expect_ ?deprecated_context ~context ~class_coercion ?recarg
+          ?match_context env sexp ty_expected)
   in
   Cmt_format.set_saved_types
     (Cmt_format.Partial_expression exp :: previous_saved_types);
@@ -2602,14 +2649,22 @@ and type_expect ~context ?deprecated_context ?recarg ?match_context env sexp
 (* [match_context] is set where the type checker itself rewrites source into
    a match, and says what that match stands for in the source: it decides the
    wording of the match's diagnostics, which would otherwise speak of a
-   switch. *)
-and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
-    ?(match_context : [`Function] option) env sexp ty_expected =
+   switch. [class_coercion] says whether [sexp] is at a site that declares
+   [ty_expected] or inside a literal written there, see [class_site]. *)
+and type_expect_ ?deprecated_context ~context ~class_coercion
+    ?(recarg = Rejected) ?(match_context : [`Function] option) env sexp
+    ty_expected =
   let loc = sexp.pexp_loc in
   (* Record the expression type before unifying it with the expected type *)
   let rue exp =
-    unify_exp ~context env (re exp) (instance env ty_expected);
-    exp
+    match class_coercion with
+    | At_site ->
+      unify_exp_at_argument ~context env (re exp) (instance env ty_expected)
+    | Inside_site ->
+      unify_exp_inside_argument ~context env (re exp) (instance env ty_expected)
+    | Elsewhere ->
+      unify_exp ~context env (re exp) (instance env ty_expected);
+      exp
   in
   let process_optional_label (id, ld, e, opt) =
     let exp_optional_attr = check_optional_attr env ld opt e.pexp_loc in
@@ -2625,7 +2680,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
   match sexp.pexp_desc with
   | Pexp_braces {expr = inner} ->
     let exp =
-      type_expect ~context ?deprecated_context ~recarg env inner ty_expected
+      type_expect ~context ?deprecated_context ~class_coercion ~recarg env inner
+        ty_expected
     in
     {exp with exp_attributes = sexp.pexp_attributes @ exp.exp_attributes}
   | Pexp_ident lid ->
@@ -2743,8 +2799,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     in
     rue (peel env newtypes)
   | Pexp_fun {newtypes = []; params; body = sfun_body; async} ->
-    type_function ~async loc sexp.pexp_attributes env ty_expected params
-      sfun_body
+    type_function ~async ~class_coercion loc sexp.pexp_attributes env
+      ty_expected params sfun_body
   | Pexp_regexp _ -> assert false (* Lowered by the built-in frontend mapper. *)
   | Pexp_template {source_segments; values} ->
     begin_def ();
@@ -2946,7 +3002,10 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     unify_exp_types ~context:None loc env to_unify ty_expected;
     let expl =
       List.map2
-        (fun body ty -> type_expect ~context:None env body ty)
+        (fun body ty ->
+          type_expect ~context:None
+            ~class_coercion:(inside_site class_coercion)
+            env body ty)
         sexpl subtypes
     in
     re
@@ -3236,7 +3295,10 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     unify_exp_types ~context:None loc env to_unify ty_expected;
     let argl =
       List.map
-        (fun sarg -> type_expect ~context:(Some ArrayValue) env sarg ty)
+        (fun sarg ->
+          type_expect ~context:(Some ArrayValue)
+            ~class_coercion:(inside_site class_coercion)
+            env sarg ty)
         sargl
     in
     re
@@ -3897,8 +3959,8 @@ and type_newtype ~loc ~env ~name (type_body : Env.t -> Typedtree.expression) =
      an expression node in the typed tree. *)
   {body with exp_loc = loc; exp_type = ety}
 
-and type_function ~async loc attrs env ty_expected_
-    (sparams : Parsetree.fun_param list) sbody =
+and type_function ~async ?(class_coercion = Elsewhere) loc attrs env
+    ty_expected_ (sparams : Parsetree.fun_param list) sbody =
   (* Desugar optional-parameter defaults: the parameter becomes a fresh
      [*opt_<label>*] variable and the original pattern is bound in a
      let at the head of the body. The let syntax is kept
@@ -4042,6 +4104,16 @@ and type_function ~async loc attrs env ty_expected_
     | Ppat_alias (spat, _) -> is_var spat
     | _ -> false
   in
+  let annotated_variable spat =
+    match spat.Parsetree.ppat_desc with
+    | Ppat_constraint (spat, {ptyp_desc}) -> (
+      is_var spat
+      &&
+      match ptyp_desc with
+      | Ptyp_poly _ -> false
+      | _ -> true)
+    | _ -> false
+  in
   let init_env () =
     begin_def ();
     Ident.set_current_time (get_current_level ());
@@ -4071,11 +4143,30 @@ and type_function ~async loc attrs env ty_expected_
       in
       if propagate then begin_def ();
       let pattern_force = ref [] in
-      let pat, ext_env, force, unpacks =
+      let (pat, ext_env, force, unpacks), class_coerced =
         let partial = if erase_either then Some false else None in
         let ty_arg_i = instance ?partial env ty_arg_c in
-        type_pattern ~lev env spat ty_arg_i
+        if class_coercion <> Elsewhere && annotated_variable spat then
+          (* The function is written at a site that declares its type, see
+             [unify_exp_at_argument], and the parameter is annotated, as in
+             [(event: Dom.event) => ...]. As for a function bound before, the
+             annotation may differ from the declared type when the two are
+             equal up to class declarations: the parameter then has the
+             annotated type, and the function the declared one. The pattern
+             is typed alone, and its type is checked against the declared one
+             here, as [type_pat] does for other annotations. *)
+          let ((pat, _, _, _) as typed) =
+            type_pattern ~lev env spat (newvar ())
+          in
+          match unify_pat_types spat.ppat_loc env pat.pat_type ty_arg_i with
+          | () -> (typed, false)
+          | exception Error (_, _, Pattern_type_clash _)
+            when Ctype.equal_up_to_class_declarations env ty_arg_i pat.pat_type
+            ->
+            (typed, true)
+        else (type_pattern ~lev env spat ty_arg_i, false)
       in
+      let ty_arg_c = if class_coerced then pat.pat_type else ty_arg_c in
       pattern_force := force @ !pattern_force;
       let ty_arg' = newvar () in
       unify_pat ext_env pat ty_arg';
@@ -4083,7 +4174,7 @@ and type_function ~async loc attrs env ty_expected_
         Parmatch.pressure_variants env [pat];
         iter_pattern finalize_variant pat);
       List.iter (fun f -> f ()) !pattern_force;
-      if propagate || erase_either then
+      if (propagate || erase_either) && not class_coerced then
         unify_pat ext_env pat (instance env ty_arg_c);
       if propagate then (
         iter_pattern (fun {pat_type = t} -> unify_var env t (newvar ())) pat;
@@ -4346,7 +4437,10 @@ and type_label_exp ~call_context create env loc ty_expected
              {jsx; record_type = ty_expected; field_name; optional = false})
     in
     let arg =
-      type_argument ~context:field_context env sarg ty_arg (instance env ty_arg)
+      type_argument ~context:field_context
+        ~class_coercion:
+          (if call_context = `SetRecordField then Elsewhere else At_site)
+        env sarg ty_arg (instance env ty_arg)
     in
     end_def ();
     try
@@ -4369,10 +4463,17 @@ and type_label_exp ~call_context create env loc ty_expected
   in
   (lid, label, {arg with exp_type = instance env arg.exp_type}, opt)
 
-and type_argument ~context ?recarg env sarg ty_expected' ty_expected =
-  let texp = type_expect ~context ?recarg env sarg ty_expected' in
-  unify_exp ~context env texp ty_expected;
-  texp
+and type_argument ~context ?(class_coercion = Elsewhere) ?recarg env sarg
+    ty_expected' ty_expected =
+  let texp =
+    type_expect ~context ~class_coercion ?recarg env sarg ty_expected'
+  in
+  match class_coercion with
+  | At_site -> unify_exp_at_argument ~context env texp ty_expected
+  | Inside_site -> unify_exp_inside_argument ~context env texp ty_expected
+  | Elsewhere ->
+    unify_exp ~context env texp ty_expected;
+    texp
 
 (** This is ad-hoc translation for unifying specific primitive operations
      See [Unified_ops] module for detailed explanation.
@@ -4572,11 +4673,15 @@ and type_application ~context total_app env funct (sargs : sargs) :
             in
             let thunk =
               if (not optional) || is_optional l' then fun () ->
-                type_argument ~context:argument_context env sarg0 ty
-                  (instance env ty)
+                type_argument ~context:argument_context
+                  ~class_coercion:
+                    (match argument_context with
+                    | Some (FunctionArgument _) -> At_site
+                    | _ -> Elsewhere)
+                  env sarg0 ty (instance env ty)
               else fun () ->
                 option_some
-                  (type_argument
+                  (type_argument ~class_coercion:At_site
                      ~context:
                        (Some
                           (FunctionArgument
@@ -4766,7 +4871,8 @@ and type_construct ~context env loc lid sargs ty_expected attrs =
   in
   let args =
     List.map2
-      (fun e (t, t0) -> type_argument ~context ~recarg env e t t0)
+      (fun e (t, t0) ->
+        type_argument ~context ~class_coercion:At_site ~recarg env e t t0)
       sargs
       (List.combine ty_args ty_args0)
   in
