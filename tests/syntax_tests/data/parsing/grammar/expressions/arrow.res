@@ -110,3 +110,22 @@ type f = int => unit;
 let a = fn(_ => (): f);
 
 let returnsArrayOption = (): option<array<string>> => Some(["foo"])
+
+let constrainedTuple = ((1, 2): (int, int))
+let constrainedUnitQualified = ((): M.t)
+let constrainedUnitTuple = ((): (int, int))
+let constrainedUnitTypeVar = ((): 'a)
+let arrowReturnTuple = (x): (int, int) => (x, x)
+let arrowReturnObj = (x): {"a": int} => {"a": x}
+let arrowReturnFn = (x): (int => int) => y => x + y
+let constrainedInArray = [(1, 2): (int, int)]
+let constrainedInList = list{(1, 2): (int, int)}
+let constrainedCoerced = ((1, 2): t :> u)
+let constrainedPartialCall = foo((1, 2): (int, int)...)
+module UnpackLowerWith = unpack((x): s with type t = int)
+let unpackUpperBeforeBlock = () => {
+  module M = unpack((x): S)
+  {
+    foo()
+  }
+}

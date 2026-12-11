@@ -8,5 +8,69 @@
 
   Did you forget a `,` here?
 
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/arrow.res:7:33-34
+
+  5 │ })
+  6 │ 
+  7 │ let missingArrowBlock = (x): int {
+  8 │   x + 1
+  9 │ }
+
+  Did you forget a `=>` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/arrow.res:11:39-40
+
+   9 │ }
+  10 │ 
+  11 │ let missingArrowAsync = async (x): int {
+  12 │   x + 1
+  13 │ }
+
+  Did you forget a `=>` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/arrow.res:15:31-32
+
+  13 │ }
+  14 │ 
+  15 │ let missingArrowUnit = (): int {
+  16 │   1
+  17 │ }
+
+  Did you forget a `=>` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/arrow.res:19:32-33
+
+  17 │ }
+  18 │ 
+  19 │ let missingArrowExpr = (x): int x + 1
+  20 │ 
+  21 │ let missingArrowThin = (x): int -> x + 1
+
+  Did you forget a `=>` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/arrow.res:21:32-34
+
+  19 │ let missingArrowExpr = (x): int x + 1
+  20 │ 
+  21 │ let missingArrowThin = (x): int -> x + 1
+  22 │ 
+
+  Did you forget a `=>` here?
+
 ;;(Object.keys providers).reduce
     (fun [arity:2]elements providerId -> {let x = 1 in let b = 2 in x + b})
+let missingArrowBlock [arity:1]x = ({x + 1} : int)
+let missingArrowAsync async [arity:1]x = ({x + 1} : int)
+let missingArrowUnit [arity:1]() = ({1} : int)
+let missingArrowExpr [arity:1]x = (x + 1 : int)
+let missingArrowThin [arity:1]x = (x + 1 : int)

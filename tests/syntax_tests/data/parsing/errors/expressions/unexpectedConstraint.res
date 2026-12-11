@@ -5,3 +5,5 @@ let x = {
 }
 
 let x = "hi": string 
+
+let tuple = (1, 2): (int, int)
