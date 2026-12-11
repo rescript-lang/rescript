@@ -70,6 +70,58 @@ function flatMapN(o, f) {
   }
 }
 
+function filterI(o, p) {
+  if (o !== undefined && p(Primitive_option.valFromOption(o))) {
+    return o;
+  }
+}
+
+function filterN(o, p) {
+  if (o !== undefined && p(Primitive_option.valFromOption(o))) {
+    return o;
+  }
+}
+
+function mapOrI(o, d, f) {
+  if (o !== undefined) {
+    return f(Primitive_option.valFromOption(o));
+  } else {
+    return d;
+  }
+}
+
+function mapOrN(o, d, f) {
+  if (o !== undefined) {
+    return f(Primitive_option.valFromOption(o));
+  } else {
+    return d;
+  }
+}
+
+function orElseI(o, other) {
+  if (o !== undefined) {
+    return o;
+  } else {
+    return other;
+  }
+}
+
+function orElseN(o, other) {
+  if (o !== undefined) {
+    return o;
+  } else {
+    return other;
+  }
+}
+
+function isSomeI(o) {
+  return o !== undefined;
+}
+
+function isSomeN(o) {
+  return o !== undefined;
+}
+
 function bothI(a, b, f) {
   return [
     f(a),
@@ -111,6 +163,14 @@ export {
   getOrN,
   flatMapI,
   flatMapN,
+  filterI,
+  filterN,
+  mapOrI,
+  mapOrN,
+  orElseI,
+  orElseN,
+  isSomeI,
+  isSomeN,
   bothI,
   bothN,
   subI,

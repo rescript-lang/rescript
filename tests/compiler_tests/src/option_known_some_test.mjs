@@ -28,10 +28,9 @@ function next() {
 }
 
 function effectful() {
-  let n = Primitive_option.some(next());
-  let n$1 = Primitive_option.valFromOption(n);
-  if (n$1 !== undefined) {
-    return n$1;
+  let n = next();
+  if (n !== undefined) {
+    return n;
   } else {
     return 0;
   }
@@ -44,8 +43,7 @@ Mocha.describe("Option_known_some_test", () => {
   });
   Mocha.test("polymorphic payload", () => {
     Test_utils.eq("File \"option_known_some_test.res\", line 40, characters 7-14", [undefined], [undefined]);
-    let v = Primitive_option.some(Primitive_option.some(undefined));
-    Test_utils.eq("File \"option_known_some_test.res\", line 41, characters 7-14", [Primitive_option.some(undefined)], [Primitive_option.valFromOption(v)]);
+    Test_utils.eq("File \"option_known_some_test.res\", line 41, characters 7-14", [Primitive_option.some(undefined)], [Primitive_option.some(undefined)]);
     Test_utils.eq("File \"option_known_some_test.res\", line 42, characters 7-14", [1], [1]);
   });
   Mocha.test("payload with side effects", () => {

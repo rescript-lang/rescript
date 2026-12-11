@@ -148,7 +148,7 @@ function knownSomeNested(x, f) {
 
 Mocha.describe("Inline_option_unwrap_test", () => {
   Mocha.test("literal Some with a parameter argument", () => {
-    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 64, characters 7-14", knownSome(2, x => x + 1 | 0), 3);
+    Test_utils.eq("File \"inline_option_unwrap_test.res\", line 64, characters 7-14", 3, 3);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 65, characters 7-14", true, true);
     Test_utils.eq("File \"inline_option_unwrap_test.res\", line 66, characters 7-14", false, false);
   });
