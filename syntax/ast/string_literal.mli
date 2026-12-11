@@ -108,9 +108,15 @@ val utf16_length : string -> int
 
 val utf8_offset_of_utf16_index : string -> int -> int
 (** Return the byte offset of a UTF-16 code unit index into a UTF-8 string,
-    such as a column of the scanner, which counts like this: a continuation
-    byte adds nothing, any other byte the units of the character it starts.
-    An index past the end gives the string's length. *)
+    such as an editor's column in a line's text. A continuation byte counts
+    nothing, any other byte the units of the character it starts, so invalid
+    UTF-8 counts one unit per lead byte. An index past the end gives the
+    string's length. *)
+
+val utf16_length_between : string -> int -> int -> int
+(** Return the number of UTF-16 code units from one byte offset to another in
+    a UTF-8 string, counted as by [utf8_offset_of_utf16_index], such as from
+    the start of a line to a column of a source position. *)
 
 val code_point_at_utf16_index : string -> int -> int option
 (** Return the result of JavaScript's [String.codePointAt] for a UTF-16 code

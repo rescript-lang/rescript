@@ -10,7 +10,7 @@ exception Error of Location.t * error
 (* Utilities for compiling "module rec" definitions *)
 
 let undefined_location loc =
-  let fname, line, char = Location.get_pos_info loc.Location.loc_start in
+  let fname, line, char = Utf16_column.pos_info loc.Location.loc_start in
   let fname = Filename.basename fname in
   const
     (Const_block

@@ -1,13 +1,8 @@
 let is_first_char_uppercase s =
   String.length s > 0 && Char.equal s.[0] (Char.uppercase_ascii s.[0])
 
-let cmt_pos_to_position {Lexing.pos_lnum; pos_cnum; pos_bol} =
-  Lsp.Types.Position.create ~line:(pos_lnum - 1) ~character:(pos_cnum - pos_bol)
-
-let cmt_loc_to_range {Location.loc_start; loc_end} =
-  let start = cmt_pos_to_position loc_start in
-  let end_ = cmt_pos_to_position loc_end in
-  Lsp.Types.Range.create ~start ~end_
+let cmt_pos_to_position = Loc.lsp_position
+let cmt_loc_to_range = Loc.range_of_loc
 
 let end_of_location loc length =
   let open Location in
@@ -149,14 +144,7 @@ let indent n text =
     line ^ "\n"
     ^ (lines |> List.map (fun line -> spaces ^ line) |> String.concat "\n")
 
-let mk_position (pos : Pos.t) =
-  let line, character = pos in
-  Lsp.Types.Position.create ~line ~character
-
-let range_of_loc (loc : Location.t) =
-  let start = loc |> Loc.start |> mk_position in
-  let end_ = loc |> Loc.end_ |> mk_position in
-  Lsp.Types.Range.create ~start ~end_
+let range_of_loc = Loc.range_of_loc
 
 let rec expand_path (path : Path.t) =
   match path with

@@ -63,28 +63,18 @@ module Loc = struct
   let print_loc ppf (loc : Location.t) =
     (* Change the range so it's on a single line.
        In this way, the line number is clickable in vscode. *)
-    let start_char = loc.loc_start.pos_cnum - loc.loc_start.pos_bol in
-    let end_char = start_char + loc.loc_end.pos_cnum - loc.loc_start.pos_cnum in
+    let start_char = Utf16_column.of_position loc.loc_start in
+    let end_char = start_char + Utf16_column.length loc.loc_start loc.loc_end in
     let line = loc.loc_start.pos_lnum in
-    let process_pos char (pos : Lexing.position) : Lexing.position =
-      {
-        pos_lnum = line;
-        pos_bol = 0;
-        pos_cnum = char;
-        pos_fname =
-          (let open Filename in
-           match is_implicit pos.pos_fname with
-           | _ when !Cli.ci -> basename pos.pos_fname
-           | true -> concat (Sys.getcwd ()) pos.pos_fname
-           | false -> pos.pos_fname);
-      }
+    let file =
+      let file = loc.loc_start.pos_fname in
+      let open Filename in
+      match is_implicit file with
+      | _ when !Cli.ci -> basename file
+      | true -> concat (Sys.getcwd ()) file
+      | false -> file
     in
-    Loc_report.print_loc ppf
-      {
-        loc with
-        loc_start = loc.loc_start |> process_pos start_char;
-        loc_end = loc.loc_end |> process_pos end_char;
-      }
+    Loc_report.print_columns ppf ~file ((line, start_char), (line, end_char))
 
   let print ppf (loc : Location.t) = Format.fprintf ppf "@[%a@]" print_loc loc
 end
@@ -164,9 +154,9 @@ let log_issue ~config ~(issue : Issue.t) =
   if config.Dce_config.cli.json then
     let file = loc.loc_start.pos_fname in
     let start_line = loc.loc_start.pos_lnum - 1 in
-    let start_character = loc.loc_start.pos_cnum - loc.loc_start.pos_bol in
+    let start_character = Utf16_column.of_position loc.loc_start in
     let end_line = loc.loc_end.pos_lnum - 1 in
-    let end_character = loc.loc_end.pos_cnum - loc.loc_start.pos_bol in
+    let end_character = Utf16_column.of_position loc.loc_end in
     let message = description_to_message issue.description in
     Format.asprintf "%a%s%s"
       (fun ppf () ->

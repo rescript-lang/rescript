@@ -23,9 +23,6 @@ let in_file name =
 
 let none = in_file "_none_"
 
-(* return file, line, char from the given position *)
-let get_pos_info pos = (pos.pos_fname, pos.pos_lnum, pos.pos_cnum - pos.pos_bol)
-
 type 'a loc = {txt: 'a; loc: t}
 
 let mkloc txt loc = {txt; loc}

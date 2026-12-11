@@ -644,6 +644,7 @@ module Completable = struct
         context_path: context_path;
         field_name: string;
         pos_of_dot: (int * int) option;
+            (** After the dot, in the editor's UTF-16 columns. *)
         expr_loc: Location.t;
         in_jsx: bool;
             (** Whether this field access was found in a JSX context. *)

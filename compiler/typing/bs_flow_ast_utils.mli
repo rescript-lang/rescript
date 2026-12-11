@@ -25,4 +25,8 @@
 val flow_deli_offset : string option -> int
 
 val check_flow_errors :
-  loc:Location.t -> offset:int -> (Loc.t * Parse_error.t) list -> unit
+  loc:Location.t ->
+  offset:int ->
+  source:string ->
+  (Loc.t * Parse_error.t) list ->
+  unit

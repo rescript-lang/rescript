@@ -24,7 +24,7 @@
 
 let validate_raw_source ~(kind : Js_raw_info.raw_kind) ?is_function ~loc ~offset
     str =
-  Bs_flow_ast_utils.check_flow_errors ~loc ~offset
+  Bs_flow_ast_utils.check_flow_errors ~loc ~offset ~source:str
     (match kind with
     | Raw_re | Raw_exp ->
       let ((_loc, expression) as program), errors =

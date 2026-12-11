@@ -134,7 +134,6 @@ let peek2 p =
       let scanner = second.scanner in
       scanner.ch <- cache.scanner.ch;
       scanner.offset <- cache.scanner.offset;
-      scanner.offset16 <- cache.scanner.offset16;
       scanner.line_offset <- cache.scanner.line_offset;
       scanner.lnum <- cache.scanner.lnum;
       second.scanned <- cache.scanned;
@@ -288,7 +287,6 @@ let with_checkpoint p ~commit callback =
   let scanner = cache.scanner in
   let ch = scanner.ch in
   let offset = scanner.offset in
-  let offset16 = scanner.offset16 in
   let line_offset = scanner.line_offset in
   let lnum = scanner.lnum in
   let available = cache.available in
@@ -315,7 +313,6 @@ let with_checkpoint p ~commit callback =
        Avoid unnecessary GC write barriers when restoring them. *)
     scanner.ch <- ch;
     scanner.offset <- offset;
-    scanner.offset16 <- offset16;
     scanner.line_offset <- line_offset;
     scanner.lnum <- lnum;
     cache.scanned <- scanned;

@@ -45,4 +45,6 @@ let unicodeMessage = "한글 🌏"
 
 let unicodeCrash = () => JsError.throwWithMessage(unicodeMessage)
 
+let unicodePrefixCrash = (~label="한글 🌏") => JsError.throwWithMessage(label)
+
 let value = add(pipedValue, 22)

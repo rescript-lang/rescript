@@ -39,6 +39,8 @@ let setup ~load_file ~filename =
   let src = load_file filename in
   Res_parser.make src filename
 
+let source_filename = "<source>"
+
 let setup_from_source ~display_filename ~source =
   Res_parser.make source display_filename
 
@@ -65,7 +67,9 @@ let make_parsing_engine ~load_file =
         });
     parse_implementation_from_source =
       (fun ~source ->
-        let engine = setup_from_source ~source ~display_filename:"source" in
+        let engine =
+          setup_from_source ~source ~display_filename:source_filename
+        in
         let structure = Res_core.parse_implementation engine in
         let invalid, diagnostics =
           match engine.diagnostics with
@@ -103,7 +107,9 @@ let make_parsing_engine ~load_file =
         });
     parse_interface_from_source =
       (fun ~source ->
-        let engine = setup_from_source ~source ~display_filename:"<source>" in
+        let engine =
+          setup_from_source ~source ~display_filename:source_filename
+        in
         let signature = Res_core.parse_specification engine in
         let invalid, diagnostics =
           match engine.diagnostics with

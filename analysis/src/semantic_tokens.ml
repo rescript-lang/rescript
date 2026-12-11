@@ -80,9 +80,17 @@ module Token = struct
         |]
     else None
 
-  let emit e =
+  (* Tokens are found in bytes, and sent in the editor's UTF-16 columns. *)
+  let emit ~source e =
+    let to_editor = Pos.to_editor_in source in
     let sorted_tokens =
       e.tokens
+      |> List.map (fun ((line, char, length, type_) as token) ->
+          if char < 0 || length < 0 then token
+          else
+            let _, start = to_editor (line, char) in
+            let _, stop = to_editor (line, char + length) in
+            (line, start, stop - start, type_))
       |> List.sort (fun (l1, c1, _, _) (l2, c2, _, _) ->
           if l1 = l2 then compare c1 c2 else compare l1 l2)
     in
@@ -504,4 +512,4 @@ let command ~debug ~emitter ~source ~kind_file =
 let semantic_tokens ~source ~kind_file =
   let emitter = Token.create_emitter () in
   command ~emitter ~debug:false ~source ~kind_file;
-  Lsp.Types.SemanticTokens.create ~data:(Token.emit emitter) ()
+  Lsp.Types.SemanticTokens.create ~data:(Token.emit ~source emitter) ()

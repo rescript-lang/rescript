@@ -10,8 +10,6 @@ type t = {
     unit;
   mutable ch: char_encoding; (* current character *)
   mutable offset: int; (* current byte offset *)
-  mutable offset16: int;
-      (* current number of utf16 code units since line start *)
   mutable line_offset: int; (* current line offset *)
   mutable lnum: int; (* current line number *)
   mutable line_break: int;

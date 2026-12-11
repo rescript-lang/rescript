@@ -18,8 +18,6 @@ type t = {
     unit;
   mutable ch: char_encoding; (* current character *)
   mutable offset: int; (* current byte offset *)
-  mutable offset16: int;
-      (* current number of utf16 code units since line start *)
   mutable line_offset: int; (* current line offset *)
   mutable lnum: int; (* current line number *)
   mutable line_break: int;
@@ -35,8 +33,7 @@ let position scanner =
          of bytes between the beginning of the scanner and the beginning
          of the line) *)
       pos_bol = scanner.line_offset;
-      (* [pos_cnum - pos_bol]  is the number of utf16 code units since line start *)
-      pos_cnum = scanner.line_offset + scanner.offset16;
+      pos_cnum = scanner.offset;
     }
 
 (* Small debugging util
@@ -74,14 +71,6 @@ let _printDebug ~start_pos ~end_pos scanner token =
 
 let next scanner =
   let next_offset = scanner.offset + 1 in
-  let utf16len =
-    let byte = Char.code scanner.ch in
-    if byte land 0xc0 = 0x80 then 0
-    else if byte < 0x80 then 1
-    else
-      String_literal.utf16_units
-        (String.get_utf_8_uchar scanner.src scanner.offset)
-  in
   (* A line ends at LF, or at a CR not followed by LF. CRLF ends a line once,
      at its LF. *)
   let newline =
@@ -94,15 +83,12 @@ let next scanner =
   in
   if newline then (
     scanner.line_offset <- next_offset;
-    scanner.offset16 <- 0;
-    scanner.lnum <- scanner.lnum + 1)
-  else scanner.offset16 <- scanner.offset16 + utf16len;
+    scanner.lnum <- scanner.lnum + 1);
   if next_offset < String.length scanner.src then (
     scanner.offset <- next_offset;
     scanner.ch <- String.unsafe_get scanner.src next_offset)
   else (
     scanner.offset <- String.length scanner.src;
-    scanner.offset16 <- scanner.offset - scanner.line_offset;
     scanner.ch <- hacky_eof_char)
 
 let next2 scanner =
@@ -158,7 +144,6 @@ let make ~filename src =
       (if offset >= String.length src then hacky_eof_char
        else String.unsafe_get src offset);
     offset;
-    offset16 = 0;
     line_offset = offset;
     lnum = 1;
     line_break = -1;
@@ -608,7 +593,6 @@ let scan_regex ~start_pos:opening_pos ~prefix_length scanner =
   let start_pos = position scanner in
   (* The normal token is / or /.; restart at its ASCII opening delimiter. *)
   scanner.offset <- scanner.offset - prefix_length;
-  scanner.offset16 <- opening_pos.Lexing.pos_cnum - opening_pos.pos_bol;
   scanner.ch <- '/';
   next scanner;
   let buf = Buffer.create 0 in
@@ -1025,7 +1009,8 @@ let rec scan scanner =
       | ch, _ ->
         next scanner;
         let offset = scanner.offset in
-        let offset16 = scanner.offset16 in
+        let line_offset = scanner.line_offset in
+        let lnum = scanner.lnum in
         let codepoint, length =
           Res_utf8.decode_code_point scanner.offset scanner.src
             (String.length scanner.src)
@@ -1040,9 +1025,11 @@ let rec scan scanner =
           next scanner;
           Token.Codepoint {c = codepoint; original = contents})
         else (
+          (* Undo the lookahead, which may have passed a line end. *)
           scanner.ch <- ch;
           scanner.offset <- offset;
-          scanner.offset16 <- offset16;
+          scanner.line_offset <- line_offset;
+          scanner.lnum <- lnum;
           SingleQuote))
     | '!' -> (
       match (peek scanner, peek2 scanner) with

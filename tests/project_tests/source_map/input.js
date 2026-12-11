@@ -170,7 +170,8 @@ const originalRaiseErrorPositions = findTokenPositions(
   demoSource,
   "JsError.throwWithMessage",
 );
-assert.equal(originalRaiseErrorPositions.length, 2);
+// One call follows non-ASCII text on its line; columns count UTF-16 units.
+assert.equal(originalRaiseErrorPositions.length, 3);
 const recordSpreadBinding = "let updateSettings = base => ";
 const recordSpreadBindingPosition = findSingleTokenPosition(
   demoSource,

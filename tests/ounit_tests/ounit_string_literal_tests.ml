@@ -828,6 +828,17 @@ let suites =
            assert_int_equal 8 (offset 9);
            assert_int_equal 1
              (String_literal.utf8_offset_of_utf16_index "\xffa" 1) );
+         ( "UTF-16 lengths between byte offsets" >:: fun _ ->
+           let length = String_literal.utf16_length_between "aé😀b" in
+           assert_int_equal 0 (length 0 0);
+           assert_int_equal 1 (length 0 1);
+           assert_int_equal 2 (length 0 3);
+           assert_int_equal 4 (length 0 7);
+           assert_int_equal 5 (length 0 8);
+           assert_int_equal 5 (length 0 99);
+           assert_int_equal 3 (length 1 7);
+           assert_int_equal 1 (String_literal.utf16_length_between "\xffa" 0 1)
+         );
          ( "Lambda string length uses UTF-16 units" >:: fun _ ->
            Lambda.prim ~primitive:Lambda.Pstringlength
              ~args:[semantic_string "a😀b"]
