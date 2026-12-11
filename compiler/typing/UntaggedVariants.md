@@ -243,6 +243,82 @@ same class are one case (rule 6), while a global `Mesh` and the `Mesh` that
 state the same superclasses and module
 (`runtime_annotation_interface_module_class.res`).
 
+Coercions go by the classes the declarations state, so that every package
+can declare the slice of a class it uses, such as the DOM's `Element`, and
+still hand its values to another package's declaration of the class. For a
+type $`t`$ whose values are instances of a class, let $`K(t)`$ be the set of
+classes its declarations state: the class of the first declaration on its
+chain of abbreviations that states a shape, and that declaration's
+superclasses. A type $`t`$ *names* a class when it is nothing but that class:
+its own declaration carries `@instanceOf`, and is abstract or a private
+abbreviation of a type that names another class, of which it declares a
+subclass. Every instance of the class is then a value of $`t`$. The rule, in
+any modules or packages:
+
+```math
+\frac{t_2 \ \mathrm{names\ a\ class} \qquad K(t_2) \subseteq K(t_1)}{t_1 :> t_2}
+```
+
+- The relation is reflexive and transitive, because $`\subseteq`$ is. Each
+  value of $`t_1`$ is an instance of every class in $`K(t_1)`$, as its
+  declarations state, so of the class $`t_2`$ names.
+- The compiler cannot check a JavaScript class hierarchy, so it trusts the
+  class and the superclasses a declaration states, like the type of an
+  external. What a declaration states wrongly holds for its values in every
+  package: the values of `@instanceOf("Node") type node = private element`,
+  which calls `Element` a superclass of `Node`, coerce to any declaration of
+  `Element`.
+- A type with something else behind it names no class, so nothing coerces
+  into it by this rule, and it coerces out with the classes of the type it
+  abbreviates. That is a private abbreviation that does not declare a
+  subclass, such as `type mine = private element`,
+  `@notUndefined type mine = private element` or
+  `@instanceOf("Element") type mine = private element`, and an annotated one of a
+  record, an object or an abstract type without a class, such as
+  `@instanceOf("Element") type el = private {secret: int}`: only its own
+  module makes its values.
+- Where a coercion needs equal types, an invariant parameter as in
+  `array<_>` and `ref<_>` or a mutable field, the rule applies both ways, so
+  the two types state the same classes: $`K(t_1) = K(t_2)`$.
+- The rule is for `:>` only. Type equality, signature matching and the types
+  of patterns still take two declarations of a class as two types.
+- A class type with parameters, such as `Map.t<'k, 'v>`, is not covered: it
+  coerces along its own abbreviations only, as before.
+- A class of a relative module, as in `@module("./shapes.js")`, is found from
+  the file that declares the type, and the path does not say which file that
+  is. Two declarations with the same path may name two classes, so nothing
+  coerces by this rule to a type that states such a class; it is still
+  reached along its own abbreviations.
+
+```rescript
+module WebAPI = {
+  @instanceOf("Node") type node
+  @instanceOf("Element") type element = private node
+  @instanceOf("HTMLInputElement") type input = private element
+}
+module ReactDOM = {
+  @instanceOf("Element") type element
+  type props = {container: element}
+}
+
+let f = (input: WebAPI.input, el: WebAPI.element) => {
+  // K(ReactDOM.element) = {Element} ⊆ {HTMLInputElement, Element, Node}
+  let props: ReactDOM.props = {container: (input :> ReactDOM.element)}
+  (el :> ReactDOM.element) // {Element} ⊆ {Element, Node}
+}
+```
+
+| Coercion | Error | Fixture |
+| --- | --- | --- |
+| `(element :> Dom.input)` with `element: View.element` | View.element is the class Element, a subclass of Node. Dom.input is the class HTMLInputElement, a subclass of Element and Node. A class type coerces to a class type when it states that type's class and all its superclasses. View.element does not state HTMLInputElement. | `class_identity_not_an_ancestor.res` |
+| `(el :> WebAPI.element)` with `el: ReactDOM.element` | ReactDOM.element is the class Element and declares no superclass. WebAPI.element is the class Element, a subclass of Node. ... ReactDOM.element does not state Node. | `class_identity_fewer_superclasses.res` |
+| `(els :> array<ReactDOM.element>)` with `els: array<WebAPI.element>` | Type WebAPI.element is not compatible with type ReactDOM.element | `class_identity_invariant.res` |
+| `(x :> Mine.el)` with `x: W.element` and `@instanceOf("Element") type el = private shape`, `shape` a record | Type W.element is not a subtype of Mine.el | `class_identity_behind_record.res` |
+| `(el :> validated)` with `@notUndefined type validated = private element` | Type element is not a subtype of validated | `class_identity_refinement.res` |
+| `(x :> V.checked)` with `@instanceOf("Element") type checked = private W.element` | Type W.element is not a subtype of V.checked | `class_identity_restated_refinement.res` |
+| `(mesh :> Three.mesh)` with `mesh` a global `Mesh` and `Three.mesh` the `Mesh` that `"three"` exports | Scene.mesh does not state Mesh from "three". | `class_identity_module.res` |
+| `(circle :> B.circle)`, both `@module("./shapes.js") @instanceOf("Circle")` | A relative module path names a file next to the one that declares the type, so another declaration with the same path is not known to be the same class, and does not coerce to it. | `class_identity_relative_module.res` |
+
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be
 named like a keyword and can be any class, so none of the global paths below
@@ -296,11 +372,13 @@ written (Known bugs).
   `unsupported_class`, `check_runtime_annotation`;
   `includecore.ml:compare_runtime_annotations`;
   `variant_runtime.ml:Instance`;
-  `lam_compile_external_call.ml:class_constructor`.
+  `lam_compile_external_call.ml:class_constructor`; coercions:
+  `ctype.ml:class_coercion`.
 - Tests: `spec_test` rules 4 and 5;
   `tests/compiler_tests/src/untagged_runtime_annotations_test.res`,
   `untagged_runtime_annotations_shadow_test.res`,
   `untagged_file_blob_test.res`, `not_undefined_interface_test.res`,
+  `class_identity_test.res`,
   `not_undefined_abbreviation_test.res`; the fixtures above,
   `UntaggedAtMostOneInstance.res`, `UntaggedTupleAndArray.res`,
   `not_undefined_functor_argument.res`, `not_undefined_functor_parameter.res`;

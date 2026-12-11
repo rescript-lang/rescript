@@ -1,0 +1,14 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/class_identity_module.res[0m:[2m11:38-55[0m
+
+   9 [2m│[0m 
+  10 [2m│[0m // The global Mesh is not the Mesh that "three" exports
+  [1;31m11[0m [2m│[0m let toThree = (mesh: Scene.mesh) => ([1;31mmesh :> Three.mesh[0m)
+  12 [2m│[0m 
+
+  Type Scene.mesh is not a subtype of Three.mesh 
+
+  [1;33mScene.mesh[0m is the class Mesh and declares no superclass.
+  [1;33mThree.mesh[0m is the class Mesh from "three", a subclass of Object3D from "three".
+  A class type coerces to a class type when it states that type's class and all its superclasses. Scene.mesh does not state Mesh from "three" and Object3D from "three".
