@@ -218,16 +218,22 @@ let decode_js_escapes =
 let decode_js_template_escapes =
   decode_js_escapes_with ~normalize_template_line_endings:true
 
-let decode_raw_template_source source =
+let decode_raw_template_source_with_offsets source =
   let length = String.length source in
   let buffer = Buffer.create length in
+  (* [written.(i)] is where the decoded byte [i] is written in [source]. *)
+  let written = Array.make (length + 1) length in
+  let add character index =
+    written.(Buffer.length buffer) <- index;
+    Buffer.add_char buffer character
+  in
   let rec loop index =
     if index < length then
       match String.unsafe_get source index with
       | '\\' when index + 1 < length -> (
         match String.unsafe_get source (index + 1) with
         | ('\\' | '$' | '`') as escaped ->
-          Buffer.add_char buffer escaped;
+          add escaped index;
           loop (index + 2)
         | '\n' -> loop (index + 2)
         | '\r' ->
@@ -241,15 +247,20 @@ let decode_raw_template_source source =
                   || String.unsafe_get source (index + 3) = '\169') ->
           loop (index + 4)
         | escaped ->
-          Buffer.add_char buffer '\\';
-          Buffer.add_char buffer escaped;
+          add '\\' index;
+          add escaped (index + 1);
           loop (index + 2))
       | character ->
-        Buffer.add_char buffer character;
+        add character index;
         loop (index + 1)
   in
   loop 0;
-  Buffer.contents buffer
+  let decoded = Buffer.contents buffer in
+  written.(String.length decoded) <- length;
+  (decoded, fun offset -> written.(max 0 (min offset (String.length decoded))))
+
+let decode_raw_template_source source =
+  fst (decode_raw_template_source_with_offsets source)
 
 (* The inverse of [decode_raw_template_source]: escape backquotes, [${] and
    the backslashes that decoding would otherwise consume. *)

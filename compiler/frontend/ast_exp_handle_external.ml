@@ -105,11 +105,19 @@ let handle_raw_structure loc payload =
    like a raw payload. *)
 let raw_source_expression ~(kind : Js_raw_info.raw_kind) ?is_function
     (source : Parsetree.raw_source) =
-  let str = Ast_raw.js_source source in
+  (* The payload starts at its opening quote or backquote. *)
   let loc = Ast_raw.payload_loc source in
-  Ast_raw_validate.validate_raw_source ~kind ?is_function ~loc
-    ~offset:(Bs_flow_ast_utils.flow_deli_offset (Some "js"))
-    str;
+  let str, written, written_offset =
+    match source with
+    | Raw_string {txt} -> (txt, txt, Fun.id)
+    | Raw_template {txt} ->
+      let str, written_offset =
+        String_literal.decode_raw_template_source_with_offsets txt
+      in
+      (str, txt, written_offset)
+  in
+  Ast_raw_validate.validate_raw_source ~kind ?is_function ~loc ~offset:1
+    ~written ~written_offset str;
   Ast_helper.Exp.constant ~loc (Ast_helper.Const.string str)
 
 let handle_raw_node ~loc (kind : Parsetree.raw_kind) source =

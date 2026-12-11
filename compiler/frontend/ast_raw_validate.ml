@@ -23,8 +23,9 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
 let validate_raw_source ~(kind : Js_raw_info.raw_kind) ?is_function ~loc ~offset
-    str =
-  Bs_flow_ast_utils.check_flow_errors ~loc ~offset ~source:str
+    ?written ?written_offset str =
+  Bs_flow_ast_utils.check_flow_errors ~loc ~offset ~source:str ?written
+    ?written_offset
     (match kind with
     | Raw_re | Raw_exp ->
       let ((_loc, expression) as program), errors =
@@ -69,8 +70,11 @@ let raw_as_string_exp_exn ~(kind : Js_raw_info.raw_kind) ?is_function
                   _ );
           };
         ] ->
-      let source = String_literal.decode_raw_template_source source.txt in
-      Some (source, Bs_flow_ast_utils.flow_deli_offset (Some "js"), expression)
+      let decoded, written_offset =
+        String_literal.decode_raw_template_source_with_offsets source.txt
+      in
+      (* The code starts after the backquote. *)
+      Some (decoded, 1, Some (source.txt, written_offset), expression)
     | PStr
         [
           {
@@ -84,20 +88,19 @@ let raw_as_string_exp_exn ~(kind : Js_raw_info.raw_kind) ?is_function
       | Pconst_string payload when braced ->
         (* A braced payload is an ordinary string expression, so its escapes
            are decoded. *)
-        Some (String_literal.string_semantic payload, 0, expression)
+        Some (String_literal.string_semantic payload, 0, None, expression)
       | Pconst_string payload ->
         (* A raw payload is JavaScript source, so the string is taken as
            written. *)
-        Some
-          ( String_literal.string_source payload,
-            Bs_flow_ast_utils.flow_deli_offset (Some "js"),
-            expression )
+        Some (String_literal.string_source payload, 1, None, expression)
       | _ -> None)
     | _ -> None
   in
   match string_expression with
-  | Some (str, offset, ({pexp_loc = loc} as expression)) ->
-    validate_raw_source ~kind ?is_function ~loc ~offset str;
+  | Some (str, offset, written, ({pexp_loc = loc} as expression)) ->
+    validate_raw_source ~kind ?is_function ~loc ~offset
+      ?written:(Option.map fst written) ?written_offset:(Option.map snd written)
+      str;
     Some
       {
         expression with

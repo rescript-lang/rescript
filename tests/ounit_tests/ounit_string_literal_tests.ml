@@ -447,6 +447,18 @@ let suites =
                 {e|\`\${"hello"}\` with \n and \t|e});
            OUnit.assert_equal ~printer:(Printf.sprintf "%S") "continued"
              (String_literal.decode_raw_template_source "con\\\r\ntinued") );
+         ( "raw templates map decoded offsets to written ones" >:: fun _ ->
+           let decoded, written_offset =
+             String_literal.decode_raw_template_source_with_offsets
+               {|\`a\\n\
+b|}
+           in
+           OUnit.assert_equal ~printer:(Printf.sprintf "%S") "`a\\nb" decoded;
+           OUnit.assert_equal
+             ~printer:(fun offsets ->
+               String.concat "," (List.map string_of_int offsets))
+             [0; 2; 3; 5; 8; 9]
+             (List.init (String.length decoded + 1) written_offset) );
          ( "ordinary literals become semantic strings" >:: fun _ ->
            assert_parsed_string ~source:{|\x61\n\uD83D\uDE00|}
              ~expected_semantic:"a\n😀" );
