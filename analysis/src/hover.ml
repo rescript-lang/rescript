@@ -182,6 +182,25 @@ let hover_with_expanded_types ?env ~state ~file ~package
   match expansion_type with
   | `Default ->
     let type_string = Shared.type_to_string typ in
+    (* The constructor as [typ]'s declaration has it: a constructor of a
+       functor application has the application's types, not the body's. *)
+    let constructor =
+      Option.map
+        (fun (constructor : Constructor.t) ->
+          let env = Option.value env ~default:(Query_env.from_file file) in
+          match
+            Option.bind
+              (Shared.dig_constructor typ)
+              (References.dig_constructor ~state ~env ~package)
+          with
+          | Some (_, {item = {kind = Variant constructors}}) ->
+            List.find_opt
+              (fun (c : Constructor.t) -> c.cname.txt = constructor.cname.txt)
+              constructors
+            |> Option.value ~default:constructor
+          | _ -> constructor)
+        constructor
+    in
     let type_string =
       match constructor with
       | Some constructor ->

@@ -296,10 +296,12 @@ module Query_env : sig
   (* A functor application [F(X)], or a module nested in it. [root_env] is
      the env the application [Applied (root_functor, root_signature)] is a
      member of, in the file that applies the functor, whose scope the
-     signature's types are in. [path] names the nested module from the
-     application, and [signature] is its signature. *)
+     signature's types are in, and [root_name] is the application's name
+     there. [path] names the nested module from the application, and
+     [signature] is its signature. *)
   type applied = {
     root_env: t;
+    root_name: string;
     root_functor: Module.t;
     root_signature: Types.signature;
     path: string list;
@@ -331,6 +333,7 @@ module Query_env : sig
 end = struct
   type applied = {
     root_env: t;
+    root_name: string;
     root_functor: Module.t;
     root_signature: Types.signature;
     path: string list;
@@ -460,10 +463,12 @@ module Applied = struct
     |> Option.map (fun signature ->
         {applied with path = applied.path @ [name]; signature})
 
-  (* The application [Applied (functor_, signature)], a member of [env]. *)
-  let root ~env functor_ signature : Query_env.applied =
+  (* The application [Applied (functor_, signature)], the member [name] of
+     [env]. *)
+  let root ~env ~name functor_ signature : Query_env.applied =
     {
       root_env = env;
+      root_name = name;
       root_functor = functor_;
       root_signature = signature;
       path = [];
@@ -471,16 +476,16 @@ module Applied = struct
     }
 
   (* The application that holds the member at [path] in the application
-     [Applied (functor_, signature)], a member of [env]: the nested module
+     [Applied (functor_, signature)], the member [name] of [env]: the nested module
      that the names before the last one name. *)
-  let holder ~env functor_ signature path =
+  let holder ~env ~name functor_ signature path =
     let rec loop applied path =
       match path with
       | [] | [_] -> Some applied
       | name :: path ->
         Option.bind (enter applied name) (fun applied -> loop applied path)
     in
-    loop (root ~env functor_ signature) path
+    loop (root ~env ~name functor_ signature) path
 
   let retype_fields fields (label_declarations : Types.label_declaration list) =
     fields

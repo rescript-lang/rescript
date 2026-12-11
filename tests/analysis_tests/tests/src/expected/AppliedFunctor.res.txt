@@ -555,8 +555,8 @@ ContextPath Value[Lib, M, f](Nolabel, Nolabel)->
 ContextPath Value[Lib, M, f](Nolabel, Nolabel)
 ContextPath Value[Lib, M, f]
 Path Lib.M.f
-CPPipe path_from_env:Lib.F found:true
-Path Lib.F.
+CPPipe path_from_env:Lib found:true
+Path AppliedFunctor.Lib.
 Path 
 [
   {
@@ -595,8 +595,8 @@ ContextPath Value[N, Nested, mk](Nolabel, Nolabel)->
 ContextPath Value[N, Nested, mk](Nolabel, Nolabel)
 ContextPath Value[N, Nested, mk]
 Path N.Nested.mk
-CPPipe path_from_env:MakeN.Nested found:true
-Path MakeN.Nested.
+CPPipe path_from_env:N found:true
+Path AppliedFunctor.N.
 Path 
 [
   {
@@ -682,8 +682,8 @@ ContextPath Value[Wrap, Inner, one](Nolabel, Nolabel)->
 ContextPath Value[Wrap, Inner, one](Nolabel, Nolabel)
 ContextPath Value[Wrap, Inner, one]
 Path Wrap.Inner.one
-CPPipe path_from_env:Elsewhere.K found:true
-Path Elsewhere.K.
+CPPipe path_from_env:Wrap.K found:true
+Path AppliedFunctor.Wrap.K.
 Path 
 [
   {
@@ -694,6 +694,23 @@ Path
     },
     "kind": 5,
     "label": "k",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 21, "line": 198 },
+          "start": { "character": 20, "line": 198 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->Wrap.K.compare",
+    "kind": 12,
+    "label": "->Wrap.K.compare",
+    "sortText": "compare",
     "tags": []
   }
 ]
@@ -712,8 +729,8 @@ ContextPath Value[WrapInner, one](Nolabel, Nolabel)->
 ContextPath Value[WrapInner, one](Nolabel, Nolabel)
 ContextPath Value[WrapInner, one]
 Path WrapInner.one
-CPPipe path_from_env:Elsewhere.K found:true
-Path Elsewhere.K.
+CPPipe path_from_env:Wrap.K found:true
+Path AppliedFunctor.Wrap.K.
 Path 
 [
   {
@@ -724,6 +741,23 @@ Path
     },
     "kind": 5,
     "label": "k",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 20, "line": 202 },
+          "start": { "character": 19, "line": 202 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->Wrap.K.compare",
+    "kind": 12,
+    "label": "->Wrap.K.compare",
+    "sortText": "compare",
     "tags": []
   }
 ]
@@ -742,8 +776,8 @@ ContextPath Value[D, Deep, Inner, one](Nolabel, Nolabel)->
 ContextPath Value[D, Deep, Inner, one](Nolabel, Nolabel)
 ContextPath Value[D, Deep, Inner, one]
 Path D.Deep.Inner.one
-CPPipe path_from_env:Elsewhere.K found:true
-Path Elsewhere.K.
+CPPipe path_from_env:D.Deep.K found:true
+Path AppliedFunctor.D.Deep.K.
 Path 
 [
   {
@@ -754,6 +788,23 @@ Path
     },
     "kind": 5,
     "label": "r3",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 23, "line": 217 },
+          "start": { "character": 22, "line": 217 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->D.Deep.K.compare",
+    "kind": 12,
+    "label": "->D.Deep.K.compare",
+    "sortText": "compare",
     "tags": []
   }
 ]
@@ -893,4 +944,12 @@ Path holder
     "tags": []
   }
 ]
+
+Hover src/AppliedFunctor.res 273:13
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nB.kind\nNode(IntOrd.t)\n```\n\n---\n\n```\n \n```\n```rescript\ntype B.kind = Leaf | Node(IntOrd.t)\n```\nGo to: [Type definition](AppliedFunctor.res#L57,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype IntOrd.t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)\n"
+  }
+}
 

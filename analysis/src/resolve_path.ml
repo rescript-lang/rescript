@@ -32,7 +32,7 @@ let rec make_path ~(env : Query_env.t) module_path =
       (* Resolve the member from the application. *)
       let _stamp, name, path = join_paths module_path [] in
       match
-        find_in_module ~env:applied.root_env
+        find_in_module ~env:applied.root_env ~name:applied.root_name
           (Module.Applied (applied.root_functor, applied.root_signature))
           (prefix @ (name :: path))
       with
@@ -58,7 +58,8 @@ and make_local_path ~(env : Query_env.t) module_path =
       let res =
         match Stamps.find_module env.file.stamps stamp with
         | None -> None
-        | Some {item = kind} -> find_in_module ~env kind path
+        | Some {item = kind; name = {txt = name}} ->
+          find_in_module ~env ~name kind path
       in
       match res with
       | None -> NotFound
@@ -76,23 +77,24 @@ and resolve_path_inner ~(env : Query_env.t) ~path =
     | Some stamp -> (
       match Stamps.find_module env.file.stamps stamp with
       | None -> None
-      | Some {item} -> find_in_module ~env item sub_path))
+      | Some {item} -> find_in_module ~env ~name:sub_name item sub_path))
 
-and find_in_module ~(env : Query_env.t) module_ path =
+(* [module_] is the module [name] of [env]. *)
+and find_in_module ~(env : Query_env.t) ~name module_ path =
   match module_ with
   | Structure structure ->
     resolve_path_inner ~env:(Query_env.enter_structure env structure) ~path
-  | Constraint (_, module1) -> find_in_module ~env module1 path
+  | Constraint (_, module1) -> find_in_module ~env ~name module1 path
   | Applied (functor_, signature) -> (
     (* The member is declared in the functor's body; its types are those of
        the application. A nested application's signature gives way to this
        one, which has this argument too. *)
     let outer applied =
-      match Applied.holder ~env functor_ signature path with
+      match Applied.holder ~env ~name functor_ signature path with
       | Some _ as holder -> holder
       | None -> applied
     in
-    match find_in_module ~env functor_ path with
+    match find_in_module ~env ~name functor_ path with
     | Some (`Local (env, name)) ->
       Some (`Local (Query_env.set_applied_if_some env (outer None), name))
     | Some (`Global (module_name, full_path, applied)) ->
@@ -104,7 +106,8 @@ and find_in_module ~(env : Query_env.t) module_ path =
     else
       match Stamps.find_module env.file.stamps stamp with
       | None -> None
-      | Some {item} -> find_in_module ~env item full_path)
+      | Some {item; name = {txt = name}} ->
+        find_in_module ~env ~name item full_path)
 
 let rec resolve_path ~state ~env ~path ~package =
   Log.log ("resolve_path path:" ^ path_to_string path);

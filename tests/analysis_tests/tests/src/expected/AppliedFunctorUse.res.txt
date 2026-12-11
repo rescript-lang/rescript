@@ -179,8 +179,8 @@ ContextPath Value[AppliedFunctor, Lib, M, f](Nolabel, Nolabel)->
 ContextPath Value[AppliedFunctor, Lib, M, f](Nolabel, Nolabel)
 ContextPath Value[AppliedFunctor, Lib, M, f]
 Path AppliedFunctor.Lib.M.f
-CPPipe path_from_env:Lib.F found:true
-Path AppliedFunctor.Lib.F.
+CPPipe path_from_env:Lib found:true
+Path AppliedFunctor.Lib.
 Path 
 [
   {
@@ -219,8 +219,8 @@ ContextPath Value[AppliedFunctor, N, Nested, mk](Nolabel, Nolabel)->
 ContextPath Value[AppliedFunctor, N, Nested, mk](Nolabel, Nolabel)
 ContextPath Value[AppliedFunctor, N, Nested, mk]
 Path AppliedFunctor.N.Nested.mk
-CPPipe path_from_env:MakeN.Nested found:true
-Path AppliedFunctor.MakeN.Nested.
+CPPipe path_from_env:N found:true
+Path AppliedFunctor.N.
 Path 
 [
   {
@@ -249,8 +249,8 @@ ContextPath Value[FloatBox, mk](Nolabel, Nolabel)->
 ContextPath Value[FloatBox, mk](Nolabel, Nolabel)
 ContextPath Value[FloatBox, mk]
 Path FloatBox.mk
-CPPipe path_from_env:Make found:true
-Path AppliedFunctor.Make.
+CPPipe path_from_env:FloatBox found:true
+Path AppliedFunctorUse.FloatBox.
 Path 
 [
   {
@@ -283,10 +283,10 @@ Path
         }
       }
     ],
-    "detail": "box => O.t",
-    "insertText": "->AppliedFunctor.Make.get",
+    "detail": "box => FloatOrd.t",
+    "insertText": "->FloatBox.get",
     "kind": 12,
-    "label": "->AppliedFunctor.Make.get",
+    "label": "->FloatBox.get",
     "sortText": "get",
     "tags": []
   }
@@ -306,8 +306,8 @@ ContextPath Value[Wrap, Inner, get](Nolabel, Nolabel)->
 ContextPath Value[Wrap, Inner, get](Nolabel, Nolabel)
 ContextPath Value[Wrap, Inner, get]
 Path Wrap.Inner.get
-CPPipe path_from_env:IntOrd found:true
-Path AppliedFunctor.IntOrd.
+CPPipe path_from_env:Wrap.IntOrd found:true
+Path AppliedFunctorUse.Wrap.IntOrd.
 Path 
 [
   {
@@ -318,6 +318,23 @@ Path
     },
     "kind": 5,
     "label": "mine",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 21, "line": 64 },
+          "start": { "character": 20, "line": 64 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->Wrap.IntOrd.compare",
+    "kind": 12,
+    "label": "->Wrap.IntOrd.compare",
+    "sortText": "compare",
     "tags": []
   }
 ]

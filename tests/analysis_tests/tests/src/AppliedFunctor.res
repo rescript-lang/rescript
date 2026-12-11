@@ -269,3 +269,7 @@ module E = MakeE(IntOrd)
 type holder = {e: E.t}
 // let h: holder = {e: }
 //                    ^com
+
+// A constructor of an application has the argument's types.
+let node = B.Node(1)
+//           ^hov
