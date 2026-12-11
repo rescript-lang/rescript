@@ -56,17 +56,16 @@ let offset_pos ~source ~written ~written_offset (loc : Lexing.position) offset
     min (String.length written)
       (written_offset (skip_code_points (line_start 0 line) column))
   in
-  (* The file's lines end where the scanner ends them. *)
-  let rec count i lines bol =
-    if i >= target then (lines, bol)
-    else if
-      written.[i] = '\n'
-      || written.[i] = '\r'
-         && (i + 1 >= String.length written || written.[i + 1] <> '\n')
-    then count (i + 1) (lines + 1) (i + 1)
-    else count (i + 1) lines bol
+  (* The file's lines end where the scanner ends them. [bol] is only read
+     when the error is on a later line than the code's start. *)
+  let starts = Utf16_column.line_starts written in
+  let rec line_of i =
+    if i + 1 < Array.length starts && starts.(i + 1) <= target then
+      line_of (i + 1)
+    else i
   in
-  let lines, bol = count 0 0 0 in
+  let lines = line_of 0 in
+  let bol = starts.(lines) in
   let start = loc.pos_cnum + offset in
   if lines = 0 then {loc with pos_cnum = start + target}
   else
