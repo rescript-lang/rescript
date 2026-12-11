@@ -34,11 +34,21 @@ function handle(listener, event) {
   listener(event);
 }
 
+function count(containers) {
+  return containers.length;
+}
+
+function labelled(param) {
+  return param[0];
+}
+
 let View = {
   render: render,
   mount: mount,
   containerOf: containerOf,
-  handle: handle
+  handle: handle,
+  count: count,
+  labelled: labelled
 };
 
 let Slice = {};
@@ -73,44 +83,51 @@ function same(a, b) {
 
 Mocha.describe("Class_identity_test", () => {
   Mocha.test("a class type coerces to another declaration of its class", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 75, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 76, characters 7-14", input === input);
     Test_utils.ok("File \"class_identity_test.res\", line 77, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 78, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 79, characters 7-14", input === input);
   });
   Mocha.test("a class type coerces to a declaration that states fewer classes", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 82, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 83, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 84, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 85, characters 7-14", input === input);
   });
   Mocha.test("two declarations of a class are equal inside other types", () => {
     let elements = [input];
-    Test_utils.eq("File \"class_identity_test.res\", line 89, characters 7-14", 1, elements.length);
+    Test_utils.eq("File \"class_identity_test.res\", line 91, characters 7-14", 1, elements.length);
     let cell = {
       contents: input
     };
-    Test_utils.ok("File \"class_identity_test.res\", line 92, characters 7-14", cell === cell);
+    Test_utils.ok("File \"class_identity_test.res\", line 94, characters 7-14", cell === cell);
   });
   Mocha.test("an argument is accepted for the parameter's declaration of its class", () => {
     input.focus();
-    Test_utils.ok("File \"class_identity_test.res\", line 98, characters 7-14", input.focused);
-    Test_utils.ok("File \"class_identity_test.res\", line 99, characters 7-14", containerOf({
+    Test_utils.ok("File \"class_identity_test.res\", line 100, characters 7-14", input.focused);
+    Test_utils.ok("File \"class_identity_test.res\", line 101, characters 7-14", containerOf({
       container: input
     }) === input);
   });
   Mocha.test("a constructor payload is checked by the class it is declared with", () => {
-    Test_utils.eq("File \"class_identity_test.res\", line 103, characters 7-14", "element", render(input));
-    Test_utils.eq("File \"class_identity_test.res\", line 104, characters 7-14", "text", "text");
+    Test_utils.eq("File \"class_identity_test.res\", line 105, characters 7-14", "element", render(input));
+    Test_utils.eq("File \"class_identity_test.res\", line 106, characters 7-14", "text", "text");
   });
   Mocha.test("a function over one declaration is accepted for another", () => {
     let received = false;
     new ClassIdentityEvent();
     received = true;
-    Test_utils.ok("File \"class_identity_test.res\", line 111, characters 7-14", received);
+    Test_utils.ok("File \"class_identity_test.res\", line 113, characters 7-14", received);
   });
   Mocha.test("a callback is accepted with a parameter annotated as another declaration", () => {
     let received;
     let event = new ClassIdentityEvent();
     received = event;
-    Test_utils.ok("File \"class_identity_test.res\", line 118, characters 7-14", received === event);
+    Test_utils.ok("File \"class_identity_test.res\", line 120, characters 7-14", received === event);
+  });
+  Mocha.test("an array or tuple written at an argument holds another declaration", () => {
+    Test_utils.eq("File \"class_identity_test.res\", line 125, characters 7-14", 2, 2);
+    Test_utils.ok("File \"class_identity_test.res\", line 126, characters 7-14", labelled([
+      input,
+      "label"
+    ]) === input);
   });
 });
 

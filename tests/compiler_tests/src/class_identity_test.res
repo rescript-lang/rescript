@@ -31,6 +31,8 @@ module View = {
   let mount = (container: element) => Mounted(container)
   let containerOf = ({container}) => container
   let handle = (listener: event => unit, event: event) => listener(event)
+  let count = (containers: array<element>) => Array.length(containers)
+  let labelled = ((container, _label): (element, string)) => container
 }
 
 // A third package's declaration, which states no superclass
@@ -116,5 +118,11 @@ describe(__MODULE__, () => {
     let event = Class_identity_dom.makeEvent()
     View.handle((event: Class_identity_dom.event) => received := Some(event), event)
     ok(__LOC__, same(received.contents, event))
+  })
+
+  test("an array or tuple written at an argument holds another declaration", () => {
+    let element = (input :> Class_identity_dom.element)
+    eq(__LOC__, 2, View.count([element, element]))
+    ok(__LOC__, same(View.labelled((element, "label")), input))
   })
 })

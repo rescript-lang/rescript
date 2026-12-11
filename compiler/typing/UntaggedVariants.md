@@ -320,10 +320,13 @@ class: `array<A.element>` for `array<B.element>`, `A.event => unit` for
 `B.event => unit`. Inside another type a class type that states more classes
 is not accepted, so `option<WebAPI.input>` for `option<ReactDOM.element>`
 keeps its `:>`, which says what is meant. The argument then has the expected
-type. A function written at such a site is accepted like one bound before:
-in `View.handle((event: Dom.event) => ..., event)` the parameter has the
+type. A function written at such a site is accepted like one bound before: in
+`View.handle((event: Dom.event) => ..., event)` the parameter has the
 annotated type, which is equal to the declared `View.event` up to class
-declarations, and the function has the declared type. A parameter that is never used, such as the tag of a phantom type, is compared
+declarations, and the function has the declared type. In the same way an
+array or tuple written at such a site, as in `B.all([element])`, takes
+elements that are equal to its element types up to class declarations. A
+parameter that is never used, such as the tag of a phantom type, is compared
 too, so `id<int>` is not accepted for `id<string>`. Elsewhere the expected
 type can come from a neighbouring expression, such as the other branch of an
 `if`, and the result would depend on their order, so `:>` is written there,
@@ -344,6 +347,7 @@ their types, since the rule only applies where unification fails.
 | `option<Dom.input>` passed for `option<View.element>` | The incompatible parts: Dom.input vs View.element ... use the coercion operator | `class_identity_nested_subclass.res` |
 | `ref.current = el` with another declaration of the field's class | You're assigning something to this field that has type: Dom.element ... use the coercion operator | `class_identity_set_field.res` |
 | `View.each((input: Dom.input) => ..., element)` for a parameter `View.element => unit` | This pattern matches values of type Dom.input but a pattern was expected which matches values of type View.element | `class_identity_callback_subclass.res` |
+| `View.mountAll([input])` for a parameter `array<View.element>` | This array item has type: Dom.input But this array is expected to have items of type: View.element | `class_identity_array_subclass.res` |
 | `load(id)` with `id: id<int>`, `load` taking `id<string>` and `type id<'entity> = {value: int}` | This has type: id<int> But this function argument is expecting: id<string> | `class_identity_phantom.res` |
 
 The class path is a dot-separated list of identifiers whose first one is not
