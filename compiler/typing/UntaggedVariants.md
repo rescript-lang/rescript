@@ -251,8 +251,9 @@ classes its declarations state: the class of the first declaration on its
 chain of abbreviations that states a shape, and that declaration's
 superclasses. A type $`t`$ *names* a class when it is nothing but that class:
 its own declaration carries `@instanceOf`, and is abstract or a private
-abbreviation of a type that names a class. The rule, in any modules or
-packages:
+abbreviation of a type that names another class, of which it declares a
+subclass. Every instance of the class is then a value of $`t`$. The rule, in
+any modules or packages:
 
 ```math
 \frac{t_2 \ \mathrm{names\ a\ class} \qquad K(t_2) \subseteq K(t_1)}{t_1 :> t_2}
@@ -269,9 +270,10 @@ packages:
   `Element`.
 - A type with something else behind it names no class, so nothing coerces
   into it by this rule, and it coerces out with the classes of the type it
-  abbreviates. That is a private abbreviation without an annotation of its
-  own, such as `type mine = private element` or
-  `@notUndefined type mine = private element`, and an annotated one of a
+  abbreviates. That is a private abbreviation that does not declare a
+  subclass, such as `type mine = private element`,
+  `@notUndefined type mine = private element` or
+  `@instanceOf("Element") type mine = private element`, and an annotated one of a
   record, an object or an abstract type without a class, such as
   `@instanceOf("Element") type el = private {secret: int}`: only its own
   module makes its values.
@@ -313,6 +315,7 @@ let f = (input: WebAPI.input, el: WebAPI.element) => {
 | `(els :> array<ReactDOM.element>)` with `els: array<WebAPI.element>` | Type WebAPI.element is not compatible with type ReactDOM.element | `class_identity_invariant.res` |
 | `(x :> Mine.el)` with `x: W.element` and `@instanceOf("Element") type el = private shape`, `shape` a record | Type W.element is not a subtype of Mine.el | `class_identity_behind_record.res` |
 | `(el :> validated)` with `@notUndefined type validated = private element` | Type element is not a subtype of validated | `class_identity_refinement.res` |
+| `(x :> V.checked)` with `@instanceOf("Element") type checked = private W.element` | Type W.element is not a subtype of V.checked | `class_identity_restated_refinement.res` |
 | `(mesh :> Three.mesh)` with `mesh` a global `Mesh` and `Three.mesh` the `Mesh` that `"three"` exports | Scene.mesh does not state Mesh from "three". | `class_identity_module.res` |
 | `(circle :> B.circle)`, both `@module("./shapes.js") @instanceOf("Circle")` | A relative module path names a file next to the one that declares the type, so another declaration with the same path is not known to be the same class, and does not coerce to it. | `class_identity_relative_module.res` |
 

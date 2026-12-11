@@ -3796,30 +3796,6 @@ let variant_is_subtype env (row_desc : row_desc) (ty : type_expr) =
       && is_base_type Predef.path_string
   | _ -> false
 
-(* Whether [t] is nothing but a class: its declaration carries [@instanceOf]
-   itself, and is abstract or a private abbreviation of such a type. Every
-   instance of the class is then a value of [t]. A declaration with a record,
-   an object or another abstract type behind it, or one that has its class
-   only from the type it abbreviates, as [@notUndefined type t = private
-   element] does, has values that only its own module makes. *)
-let rec names_class ?(fuel = 100) env t =
-  match (repr t).desc with
-  | Tconstr (path, [], _) when fuel > 0 -> (
-    match Env.find_type path env with
-    | {type_kind = Type_abstract; type_attributes; type_manifest; type_private}
-      -> (
-      match Runtime_attributes.process_runtime_annotation type_attributes with
-      | Some (Instance_of _) -> (
-        match type_manifest with
-        | None -> true
-        | Some body ->
-          type_private = Private
-          && names_class ~fuel:(fuel - 1) env (expand_head env body))
-      | Some (Not_undefined | Type_of _) | None -> false)
-    | _ -> false
-    | exception Not_found -> false)
-  | _ -> false
-
 (* The class of the values of [t] and its declared superclasses, nearest
    first: what the first declaration on its expansion chain that states a
    shape says, as [Variant_layout.recognized_as] reads it. *)
@@ -3838,6 +3814,37 @@ let class_of env t =
     | _ -> None
   in
   walk 100 t
+
+(* Whether [t] is nothing but a class: its declaration carries [@instanceOf]
+   itself, and is abstract or a private abbreviation of a type that names
+   another class, of which it declares a subclass. Every instance of the class
+   is then a value of [t]. A declaration with a record, an object or another
+   abstract type behind it, one that has its class only from the type it
+   abbreviates, as [@notUndefined type t = private element] does, or one that
+   restates that class, as [@instanceOf("Element") type t = private element]
+   does, has values that only its own module makes. *)
+let rec names_class ?(fuel = 100) env t =
+  match (repr t).desc with
+  | Tconstr (path, [], _) when fuel > 0 -> (
+    match Env.find_type path env with
+    | {type_kind = Type_abstract; type_attributes; type_manifest; type_private}
+      -> (
+      match Runtime_attributes.process_runtime_annotation type_attributes with
+      | Some (Instance_of name) -> (
+        match type_manifest with
+        | None -> true
+        | Some body -> (
+          let body = expand_head env body in
+          type_private = Private
+          && names_class ~fuel:(fuel - 1) env body
+          &&
+          match class_of env body with
+          | Some (superclass, _) -> superclass <> name
+          | None -> false))
+      | Some (Not_undefined | Type_of _) | None -> false)
+    | _ -> false
+    | exception Not_found -> false)
+  | _ -> false
 
 (* K(t) in UntaggedVariants.md, from [class_of env t]: the class of a class
    type and the superclasses its declaration states *)
