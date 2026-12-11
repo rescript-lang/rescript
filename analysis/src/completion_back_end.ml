@@ -99,18 +99,22 @@ let completion_for_exported_modules ~env ~prefix ~exact ~names_used =
 let completion_for_exported_values ~env ~prefix ~exact ~names_used =
   completion_for_exporteds (Exported.iter env.Query_env.exported Exported.Value)
     (Stamps.find_value env.file.stamps) ~prefix ~exact ~env ~names_used
-    (fun declared -> Completion.Value declared.item)
+    (fun declared ->
+      Completion.Value (Applied.value_type env declared.name.txt declared.item))
 
 let completion_for_exported_types ~env ~prefix ~exact ~names_used =
   completion_for_exporteds (Exported.iter env.Query_env.exported Exported.Type)
     (Stamps.find_type env.file.stamps) ~prefix ~exact ~env ~names_used
-    (fun declared -> Completion.Type declared.item)
+    (fun declared -> Completion.Type (Applied.type_declared env declared).item)
 
 let completions_for_exported_constructors ~(env : Query_env.t) ~prefix ~exact
     ~names_used =
   let res = ref [] in
   Exported.iter env.exported Exported.Type (fun _name stamp ->
-      match Stamps.find_type env.file.stamps stamp with
+      match
+        Stamps.find_type env.file.stamps stamp
+        |> Option.map (Applied.type_declared env)
+      with
       | Some ({item = {kind = Type.Variant constructors}} as t) ->
         res :=
           (constructors
@@ -135,7 +139,10 @@ let completion_for_exported_fields ~(env : Query_env.t) ~prefix ~exact
     ~names_used =
   let res = ref [] in
   Exported.iter env.exported Exported.Type (fun _name stamp ->
-      match Stamps.find_type env.file.stamps stamp with
+      match
+        Stamps.find_type env.file.stamps stamp
+        |> Option.map (Applied.type_declared env)
+      with
       | Some ({item = {kind = Record fields}} as t) ->
         res :=
           (fields
@@ -176,31 +183,43 @@ let find_module_in_scope ~env ~module_name ~scope =
   scope |> Scope.iter_modules_after_first_open process_module;
   !result
 
-let rec module_item_to_structure_env ~(env : Query_env.t) ~state ~package
+(* The env entered into the structure of the module item [name] of [env],
+   and the structure. Follows constraints and aliases. *)
+let rec module_item_to_structure_env ~(env : Query_env.t) ~state ~package ~name
     (item : Module.t) =
   match item with
-  | Module.Structure structure -> Some (env, structure)
+  | Module.Structure structure ->
+    Some (Query_env.enter_structure env structure, structure)
   | Module.Constraint (_, module_type) ->
-    module_item_to_structure_env ~state ~env ~package module_type
+    module_item_to_structure_env ~state ~env ~package ~name module_type
+  | Module.Applied (functor_, signature) ->
+    module_item_to_structure_env ~state ~env ~package ~name functor_
+    |> Option.map (fun (entered, structure) ->
+        ( Query_env.set_applied_if_some entered
+            (Some (Applied.root ~env ~name functor_ signature)),
+          structure ))
   | Module.Ident p -> (
     match
       Resolve_path.resolve_module_from_compiler_path ~state ~env ~package p
     with
     | Some (env2, Some declared2) ->
-      module_item_to_structure_env ~state ~env:env2 ~package declared2.item
+      (* Paths in the module item are those of the functor's body. *)
+      module_item_to_structure_env ~state
+        ~env:(Query_env.without_applied env2)
+        ~package ~name:declared2.name.txt declared2.item
+      |> Option.map (fun (entered, structure) ->
+          ( Query_env.set_applied_if_some entered
+              (Applied.member_module env2 declared2.name.txt),
+            structure ))
     | _ -> None)
-
-(* Given a declared module, return the env entered into its concrete structure
-   and the structure itself. Follows constraints and aliases *)
-let enter_structure_from_declared ~state ~(env : Query_env.t) ~package
-    (declared : Module.t Declared.t) =
-  match module_item_to_structure_env ~state ~env ~package declared.item with
-  | Some (env, s) -> Some (Query_env.enter_structure env s, s)
-  | None -> None
 
 let completions_from_structure_items ~(env : Query_env.t)
     (structure : Module.structure) =
   Structure_utils.unique_items structure
+  |> List.map (fun item ->
+      match env.applied with
+      | Some {signature} -> Applied.module_item signature item
+      | None -> item)
   |> List.filter_map (fun (it : Module.item) ->
       match it.kind with
       | Module.Value typ ->
@@ -227,22 +246,29 @@ let resolve_path_from_stamps ~state ~(env : Query_env.t) ~package ~scope
     (* [""] means completion after `ModuleName.` (trailing dot). *)
     match path with
     | [""] -> (
-      match module_item_to_structure_env ~state ~env ~package declared.item with
-      | Some (env, structure) ->
-        Some (Query_env.enter_structure env structure, "")
+      match
+        module_item_to_structure_env ~state ~env ~package
+          ~name:declared.name.txt declared.item
+      with
+      | Some (env, _structure) -> Some (env, "")
       | None -> None)
     | _ -> (
-      match Resolve_path.find_in_module ~env declared.item path with
+      match
+        Resolve_path.find_in_module ~env ~name:declared.name.txt declared.item
+          path
+      with
       | None -> None
       | Some res -> (
         match res with
         | `Local (env, name) -> Some (env, name)
-        | `Global (module_name, full_path) -> (
+        | `Global (module_name, full_path, applied) -> (
           match Process_cmt.file_for_module ~state ~package module_name with
           | None -> None
           | Some file ->
             Resolve_path.resolve_path ~env:(Query_env.from_file file) ~state
-              ~path:full_path ~package))))
+              ~path:full_path ~package
+            |> Option.map (fun (env, name) ->
+                (Query_env.set_applied_if_some env applied, name))))))
 
 let resolve_module_with_opens ~state ~opens ~package ~module_name =
   let rec loop opens =
@@ -717,8 +743,8 @@ let get_completions_for_path ~state ~debug ~opens ~full ~pos ~exact ~scope
       | Some (declared : Module.t Declared.t) when declared.is_exported = false
         -> (
         match
-          enter_structure_from_declared ~state ~env:env_file
-            ~package:full.package declared
+          module_item_to_structure_env ~state ~env:env_file
+            ~package:full.package ~name:declared.name.txt declared.item
         with
         | None -> []
         | Some (env_in_module, structure) ->
@@ -1311,8 +1337,7 @@ and get_completions_for_context_path ~state ~debug ~full ~opens ~raw_opens ~pos
                  of the current scope for the position we're at.*)
               match
                 Type_utils.get_module_path_relative_to_env ~debug
-                  ~env:env_completion_is_made_from ~env_from_item:env
-                  (Utils.expand_path p)
+                  ~env:env_completion_is_made_from ~env_from_item:env p
               with
               | None -> Some (true, [env.file.module_name])
               | Some p -> Some (false, p))
@@ -1694,10 +1719,15 @@ let rec complete_typed_value ~raw_opens ~full ~state ~prefix ~completion_context
       | _ -> false
     in
     let get_completion_name exported_value_name =
+      let env_completion_is_made_from = Query_env.from_file full.file in
       let fn_nname =
         Type_utils.get_module_path_relative_to_env ~debug:false
-          ~env:(Query_env.from_file full.file)
-          ~env_from_item:env (Utils.expand_path path)
+          ~env:env_completion_is_made_from ~env_from_item:env path
+        (* A type of a functor application has a path qualified with its file,
+           which this file does not need. *)
+        |> Option.map
+             (Type_utils.remove_current_module_if_needed
+                ~env_completion_is_made_from)
       in
       match fn_nname with
       | None -> None
@@ -1731,6 +1761,12 @@ let rec complete_typed_value ~raw_opens ~full ~state ~prefix ~completion_context
           match Stamps.find_value env.file.stamps stamp with
           | None -> all
           | Some declared_type_expr -> (
+            let declared_type_expr =
+              {
+                declared_type_expr with
+                item = Applied.value_type env name declared_type_expr.item;
+              }
+            in
             match get_exported_value_completion name declared_type_expr with
             | None -> all
             | Some completion -> completion :: all))

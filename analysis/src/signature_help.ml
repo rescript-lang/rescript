@@ -2,9 +2,10 @@ open Shared_types
 type cursor_at_arg = Unlabelled of int | Labelled of string
 
 (* Produces the doc string shown below the signature help for each parameter. *)
-let docs_for_label type_expr ~file ~state ~package ~supports_markdown_links =
+let docs_for_label ?env type_expr ~file ~state ~package ~supports_markdown_links
+    =
   let types =
-    Hover.find_relevant_types_from_type ~state ~file ~package type_expr
+    Hover.find_relevant_types_from_type ?env ~state ~file ~package type_expr
   in
   let type_names = types |> List.map (fun {Hover.name} -> name) in
   let type_definitions =
@@ -96,7 +97,9 @@ let find_function_type ~debug ~source ~kind_file ~pos ~full ~state =
                 file ))
       in
       match completables with
-      | Some ({kind = Value type_expr; docstring} :: _, env, package, file) ->
+      (* The function's own env, where its type's paths resolve. *)
+      | Some ({kind = Value type_expr; docstring; env} :: _, _, package, file)
+        ->
         let args, _, _ =
           Type_utils.extract_function_type2 type_expr ~env ~state ~package
         in
@@ -457,7 +460,7 @@ let signature_help ~debug ~source ~kind_file ~pos
         match
           find_function_type ~source ~kind_file ~debug ~pos ~full ~state
         with
-        | Some (args, docstring, type_expr, package, _env, file) ->
+        | Some (args, docstring, type_expr, package, env, file) ->
           if debug then
             Printf.printf "arg_at_cursor: %s\n"
               (match arg_at_cursor with
@@ -525,8 +528,8 @@ let signature_help ~debug ~source ~kind_file ~pos
                     Lsp.Types.MarkupContent.create
                       ~kind:Lsp.Types.MarkupKind.Markdown
                       ~value:
-                        (docs_for_label ~supports_markdown_links ~file ~state
-                           ~package label_typ_expr)
+                        (docs_for_label ~env ~supports_markdown_links ~file
+                           ~state ~package label_typ_expr)
                 in
                 Lsp.Types.ParameterInformation.create
                   ~label:(label_offsets fn_type_str (start, end_))
