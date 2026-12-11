@@ -151,6 +151,43 @@ does, and `@scope` puts its properties in front of the path, so
 @module("./shapes.js") @instanceOf("default") type shape
 ```
 
+A module path that is `.`, `..` or starts with `./` or `../` is read from the
+file that declares the type, as the path of an external is. In a package it
+names a file of the package, and that file is the class's module: for a type
+of `src/shapes/Shapes.res` in the package `shapes`, `"./shapes.js"` is
+`src/shapes/shapes.js`, and so is `"../shapes/shapes.js"` in
+`src/app/App.res`. The class records the package and the path from its root,
+with `.` segments left out and `..` resolved. The build system passes the
+directory of the source with `-bs-source-dir`, for an interface as for its
+implementation, since the compiler's artifacts are in one flat directory;
+editor tooling compiles with the same arguments. A tool that passes
+`-bs-package-name` without it gets an error for such a type and for a check
+of one of the same package; the directory is that of the real source, also
+where the tool compiles a copy of it. The path is
+compared as a string and no module is resolved, so `"./shapes"`,
+`"./shapes.js"` and `"./Shapes.js"` are three classes, as are a directory and
+its `index.js`, and a relative path and the package's own name.
+
+A check imports the file by its path from the module being compiled:
+`../shapes/shapes.js` in `src/app` and `./shapes.js` beside `Shapes.res`. A
+module of another package imports `shapes/src/shapes/shapes.js`
+(`tests/project_tests/instance_of_relative_module`). That also holds for a
+package that reaches the type through a dependency and does not depend on
+`shapes` itself: nothing checks that it can resolve `shapes`, as nothing does
+for the package of a `@module("three")` class. Like the module of an
+external, the file has to be beside the output of its directory: output that
+is not written beside the sources needs a copy of it, which another package
+imports as `shapes/lib/js/src/shapes/shapes.js`. Every package of a build is
+written with the package specs of the root project, so the place of the
+importing module's own output among its sources gives that path. A package
+that limits its `exports` has to export the file for other packages. A path
+that leaves the package, to a file beside it, keeps its `..` in front and is
+imported by the modules of the package only: a check in another package is
+an error. A file that is compiled without
+a package has no package root, so its path stays as it is written, in every
+module that checks the class, and it imports a file of a package from beside
+the package's sources.
+
 On a type without `@instanceOf`, `@module` and `@scope` have no effect, so
 they are errors. Before #9239 the compiler ignored them on every type without
 a word, which hid that bug.
@@ -178,7 +215,16 @@ outermost annotation decides. A shape is resolved in the environment the
 type is declared in, so an interface's shape is what its users see, even
 where the implementation knows more. An annotation that repeats
 the abbreviated type's, as the declarations of a module alias do, adds no
-superclass.
+superclass. It repeats it when it names the same class: in another directory,
+a relative module path is written as the path from there to the same file.
+A public abbreviation cannot declare a class. With the annotation of the
+abbreviated type, word for word, it names that type's class, also in another
+directory, where the relative path leads elsewhere: an interface that is
+printed for a module that includes a module of another directory has such
+declarations. A private abbreviation with that annotation is read like any
+other and declares a subclass in the file the path leads to from its own
+directory, and so is an abstract type: a printed signature with an abstract
+type of a relative class needs its path rewritten for another directory.
 
 An annotation on an abbreviation must agree with the abbreviated type. It can
 refine a type whose representation the compiler does not see, an abstract
@@ -241,7 +287,14 @@ variant a class is identified by its path and its module, so two types of the
 same class are one case (rule 6), while a global `Mesh` and the `Mesh` that
 `"three"` exports are two; across a signature the two declarations must also
 state the same superclasses and module
-(`runtime_annotation_interface_module_class.res`).
+(`runtime_annotation_interface_module_class.res`). A relative module in a
+package is the file it names, whichever file declares the type and however
+the path is written. Two types that name one file are one class: a variant
+has at most one of them, and a signature in one directory can state the class
+of a type in another, as a facade does with an abstract type over a type of
+an internal module. The same path in two directories names two files, so two
+classes. Without a package the path is compared as it is written
+(`Cross_instance_of_relative_module`).
 
 Coercions go by the classes the declarations state, so that every package
 can declare the slice of a class it uses, such as the DOM's `Element`, and
@@ -356,7 +409,8 @@ An unknown `typeof` is an error too (`type_of_invalid.res`). The class is read
 as a global; where a local binding of the same name is in scope, it is read
 through `globalThis` (#8785). A class of a module is read through the module's
 import, which the module that compiles the check adds, wherever the type is
-declared (`untagged_module_class_test.res`). The compiler trusts the annotations, as it
+declared (`untagged_module_class_test.res`), a file of a package by its path
+from that module. The compiler trusts the annotations, as it
 trusts the type of an external: a value that is not what its type declares is
 recognized by what it is (rule 10).
 

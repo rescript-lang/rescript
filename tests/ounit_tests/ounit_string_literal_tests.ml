@@ -787,7 +787,7 @@ b|}
              OUnit.assert_failure
                "expected Array.isArray simplification to remain active");
            let date =
-             Lam_compile_external_call.class_constructor
+             Lam_compile_external_call.class_constructor ~loc:Location.none
                (Variant_runtime.Instance.global "Date")
            in
            (match Js_exp_make.instanceof value date with
@@ -797,7 +797,7 @@ b|}
              assert_js_global ~expected:"Date" constructor
            | _ -> OUnit.assert_failure "expected an instanceof expression");
            match
-             (Lam_compile_external_call.class_constructor
+             (Lam_compile_external_call.class_constructor ~loc:Location.none
                 (Variant_runtime.Instance.global "Intl.Locale"))
                .expression_desc
            with

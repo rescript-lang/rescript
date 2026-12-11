@@ -48,6 +48,23 @@ val from_name : string -> t
 
 val is_empty : t -> bool
 
+val name : t -> string option
+(** The name of a package other than the runtime *)
+
+val file_path :
+  t ->
+  source_dir:string option ->
+  module_system ->
+  Variant_runtime.Instance.file ->
+  string
+(** The path that an output of a file of the package [t] imports a file of
+    another package by, [source_dir] being the directory of the importing
+    file from its package root. The file is beside the output of its own
+    directory, which every package of a build writes to the same place: with
+    ["lib/js/src/app"] the output directory of ["src/app"],
+    ["shapes/lib/js/src/shapes/shapes.js"]. Without both directories it is
+    beside the sources, ["shapes/src/shapes/shapes.js"]. *)
+
 val add_npm_package_path : t -> string -> t
 (** used by command line option 
     e.g [-bs-package-output commonjs:xx/path]

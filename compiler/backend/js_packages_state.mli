@@ -31,3 +31,8 @@ val set_package_map : string -> unit
 val get_packages_info : unit -> Js_packages_info.t
 
 val update_npm_package_path : string -> unit
+
+val set_source_dir : string -> unit
+(** The directory of the file being compiled, from the root of its package *)
+
+val get_source_dir : unit -> string option

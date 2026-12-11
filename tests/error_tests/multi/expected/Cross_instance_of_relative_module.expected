@@ -1,0 +1,11 @@
+===== Class_use.res =====
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/Cross_instance_of_relative_module/Class_use.res[0m:[2m9:3-13[0m
+
+   7 [2m│[0m type value =
+   8 [2m│[0m   | A(Class_types.circle)
+   [1;31m9[0m [2m│[0m   [1;31m| B(circle)[0m
+  10 [2m│[0m 
+
+  This untagged variant definition is invalid: At most one case can be an instance of Circle from "./shapes.js".

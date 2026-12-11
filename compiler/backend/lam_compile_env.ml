@@ -70,7 +70,7 @@ let reset () =
     since when we print it in the end, it will 
     be escaped quite ugly
 *)
-let add_js_module ?import_attributes
+let add_js_module ?import_attributes ?file
     (hint_name : External_ffi_types.module_bind_name) (module_name : string)
     default ~dynamic_import : Ident.t =
   let id =
@@ -85,7 +85,7 @@ let add_js_module ?import_attributes
   let lam_module_ident : J.module_id =
     {
       id;
-      kind = External {name = module_name; default; import_attributes};
+      kind = External {name = module_name; default; import_attributes; file};
       dynamic_import;
     }
   in
@@ -125,15 +125,35 @@ let can_load (id : Ident.t) =
     Hashtbl.replace (loadable_tbl ()) id.name loadable;
     loadable
 
+(* A file above the root of its package has a path from the modules of that
+   package only *)
+let can_import_file ({package; path} : Variant_runtime.Instance.file) =
+  (not (String.starts_with ~prefix:"../" path))
+  || Js_packages_info.name (Js_packages_state.get_packages_info ())
+     = Some package
+
+let checks_unimportable_class (block_type : Variant_runtime.block_type) =
+  match block_type with
+  | InstanceType (Class {name = {module_ = File file}}) ->
+    not (can_import_file file)
+  | InstanceType (Class {name = {module_ = Global | Module _}})
+  | InstanceType Array
+  | NumberType | StringType | BigintType | BooleanType | SymbolType
+  | FunctionType | ObjectType | UnknownType ->
+    false
+
 let rec names_unloadable_module (lam : Lambda.t) =
   (match lam with
     | Lglobal_module id -> not (can_load id)
+    | Lswitch (_, {sw_dispatch = Switch_variant {block_types}}) ->
+      List.exists checks_unimportable_class block_types
     | _ -> false)
   || Lambda_traverse.shallow_exists names_unloadable_module lam
 
 (* A stored body can name modules of packages this one does not depend on,
-   which are not on its load path. Inlining it would fail, so the caller
-   calls the value instead, as without a stored body. *)
+   which are not on its load path, or check a class whose file has no path
+   from here. Inlining it would fail, so the caller calls the value instead,
+   as without a stored body. *)
 let query_external_id_info (module_id : Ident.t) (name : string) : ident_info =
   let cmj_table = cmj_table_of_module_id ~dynamic_import:false module_id in
   let info = Js_cmj_format.query_by_name cmj_table name in

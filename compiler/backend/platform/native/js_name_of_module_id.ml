@@ -72,7 +72,12 @@ let string_of_module_id (dep_module_id : Lam_module_ident.t)
   let current_package_info = Js_packages_state.get_packages_info () in
   fix_path_for_windows
     (match dep_module_id.kind with
-    | External {name} -> name (* the literal string for external package *)
+    | External {file = Some file} ->
+      Js_packages_info.file_path current_package_info
+        ~source_dir:(Js_packages_state.get_source_dir ())
+        module_system file
+    | External {name; file = None} ->
+      name (* the literal string for external package *)
     (* This may not be enough,
         1. For cross packages, we may need settle
         down a single js package

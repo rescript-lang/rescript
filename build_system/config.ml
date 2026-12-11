@@ -60,7 +60,10 @@ let source_is_dev (config : t) relative_path =
     |> Option.value ~default:false
 
 (* Every package in one invocation must use the root project's effective
-   compiler options so dependencies expose outputs their consumers can use. *)
+   compiler options so dependencies expose outputs their consumers can use.
+   The compiler relies on the shared package specs to import a JavaScript
+   file of another package from beside that package's output
+   ([Js_packages_info.file_path]). *)
 let with_root_options (config : t) (root_config : t) =
   {
     config with

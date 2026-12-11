@@ -51,6 +51,7 @@ val ml_var_dot : Ident.t -> string -> t
 
 val external_var_field :
   ?import_attributes:External_ffi_types.import_attributes ->
+  ?file:Variant_runtime.Instance.file ->
   external_name:string ->
   Ident.t ->
   field:string ->

@@ -45,6 +45,7 @@ type error =
   | InvalidInstanceOf
   | InvalidModuleClass of string
   | InvalidClassModule
+  | ClassModuleWithoutSourceDir of string
   | InvalidClassScope of invalid_scope
   | ClassLocationWithoutClass of string * missing_class
   | UnsupportedInstanceOf of string * unsupported_class
@@ -145,6 +146,13 @@ let report_error ppf =
     fprintf ppf
       "@module on an @instanceOf type expects the module that exports the \
        class, such as @module(\"three\") or @module(\"./shapes.js\")."
+  | ClassModuleWithoutSourceDir module_ ->
+    fprintf ppf
+      "@module(\"%s\") is relative to this file, but the compiler was not \
+       given the directory of this file in its package. The build system \
+       passes it; a tool that runs the compiler with -bs-package-name has to \
+       pass -bs-source-dir too."
+      (String_literal.encode_js_string module_)
   | InvalidClassScope Not_properties ->
     fprintf ppf
       "@scope on an @instanceOf type expects the properties the class is read \
@@ -396,12 +404,15 @@ let typeof_name block_type =
 
 let runtime_annotation_to_string = function
   | Not_undefined -> "@" ^ not_undefined
-  | Instance_of {module_ = None; path} ->
-    Printf.sprintf "@%s(\"%s\")" instance_of path
-  | Instance_of {module_ = Some module_; path} ->
-    Printf.sprintf "@%s(\"%s\") @%s(\"%s\")" class_module
-      (String_literal.encode_js_string module_)
-      instance_of path
+  | Instance_of ({module_; path} as name) -> (
+    match module_ with
+    | Global -> Printf.sprintf "@%s(\"%s\")" instance_of path
+    | Module module_ ->
+      Printf.sprintf "@%s(\"%s\") @%s(\"%s\")" class_module
+        (String_literal.encode_js_string module_)
+        instance_of path
+    (* The path to a file is another one in each directory *)
+    | File _ -> "instanceof " ^ Instance.class_name_to_string name)
   | Type_of block_type ->
     Printf.sprintf "@%s(\"%s\")" type_of (typeof_name block_type)
 
@@ -425,8 +436,8 @@ let attribute_loc ~loc (attr_loc : Location.t) =
 
 (* The class at the path [name] of [@instanceOf(name)], read through the
    properties of [@scope] in [attrs], among the exports of the module of
-   [@module] or else among the globals. [name] is [None] when the payload of
-   [@instanceOf] is not a string. *)
+   [@module], as it is written, or else among the globals. [name] is [None]
+   when the payload of [@instanceOf] is not a string. *)
 let class_of_attributes ~loc (attrs : Parsetree.attributes) name =
   let attribute txt =
     match List.filter (fun ({Location.txt = txt'}, _) -> txt' = txt) attrs with
@@ -470,7 +481,7 @@ let class_of_attributes ~loc (attrs : Parsetree.attributes) name =
   | Some module_, Some name when is_export_path name ->
     (* Any export can be a class *)
     {
-      Instance.module_ = Some module_;
+      Instance.module_ = Module module_;
       path = String.concat "." (scopes @ [name]);
     }
   | Some module_, (Some _ | None) ->
@@ -482,6 +493,55 @@ let class_of_attributes ~loc (attrs : Parsetree.attributes) name =
     | None -> Instance.global path
     | Some reason -> raise (Error (loc, UnsupportedInstanceOf (path, reason))))
   | None, None -> raise (Error (loc, InvalidInstanceOf))
+
+(* The package of the file being compiled and the directory of that file
+   from the package root, with "/" between its names: [None] for a file that
+   is compiled without a package, and no directory where the compiler was
+   not given one. Set by [Js_packages_state], which holds them. *)
+let package_source_dir : (unit -> (string * string option) option) ref =
+  ref (fun () -> None)
+
+(* The path from the package root of what the relative module path [path]
+   names in a file of the directory [dir]: "." and empty segments are left
+   out and ".." leaves a directory, or stays where there is none to leave,
+   above the package root. A path that names a directory ends with "/", and
+   the package root is "". *)
+let file_in_package ~dir path =
+  let rec resolve rev_file = function
+    | [] -> rev_file
+    | ("." | "") :: rest -> resolve rev_file rest
+    | ".." :: rest -> (
+      match rev_file with
+      | [] | ".." :: _ -> resolve (".." :: rev_file) rest
+      | _ :: parent -> resolve parent rest)
+    | name :: rest -> resolve (name :: rev_file) rest
+  in
+  let segments = String.split_on_char '/' path in
+  let names_directory =
+    match List.rev segments with
+    | ("." | ".." | "") :: _ -> true
+    | _ -> false
+  in
+  match resolve [] (String.split_on_char '/' dir @ segments) with
+  | [] -> ""
+  | rev_file ->
+    String.concat "/" (List.rev rev_file) ^ if names_directory then "/" else ""
+
+(* The class that the annotation [name] of a declaration of the file being
+   compiled names. A relative module path is a path from that file, so in a
+   package the class is an export of the file the path leads to: the class
+   is the same one in every module, whichever file declares it and however
+   the path is written. Without a package the path stays as it is written. *)
+let declared_class ~loc (name : Instance.class_name) : Instance.class_name =
+  match name.module_ with
+  | Module module_ when External_ffi_types.is_package_relative_path module_ -> (
+    match !package_source_dir () with
+    | None -> name
+    | Some (package, Some dir) ->
+      {name with module_ = File {package; path = file_in_package ~dir module_}}
+    | Some (_, None) -> raise (Error (loc, ClassModuleWithoutSourceDir module_))
+    )
+  | Global | Module _ | File _ -> name
 
 (* The [@notUndefined], [@instanceOf] or [@typeOf] annotation in [attrs],
    validated, with the [@module] and [@scope] of an [@instanceOf]. Only

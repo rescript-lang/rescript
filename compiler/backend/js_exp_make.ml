@@ -156,15 +156,15 @@ let ml_var_dot (id : Ident.t) e : J.expression =
      var http = require("http")
    ]}
 *)
-let external_var_field ?import_attributes ~external_name:name (id : Ident.t)
-    ~field ~default : t =
+let external_var_field ?import_attributes ?file ~external_name:name
+    (id : Ident.t) ~field ~default : t =
   {
     expression_desc =
       Var
         (Qualified
            ( {
                id;
-               kind = External {name; default; import_attributes};
+               kind = External {name; default; import_attributes; file};
                dynamic_import = false;
              },
              Some field ));
@@ -181,7 +181,12 @@ let external_var ?import_attributes ~external_name (id : Ident.t) : t =
                id;
                kind =
                  External
-                   {name = external_name; default = false; import_attributes};
+                   {
+                     name = external_name;
+                     default = false;
+                     import_attributes;
+                     file = None;
+                   };
                dynamic_import = false;
              },
              None ));

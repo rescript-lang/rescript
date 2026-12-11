@@ -141,7 +141,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
       let oid : Lam_module_ident.t =
         {
           id;
-          kind = External {name = bundle; default; import_attributes};
+          kind =
+            External {name = bundle; default; import_attributes; file = None};
           dynamic_import = true;
         }
       in
