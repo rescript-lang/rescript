@@ -8,3 +8,4 @@ let f [arity:1]x =
 let rec = 1
 type nonrec rec = int
 type nonrec t = private
+let rec as x = 1

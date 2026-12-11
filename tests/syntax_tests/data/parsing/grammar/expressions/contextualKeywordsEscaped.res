@@ -18,3 +18,6 @@ let f = x =>
 let \"rec" = 1
 type \"rec" = int
 type t = \"private"
+// Positions count UTF-16 code units, so a character of more than one byte
+// before the name must not hide its escape.
+/* é 😀 */ let \"rec" as x = 1
