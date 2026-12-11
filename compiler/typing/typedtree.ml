@@ -569,3 +569,15 @@ let rec alpha_pat env p =
 
 let mkloc = Location.mkloc
 let mknoloc = Location.mknoloc
+
+let all_labels
+    (fields : (label_description * Longident.t loc * expression) array) =
+  match fields with
+  | [||] -> [||]
+  | _ ->
+    let lbl, _, _ = fields.(0) in
+    lbl.lbl_all
+
+let writes_all_labels fields =
+  Array.length fields > 0
+  && Array.length fields = Array.length (all_labels fields)

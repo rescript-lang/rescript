@@ -32,7 +32,9 @@ type t =
   | Unused_argument (* 20 *)
   | Nonreturning_statement (* 21 *)
   | Preprocessor of string (* 22 *)
-  | Useless_record_with (* 23 *)
+  | Useless_record_with of {source_is_variable: bool}
+    (* 23: whether the source of the spread is a variable, which can be
+       removed without dropping an effect *)
   | All_clauses_guarded (* 8, used to be 25 *)
   | Unused_var of string (* 26 *)
   | Unused_var_strict of string (* 27 *)
