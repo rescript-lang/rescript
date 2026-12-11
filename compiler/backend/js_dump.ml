@@ -55,6 +55,10 @@ module E = Js_exp_make
 module S = Js_stmt_make
 module L = Js_dump_lit
 
+(* Variables that [Lassign] assigns in the program currently being printed;
+   used by [ForRange] to bind a mutable finish variable in the loop header. *)
+let assignable_key = Request_local.new_key (fun () -> ref Set_ident.empty)
+
 (* There modules are dynamically inserted in the last stage
    {Caml_option}
 
@@ -1700,7 +1704,14 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
                       let cxt, new_id =
                         P.for_init f @@ fun () ->
                         match finish.expression_desc with
-                        | Number _ | Var _ ->
+                        | Number _ | Var (Qualified _) ->
+                          let cxt = pp_var_assign cxt f id in
+                          (expression ~level:1 cxt f for_ident_expression, None)
+                        | Var (Id finish_id)
+                          when not
+                                 (Js_analyzer.var_may_change
+                                    ~assignable:!(Domain.DLS.get assignable_key)
+                                    finish_id) ->
                           let cxt = pp_var_assign cxt f id in
                           (expression ~level:1 cxt f for_ident_expression, None)
                         | _ ->
@@ -2102,6 +2113,14 @@ and statements top cxt f b =
       loop cxt rest
   in
   loop cxt b
+
+let statements ~assignable top cxt f b =
+  let cell = Domain.DLS.get assignable_key in
+  let saved = !cell in
+  cell := assignable;
+  Fun.protect
+    ~finally:(fun () -> cell := saved)
+    (fun () -> statements top cxt f b)
 
 let string_of_expression (e : J.expression) =
   let buffer = Buffer.create 50 in

@@ -220,7 +220,7 @@ let variable_declaration : variable_declaration fn =
 let block : block fn = fun _self arg -> list _self.statement _self arg
 
 let program : program fn =
- fun _self {block = _x0; exports = _x1; export_set = _x2} ->
+ fun _self {block = _x0; exports = _x1; export_set = _x2; assignable = _x3} ->
   _self.block _self _x0
 
 let super : iter =

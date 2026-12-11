@@ -288,7 +288,7 @@ let subst (assignable : Set_ident.t) stats =
         | [] -> []);
   }
 
-let tailcall_inline ~assignable (program : J.program) =
+let tailcall_inline (program : J.program) =
   let stats = Js_pass_get_used.get_stats program in
-  let obj = subst assignable stats in
+  let obj = subst program.assignable stats in
   obj.program obj program

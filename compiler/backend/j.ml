@@ -210,8 +210,8 @@ and for_ident_expression = expression
 
 and finish_ident_expression = expression
 (* The end of a [ForRange]. It may have side effects. The loop header evaluates
-   it once and binds its value, unless it is a number or a variable, which the
-   loop test reads directly. *)
+   it once and binds its value, unless it is a number or a variable that cannot
+   change, which the loop test reads directly. *)
 
 (* https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/block
    block can be nested, specified in ES3
@@ -327,7 +327,12 @@ and variable_declaration = {
    be concatenated in both ways
 *)
 and block = statement list
-and program = {block: block; exports: exports; export_set: Set_ident.t}
+and program = {
+  block: block;
+  exports: exports;
+  export_set: Set_ident.t;
+  assignable: Set_ident.t;
+}
 
 and deps_program = {
   program: program;

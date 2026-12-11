@@ -1,0 +1,1 @@
+- Bind a `for` loop's upper/lower bound in the loop header when it reads a mutable local variable (such as a local `ref`) or a `@val` JavaScript global, so mutations during the loop do not change the iteration bound.

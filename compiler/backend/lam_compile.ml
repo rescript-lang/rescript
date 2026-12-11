@@ -1674,7 +1674,7 @@ let compile output_prefix =
      either. Start is evaluated before finish, and each only once:
      [for i in 0 to {Console.log("x"); 10}] must not print on each iteration. A
      JS loop test runs on each iteration, so [Js_dump] binds the end in the loop
-     header unless it is a number or a variable. *)
+     header unless it is a number or a variable that cannot change. *)
   and compile_for (id : J.for_ident) (start : Lambda.t) (finish : Lambda.t)
       (direction : Js_op.direction_flag) (body : Lambda.t)
       (lambda_cxt : Lam_compile_context.t) =

@@ -59,6 +59,7 @@ let transform_expression expression =
           [Js_stmt_make.define_variable ~kind:Lambda.Strict fn expression];
         exports = [];
         export_set = Set_ident.empty;
+        assignable = Set_ident.empty;
       }
   in
   match program.block with
@@ -208,6 +209,7 @@ let suites =
                    ];
                  exports = [];
                  export_set = Set_ident.empty;
+                 assignable = Set_ident.empty;
                }
            in
            match program.block with
