@@ -41,8 +41,21 @@ let rec is_obj_literal (x : _ Flow_ast.Expression.t) : bool =
 
 and is_literal_kv (x : _ Flow_ast.Expression.Object.property) =
   match x with
-  | Property (_, Init {value}) -> is_obj_literal value
-  | _ -> false
+  | Property
+      ( _,
+        Init
+          {
+            key =
+              StringLiteral _ | NumberLiteral _ | BigIntLiteral _ | Identifier _;
+            value;
+          } ) ->
+    is_obj_literal value
+  (* A computed key runs code. Methods, accessors and spreads are not
+     literals. *)
+  | Property (_, Init {key = Computed _ | PrivateName _})
+  | Property (_, (Method _ | Get _ | Set _))
+  | SpreadProperty _ ->
+    false
 
 let classify_exp (prog : _ Flow_ast.Expression.t) : Js_raw_info.exp =
   match prog with

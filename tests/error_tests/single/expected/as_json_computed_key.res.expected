@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/as_json_computed_key.res[0m:[2m1:28-50[0m
+
+  [1;31m1[0m [2m│[0m @val external f: (@as(json`[1;31m{[console.log("k")]: 1}[0m`) _, int) => unit = "
+    [2m│[0m [1;31mf"[0m
+  2 [2m│[0m 
+
+  an object literal expected
