@@ -48,6 +48,11 @@ val conflict : motion -> motion -> bool
 (** Whether code of the two motions can give other results when it runs in
     the other order *)
 
+val read_before_effects : Ident.t -> Lambda.t -> bool
+(** Whether [body] reads [param] only before it runs code with side effects.
+    A read in code that may run later, such as a function or a loop, does not
+    count as before. *)
+
 val size_upto : limit:int -> Lambda.t -> int
 (** The size of a lambda for inlining decisions if it is below [limit],
     [limit] otherwise. [limit] must be at most 1000. *)

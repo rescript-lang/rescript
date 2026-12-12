@@ -49,48 +49,6 @@ let param_table params new_params =
   List.iter2 (Hash_ident.add tbl) params new_params;
   tbl
 
-(* Whether [body] reads [param] only before it runs code with side effects.
-   A read in code that may run later, such as a function or a loop, does not
-   count as before. *)
-let read_before_effects param (body : Lambda.t) =
-  let exception Read_after_effects in
-  let effects = ref false in
-  let rec walk (lam : Lambda.t) =
-    match lam with
-    | Lvar v ->
-      if !effects && Ident.same v param then raise_notrace Read_after_effects
-    | Lconst _ | Lglobal_module _ -> ()
-    | Lprim {args} ->
-      List.iter walk args;
-      if not (Lam_analysis.no_side_effects lam) then effects := true
-    | Lapply {ap_func; ap_args} ->
-      walk ap_func;
-      List.iter walk ap_args;
-      effects := true
-    | Llet (_, _, arg, body) ->
-      walk arg;
-      walk body
-    | Lsequence (a, b) ->
-      walk a;
-      walk b
-    | Lifthenelse (cond, then_, else_, _) ->
-      walk cond;
-      let before = !effects in
-      walk then_;
-      let after_then = !effects in
-      effects := before;
-      walk else_;
-      effects := !effects || after_then
-    | Lfunction _ | Lletrec _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
-    | Lstaticcatch _ | Ltrywith _ | Ltryfinally _ | Lwhile _ | Lfor _
-    | Lfor_of _ | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
-      if Lam_hit.hit_variable param lam then raise_notrace Read_after_effects;
-      if not (Lam_analysis.no_side_effects lam) then effects := true
-  in
-  match walk body with
-  | () -> true
-  | exception Read_after_effects -> false
-
 (* The arguments of a call run left to right, then the body. Putting the
    argument for [param] where [body] reads it instead moves it after the
    arguments to its right and the code of [body] before the read. That changes
@@ -101,7 +59,7 @@ let can_move ~effects_after param body (arg : Lambda.t) =
   Lam_analysis.delay_safe arg
   || Lam_analysis.no_side_effects arg
      && (not effects_after)
-     && read_before_effects param body
+     && Lam_analysis.read_before_effects param body
 
 (* For each argument, whether an argument to its right has side effects *)
 let effects_after args =

@@ -216,11 +216,13 @@ function callSourceAndBound(c) {
 }
 
 function boundFieldOfField(o, f) {
-  let {inner: match, ...rest} = o;
+  let match = o.inner;
+  let i = match.i;
+  let {inner: __unused0, ...rest} = o;
   f();
   return [
     rest,
-    match.i
+    i
   ];
 }
 

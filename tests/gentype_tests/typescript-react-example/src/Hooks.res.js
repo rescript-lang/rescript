@@ -7,13 +7,14 @@ import * as ImportHookDefault from "./ImportHookDefault.res.js";
 import * as JsxRuntime from "react/jsx-runtime";
 
 function Hooks(props) {
+  let vehicle = props.vehicle;
   let match = React.useState(() => 0);
   let setCount = match[1];
   let count = match[0];
   return JsxRuntime.jsxs("div", {
     children: [
       JsxRuntime.jsx("p", {
-        children: "Hooks example " + (props.vehicle.name + (" clicked " + (String(count) + " times")))
+        children: "Hooks example " + (vehicle.name + (" clicked " + (String(count) + " times")))
       }),
       JsxRuntime.jsx("button", {
         onClick: param => setCount(param => count + 1 | 0),
@@ -46,9 +47,10 @@ function Hooks(props) {
 }
 
 function Hooks$Another$anotherComponent(props) {
+  let vehicle = props.vehicle;
   props.callback();
   return JsxRuntime.jsx("div", {
-    children: "Another Hook " + props.vehicle.name
+    children: "Another Hook " + vehicle.name
   });
 }
 
@@ -115,9 +117,10 @@ function functionWithRenamedArgs(_to, _Type, cb) {
 }
 
 function Hooks$WithRename$componentWithRenamedArgs(props) {
+  let _Type = props._Type;
   let _to = props._to;
   props.cb(_to);
-  return _to.name + props._Type.name;
+  return _to.name + _Type.name;
 }
 
 let WithRename = {

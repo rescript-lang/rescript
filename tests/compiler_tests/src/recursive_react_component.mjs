@@ -39,8 +39,9 @@ let ShadowedByLocalLet = {
 };
 
 function Recursive_react_component$ShadowedByNestedParameter(props) {
+  let foo = props.foo;
   return React.createElement(Recursive_react_component$Leaf, {
-    foo: props.foo
+    foo: foo
   });
 }
 
