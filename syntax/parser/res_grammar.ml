@@ -54,7 +54,6 @@ type t =
   | Structure
   | Implementation
   | Attribute
-  | TypeConstraint
   | AtomicTypExpr
   | ListExpr
   | Pattern
@@ -114,7 +113,6 @@ let to_string = function
   | Structure -> "structure"
   | Implementation -> "implementation"
   | Attribute -> "an attribute"
-  | TypeConstraint -> "constraints on a type"
   | AtomicTypExpr -> "a type"
   | ListExpr -> "an ocaml list expr"
   | PackageConstraint -> "a package constraint"
@@ -127,7 +125,8 @@ let to_string = function
 
 let is_signature_item_start = function
   | Token.At | Let _ | Typ | External | Exception | Open | Include | Module
-  | AtAt | PercentPercent ->
+  | AtAt | PercentPercent
+  | Lident ("external" | "exception" | "open") ->
     true
   | _ -> false
 
@@ -191,14 +190,14 @@ let is_string_field_decl_start = function
 
 (* TODO: overparse Uident ? *)
 let is_field_decl_start = function
-  | Token.At | Mutable | Lident _ -> true
+  | Token.At | Lident _ -> true
   (* recovery, TODO: this is not ideal… *)
   | Uident _ -> true
   | t when Token.is_keyword t -> true
   | _ -> false
 
 let is_record_decl_start = function
-  | Token.At | Mutable | Lident _ | DotDotDot -> true
+  | Token.At | Lident _ | DotDotDot -> true
   | _ -> false
 
 let is_typ_expr_start = function
@@ -299,7 +298,6 @@ let is_list_element grammar token =
   | PatternRecord -> is_pattern_record_item_start token
   | PatternDict -> is_dict_row_start token
   | Attribute -> is_attribute_start token
-  | TypeConstraint -> token = Constraint
   | PackageConstraint -> token = And
   | ConstructorDeclaration -> token = Bar
   | JsxAttribute -> is_jsx_attribute_start token
@@ -327,7 +325,6 @@ let is_list_terminator grammar token =
   | StringFieldDeclarations, Rbrace ->
     true
   | Attribute, token when token <> At -> true
-  | TypeConstraint, token when token <> Constraint -> true
   | PackageConstraint, token when token <> And -> true
   | ConstructorDeclaration, token when token <> Bar -> true
   | AttributePayload, Rparen -> true

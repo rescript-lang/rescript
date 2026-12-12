@@ -174,6 +174,69 @@ let digit_value ch =
 
 (* scanning helpers *)
 
+(* Whether [open], [exception] or [external], read from [start_off] up to the
+   scanner's position, starts a line as a declaration: only blanks are before
+   it on its line, and on the same line follows what the declaration takes
+   and what can't follow a variable. That is a module name or [!] after
+   [open], a constructor after [exception], and a name and [:] after
+   [external]. The word is then scanned as a keyword, as it was when it was
+   reserved, so that an unfinished expression on the line before ends there:
+
+     let x =
+     open Belt
+
+   Anywhere else the word is an identifier, and the parser reads it as the
+   keyword where a declaration can start: see [Res_core.starts_open]. *)
+let starts_declaration_line scanner ~start_off word =
+  let src = scanner.src in
+  let len = String.length src in
+  let rec starts_line i =
+    i < 0
+    ||
+    match String.unsafe_get src i with
+    | ' ' | '\t' -> starts_line (i - 1)
+    | '\n' | '\r' -> true
+    (* the last byte of a byte order mark *)
+    | '\xBF' -> i = 2 && byte_order_mark src <> ""
+    | _ -> false
+  in
+  let rec skip_blanks i =
+    if i < len then
+      match String.unsafe_get src i with
+      | ' ' | '\t' -> skip_blanks (i + 1)
+      | _ -> i
+    else i
+  in
+  let char_at i = if i < len then String.unsafe_get src i else hacky_eof_char in
+  let rec skip_name i =
+    match char_at i with
+    | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '\'' | '$' ->
+      skip_name (i + 1)
+    | _ -> i
+  in
+  (* the end of [\"name"], or [i] *)
+  let skip_exotic_name i =
+    if char_at i = '\\' && char_at (i + 1) = '"' then
+      match String.index_from_opt src (i + 2) '"' with
+      | Some close
+        when not (String.contains (String.sub src i (close - i)) '\n') ->
+        close + 1
+      | Some _ | None -> i
+    else i
+  in
+  starts_line (start_off - 1)
+  &&
+  let next = skip_blanks scanner.offset in
+  match (word, char_at next) with
+  | ("open" | "exception"), 'A' .. 'Z' -> true
+  | "open", '!' -> char_at (next + 1) <> '='
+  | "external", ('A' .. 'Z' | 'a' .. 'z' | '_') ->
+    char_at (skip_blanks (skip_name next)) = ':'
+  | "external", '\\' ->
+    let after = skip_exotic_name next in
+    after > next && char_at (skip_blanks after) = ':'
+  | _ -> false
+
 let scan_identifier scanner =
   let start_off = scanner.offset in
   let rec skip_good_chars scanner =
@@ -201,6 +264,11 @@ let scan_identifier scanner =
     next scanner;
     (* TODO: this isn't great *)
     Token.lookup_keyword "let?"
+  | _, "open" when starts_declaration_line scanner ~start_off str -> Token.Open
+  | _, "exception" when starts_declaration_line scanner ~start_off str ->
+    Token.Exception
+  | _, "external" when starts_declaration_line scanner ~start_off str ->
+    Token.External
   | _ -> Token.lookup_keyword str
 
 let scan_digits scanner ~base =

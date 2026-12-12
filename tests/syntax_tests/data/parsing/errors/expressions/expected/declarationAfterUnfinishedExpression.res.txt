@@ -1,0 +1,208 @@
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:4:13-5:4
+
+  2 │ // declarations, whatever is unfinished on the line before: the scanner 
+    │ reads
+  3 │ // the word as a keyword there, as it was when the word was reserved.
+  4 │ let a = f(x,
+  5 │ open Belt
+  6 │ let b = [1, 2,
+  7 │ exception E
+
+  Did you forget a `)` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:6:15-7:9
+
+  4 │ let a = f(x,
+  5 │ open Belt
+  6 │ let b = [1, 2,
+  7 │ exception E
+  8 │ let c = (1,
+  9 │ external f: int => int = "f"
+
+  Did you forget a `]` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:8:12-9:8
+
+   6 │ let b = [1, 2,
+   7 │ exception E
+   8 │ let c = (1,
+   9 │ external f: int => int = "f"
+  10 │ let d = list{1,
+  11 │ open! Belt
+
+  Did you forget a `)` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:10:16-11:4
+
+   8 │ let c = (1,
+   9 │ external f: int => int = "f"
+  10 │ let d = list{1,
+  11 │ open! Belt
+  12 │ let e = cond ?
+  13 │ open Belt
+
+  Did you forget a `}` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:12:15-13:4
+
+  10 │ let d = list{1,
+  11 │ open! Belt
+  12 │ let e = cond ?
+  13 │ open Belt
+  14 │ let g = cond ? 1 :
+  15 │ exception E(int)
+
+  I'm not sure what to parse here when looking at "open".
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:14:19-15:9
+
+  12 │ let e = cond ?
+  13 │ open Belt
+  14 │ let g = cond ? 1 :
+  15 │ exception E(int)
+  16 │ let h =
+  17 │ external \"g": int = "g"
+
+  I'm not sure what to parse here when looking at "exception".
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:16:8-17:8
+
+  14 │ let g = cond ? 1 :
+  15 │ exception E(int)
+  16 │ let h =
+  17 │ external \"g": int = "g"
+  18 │ let i = x =>
+  19 │ open Belt
+
+  This let-binding misses an expression
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:18:13-19:4
+
+  16 │ let h =
+  17 │ external \"g": int = "g"
+  18 │ let i = x =>
+  19 │ open Belt
+  20 │ let j: array<
+  21 │ exception E
+
+  I'm not sure what to parse here when looking at "open".
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:20:14-21:9
+
+  18 │ let i = x =>
+  19 │ open Belt
+  20 │ let j: array<
+  21 │ exception E
+  22 │ type k =
+  23 │ open Belt
+
+  Did you forget a `>` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:23:1-4
+
+  21 │ exception E
+  22 │ type k =
+  23 │ open Belt
+  24 │ type l = {a: int,
+  25 │ external f: int = "f"
+
+  Missing a type here
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:24:18-25:8
+
+  22 │ type k =
+  23 │ open Belt
+  24 │ type l = {a: int,
+  25 │ external f: int = "f"
+  26 │ let m = <div
+  27 │ open Belt
+
+  Did you forget a `}` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:27:1-4
+
+  25 │ external f: int = "f"
+  26 │ let m = <div
+  27 │ open Belt
+  28 │ let n = () => {
+  29 │   let y = g(x,
+
+  I'm not sure what to parse here when looking at "open".
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:29:15-30:6
+
+  27 │ open Belt
+  28 │ let n = () => {
+  29 │   let y = g(x,
+  30 │   open Belt
+  31 │   y
+  32 │ }
+
+  Did you forget a `)` here?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/declarationAfterUnfinishedExpression.res:33:9-13
+
+  31 │   y
+  32 │ }
+  33 │ let o = <div>
+  34 │ open Belt
+  35 │ 
+
+  Missing </div>
+
+let a = f x
+open Belt
+let b = [|1;2|]
+exception E 
+let c = (1)
+external f : int -> int (a:1) = "f"
+let d = [1]
+open! Belt
+let e = cond ? [%rescript.exprhole ] : [%rescript.exprhole ]
+open Belt
+let g = cond ? 1 : [%rescript.exprhole ]
+exception E of int 
+let h = [%rescript.exprhole ]
+external g : int = "g"
+let i [arity:1]x = [%rescript.exprhole ]
+open Belt
+let (j : array) = [%rescript.exprhole ]
+exception E 
+type nonrec k = [%rescript.typehole ]
+open Belt
+type nonrec l = {
+  a: int }
+external f : int = "f"
+let m = <div />
+open Belt
+let n [arity:1]() = {let y = g x in let open Belt in y}
+let o = <div>
+open Belt
