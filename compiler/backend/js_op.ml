@@ -66,6 +66,10 @@ type kind =
       name: string;
       default: bool;
       import_attributes: External_ffi_types.import_attributes option;
+      file: Variant_runtime.Instance.file option;
+          (** The file of a package to import from another package or from
+              none, whose path depends on the output of the file being
+              compiled; [name] is its path beside the sources *)
     }
 
 type property = Lambda.let_kind = Strict | Alias | StrictOpt | Variable

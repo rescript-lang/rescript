@@ -376,6 +376,22 @@ let compiler_argument_tests =
             "LetUnwrap";
           ])
         "compiler arguments follow phase ordering";
+      let source_dir source_kind path =
+        let rec source_dir = function
+          | "-bs-source-dir" :: dir :: _ -> Some dir
+          | _ :: rest -> source_dir rest
+          | [] -> None
+        in
+        source_dir
+          (Compiler_args.compiler_arguments_with_common ~config ~common_args:[]
+             ~module_name:"A" ~source_kind ~has_interface:true ~path)
+      in
+      check
+        (source_dir Source.Interface "src/nested/A.resi" = Some "src/nested"
+        && source_dir Source.Implementation "src/nested/A.res"
+           = Some "src/nested"
+        && source_dir Source.Implementation "A.res" = Some ".")
+        "an interface and its implementation get the directory of the source";
       check
         (Compiler_args.parser_flags
            ~ppx_flags:[["./ppx/local.js"; "--flag"]; ["../shared-ppx"]]

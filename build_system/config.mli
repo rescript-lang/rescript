@@ -7,6 +7,14 @@ val namespaced_module_name : namespace -> string -> string
 val path_in_root : string -> string
 val exists_in_root : string -> bool
 val source_is_dev : t -> string -> bool
+
+val configured_source_path : t -> string -> string option
+(** The path from the package root that the build compiles the source file
+    at an absolute path with symlinks resolved by: under the directory of its
+    configured source as written, such as ["link/A.res"] for
+    ["/project/src/real/A.res"] with the source ["link"] a symlink to
+    ["src/real"]. [None] outside every source. *)
+
 val with_root_options : t -> t -> t
 val load : string -> t
 val load_root : string -> t

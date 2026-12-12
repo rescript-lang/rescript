@@ -72,6 +72,19 @@ let node_rebase_file ~from ~to_ file =
        else node_relative_path ~from:(Dir from) (Dir to_))
     file
 
+let node_path_from_dir ~dir file =
+  let file_dir, base =
+    match String.rindex_opt file '/' with
+    | Some i ->
+      (String.sub file 0 i, String.sub file (i + 1) (String.length file - i - 1))
+    | None -> (Literals.node_current, file)
+  in
+  let path = node_rebase_file ~from:dir ~to_:file_dir base in
+  (* A directory at the end of "." or ".." is written as that *)
+  if path = "./" || path = "../" || String.ends_with ~suffix:"/../" path then
+    String.sub path 0 (String.length path - 1)
+  else path
+
 let ( // ) x y =
   if x = Filename.current_dir_name then y
   else if y = Filename.current_dir_name then x

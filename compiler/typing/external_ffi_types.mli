@@ -93,8 +93,8 @@ val check_decl : ?loc:Location.t -> external_decl -> prim_name:string -> unit
 (** Validation of a declaration *)
 
 val is_package_relative_path : string -> bool
-(** Whether a module path starts with ["./"] or ["../"], so that it is read
-    from the file that writes it *)
+(** Whether a module path is ["."], [".."] or starts with ["./"] or ["../"],
+    so that it is read from the file that writes it *)
 
 val is_relative : external_decl -> prim_name:string -> bool
 (** Does the declaration refer to a package-relative path? Other modules must

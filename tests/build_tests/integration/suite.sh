@@ -162,4 +162,5 @@ fi
 
 # Compiler-args tests
 ./compiler-args/01-compiler-args-cwd-invariant.sh &&
-./compiler-args/02-warnings-in-parser-and-compiler.sh
+./compiler-args/02-warnings-in-parser-and-compiler.sh &&
+./compiler-args/03-symlinked-source-dir.sh

@@ -1,0 +1,4 @@
+lib
+**/*.mjs
+**/*.cjs
+!node_modules

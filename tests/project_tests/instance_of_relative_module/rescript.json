@@ -1,0 +1,23 @@
+{
+  "name": "instance_of_relative_module",
+  "sources": [
+    {
+      "dir": "src",
+      "subdirs": true
+    },
+    "src/../extra"
+  ],
+  "package-specs": [
+    {
+      "module": "esmodule",
+      "in-source": true,
+      "suffix": ".mjs"
+    },
+    {
+      "module": "commonjs",
+      "in-source": false,
+      "suffix": ".cjs"
+    }
+  ],
+  "dependencies": ["shapes-dep", "shapes-facade"]
+}

@@ -1224,7 +1224,8 @@ let compile output_prefix =
         | None -> assert false)
       | Instance Array -> E.is_array e
       | Instance (Class {name}) ->
-        E.instanceof e (Lam_compile_external_call.class_constructor name)
+        E.instanceof e
+          (Lam_compile_external_call.class_constructor ~loc:sw_loc name)
       | Not_null -> E.not (E.is_null e)
       | Not test -> E.not (test_exp test)
       | And (test1, test2) -> E.and_ (test_exp test1) (test_exp test2)

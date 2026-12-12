@@ -216,7 +216,7 @@ let assemble_args_has_splice (arg_types : specs) (args : exprs) : exprs * bool =
   let args = aux arg_types args in
   (args, !dynamic)
 
-let translate_scoped_module_val
+let translate_scoped_module_val ?file
     (module_name : External_ffi_types.external_module_name option) (fn : string)
     (scopes : string list) =
   match module_name with
@@ -225,22 +225,22 @@ let translate_scoped_module_val
     | [] ->
       let default = fn = "default" in
       let id =
-        Lam_compile_env.add_js_module ?import_attributes module_bind_name bundle
-          default ~dynamic_import:false
+        Lam_compile_env.add_js_module ?import_attributes ?file module_bind_name
+          bundle default ~dynamic_import:false
       in
-      E.external_var_field ?import_attributes ~external_name:bundle ~field:fn
-        ~default id
+      E.external_var_field ?import_attributes ?file ~external_name:bundle
+        ~field:fn ~default id
     | x :: rest ->
       (* A leading "default" scope is the module's default export: import
          it as such, like [external x: t = "default"] *)
       let default = x = "default" in
       let id =
-        Lam_compile_env.add_js_module ?import_attributes module_bind_name bundle
-          default ~dynamic_import:false
+        Lam_compile_env.add_js_module ?import_attributes ?file module_bind_name
+          bundle default ~dynamic_import:false
       in
       let start =
-        E.external_var_field ?import_attributes ~external_name:bundle ~field:x
-          ~default id
+        E.external_var_field ?import_attributes ?file ~external_name:bundle
+          ~field:x ~default id
       in
       List.fold_left E.dot start (List.append rest [fn]))
   | None -> (
@@ -254,16 +254,53 @@ let translate_scoped_module_val
 (* The constructor of a class, read like the value of an external: a global
    path, such as "Intl.Locale", is a global with properties, so that a binding
    that shadows the global's name is noticed; an export of a module is
-   imported as [@module] imports it. *)
-let class_constructor ({module_; path} : Variant_runtime.Instance.class_name) =
+   imported as [@module] imports it. A file of the package being compiled is
+   imported by its path from the file being compiled, which an external of
+   this file writes the same way. A file of another package has a path for
+   each output, known when the output is written. *)
+let class_constructor ~loc
+    ({module_; path} as class_name : Variant_runtime.Instance.class_name) =
   let scopes, name = Ext_list.split_at_last (String.split_on_char '.' path) in
-  let module_name =
-    Option.map
-      (fun bundle : External_ffi_types.external_module_name ->
-        {bundle; module_bind_name = Phint_nothing; import_attributes = None})
-      module_
+  let export ?file bundle =
+    translate_scoped_module_val ?file
+      (Some {bundle; module_bind_name = Phint_nothing; import_attributes = None})
+      name scopes
   in
-  translate_scoped_module_val module_name name scopes
+  let cannot_import reason =
+    Loc_report.raise_errorf ~loc
+      "Cannot import the class %s to recognize its instances: %s"
+      (Variant_runtime.Instance.class_name_to_string class_name)
+      reason
+  in
+  match module_ with
+  | Global -> translate_scoped_module_val None name scopes
+  | Module bundle -> export bundle
+  | File file -> (
+    match
+      ( Js_packages_info.name (Js_packages_state.get_packages_info ()),
+        Js_packages_state.get_source_dir () )
+    with
+    | Some package, Some source_dir when package = file.package ->
+      (* From the source directory with "." and ".." resolved, as they are in
+         [file]: "src" for "src/../src" *)
+      let dir =
+        match Runtime_attributes.file_in_package ~dir:source_dir "" with
+        | "" -> Literals.node_current
+        | directory ->
+          (* without the "/" that ends the path of a directory *)
+          String.sub directory 0 (String.length directory - 1)
+      in
+      export (Ext_path.node_path_from_dir ~dir file.path)
+    | Some package, None when package = file.package ->
+      cannot_import
+        "the compiler was not given the directory of this file in its package. \
+         The build system passes it; a tool that runs the compiler with \
+         -bs-package-name has to pass -bs-source-dir too."
+    | _ when not (Lam_compile_env.can_import_file file) ->
+      cannot_import
+        "its file is outside its package, so only the modules of that package \
+         can import it."
+    | _ -> export ~file (Variant_runtime.Instance.file_to_string file))
 
 (* The function a JSX external refers to; [Translcore] only builds [Pjsx]
    for [Decl_val] externals that aren't the module itself *)
