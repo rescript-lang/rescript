@@ -31,33 +31,57 @@ let exists_in_root root =
   File_util.exists (Filename.concat root "rescript.json")
   || File_util.exists (Filename.concat root "bsconfig.json")
 
+let canonical_directory path =
+  try Some (Platform.canonicalize_path path)
+  with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> None
+
+(* The configured source whose directory holds [directory], an absolute path
+   with symlinks resolved, and the path of [directory] below that source's
+   directory: "" for the directory itself *)
+let source_holding (config : t) directory =
+  let comparable = Platform.normalize_path_for_comparison in
+  List.find_map
+    (fun (source : source) ->
+      match canonical_directory (Filename.concat config.root source.dir) with
+      | None -> None
+      | Some source_directory ->
+        let prefix = Filename.concat source_directory "" in
+        if comparable directory = comparable source_directory then
+          Some (source, "")
+        else if
+          source.recurse
+          && String.starts_with ~prefix:(comparable prefix)
+               (comparable directory)
+        then
+          Some
+            ( source,
+              String.sub directory (String.length prefix)
+                (String.length directory - String.length prefix) )
+        else None)
+    config.sources
+
 let source_is_dev (config : t) relative_path =
-  let canonical path =
-    try Some (Platform.canonicalize_path path)
-    with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> None
-  in
-  let source_parent =
-    Filename.concat config.root relative_path |> Filename.dirname |> canonical
-  in
-  match source_parent with
+  match
+    Filename.concat config.root relative_path
+    |> Filename.dirname |> canonical_directory
+  with
   | None -> false
-  | Some source_parent ->
-    let comparable = Platform.normalize_path_for_comparison in
-    List.find_map
-      (fun (source : source) ->
-        match canonical (Filename.concat config.root source.dir) with
-        | None -> None
-        | Some directory ->
-          if
-            comparable source_parent = comparable directory
-            || source.recurse
-               && String.starts_with
-                    ~prefix:(Filename.concat directory "" |> comparable)
-                    (comparable source_parent)
-          then Some source.is_dev
-          else None)
-      config.sources
-    |> Option.value ~default:false
+  | Some source_parent -> (
+    match source_holding config source_parent with
+    | Some (source, _) -> source.is_dev
+    | None -> false)
+
+(* The path from the package root of the source file [file], an absolute
+   path with symlinks resolved, as the build names it: under the directory of
+   its configured source as written, which can be a symlink *)
+let configured_source_path (config : t) file =
+  match source_holding config (Filename.dirname file) with
+  | Some (source, below) ->
+    let directory =
+      if below = "" then source.dir else Filename.concat source.dir below
+    in
+    Some (Filename.concat directory (Filename.basename file))
+  | None -> None
 
 (* Every package in one invocation must use the root project's effective
    compiler options so dependencies expose outputs their consumers can use.
