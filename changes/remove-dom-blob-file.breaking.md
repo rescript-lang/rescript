@@ -1,0 +1,1 @@
+- Remove the `Dom`, `Dom_storage` and `Dom_storage2` modules and `Stdlib.Blob` and `Stdlib.File` from the standard library. Use the types of a DOM binding library, or declare your own, such as `@instanceOf("Blob") type blob`; types of the same class coerce to each other with `:>`. `JsxEvent.Toggle.source` now returns the new `JsxEvent.element`.

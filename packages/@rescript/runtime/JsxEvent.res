@@ -4,6 +4,12 @@
  * SPDX-License-Identifier: MIT
  */
 
+// The DOM classes that events return. They state every superclass, so they
+// coerce with `:>` to the same classes declared by DOM bindings.
+@instanceOf("EventTarget") type eventTarget
+@instanceOf("Node") type node = private eventTarget
+@instanceOf("Element") type element = private node
+
 type synthetic<'a>
 
 module MakeEventWithType = (
@@ -15,13 +21,13 @@ module MakeEventWithType = (
   @get external cancelable: Type.t => bool = "cancelable"
   @get external currentTarget: Type.t => {..} = "currentTarget"
 
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
   @get external defaultPrevented: Type.t => bool = "defaultPrevented"
   @get external eventPhase: Type.t => int = "eventPhase"
   @get external isTrusted: Type.t => bool = "isTrusted"
   @get external nativeEvent: Type.t => {..} = "nativeEvent"
 
-  /* Should return Dom.event */
+  /* Should return an Event */
   @send external preventDefault: Type.t => unit = "preventDefault"
 
   @send external isDefaultPrevented: Type.t => bool = "isDefaultPrevented"
@@ -32,7 +38,7 @@ module MakeEventWithType = (
 
   @get external target: Type.t => {..} = "target"
 
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
   @get external timeStamp: Type.t => float = "timeStamp"
   @get external type_: Type.t => string = "type"
   @send external persist: Type.t => unit = "persist"
@@ -45,7 +51,7 @@ module Synthetic = {
   @get external bubbles: synthetic<'a> => bool = "bubbles"
   @get external cancelable: synthetic<'a> => bool = "cancelable"
   @get external currentTarget: synthetic<'a> => {..} = "currentTarget"
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
 
   @get external defaultPrevented: synthetic<'a> => bool = "defaultPrevented"
 
@@ -53,7 +59,7 @@ module Synthetic = {
   @get external isTrusted: synthetic<'a> => bool = "isTrusted"
   @get external nativeEvent: synthetic<'a> => {..} = "nativeEvent"
 
-  /* Should return Dom.event */
+  /* Should return an Event */
   @send external preventDefault: synthetic<'a> => unit = "preventDefault"
 
   @send external isDefaultPrevented: synthetic<'a> => bool = "isDefaultPrevented"
@@ -64,7 +70,7 @@ module Synthetic = {
 
   @get external target: synthetic<'a> => {..} = "target"
 
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
   @get external timeStamp: synthetic<'a> => float = "timeStamp"
   @get external type_: synthetic<'a> => string = "type"
   @send external persist: synthetic<'a> => unit = "persist"
@@ -80,7 +86,7 @@ module Clipboard = {
   include MakeEventWithType({type t = t})
 
   @get external clipboardData: t => {..} = "clipboardData"
-  /* Should return Dom.dataTransfer */
+  /* Should return a DataTransfer */
 }
 
 module Composition = {
@@ -121,7 +127,7 @@ module Focus = {
   include MakeEventWithType({type t = t})
 
   @get @return(nullable) external relatedTarget: t => option<{..}> = "relatedTarget"
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
 }
 
 module Form = {
@@ -154,7 +160,7 @@ module Mouse = {
 
   @get @return(nullable) external relatedTarget: t => option<{..}> = "relatedTarget"
 
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
   @get external screenX: t => int = "screenX"
   @get external screenY: t => int = "screenY"
   @get external shiftKey: t => bool = "shiftKey"
@@ -170,7 +176,7 @@ module Pointer = {
   @get @get
   external detail: t => int = "detail"
 
-  /* external view : t -> Dom.window = "view" */
+  /* external view : t -> window = "view" */
   /* Should return DOMAbstractView/WindowProxy */
 
   /* MouseEvent */
@@ -193,10 +199,10 @@ module Pointer = {
   @get external buttons: t => int = "buttons"
 
   @get @return(nullable) external relatedTarget: t => option<{..}> = "relatedTarget"
-  /* Should return Dom.eventTarget */
+  /* Should return an EventTarget */
 
   /* PointerEvent */
-  /* external pointerId : t -> Dom.eventPointerId = "pointerId" [@@get] */
+  /* external pointerId : t -> int = "pointerId" [@@get] */
   @get external width: t => float = "width"
   @get external height: t => float = "height"
   @get external pressure: t => float = "pressure"
@@ -223,7 +229,7 @@ module Touch = {
 
   @get external altKey: t => bool = "altKey"
   @get external changedTouches: t => {..} = "changedTouches"
-  /* Should return Dom.touchList */
+  /* Should return a TouchList */
 
   @get external ctrlKey: t => bool = "ctrlKey"
 
@@ -232,10 +238,10 @@ module Touch = {
   @get external metaKey: t => bool = "metaKey"
   @get external shiftKey: t => bool = "shiftKey"
   @get external targetTouches: t => {..} = "targetTouches"
-  /* Should return Dom.touchList */
+  /* Should return a TouchList */
 
   @get external touches: t => {..} = "touches"
-  /* Should return Dom.touchList */
+  /* Should return a TouchList */
 }
 
 module UI = {
@@ -245,7 +251,7 @@ module UI = {
   include MakeEventWithType({type t = t})
 
   @get external detail: t => int = "detail"
-  /* external view : t -> Dom.window = "view" [@@get] */
+  /* external view : t -> window = "view" [@@get] */
   /* Should return DOMAbstractView/WindowProxy */
 }
 
@@ -307,5 +313,5 @@ module Toggle = {
   @get external newState: t => [#closed | #"open"] = "newState"
 
   /** The element that triggered the toggle. Available in React 19.3 and later. */
-  @get @return(nullable) external source: t => option<Dom.element> = "source"
+  @get @return(nullable) external source: t => option<element> = "source"
 }
