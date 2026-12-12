@@ -26,6 +26,7 @@ type state = {
   mutable packages_info: Js_packages_info.t;
   mutable making_runtime: bool;
   mutable source_dir: string option;
+  mutable source_dir_as_passed: string option;
 }
 
 (* Package and output specifications belong to a compiler request. Keep the
@@ -35,6 +36,7 @@ let fresh () =
     packages_info = Js_packages_info.empty;
     making_runtime = false;
     source_dir = None;
+    source_dir_as_passed = None;
   }
 
 let key = Request_local.new_key fresh
@@ -71,19 +73,21 @@ let set_source_dir dir =
     if Ext_sys.is_windows_or_cygwin then Ext_string.replace_backward_slash dir
     else dir
   in
+  let state = current () in
+  state.source_dir_as_passed <- Some dir;
   (* In the form [Runtime_attributes.file_in_package] gives the files of
      classes, which imports are rebased from: a directory such as
      "src/../src" that the build system passes as configured is "src" *)
-  let dir =
-    match Runtime_attributes.file_in_package ~dir "" with
-    | "" -> Literals.node_current
-    | directory ->
-      (* without the "/" that ends the path of a directory *)
-      String.sub directory 0 (String.length directory - 1)
-  in
-  (current ()).source_dir <- Some dir
+  state.source_dir <-
+    Some
+      (match Runtime_attributes.file_in_package ~dir "" with
+      | "" -> Literals.node_current
+      | directory ->
+        (* without the "/" that ends the path of a directory *)
+        String.sub directory 0 (String.length directory - 1))
 
 let get_source_dir () = (current ()).source_dir
+let get_source_dir_as_passed () = (current ()).source_dir_as_passed
 
 (* The type checker finds the file that a relative module path of a class
    names with these *)

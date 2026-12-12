@@ -1,9 +1,12 @@
 {
   "name": "instance_of_relative_module",
-  "sources": {
-    "dir": "src",
-    "subdirs": true
-  },
+  "sources": [
+    {
+      "dir": "src",
+      "subdirs": true
+    },
+    "src/../extra"
+  ],
   "package-specs": [
     {
       "module": "esmodule",

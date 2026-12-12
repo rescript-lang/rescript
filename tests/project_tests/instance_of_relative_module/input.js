@@ -162,6 +162,18 @@ assert.deepEqual(await jsImports("lib/js/src/shapes/Dir.cjs"), ["."]);
 assert.deepEqual(await jsImports("lib/js/src/shapes/sub/Up.cjs"), [".."]);
 assert.deepEqual(await jsImports("lib/js/src/app/Dirs.cjs"), ["../shapes/"]);
 
+// A source directory configured as "src/../extra" is that directory, for
+// the outputs of both module systems. Its module imports are not, as on
+// master, so these outputs are not run.
+assert.deepEqual(await jsImports("extra/Extra.mjs"), [
+  "../src/shapes/shapes.js",
+  "shapes-dep/src/hex/dep_shapes.js",
+]);
+assert.deepEqual(await jsImports("lib/js/extra/Extra.cjs"), [
+  "../src/shapes/shapes.js",
+  "shapes-dep/lib/js/src/hex/dep_shapes.js",
+]);
+
 // With the module of the directory in that output, the checks run
 const commonjsShapes = path.join(import.meta.dirname, "lib/js/src/shapes");
 await fs.writeFile(

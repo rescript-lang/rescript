@@ -59,7 +59,8 @@ val file_path :
   string
 (** The path that an output of a file of the package [t] imports a file of
     another package by, [source_dir] being the directory of the importing
-    file from its package root. The file is beside the output of its own
+    file from its package root, spelled as the output directories of [t]
+    spell it. The file is beside the output of its own
     directory, which every package of a build writes to the same place: with
     ["lib/js/src/app"] the output directory of ["src/app"],
     ["shapes/lib/js/src/shapes/shapes.js"]. Without both directories it is

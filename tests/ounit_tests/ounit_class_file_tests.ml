@@ -83,6 +83,16 @@ let suites =
            from_package ~from ~source_dir Commonjs "src/shapes/"
              "shapes/lib/js/src/shapes/";
            from_package ~from ~source_dir Esmodule "" "shapes/";
+           (* a source directory configured with ".." in it, which the
+              output directory spells the same *)
+           from_package
+             ~from:(package "app" ["commonjs:lib/js/src/extra/../app:.cjs"])
+             ~source_dir:"src/extra/../app" Commonjs "src/shapes/shapes.js"
+             "shapes/lib/js/src/shapes/shapes.js";
+           from_package
+             ~from:(package "app" ["commonjs:lib/js/../outside:.cjs"])
+             ~source_dir:"../outside" Commonjs "src/shapes/shapes.js"
+             "shapes/lib/js/src/shapes/shapes.js";
            (* sources in the package root *)
            from_package
              ~from:(package "app" ["commonjs:lib/js/.:.cjs"])
