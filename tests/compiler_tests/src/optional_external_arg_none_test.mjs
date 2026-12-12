@@ -33,7 +33,8 @@ function hello(name, param) {
 }
 
 function helloUser(names, id) {
-  return greet(Primitive_option.valFromOption(names[id]));
+  let name = names[id];
+  return greet(name !== undefined ? Primitive_option.valFromOption(name) : undefined);
 }
 
 function item(keys, id) {

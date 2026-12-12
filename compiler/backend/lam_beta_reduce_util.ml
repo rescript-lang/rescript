@@ -93,8 +93,11 @@ let simple_beta_reduce params body args =
       opt
   in
   (* Substitutes in the operands from left to right. The operands from
-     position [conditional_from] on may not be evaluated. *)
-  let rec aux_exn ~conditional_from i (us : Lambda.t list) =
+     position [conditional_from] on may not be evaluated. When [read_at] is an
+     operand position, the primitive reads its external callee, method, or
+     [@scope] path in JavaScript right before that operand runs. *)
+  let rec aux_exn ~conditional_from ~read_at i (us : Lambda.t list) =
+    if i = read_at then evaluate ~conditional:false body_rank Reads;
     match us with
     | [] -> []
     | u :: rest ->
@@ -111,7 +114,7 @@ let simple_beta_reduce params body args =
         | Lconst _ -> u
         | _ -> raise_notrace Not_simple_apply
       in
-      u :: aux_exn ~conditional_from (i + 1) rest
+      u :: aux_exn ~conditional_from ~read_at (i + 1) rest
   in
   (* The reduced term runs the unused arguments first, then what the body
      evaluates *)
@@ -150,8 +153,11 @@ let simple_beta_reduce params body args =
     let conditional_from =
       if Lambda.may_skip_operands primitive then 1 else max_int
     in
+    let read_at =
+      Option.value ~default:(-1) (Lam_analysis.callee_read_at primitive)
+    in
     try
-      let new_args = aux_exn ~conditional_from 0 ap_args in
+      let new_args = aux_exn ~conditional_from ~read_at 0 ap_args in
       check_order_exn ();
       let result =
         seq_unused param_hash params
@@ -181,7 +187,9 @@ let simple_beta_reduce params body args =
         | Lvar fn_name -> find_param_exn ~conditional:false fn_name f
         | _ -> f
       in
-      let new_args = aux_exn ~conditional_from:max_int 0 ap_args in
+      let new_args =
+        aux_exn ~conditional_from:max_int ~read_at:(-1) 0 ap_args
+      in
       check_order_exn ();
       let result =
         seq_unused param_hash params

@@ -32,6 +32,12 @@ val delay_safe : Lambda.t -> bool
     after other code, gives the same value. No variable is assigned yet
     where it is used (checked by [Lam_check.check]). *)
 
+val callee_read_at : Lambda.primitive -> int option
+(** Operand position at which [primitive] reads an external function, class,
+    method, or [@scope] path in JavaScript before evaluating operands from that
+    position on: [Some 0] for [@val]/[@new], [Some 1] for [@send] or [@scope]d
+    property/index access after the receiver, [None] otherwise. *)
+
 val reads_callee : Lambda.primitive -> bool
 (** The call of an external function or class, which reads it from its global
     or module before the arguments run *)

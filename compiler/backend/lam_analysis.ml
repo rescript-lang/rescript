@@ -77,10 +77,20 @@ let rec delay_safe (lam : Lambda.t) : bool =
   | Lfor _ | Lfor_of _ | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
     false
 
-let reads_callee (primitive : Lambda.primitive) =
+let callee_read_at (primitive : Lambda.primitive) =
   match primitive with
-  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> true
-  | _ -> false
+  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> Some 0
+  | Pjs_call {ffi = {kind = Decl_send _}} -> Some 1
+  | Pjs_call
+      {
+        ffi =
+          {kind = Decl_set _ | Decl_get_index | Decl_set_index; scopes = _ :: _};
+      } ->
+    Some 1
+  | _ -> None
+
+let reads_callee (primitive : Lambda.primitive) =
+  callee_read_at primitive = Some 0
 
 type motion = Anywhere | Reads | Effects
 
