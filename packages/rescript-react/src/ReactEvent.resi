@@ -36,6 +36,9 @@
    1. myMouseEvent.preventDefault() -> ReactEvent.Mouse.preventDefault(myMouseEvent)
    2. myKeyboardEvent.which -> ReactEvent.Keyboard.which(myKeyboardEvent)
  */
+@instanceOf("Window") type window = private JsxEvent.eventTarget
+type eventPointerId
+
 type synthetic<'a> = JsxEvent.synthetic<'a>
 
 module Synthetic: {
@@ -95,7 +98,7 @@ module Clipboard: {
   @get external timeStamp: t => float = "timeStamp"
   @get external type_: t => string = "type"
   @send external persist: t => unit = "persist"
-  @get external clipboardData: t => {..} = "clipboardData" /* Should return Dom.dataTransfer */
+  @get external clipboardData: t => {..} = "clipboardData" /* Should return a DataTransfer */
 }
 
 module Composition: {
@@ -175,7 +178,7 @@ module Focus: {
   @send external persist: t => unit = "persist"
 
   @get @return(nullable)
-  external relatedTarget: t => option<{..}> = "relatedTarget" /* Should return Dom.eventTarget */
+  external relatedTarget: t => option<{..}> = "relatedTarget" /* Should return an EventTarget */
 }
 
 module Form: {
@@ -233,7 +236,7 @@ module Mouse: {
   @get external pageY: t => int = "pageY"
 
   @get @return(nullable)
-  external relatedTarget: t => option<{..}> = "relatedTarget" /* Should return Dom.eventTarget */
+  external relatedTarget: t => option<{..}> = "relatedTarget" /* Should return an EventTarget */
 
   @get external screenX: t => int = "screenX"
   @get external screenY: t => int = "screenY"
@@ -268,7 +271,7 @@ module Pointer: {
 
   // UIEvent
   @get external detail: t => int = "detail"
-  @get external view: t => Dom.window = "view" /* Should return DOMAbstractView/WindowProxy */
+  @get external view: t => window = "view" /* Should return DOMAbstractView/WindowProxy */
 
   // MouseEvent
   @get external screenX: t => int = "screenX"
@@ -292,10 +295,10 @@ module Pointer: {
   @get external buttons: t => int = "buttons"
 
   @get @return(nullable)
-  external relatedTarget: t => option<{..}> = "relatedTarget" /* Should return Dom.eventTarget */
+  external relatedTarget: t => option<{..}> = "relatedTarget" /* Should return an EventTarget */
 
   // PointerEvent
-  @get external pointerId: t => Dom.eventPointerId = "pointerId"
+  @get external pointerId: t => eventPointerId = "pointerId"
   @get external width: t => float = "width"
   @get external height: t => float = "height"
   @get external pressure: t => float = "pressure"
@@ -346,7 +349,7 @@ module Touch: {
   @get external type_: t => string = "type"
   @send external persist: t => unit = "persist"
   @get external altKey: t => bool = "altKey"
-  @get external changedTouches: t => {..} = "changedTouches" /* Should return Dom.touchList */
+  @get external changedTouches: t => {..} = "changedTouches" /* Should return a TouchList */
   @get external ctrlKey: t => bool = "ctrlKey"
 
   @send
@@ -354,8 +357,8 @@ module Touch: {
 
   @get external metaKey: t => bool = "metaKey"
   @get external shiftKey: t => bool = "shiftKey"
-  @get external targetTouches: t => {..} = "targetTouches" /* Should return Dom.touchList */
-  @get external touches: t => {..} = "touches" /* Should return Dom.touchList */
+  @get external targetTouches: t => {..} = "targetTouches" /* Should return a TouchList */
+  @get external touches: t => {..} = "touches" /* Should return a TouchList */
 }
 
 module UI: {
@@ -377,7 +380,7 @@ module UI: {
   @get external type_: t => string = "type"
   @send external persist: t => unit = "persist"
   @get external detail: t => int = "detail"
-  @get external view: t => Dom.window = "view" /* Should return DOMAbstractView/WindowProxy */
+  @get external view: t => window = "view" /* Should return DOMAbstractView/WindowProxy */
 }
 
 module Wheel: {

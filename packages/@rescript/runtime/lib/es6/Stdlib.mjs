@@ -12,7 +12,7 @@ function assertEqual(a, b) {
     RE_EXN_ID: "Assert_failure",
     _1: [
       "Stdlib.res",
-      160,
+      158,
       4
     ],
     Error: new Error()
@@ -27,8 +27,6 @@ let $$Array;
 
 let $$BigInt;
 
-let Blob;
-
 let Bool;
 
 let Console;
@@ -38,8 +36,6 @@ let $$DataView;
 let $$Date;
 
 let Dict;
-
-let File;
 
 let Float;
 
@@ -146,13 +142,11 @@ export {
   IntervalId,
   $$Array,
   $$BigInt,
-  Blob,
   Bool,
   Console,
   $$DataView,
   $$Date,
   Dict,
-  File,
   Float,
   Int,
   $$Intl,

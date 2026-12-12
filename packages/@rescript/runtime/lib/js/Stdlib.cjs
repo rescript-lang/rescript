@@ -12,7 +12,7 @@ function assertEqual(a, b) {
     RE_EXN_ID: "Assert_failure",
     _1: [
       "Stdlib.res",
-      160,
+      158,
       4
     ],
     Error: new Error()
@@ -27,8 +27,6 @@ let $$Array;
 
 let $$BigInt;
 
-let Blob;
-
 let Bool;
 
 let Console;
@@ -38,8 +36,6 @@ let $$DataView;
 let $$Date;
 
 let Dict;
-
-let File;
 
 let Float;
 
@@ -145,13 +141,11 @@ exports.TimeoutId = TimeoutId;
 exports.IntervalId = IntervalId;
 exports.$$Array = $$Array;
 exports.$$BigInt = $$BigInt;
-exports.Blob = Blob;
 exports.Bool = Bool;
 exports.Console = Console;
 exports.$$DataView = $$DataView;
 exports.$$Date = $$Date;
 exports.Dict = Dict;
-exports.File = File;
 exports.Float = Float;
 exports.Int = Int;
 exports.$$Intl = $$Intl;
