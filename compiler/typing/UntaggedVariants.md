@@ -308,6 +308,13 @@ let f = (input: WebAPI.input, el: WebAPI.element) => {
 }
 ```
 
+A type clash where the rule refuses the coercion between two class types,
+such as an argument of one declaration passed for another, also directly or
+inside another type such as `option<_>`, explains it the same way when the
+source states the target's class, since the two types then both read as that
+class (`error_message_utils.ml:print_extra_type_clash_help`). Two unrelated
+classes get the plain type clash.
+
 | Coercion | Error | Fixture |
 | --- | --- | --- |
 | `(element :> Dom.input)` with `element: View.element` | View.element is the class Element, a subclass of Node. Dom.input is the class HTMLInputElement, a subclass of Element and Node. A class type coerces to a class type when it states that type's class and all its superclasses. View.element does not state HTMLInputElement. | `class_identity_not_an_ancestor.res` |
@@ -318,6 +325,10 @@ let f = (input: WebAPI.input, el: WebAPI.element) => {
 | `(x :> V.checked)` with `@instanceOf("Element") type checked = private W.element` | Type W.element is not a subtype of V.checked | `class_identity_restated_refinement.res` |
 | `(mesh :> Three.mesh)` with `mesh` a global `Mesh` and `Three.mesh` the `Mesh` that `"three"` exports | Scene.mesh does not state Mesh from "three". | `class_identity_module.res` |
 | `(circle :> B.circle)`, both `@module("./shapes.js") @instanceOf("Circle")` | A relative module path names a file next to the one that declares the type, so another declaration with the same path is not known to be the same class, and does not coerce to it. | `class_identity_relative_module.res` |
+| `WebAPI.focus(element)` with `element: ReactDOM.element` | This has type: ReactDOM.element But this function argument is expecting: WebAPI.element ReactDOM.element is the class Element and declares no superclass. ... ReactDOM.element does not state Node. | `class_identity_argument_fewer_superclasses.res` |
+| `WebAPI.focusFirst(element)` with `element: option<ReactDOM.element>` | The incompatible parts: ReactDOM.element vs WebAPI.element ReactDOM.element is the class Element and declares no superclass. ... ReactDOM.element does not state Node. | `class_identity_argument_nested.res` |
+| `W.test(date)` with `date: W.date`, `W.test` taking a `RegExp` class type | This has type: W.date But this function argument is expecting: W.regexp | `class_identity_argument_unrelated.res` |
+| `B.area(circle)` with `circle: A.circle`, both `@module("./shapes.js") @instanceOf("Circle")` | This has type: A.circle But this function argument is expecting: B.circle B.circle is the class Circle from "./shapes.js". A relative module path names a file ... | `class_identity_argument_relative_module.res` |
 
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be

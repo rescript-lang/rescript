@@ -1754,6 +1754,52 @@ let print_record_field_subtype_violation ppf
       (Path.name right_record_name)
       (Path.name left_record_name)
 
+(* Why a coercion between two class types ([@instanceOf]) is refused, for
+   the class contexts of [Ctype.subtype_context]: one line a fact, each
+   starting with a break, for a vertical box. Prints nothing for the other
+   contexts. *)
+let report_class_coercion ppf (ctx : Ctype.subtype_context) =
+  match ctx with
+  | Class_not_stated
+      {
+        source;
+        source_class;
+        source_ancestors;
+        target;
+        target_class;
+        target_ancestors;
+        missing;
+      } ->
+    let class_name = Variant_runtime.Instance.class_name_to_string in
+    let names classes =
+      match List.rev_map class_name classes with
+      | [] -> ""
+      | [c] -> c
+      | last :: rev_rest ->
+        String.concat ", " (List.rev rev_rest) ^ " and " ^ last
+    in
+    let describe path cls ancestors =
+      fprintf ppf "@ @{<info>%s@} is the class %s" (Path.name path)
+        (class_name cls);
+      match ancestors with
+      | [] -> fprintf ppf " and declares no superclass."
+      | _ -> fprintf ppf ", a subclass of %s." (names ancestors)
+    in
+    describe source source_class source_ancestors;
+    describe target target_class target_ancestors;
+    fprintf ppf
+      "@ A class type coerces to a class type when it states that type's class \
+       and all its superclasses. %s does not state %s."
+      (Path.name source) (names missing)
+  | Class_of_relative_module {target; class_name} ->
+    fprintf ppf
+      "@ @{<info>%s@} is the class %s. A relative module path names a file \
+       next to the one that declares the type, so another declaration with the \
+       same path is not known to be the same class, and does not coerce to it."
+      (Path.name target)
+      (Variant_runtime.Instance.class_name_to_string class_name)
+  | _ -> ()
+
 let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
   wrap_printing_env env (fun () ->
       reset ();
@@ -1901,45 +1947,8 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
             "@ @{<info>%s@} is private: its values can only be built in the \
              module that defines it, so another type cannot be coerced to it."
             (Path.name typename)
-        | Class_not_stated
-            {
-              source;
-              source_class;
-              source_ancestors;
-              target;
-              target_class;
-              target_ancestors;
-              missing;
-            } ->
-          let class_name = Variant_runtime.Instance.class_name_to_string in
-          let names classes =
-            match List.rev_map class_name classes with
-            | [] -> ""
-            | [c] -> c
-            | last :: rev_rest ->
-              String.concat ", " (List.rev rev_rest) ^ " and " ^ last
-          in
-          let describe path cls ancestors =
-            fprintf ppf "@ @{<info>%s@} is the class %s" (Path.name path)
-              (class_name cls);
-            match ancestors with
-            | [] -> fprintf ppf " and declares no superclass."
-            | _ -> fprintf ppf ", a subclass of %s." (names ancestors)
-          in
-          describe source source_class source_ancestors;
-          describe target target_class target_ancestors;
-          fprintf ppf
-            "@ A class type coerces to a class type when it states that type's \
-             class and all its superclasses. %s does not state %s."
-            (Path.name source) (names missing)
-        | Class_of_relative_module {target; class_name} ->
-          fprintf ppf
-            "@ @{<info>%s@} is the class %s. A relative module path names a \
-             file next to the one that declares the type, so another \
-             declaration with the same path is not known to be the same class, \
-             and does not coerce to it."
-            (Path.name target)
-            (Variant_runtime.Instance.class_name_to_string class_name)
+        | (Class_not_stated _ | Class_of_relative_module _) as ctx ->
+          report_class_coercion ppf ctx
         | Record_array_mismatch {array_record_name; object_record_name} ->
           fprintf ppf
             "@ The record @{<info>%s@} is represented as a JavaScript array \
