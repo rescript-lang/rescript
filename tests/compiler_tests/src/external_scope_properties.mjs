@@ -14,7 +14,7 @@ function values() {
     null.onNull,
     true.onTrue,
     false.onFalse,
-    new (this.Klass)(),
+    new this.Klass(),
     import.meta.env,
     Lib["foo-bar"].class.ofModule,
     Lib.class["foo-bar"].moduleAfterScope,
@@ -35,7 +35,7 @@ function countArguments() {
 }
 
 function calls(t) {
-  new (Lib["foo-bar"].Klass)().class["foo-bar"].send(t["foo-bar"].get);
+  new Lib["foo-bar"].Klass().class["foo-bar"].send(t["foo-bar"].get);
   t.class.set = t["foo-bar"][0];
 }
 
