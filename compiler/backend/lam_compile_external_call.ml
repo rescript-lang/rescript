@@ -216,6 +216,16 @@ let assemble_args_has_splice (arg_types : specs) (args : exprs) : exprs * bool =
   let args = aux arg_types args in
   (args, !dynamic)
 
+(* Only the global (the first scope, or the external's own name without
+   scopes) can be a path. Expose its root to Js_pass_external_shadow and
+   the printer's name reservation. Later properties are literal names. *)
+let global_path path =
+  if not (String.contains path '.') then E.js_global path
+  else
+    match String.split_on_char '.' path with
+    | root :: fields -> List.fold_left E.dot (E.js_global root) fields
+    | [] -> assert false
+
 let translate_scoped_module_val ?file
     (module_name : External_ffi_types.external_module_name option) (fn : string)
     (scopes : string list) =
@@ -244,12 +254,9 @@ let translate_scoped_module_val ?file
       in
       List.fold_left E.dot start (List.append rest [fn]))
   | None -> (
-    (*  no [@@module], assume it's global *)
     match scopes with
-    | [] -> E.js_global fn
-    | x :: rest ->
-      let start = E.js_global x in
-      List.fold_left E.dot start (rest @ [fn]))
+    | [] -> global_path fn
+    | x :: rest -> List.fold_left E.dot (global_path x) (rest @ [fn]))
 
 (* The constructor of a class, read like the value of an external: a global
    path, such as "Intl.Locale", is a global with properties, so that a binding
@@ -260,8 +267,8 @@ let translate_scoped_module_val ?file
    each output, known when the output is written. *)
 let class_constructor ~loc
     ({module_; path} as class_name : Variant_runtime.Instance.class_name) =
-  let scopes, name = Ext_list.split_at_last (String.split_on_char '.' path) in
   let export ?file bundle =
+    let scopes, name = Ext_list.split_at_last (String.split_on_char '.' path) in
     translate_scoped_module_val ?file
       (Some {bundle; module_bind_name = Phint_nothing; import_attributes = None})
       name scopes
@@ -273,7 +280,7 @@ let class_constructor ~loc
       reason
   in
   match module_ with
-  | Global -> translate_scoped_module_val None name scopes
+  | Global -> global_path path
   | Module bundle -> export bundle
   | File file -> (
     match

@@ -145,13 +145,13 @@ let is_jsx_value_name name =
 let printed_ident_name (id : Ident.t) =
   if Ext_ident.is_js id then id.name else Ext_ident.convert id.name
 
-let rec is_jsx_member_expression (e : J.expression) =
+let rec is_dotted_path (e : J.expression) =
   match e.expression_desc with
   | Var _ -> true
   | Static_index (obj, name, _) ->
     Js_dump_property.obj_property_no_need_quot
       (Ext_ident.unwrap_uppercase_exotic name)
-    && is_jsx_member_expression obj
+    && is_dotted_path obj
   | _ -> false
 
 let is_jsx_tag (tag : J.expression) =
@@ -171,7 +171,7 @@ let is_jsx_tag (tag : J.expression) =
   | Var (Qualified ({kind = External _}, Some name)) ->
     Js_dump_property.obj_property_no_need_quot
       (Ext_ident.unwrap_uppercase_exotic name)
-  | Static_index _ -> is_jsx_member_expression tag
+  | Static_index _ -> is_dotted_path tag
   | _ -> false
 
 let is_empty_fragment ~fragment ~spread ~props ~key =
@@ -1353,7 +1353,10 @@ and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
         P.group f 0 (fun _ ->
             P.string f L.new_;
             P.space f;
-            let cxt = expression ~level:16 cxt f e in
+            (* Keep [new ns.Box()] when the path is an explicit property
+               read. A call in the path still needs [new (f().Box)()]. *)
+            let level = if is_dotted_path e then 15 else 16 in
+            let cxt = expression ~level cxt f e in
             P.paren_group f 0 (fun _ -> arguments cxt f args)))
   | Cond (e, e1, e2) ->
     let action () =

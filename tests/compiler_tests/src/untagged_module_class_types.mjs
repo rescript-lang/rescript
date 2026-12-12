@@ -12,7 +12,7 @@ function makeCircle(prim) {
 }
 
 function makeSquare(prim) {
-  return new (Untagged_module_class_libMjs.shapes.Square)();
+  return new Untagged_module_class_libMjs.shapes.Square();
 }
 
 function makePolygon(prim) {
