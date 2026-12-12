@@ -2807,6 +2807,20 @@ let rec approx_present v = function
   | Lvar vv -> Ident.same v vv
   | _ -> true
 
+(* A field of a record (which may be a view of a mutable record, or mutated by
+   JavaScript) or an array length can change when later code has side effects,
+   so [lower_bind] must not push it past an effectful guard or test. *)
+let arg_may_change = function
+  | Lprim
+      {
+        primitive =
+          ( Pfield
+              (_, (Fld_record _ | Fld_record_inline _ | Fld_record_extension _))
+          | Parraylength );
+      } ->
+    true
+  | _ -> false
+
 let rec lower_bind v arg lam =
   match lam with
   | Lifthenelse (cond, ifso, ifnot, locs) -> (
@@ -2819,16 +2833,21 @@ let rec lower_bind v arg lam =
       | If_locs {if_loc; then_loc; else_loc} ->
         if_ ~loc:if_loc ~then_loc ~else_loc cond ifso ifnot
     in
+    let can_lower =
+      (not (arg_may_change arg)) || Lambda_effects.no_side_effects cond
+    in
     match (pcond, pso, pnot) with
     | false, false, false -> lam
-    | false, true, false -> rebuild (lower_bind v arg ifso) ifnot
-    | false, false, true -> rebuild ifso (lower_bind v arg ifnot)
+    | false, true, false when can_lower -> rebuild (lower_bind v arg ifso) ifnot
+    | false, false, true when can_lower -> rebuild ifso (lower_bind v arg ifnot)
     | _, _, _ -> bind Alias v arg lam)
   | Lswitch (ls, ({sw_consts = [(i, act, loc)]; sw_blocks = []} as sw))
-    when not (approx_present v ls) ->
+    when (not (approx_present v ls))
+         && ((not (arg_may_change arg)) || Lambda_effects.no_side_effects ls) ->
     switch ls {sw with sw_consts = [(i, lower_bind v arg act, loc)]}
   | Lswitch (ls, ({sw_consts = []; sw_blocks = [(i, act, loc)]} as sw))
-    when not (approx_present v ls) ->
+    when (not (approx_present v ls))
+         && ((not (arg_may_change arg)) || Lambda_effects.no_side_effects ls) ->
     switch ls {sw with sw_blocks = [(i, lower_bind v arg act, loc)]}
   | Llet (Alias, vv, lv, l) ->
     if approx_present v lv then bind Alias v arg lam

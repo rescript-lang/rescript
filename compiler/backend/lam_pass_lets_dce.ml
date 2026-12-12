@@ -16,56 +16,77 @@ let lets_helper (count_var : Ident.t -> Lam_pass_count.used_info) lam : Lambda.t
   let subst : Lambda.t Hash_ident.t = Hash_ident.create 16 in
   let string_table : string Hash_ident.t = Hash_ident.create 16 in
   let used v = (count_var v).times > 0 in
-  let rec simplif (lam : Lambda.t) =
+  let rec inline_alias ?original v l1 l2 =
+    let simplify_rhs () =
+      match original with
+      | Some _ -> simplif l1
+      | None -> l1
+    in
+    let keep l1' l2' =
+      match original with
+      | Some orig when l1' == l1 && l2' == l2 -> orig
+      | Some _ | None -> Lambda.let_ Alias v l1' l2'
+    in
+    match (count_var v, l1) with
+    | {times = 0; _}, _ -> simplif l2
+    | {times = 1; captured = false}, _ ->
+      let l1' = simplify_rhs () in
+      if Lam_analysis.delay_safe l1' || Lam_analysis.read_before_effects v l2
+      then (
+        Hash_ident.add subst v l1';
+        simplif l2)
+      else keep l1' (simplif l2)
+    | {times = 1; captured = true}, Lvar _
+    | ( _,
+        ( Lconst
+            ( Const_int _ | Const_assertfalse | Const_constructor _
+            | Const_char _ | Const_float _ | Const_bigint _ | Const_polyvar _
+            | Const_js_true | Const_js_false | Const_js_undefined _ )
+        (* could be poly-variant [`A] -> [65a]*)
+        | Lprim {primitive = Pfield _; args = [Lglobal_module _]} ) )
+    (* Note for some constant which is not
+       inlined, we can still record it and
+       do constant folding independently
+    *)
+      ->
+      Hash_ident.add subst v (simplify_rhs ());
+      simplif l2
+    (* A captured constant is moved into the closure only when it allocates
+       nothing: a block would be a new one on each call. *)
+    | {times = 1; captured = true}, Lconst c
+      when not (Lambda.const_is_allocating c) ->
+      Hash_ident.add subst v (simplify_rhs ());
+      simplif l2
+    | _, Lconst (Const_string s) ->
+      (* only "" added for later inlining *)
+      Hash_ident.add string_table v s;
+      Lambda.let_ Alias v l1 (simplif l2)
+    (* we need move [simplif l2] later, since adding Hash does have side effect *)
+    | _ ->
+      (* [simplif] records substitutions as it goes, and the body was
+         already being simplified before the bound expression here, so keep
+         that order explicit. *)
+      let l2' = simplif l2 in
+      let l1' = simplify_rhs () in
+      keep l1' l2'
+  and simplif (lam : Lambda.t) =
     match lam with
     | Lvar v -> (
       match Hash_ident.find_opt subst v with
       | Some lam -> lam
       | None -> lam)
-    | Llet ((Strict | Alias | StrictOpt), v, Lvar w, l2) ->
-      Hash_ident.add subst v (simplif (Lambda.var w));
-      simplif l2
-    | Llet (Alias, v, l1, l2) -> (
-      (* For alias, [l1] is pure, we can always inline,
-          when captured, we should avoid recomputation
-      *)
-      match (count_var v, l1) with
-      | {times = 0; _}, _ -> simplif l2
-      | {times = 1; captured = false}, _
-      | {times = 1; captured = true}, Lvar _
-      | ( _,
-          ( Lconst
-              ( Const_int _ | Const_assertfalse | Const_constructor _
-              | Const_char _ | Const_float _ | Const_bigint _ | Const_polyvar _
-              | Const_js_true | Const_js_false | Const_js_undefined _ )
-          (* could be poly-variant [`A] -> [65a]*)
-          | Lprim {primitive = Pfield _; args = [Lglobal_module _]} ) )
-      (* Note for some constant which is not
-         inlined, we can still record it and
-         do constant folding independently
-      *)
-        ->
-        Hash_ident.add subst v (simplif l1);
+    | Llet ((Strict | Alias | StrictOpt), v, Lvar w, l2) -> (
+      match simplif (Lambda.var w) with
+      | Lvar _ as w' ->
+        Hash_ident.add subst v w';
         simplif l2
-      (* A captured constant is moved into the closure only when it allocates
-         nothing: a block would be a new one on each call. *)
-      | {times = 1; captured = true}, Lconst c
-        when not (Lambda.const_is_allocating c) ->
-        Hash_ident.add subst v (simplif l1);
-        simplif l2
-      | _, Lconst (Const_string s) ->
-        (* only "" added for later inlining *)
-        Hash_ident.add string_table v s;
-        Lambda.let_ Alias v l1 (simplif l2)
-      (* we need move [simplif l2] later, since adding Hash does have side effect *)
-      | _ ->
-        (* [simplif] records substitutions as it goes, and the body was
-           already being simplified before the bound expression here, so keep
-           that order explicit. *)
-        let l2' = simplif l2 in
-        let l1' = simplif l1 in
-        if l1' == l1 && l2' == l2 then lam else Lambda.let_ Alias v l1' l2'
-        (* for Alias, in most cases [l1] is already simplified *))
+      | l1' -> inline_alias v l1' l2)
+    | Llet (Alias, v, l1, l2) ->
+      (* For alias, [l1] has no side effects. Only inline a single-use read
+         that depends on mutable state (such as a record field, which may be a
+         view of a mutable record) when [v] is read before any side effects in
+         [l2]. *)
+      inline_alias ~original:lam v l1 l2
     | Llet ((StrictOpt as kind), v, l1, lbody) -> (
       if
         (* can not be inlined since [l1] depend on the store

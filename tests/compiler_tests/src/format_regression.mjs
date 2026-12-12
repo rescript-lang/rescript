@@ -53,13 +53,15 @@ function advance_loop(state) {
   while (true) {
     let match = peek_queue(state.pp_queue);
     let size = match.elem_size;
+    let len = match.length;
+    let tok = match.token;
     let size$1 = int_of_size(size);
     if (size$1 < 0 && (state.pp_right_total - state.pp_left_total | 0) < state.pp_space_left) {
       return;
     }
     take_queue(state.pp_queue);
-    format_pp_token(state, size$1 < 0 ? 1000000010 : size$1, match.token);
-    state.pp_left_total = match.length + state.pp_left_total | 0;
+    format_pp_token(state, size$1 < 0 ? 1000000010 : size$1, tok);
+    state.pp_left_total = len + state.pp_left_total | 0;
     continue;
   };
 }

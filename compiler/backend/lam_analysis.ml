@@ -94,6 +94,80 @@ let conflict (a : motion) (b : motion) =
   | Anywhere, _ | _, Anywhere | Reads, Reads -> false
   | Effects, (Reads | Effects) | Reads, Effects -> true
 
+(* Whether [body] reads [param] only before it runs code with side effects.
+   A read in code that may run later, such as a function or a loop, does not
+   count as before. *)
+let read_before_effects param (body : Lambda.t) =
+  let exception Read_after_effects in
+  let effects = ref false in
+  let rec walk (lam : Lambda.t) =
+    match lam with
+    | Lvar v ->
+      if !effects && Ident.same v param then raise_notrace Read_after_effects
+    | Lconst _ | Lglobal_module _ -> ()
+    | Lprim {args} ->
+      List.iter walk args;
+      if not (no_side_effects lam) then effects := true
+    | Lapply {ap_func; ap_args} ->
+      walk ap_func;
+      List.iter walk ap_args;
+      effects := true
+    | Llet (_, _, arg, body) ->
+      walk arg;
+      walk body
+    | Lsequence (a, b) ->
+      walk a;
+      walk b
+    | Lifthenelse (cond, then_, else_, _) ->
+      walk cond;
+      let before = !effects in
+      walk then_;
+      let after_then = !effects in
+      effects := before;
+      walk else_;
+      effects := !effects || after_then
+    | Lswitch (arg, sw) ->
+      walk arg;
+      let before = !effects in
+      let after = ref before in
+      let walk_arm arm =
+        effects := before;
+        walk arm;
+        if !effects then after := true
+      in
+      List.iter (fun (_, arm, _) -> walk_arm arm) sw.sw_consts;
+      List.iter (fun (_, arm, _) -> walk_arm arm) sw.sw_blocks;
+      Option.iter (fun (arm, _) -> walk_arm arm) sw.sw_failaction;
+      effects := !after
+    | Lstringswitch (arg, cases, default, _) ->
+      walk arg;
+      let before = !effects in
+      let after = ref before in
+      let walk_arm arm =
+        effects := before;
+        walk arm;
+        if !effects then after := true
+      in
+      List.iter (fun (_, arm, _) -> walk_arm arm) cases;
+      Option.iter (fun (arm, _) -> walk_arm arm) default;
+      effects := !after
+    | Lstaticraise (_, args) -> List.iter walk args
+    | Lstaticcatch (body, _, handler, _) ->
+      walk body;
+      walk handler
+    | Ltrywith (body, _, handler) ->
+      walk body;
+      effects := true;
+      walk handler
+    | Lfunction _ | Lletrec _ | Ltryfinally _ | Lwhile _ | Lfor _ | Lfor_of _
+    | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
+      if Lam_hit.hit_variable param lam then raise_notrace Read_after_effects;
+      if not (no_side_effects lam) then effects := true
+  in
+  match walk body with
+  | () -> true
+  | exception Read_after_effects -> false
+
 (* Size of a lambda that is too big to inline, e.g. one containing a loop *)
 let too_big = 1000
 
