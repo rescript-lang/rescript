@@ -754,7 +754,10 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       | (_, t1_top) :: (_, t2_top) :: _ -> Some (t1_top, t2_top)
       | _ -> None
     in
-    let can_show_coercion_message =
+    (* Whether [:>] would convert to the expected type, and when the class rule
+       refuses it, why: the coercion error explains that, while the clash
+       alone shows two types that may both be the same class *)
+    let can_show_coercion_message, class_refusal =
       match top_level_types with
       | Some ({Types.desc = Tvariant _}, {Types.desc = Tvariant _}) ->
         (* Subtyping polymorphic variants give some weird messages sometimes,
@@ -764,14 +767,32 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
         let b: [#Click] = a
         ```
         *)
-        false
+        (false, None)
       | Some (t1, t2) -> (
         try
           Ctype.subtype env t1 t2 ();
-          true
-        with _ -> false)
-      | None -> false
+          (true, None)
+        with
+        (* Only where the source states the target's class: the two types
+           can then both read as that class, and the clash alone does not
+           show what is missing. Two unrelated classes are plain to see. *)
+        | Ctype.Subtype
+            ( _,
+              _,
+              Some
+                (Ctype.Class_not_stated
+                   {source_class; source_ancestors; target_class} as ctx) )
+          when List.mem target_class (source_class :: source_ancestors) ->
+          (false, Some ctx)
+        | Ctype.Subtype (_, _, Some (Ctype.Class_of_relative_module _ as ctx))
+          ->
+          (false, Some ctx)
+        | _ -> (false, None))
+      | None -> (false, None)
     in
+    (match class_refusal with
+    | Some ctx -> fprintf ppf "@,@[<v>%a@]" Printtyp.report_class_coercion ctx
+    | None -> ());
     (* Name the target type as the message shows it, not its expansion. *)
     let target_type =
       match trace with

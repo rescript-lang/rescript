@@ -1,0 +1,18 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/class_identity_argument_nested.res[0m:[2m12:61-62[0m
+
+  10 [2m│[0m 
+  11 [2m│[0m // Class types inside the clashing types are explained too
+  [1;31m12[0m [2m│[0m let f = (el: option<ReactDOM.element>) => WebAPI.focusFirst([1;31mel[0m)
+  13 [2m│[0m 
+
+  This has type: [1;31moption<ReactDOM.element>[0m
+  But this function argument is expecting: [1;33moption<WebAPI.element>[0m
+  
+  The incompatible parts:
+    [1;31mReactDOM.element[0m vs [1;33mWebAPI.element[0m
+  
+  [1;33mReactDOM.element[0m is the class Element and declares no superclass.
+  [1;33mWebAPI.element[0m is the class Element, a subclass of Node.
+  A class type coerces to a class type when it states that type's class and all its superclasses. ReactDOM.element does not state Node.
