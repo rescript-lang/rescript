@@ -259,6 +259,25 @@ assert.deepEqual(
   ),
   ["../outside.js"],
 );
+// A source directory is passed as configured, such as "sub/.." for the
+// root: the check in the declaring module imports the file beside it
+assert.deepEqual(
+  await plainImports([
+    "-bs-package-name",
+    "plain",
+    "-bs-source-dir",
+    "sub/..",
+    "-bs-project-root",
+    ".",
+    "-bs-package-output",
+    "commonjs:.:.js",
+    "-bs-no-version-header",
+    "Plain.res",
+  ]).then(() =>
+    fs.readFile(path.join(plain, "Plain.js"), "utf8").then(specifiers),
+  ),
+  ["./shapes.js"],
+);
 await plainError(
   ["-I", ".", "UseOutside.res"],
   'Cannot import the class Outside from "outside/../outside.js" to recognize its instances: its file is outside its package, so only the modules of that package can import it.',

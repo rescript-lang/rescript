@@ -67,11 +67,21 @@ let get_packages_info () = (current ()).packages_info
 let set_source_dir dir =
   if not (Filename.is_relative dir) then
     Bsc_args.bad_arg "-bs-source-dir expects a path from the package root";
-  (current ()).source_dir <-
-    Some
-      (if Ext_sys.is_windows_or_cygwin then
-         Ext_string.replace_backward_slash dir
-       else dir)
+  let dir =
+    if Ext_sys.is_windows_or_cygwin then Ext_string.replace_backward_slash dir
+    else dir
+  in
+  (* In the form [Runtime_attributes.file_in_package] gives the files of
+     classes, which imports are rebased from: a directory such as
+     "src/../src" that the build system passes as configured is "src" *)
+  let dir =
+    match Runtime_attributes.file_in_package ~dir "" with
+    | "" -> Literals.node_current
+    | directory ->
+      (* without the "/" that ends the path of a directory *)
+      String.sub directory 0 (String.length directory - 1)
+  in
+  (current ()).source_dir <- Some dir
 
 let get_source_dir () = (current ()).source_dir
 
