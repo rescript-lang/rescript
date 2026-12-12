@@ -1,5 +1,5 @@
 diff --git a/src/Bun.res b/src/Bun.res
-index c5dbb6b991d19dd138aec65e4208ff4aec194e3c..35ec921f3cefce21746eedbfc5bb2361ba1209f7 100644
+index c5dbb6b991d19dd138aec65e4208ff4aec194e3c..d76089b02c478cc197a41e5aa06b0b84adc61b4c 100644
 --- a/src/Bun.res
 +++ b/src/Bun.res
 @@ -327,7 +327,7 @@ module BunFile = {
@@ -7,7 +7,7 @@ index c5dbb6b991d19dd138aec65e4208ff4aec194e3c..35ec921f3cefce21746eedbfc5bb2361
    external size: t => float = "size"
  
 -  external asBlob: t => Js.Blob.t = "%identity"
-+  external asBlob: t => Stdlib.Blob.t = "%identity"
++  external asBlob: t => Types.blob = "%identity"
  }
  
  type tlsOptions = {
@@ -16,7 +16,7 @@ index c5dbb6b991d19dd138aec65e4208ff4aec194e3c..35ec921f3cefce21746eedbfc5bb2361
    "Bun.file"
  
 -external fileFromFile: (Js.File.t, ~options: Blob.blobPropertyBag=?) => BunFile.t = "Bun.file"
-+external fileFromFile: (Stdlib.File.t, ~options: Blob.blobPropertyBag=?) => BunFile.t = "Bun.file"
++external fileFromFile: (Types.file, ~options: Blob.blobPropertyBag=?) => BunFile.t = "Bun.file"
  
  /**
    * Synchronously resolve a `moduleId` as though it were imported from `parent`
@@ -58,7 +58,7 @@ index c5dbb6b991d19dd138aec65e4208ff4aec194e3c..35ec921f3cefce21746eedbfc5bb2361
    /**
     * Match the glob against a string
 diff --git a/src/BunSqlite.res b/src/BunSqlite.res
-index a4c414214153e64bb5d98a55da0af0e781fe7ce8..8efca631ae17f48ec10a1ef6f1962ba2ededc93c 100644
+index a4c414214153e64bb5d98a55da0af0e781fe7ce8..5c868e010e1540c39340f74ab21d7d0966ae2f37 100644
 --- a/src/BunSqlite.res
 +++ b/src/BunSqlite.res
 @@ -27,7 +27,7 @@ module Statement = {
@@ -70,6 +70,15 @@ index a4c414214153e64bb5d98a55da0af0e781fe7ce8..8efca631ae17f48ec10a1ef6f1962ba2
  
    /** Destroys the statement, freeing up resources. */
    @send
+@@ -66,7 +66,7 @@ module Database = {
+ 
+    ```rescript
+    let users = switch db->Database.query("SELECT * FROM users WHERE age > :age")->Statement.all({"age": 90}) {
+-   | exception Exn.Error(e) => Error(#DatabaseFailed)
++   | exception JsExn(e) => Error(#DatabaseFailed)
+    | [] => Error(#NoUsersFound)
+    | users => Ok(users->usersFromJson)
+    }
 diff --git a/src/CookieMap.res b/src/CookieMap.res
 index a71a6648ed36cb57849fc77a050117da8d6e438f..a253551552458d668d8ace7013f9ee1678e79c23 100644
 --- a/src/CookieMap.res
@@ -85,8 +94,21 @@ index a71a6648ed36cb57849fc77a050117da8d6e438f..a253551552458d668d8ace7013f9ee16
 +@send external keys: t => IteratorObject.t<string, unit, unknown> = "entries"
 +@send external values: t => IteratorObject.t<string, unit, unknown> = "entries"
  @send external forEach: (t, (string, string, t) => unit) => unit = "forEach"
+diff --git a/src/Errors.res b/src/Errors.res
+index dd3a5b1d99322cfaf634a6a81966ddb048eb3999..1f819401bfc0c5fe295889b2f454a83009c99973 100644
+--- a/src/Errors.res
++++ b/src/Errors.res
+@@ -220,7 +220,7 @@ let classifyOpt: JsExn.t => option<case> = value =>
+ 
+ let classifyExn: JsExn.t => case = value =>
+   switch classifyOpt(value) {
+-  | None => failwith("Unknown data type")
++  | None => throw(Failure("Unknown data type"))
+   | Some(err) => err
+   }
+ 
 diff --git a/src/Globals.res b/src/Globals.res
-index 8a19eb175c173d06fc19686f3f7171210960a6b8..60b2f0a5a5c92f9718fd2a825e5632bc2cbec028 100644
+index 8a19eb175c173d06fc19686f3f7171210960a6b8..0278128b2dd81722a6018669b74a00e39175fad0 100644
 --- a/src/Globals.res
 +++ b/src/Globals.res
 @@ -145,9 +145,9 @@ module Headers = {
@@ -107,7 +129,7 @@ index 8a19eb175c173d06fc19686f3f7171210960a6b8..60b2f0a5a5c92f9718fd2a825e5632bc
    @new external make: unit => t = "FormData"
  
 -  @unboxed type formDataEntryValue = String(string) | File(Js.File.t)
-+  @unboxed type formDataEntryValue = String(string) | File(Stdlib.File.t)
++  @unboxed type formDataEntryValue = String(string) | File(Types.file)
    @unboxed type formDataValueResult = | ...formDataEntryValue | @as(null) Null
  
    @send external get: (t, string) => formDataValueResult = "get"
@@ -115,7 +137,7 @@ index 8a19eb175c173d06fc19686f3f7171210960a6b8..60b2f0a5a5c92f9718fd2a825e5632bc
  
    @unboxed
 -  type stringOrBlob = String(string) | Blob(Js.Blob.t)
-+  type stringOrBlob = String(string) | Blob(Stdlib.Blob.t)
++  type stringOrBlob = String(string) | Blob(Types.blob)
  
    /**
     * Appends a new value onto an existing key inside a FormData object, or adds
@@ -149,7 +171,7 @@ index 8a19eb175c173d06fc19686f3f7171210960a6b8..60b2f0a5a5c92f9718fd2a825e5632bc
  
  module Blob = {
 -  type t = Js.Blob.t
-+  type t = Stdlib.Blob.t
++  type t = Types.blob
  
    /**
     * Create a new view **without 🚫 copying** the underlying data.
@@ -158,7 +180,7 @@ index 8a19eb175c173d06fc19686f3f7171210960a6b8..60b2f0a5a5c92f9718fd2a825e5632bc
  
  module File = {
 -  type t = Js.File.t
-+  type t = Stdlib.File.t
++  type t = Types.file
  
    /**
     * Create a new view **without 🚫 copying** the underlying data.
@@ -217,7 +239,7 @@ index 5260b585d144bd1a51074f5f3811501ba4efc47e..8e2cbdc5b5ab1e3516be81b56dd952bf
      /** Whether the element is explicitly self-closing, e.g. `<foo />` */
      selfClosing: bool,
 diff --git a/src/Redis.res b/src/Redis.res
-index 2327cdbe8f9c02709d5f3cd4ac3c48644ee155c1..6f19c405d80486a1b3b492cc6ec236ea60933ec8 100644
+index 2327cdbe8f9c02709d5f3cd4ac3c48644ee155c1..7bfb1203cbf265f0f67a04c593869e4a6a562bef 100644
 --- a/src/Redis.res
 +++ b/src/Redis.res
 @@ -7,7 +7,7 @@ module RedisClient = {
@@ -225,10 +247,23 @@ index 2327cdbe8f9c02709d5f3cd4ac3c48644ee155c1..6f19c405d80486a1b3b492cc6ec236ea
      | String(string)
      | ArrayBufferView(Types.ArrayBufferView.t)
 -    | Blob(Js.Blob.t)
-+    | Blob(Stdlib.Blob.t)
++    | Blob(Types.blob)
  
    type redisOptions = {
      connectionTimeout?: int,
+diff --git a/src/StringBuffer.res b/src/StringBuffer.res
+index e1c7c127d7cba86db2d7f4aebf00c343e4486fe1..939bf1a812c595eca74b3d74f86155b0f767932c 100644
+--- a/src/StringBuffer.res
++++ b/src/StringBuffer.res
+@@ -22,7 +22,7 @@ let classifyExn = value =>
+   } else if Buffer.isBuffer(value) {
+     Buffer(Obj.magic(value))
+   } else {
+-    failwith("Unknown data type")
++    throw(Failure("Unknown data type"))
+   }
+ 
+ let classify = value =>
 diff --git a/src/Timers.res b/src/Timers.res
 index 76d8dd579740d5a1b0d21b2818093b06061f031f..b6e40acd97b1e52b44a18725619da86e7bed6441 100644
 --- a/src/Timers.res
@@ -240,39 +275,17 @@ index 76d8dd579740d5a1b0d21b2818093b06061f031f..b6e40acd97b1e52b44a18725619da86e
 -  // external setInterval: (int, 'a) => Js.Promise.t<'a> = "setTimeout"
 +  // external setInterval: (int, 'a) => promise<'a> = "setTimeout"
  }
-diff --git a/src/BunSqlite.res b/src/BunSqlite.res
---- a/src/BunSqlite.res
-+++ b/src/BunSqlite.res
-@@ -66,7 +66,7 @@
+diff --git a/src/Types.res b/src/Types.res
+index 336e273c0b3f494be28a621acfa8fd169cf53429..b109c1e0bd401eaf413789c5e66698ad8c8b671e 100644
+--- a/src/Types.res
++++ b/src/Types.res
+@@ -1,3 +1,9 @@
++/** The JavaScript class Blob. */
++@instanceOf("Blob") type blob
++
++/** The JavaScript class File, a subclass of Blob. */
++@instanceOf("File") type file = private blob
++
+ @unboxed
+ type dateOrNumber = Date(Date.t) | Number(float)
  
-    ```rescript
-    let users = switch db->Database.query("SELECT * FROM users WHERE age > :age")->Statement.all({"age": 90}) {
--   | exception Exn.Error(e) => Error(#DatabaseFailed)
-+   | exception JsExn(e) => Error(#DatabaseFailed)
-    | [] => Error(#NoUsersFound)
-    | users => Ok(users->usersFromJson)
-    }
-diff --git a/src/Errors.res b/src/Errors.res
---- a/src/Errors.res
-+++ b/src/Errors.res
-@@ -220,7 +220,7 @@
- 
- let classifyExn: JsExn.t => case = value =>
-   switch classifyOpt(value) {
--  | None => failwith("Unknown data type")
-+  | None => throw(Failure("Unknown data type"))
-   | Some(err) => err
-   }
- 
-diff --git a/src/StringBuffer.res b/src/StringBuffer.res
---- a/src/StringBuffer.res
-+++ b/src/StringBuffer.res
-@@ -22,7 +22,7 @@
-   } else if Buffer.isBuffer(value) {
-     Buffer(Obj.magic(value))
-   } else {
--    failwith("Unknown data type")
-+    throw(Failure("Unknown data type"))
-   }
- 
- let classify = value =>

@@ -213,7 +213,8 @@ type opaque
 @inline(never) let someWithOpaque = (v: withOpaque): option<withOpaque> => Some(v)
 @unboxed type withVariable<'a> = | @as("n") VNone | Var('a)
 @inline(never) let someWithVariable = (v: withVariable<int>): option<withVariable<int>> => Some(v)
-@unboxed type withBlob = BBlob(Blob.t) | BString(string)
+@instanceOf("Blob") type blob
+@unboxed type withBlob = BBlob(blob) | BString(string)
 @inline(never) let someWithBlob = (v: withBlob): option<withBlob> => Some(v)
 @unboxed type withDate = DDate(Date.t) | DString(string)
 @inline(never) let someWithDate = (v: withDate): option<withDate> => Some(v)

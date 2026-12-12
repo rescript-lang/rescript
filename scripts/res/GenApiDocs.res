@@ -25,7 +25,6 @@ if !Fs.existsSync(dirVersion) {
 
 let entryPointFiles = [
   ("belt", "Belt.res"),
-  ("runtime", "Dom.res"),
   ("runtime", "Stdlib.res"),
 ]
 
