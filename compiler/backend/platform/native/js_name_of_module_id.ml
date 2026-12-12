@@ -74,7 +74,7 @@ let string_of_module_id (dep_module_id : Lam_module_ident.t)
     (match dep_module_id.kind with
     | External {file = Some file} ->
       Js_packages_info.file_path current_package_info
-        ~source_dir:(Js_packages_state.get_source_dir_as_passed ())
+        ~source_dir:(Js_packages_state.get_source_dir ())
         module_system file
     | External {name; file = None} ->
       name (* the literal string for external package *)

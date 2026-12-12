@@ -281,7 +281,16 @@ let class_constructor ~loc
         Js_packages_state.get_source_dir () )
     with
     | Some package, Some source_dir when package = file.package ->
-      export (Ext_path.node_path_from_dir ~dir:source_dir file.path)
+      (* From the source directory with "." and ".." resolved, as they are in
+         [file]: "src" for "src/../src" *)
+      let dir =
+        match Runtime_attributes.file_in_package ~dir:source_dir "" with
+        | "" -> Literals.node_current
+        | directory ->
+          (* without the "/" that ends the path of a directory *)
+          String.sub directory 0 (String.length directory - 1)
+      in
+      export (Ext_path.node_path_from_dir ~dir file.path)
     | Some package, None when package = file.package ->
       cannot_import
         "the compiler was not given the directory of this file in its package. \

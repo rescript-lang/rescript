@@ -36,9 +36,5 @@ val set_source_dir : string -> unit
 (** The directory of the file being compiled, from the root of its package *)
 
 val get_source_dir : unit -> string option
-(** With "." and ".." resolved, as the files of classes are *)
-
-val get_source_dir_as_passed : unit -> string option
-(** As the build system passes it, in the spelling it gives the output
-    directories of the source too, which [Js_packages_info.file_path]
-    compares it with *)
+(** As the build system passes it, configured as "src/../src" for example,
+    which is how it spells the output directories of the source too *)
