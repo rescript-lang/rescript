@@ -3827,10 +3827,20 @@ let rec names_class ?(fuel = 100) env t =
   match (repr t).desc with
   | Tconstr (path, [], _) when fuel > 0 -> (
     match Env.find_type path env with
-    | {type_kind = Type_abstract; type_attributes; type_manifest; type_private}
-      -> (
-      match Runtime_attributes.process_runtime_annotation type_attributes with
-      | Some (Instance_of name) -> (
+    | {
+     type_kind = Type_abstract;
+     type_attributes;
+     type_manifest;
+     type_private;
+     type_shape;
+    } -> (
+      match
+        ( Runtime_attributes.process_runtime_annotation type_attributes,
+          type_shape )
+      with
+      | Some (Instance_of _), Recognized_as (InstanceType (Class {name})) -> (
+        (* [name] as the shape has it: the attribute writes a relative module
+           as the path from the declaring file *)
         match type_manifest with
         | None -> true
         | Some body -> (
@@ -3841,7 +3851,7 @@ let rec names_class ?(fuel = 100) env t =
           match class_of env body with
           | Some (superclass, _) -> superclass <> name
           | None -> false))
-      | Some (Not_undefined | Type_of _) | None -> false)
+      | Some (Instance_of _ | Not_undefined | Type_of _), _ | None, _ -> false)
     | _ -> false
     | exception Not_found -> false)
   | _ -> false
@@ -3851,12 +3861,14 @@ let rec names_class ?(fuel = 100) env t =
 let stated_classes (name, ancestors) = name :: ancestors
 
 (* A class of a relative module, as in [@module("./shapes.js")], is found
-   from the file that declares the type. The path alone does not say which
-   file that is, so two declarations with the same path may name two classes. *)
+   from the file that declares the type. In a package the class names that
+   file ([File]); without one it keeps the path as written, which does not say
+   which file that is, so two declarations with the same path may name two
+   classes. *)
 let class_of_relative_module (name : Variant_runtime.Instance.class_name) =
   match name.module_ with
-  | Some module_ -> External_ffi_types.is_package_relative_path module_
-  | None -> false
+  | Module module_ -> External_ffi_types.is_package_relative_path module_
+  | Global | File _ -> false
 
 (* What the class rule says of [(t1 :> t2)] *)
 type class_coercion =

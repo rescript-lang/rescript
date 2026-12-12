@@ -337,11 +337,14 @@ any modules or packages:
   of patterns still take two declarations of a class as two types.
 - A class type with parameters, such as `Map.t<'k, 'v>`, is not covered: it
   coerces along its own abbreviations only, as before.
-- A class of a relative module, as in `@module("./shapes.js")`, is found from
-  the file that declares the type, and the path does not say which file that
-  is. Two declarations with the same path may name two classes, so nothing
-  coerces by this rule to a type that states such a class; it is still
-  reached along its own abbreviations.
+- A class of a relative module, as in `@module("./shapes.js")`, is the file
+  the path leads to from the file that declares the type, so declarations in
+  any directory of a package that lead to one file state one class, and the
+  same path from another directory states another
+  (`tests/project_tests/instance_of_relative_module`). In a file compiled
+  without a package the path is kept as written, which does not say which
+  file it is: nothing coerces by this rule to a type that states such a
+  class; it is still reached along its own abbreviations.
 
 ```rescript
 module WebAPI = {

@@ -328,4 +328,15 @@ reports(
   'instances of Circle from "rejected/src/geo/shapes.js" cannot be used as instances of Circle from "rejected/src/app/shapes.js" without a coercion.',
 );
 
+// A coercion by class: the same path from another directory is another
+// class, and a private abbreviation that restates its class names none
+reports(
+  path.join("app", "CoerceOther.res"),
+  'Shapes.circle is the class Circle from "rejected/src/geo/shapes.js" and declares no superclass. circle is the class Circle from "rejected/src/app/shapes.js" and declares no superclass.',
+);
+reports(
+  path.join("app", "CoerceRestated.res"),
+  "Type Shapes.circle is not a subtype of restated",
+);
+
 await rejected.execClean();
