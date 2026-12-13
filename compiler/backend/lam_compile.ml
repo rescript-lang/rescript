@@ -222,6 +222,39 @@ let call_info_of_apply (meta : Lam_stats.t) (appinfo : Lambda.lambda_apply) :
   in
   if saturated then Js_call_info.ml_full_call else Js_call_info.na_full_call
 
+(* [body] is the body of a function in a recursive group, and [uninitialized]
+   are this function and the members defined after it. The printer eta reduces
+   a function that only calls [f] to [f] itself, which reads [f] where the
+   function is defined. For a member that is not defined yet, that read throws,
+   and a cycle of such functions would become aliases of each other. So mark
+   such a call as one that must not be eta reduced. *)
+let keep_forward_to_uninitialized ~(uninitialized : (Ident.t * Lambda.t) list)
+    (body : J.block) : J.block =
+  match body with
+  | [
+   ({
+      statement_desc =
+        Return
+          ({
+             expression_desc =
+               Call (({expression_desc = Var (Id v)} as fn), args, _);
+           } as call);
+    } as return);
+  ]
+    when List.exists (fun (x, _) -> Ident.same x v) uninitialized ->
+    [
+      {
+        return with
+        statement_desc =
+          Return
+            {
+              call with
+              expression_desc = Call (fn, args, Js_call_info.na_full_call);
+            };
+      };
+    ]
+  | _ -> body
+
 let change_tail_type_in_try (x : Lam_compile_context.tail_type) :
     Lam_compile_context.tail_type =
   match x with
@@ -743,8 +776,9 @@ let compile output_prefix =
        here we share env
 
 *)
-  and compile_recursive_let ~all_bindings (cxt : Lam_compile_context.t)
-      (id : Ident.t) (arg : Lambda.t) : Js_output.t * initialization =
+  and compile_recursive_let ~all_bindings ~uninitialized
+      (cxt : Lam_compile_context.t) (id : Ident.t) (arg : Lambda.t) :
+      Js_output.t * initialization =
     match arg with
     | Lfunction
         {
@@ -811,7 +845,8 @@ let compile output_prefix =
         else
           (* TODO:  save computation of length several times *)
           E.ocaml_fun params
-            (Js_output.output_as_block output)
+            (keep_forward_to_uninitialized ~uninitialized
+               (Js_output.output_as_block output))
             ~return_unit ~async ~one_unit_arg ?directive
       in
       let result = with_source_loc loc result in
@@ -921,15 +956,20 @@ let compile output_prefix =
   and compile_recursive_lets_aux cxt (id_args : (Ident.t * Lambda.t) list) :
       Js_output.t =
     (* #1716 *)
-    let output_code, ids =
-      List.fold_right
-        (fun (ident, arg) (acc, ids) ->
-          let code, declare_ids =
-            compile_recursive_let ~all_bindings:id_args cxt ident arg
-          in
-          (Js_output.append_output code acc, List.append declare_ids ids))
-        id_args (Js_output.dummy, [])
+    (* The bindings are defined in order, so [ident] and the ones after it
+       are not initialized yet while [ident] is defined. *)
+    let rec compile_bindings (bindings : (Ident.t * Lambda.t) list) =
+      match bindings with
+      | [] -> (Js_output.dummy, [])
+      | (ident, arg) :: rest ->
+        let code, declare_ids =
+          compile_recursive_let ~all_bindings:id_args ~uninitialized:bindings
+            cxt ident arg
+        in
+        let acc, ids = compile_bindings rest in
+        (Js_output.append_output code acc, List.append declare_ids ids)
     in
+    let output_code, ids = compile_bindings id_args in
     match ids with
     | [] -> output_code
     | _ -> Js_output.append_output (Js_output.make ids) output_code
