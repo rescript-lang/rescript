@@ -159,12 +159,9 @@ Mocha.describe("@inline across modules", () => {
       effects.push("orElse");
       return 0;
     };
-    getDefault();
-    Test_utils.eq("File \"inline_export_test.res\", line 77, characters 7-14", 2, 2);
-    mapDefault();
-    Test_utils.eq("File \"inline_export_test.res\", line 78, characters 7-14", 2, 2);
-    other();
-    Test_utils.eq("File \"inline_export_test.res\", line 79, characters 7-14", 2, 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 77, characters 7-14", (getDefault(), 2), 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 78, characters 7-14", (mapDefault(), 2), 2);
+    Test_utils.eq("File \"inline_export_test.res\", line 79, characters 7-14", (other(), 2), 2);
     Test_utils.eq("File \"inline_export_test.res\", line 80, characters 7-14", effects, [
       "getOr",
       "mapOr",

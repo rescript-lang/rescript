@@ -68,16 +68,19 @@ compute what they need themselves.
 `simplify_alias` also folds an option that is only tested, as in a chain
 of `Option` helpers: in `let y = c in if y is Some then a else b`, it moves
 the test into the branches of `c`. A branch that ends in `Some(e)` takes
-`a`, with `e` for the payload. One that ends in `None` takes `b`. One that
-ends in any other option tests it there. The fold needs a branch of `c`
-known to be `Some` or `None`, and at most one branch that ends in any
-other option, so that a fold adds at most one test. `a` and `b` may go in
+`a`, with `e` for the payload. One that ends in `None`, or in a variable
+tested to be `None` on the way there, takes `b`. One that ends in any
+other option tests it there. When `a` is `y` itself, as in `orElse`, a
+branch that ends in `Some(e)` keeps an option there, so the next fold
+still knows it is a `Some`. The fold needs a branch of `c` known to be
+`Some` or `None`, and at most one branch that ends in any other option,
+so that a fold adds at most one test. `a` and `b` may go in
 several branches when they are variables or constants that allocate
 nothing, and `a` also when it is the payload of `y`. Anything else stops
 the fold. The pass works bottom-up, so a chain folds from its first helper
 on. Each fold walks the branches of `c`, which hold the folds before it,
 and rewrites `a` and `b`, which in a chain written with `let`s hold the
-rest of it. Both walks are bounded, which keeps long chains linear.
+rest of it. Each walk is bounded, which keeps long chains linear.
 
 When `c` is `Some(e)` itself, the pass records `y` as that `Some` before it
 simplifies the code after the `let`, which resolves the tests of `y` there.
