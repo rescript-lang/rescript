@@ -1,0 +1,1 @@
+- Compile chains of `Option` helpers such as `x->Option.map(f)->Option.getOr(d)` like the matching `switch`, without testing each intermediate option again. A payload that is `undefined` although its type says it can't be, as from `Array.getUnsafe` out of range or from an external that returns `undefined` against its type, now counts as `Some`, as in the `switch`.

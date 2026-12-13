@@ -2,7 +2,6 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 import * as Inline_late_alias_lib from "./inline_late_alias_lib.mjs";
 
 function letBoundGlobal(p) {
@@ -113,10 +112,10 @@ function genericSomeBeforeCall(p, n, q, q2) {
       r = q2;
     }
   };
-  let o = Primitive_option.some(r);
+  let o = r;
   f();
   let res = [
-    Primitive_option.valFromOption(o),
+    o,
     p
   ];
   return [
@@ -140,7 +139,13 @@ Mocha.describe("Inline_late_alias_test", () => {
       1
     ],
     3
-  ], someGlobal(1)));
+  ], [
+    [
+      Inline_late_alias_lib.c,
+      1
+    ],
+    Inline_late_alias_lib.c
+  ]));
   Mocha.test("a Some of a field of a parameter", () => Test_utils.eq("File \"inline_late_alias_test.res\", line 128, characters 7-14", [
     [
       5,
