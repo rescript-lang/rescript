@@ -144,6 +144,22 @@ function toggleSource(event) {
   return Primitive_option.fromNullable(event.source);
 }
 
+function formTarget(event) {
+  return event.target;
+}
+
+function relatedTarget(event) {
+  return Primitive_option.fromNullable(event.relatedTarget);
+}
+
+function nativeEvent(event) {
+  return event.nativeEvent;
+}
+
+function view(event) {
+  return event.view;
+}
+
 export {
   handlers,
   onToggle,
@@ -151,5 +167,9 @@ export {
   details,
   popover,
   toggleSource,
+  formTarget,
+  relatedTarget,
+  nativeEvent,
+  view,
 }
 /* handlers Not a pure module */

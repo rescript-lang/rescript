@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_event_target_field.res[0m:[2m2:53-79[0m
+
+  1 [2m│[0m // An event target is a class type, not an open object
+  [1;31m2[0m [2m│[0m let onChange = (event: JsxEvent.Form.t): string => ([1;31mevent->JsxEvent.Form[0m
+    [2m│[0m [1;31m.target)["value"][0m
+  3 [2m│[0m 
+
+  This expression has type JsxEvent.eventTarget
+  It has no field value
