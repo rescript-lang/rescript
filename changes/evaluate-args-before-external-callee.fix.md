@@ -1,1 +1,1 @@
-- Preserve argument evaluation order when inlining wrapper functions around `@val`, `@new`, `@send`, and `@scope`d external calls so effectful arguments run before JavaScript reads the external callee, method, or scope path.
+- Fix an argument with side effects running after JavaScript reads the external function, method or `@scope` path when a wrapper around a `@val`, `@new`, `@send` or `@scope` external is inlined.
