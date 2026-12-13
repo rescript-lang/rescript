@@ -167,6 +167,89 @@ let unsafeGetSwitch = (x: option<int>, a: array<string>) =>
   | None => "default"
   }
 
+// orElse ends in the tested option itself, or in another option that is
+// tested there. getOr's payload is a variable, so it may be copied into
+// both branches.
+let orElse = (a: option<int>, b: option<int>) => a->Option.orElse(b)->Option.getOr(0)
+
+let orElseSwitch = (a: option<int>, b: option<int>) =>
+  switch a {
+  | Some(x) => x
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => 0
+    }
+  }
+
+let orElseTwice = (a: option<int>, b: option<int>, c: option<int>) =>
+  a->Option.orElse(b)->Option.orElse(c)->Option.getOr(0)
+
+let orElseTwiceSwitch = (a: option<int>, b: option<int>, c: option<int>) =>
+  switch a {
+  | Some(x) => x
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None =>
+      switch c {
+      | Some(z) => z
+      | None => 0
+      }
+    }
+  }
+
+let orElseIsSome = (a: option<int>, b: option<int>) => a->Option.orElse(b)->Option.isSome
+
+let orElseNested = (a: option<option<int>>, b: option<option<int>>) =>
+  a->Option.orElse(b)->Option.getOr(None)
+
+let orElseNestedSwitch = (a: option<option<int>>, b: option<option<int>>) =>
+  switch a {
+  | Some(x) => x
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => None
+    }
+  }
+
+// The argument of orElse runs before a is tested, as in any call.
+let orElseEffect = (a: option<int>, b: option<int>) =>
+  a
+  ->Option.orElse({
+    say("other")
+    b
+  })
+  ->Option.getOr(0)
+
+// The switch ends in two options it does not know. Each would get its own
+// test of b and c, so the switch keeps its temporary and one tail.
+let orElseAfterSwitch = (k: int, a: option<int>, b: option<int>, c: option<int>) =>
+  switch k {
+  | 0 => None
+  | 1 => a
+  | _ => b
+  }
+  ->Option.orElse(c)
+  ->Option.getOr(0)
+
+let orElseAfterSwitchSwitch = (k: int, a: option<int>, b: option<int>, c: option<int>) => {
+  let o = switch k {
+  | 0 => None
+  | 1 => a
+  | _ => b
+  }
+  switch o {
+  | Some(x) => x
+  | None =>
+    switch c {
+    | Some(z) => z
+    | None => 0
+    }
+  }
+}
+
 open Mocha
 open Test_utils
 
@@ -253,5 +336,43 @@ describe(__MODULE__, () => {
     eq(__LOC__, unsafeGet(Some(5), []), %raw(`undefined`))
     eq(__LOC__, unsafeGet(Some(0), ["a"]), "a")
     eq(__LOC__, unsafeGet(None, []), "default")
+  })
+  test("orElse chains equal their switches", () => {
+    let opts = [None, Some(0), Some(5)]
+    opts->Array.forEach(
+      a =>
+        opts->Array.forEach(
+          b => {
+            eq(__LOC__, orElse(a, b), orElseSwitch(a, b))
+            eq(__LOC__, orElseIsSome(a, b), Option.isSome(a) || Option.isSome(b))
+            opts->Array.forEach(c => eq(__LOC__, orElseTwice(a, b, c), orElseTwiceSwitch(a, b, c)))
+          },
+        ),
+    )
+    let nested = [None, Some(None), Some(Some(4))]
+    nested->Array.forEach(
+      a => nested->Array.forEach(b => eq(__LOC__, orElseNested(a, b), orElseNestedSwitch(a, b))),
+    )
+    let run = (a, b) => {
+      log->Array.splice(~start=0, ~remove=log->Array.length, ~insert=[])
+      let r = orElseEffect(a, b)
+      (r, log->Array.copy)
+    }
+    eq(__LOC__, run(Some(1), Some(2)), (1, ["other"]))
+    eq(__LOC__, run(None, Some(2)), (2, ["other"]))
+    eq(__LOC__, run(None, None), (0, ["other"]))
+    [0, 1, 2]->Array.forEach(
+      k =>
+        [None, Some(1)]->Array.forEach(
+          a =>
+            [None, Some(2)]->Array.forEach(
+              b =>
+                [None, Some(3)]->Array.forEach(
+                  c =>
+                    eq(__LOC__, orElseAfterSwitch(k, a, b, c), orElseAfterSwitchSwitch(k, a, b, c)),
+                ),
+            ),
+        ),
+    )
   })
 })

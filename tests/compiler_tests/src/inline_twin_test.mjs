@@ -123,8 +123,9 @@ function chains(x, g, p) {
   }
   let o$3 = x !== undefined ? tap("e", x) : undefined;
   let other = tap("e other", 7);
-  let o$4 = o$3 !== undefined ? o$3 : other;
-  let e = o$4 !== undefined ? o$4 : 0;
+  let e = o$3 !== undefined ? o$3 : (
+      other !== undefined ? other : 0
+    );
   return [
     a,
     b,

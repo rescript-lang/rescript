@@ -226,6 +226,22 @@ let subst_known_option ~budget y ~(payload : Lambda.t option)
   in
   go lam
 
+(* Whether [a] may be copied, with the option [y] in it known: [y], its
+   payload, or what [is_small] allows. [subst_known_option] turns [y] and
+   its payload into variables or constants, as in [orElse(b)->getOr(d)],
+   where [a] is the payload of [y] *)
+let is_small_payload_use y (a : Lambda.t) =
+  is_small a
+  ||
+  match a with
+  | Lprim
+      {
+        primitive = Pval_from_option | Pval_from_option_not_nest;
+        args = [Lvar v];
+      } ->
+    Ident.same v y
+  | _ -> false
+
 (* [e] if it may be copied, else a variable that [bind] binds to [e] *)
 let share name (e : Lambda.t) : Lambda.t * (Lambda.t -> Lambda.t) =
   if is_small e then (e, Fun.id)
@@ -235,9 +251,12 @@ let share name (e : Lambda.t) : Lambda.t * (Lambda.t -> Lambda.t) =
 
 (* [let y = c in if y is Some then a else b], with the test moved into the
    branches of [c]. [None] when no branch of [c] is known to be [Some] or
-   [None], when [a] would be needed twice, when [b] would be needed twice
-   and may not be copied, when [a] needs [y] itself where [c] builds a boxed
-   [Some], or when a walk is longer than [max_option_walk]. *)
+   [None], when [a] or [b] would be needed twice and may not be copied,
+   when [a] needs [y] itself where [c] builds a boxed [Some], when more than
+   one branch of [c] ends in an option that is not known, or when a walk is
+   longer than [max_option_walk]. Each such branch gets a new test, so with
+   at most one a fold adds at most one test, and a chain does not copy the
+   tests of the rest of it into every branch of a [switch]. *)
 let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
     Lambda.t option =
   let a_is_y =
@@ -245,7 +264,7 @@ let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
     | Lvar v -> Ident.same v y
     | _ -> false
   in
-  let known = ref 0 and somes = ref 0 and nones = ref 0 in
+  let known = ref 0 and unknowns = ref 0 and somes = ref 0 and nones = ref 0 in
   let count leaf lam =
     (match leaf with
     | Leaf_some _ ->
@@ -255,6 +274,7 @@ let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
       incr known;
       incr nones
     | Leaf_unknown ->
+      incr unknowns;
       incr somes;
       incr nones
     | Leaf_jump -> ());
@@ -262,7 +282,8 @@ let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
   in
   match map_option_leaves ~tbl count c with
   | exception Not_foldable -> None
-  | _ when !known = 0 || !somes > 1 -> None
+  | _ when !known = 0 || !unknowns > 1 -> None
+  | _ when !somes > 1 && not (is_small_payload_use y a) -> None
   | _ when !nones > 1 && not (is_small b) -> None
   | _ -> (
     let budget = ref max_option_walk in
