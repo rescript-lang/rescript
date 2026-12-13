@@ -129,3 +129,15 @@ let popover = <div popover=Auto onToggle />
 
 let toggleSource = (event: JsxEvent.Toggle.t): option<webElement> =>
   (event->JsxEvent.Toggle.source :> option<webElement>)
+
+// Event targets, native events and windows coerce to a binding's classes.
+@instanceOf("Event") type webEvent
+@instanceOf("Window") type webWindow = private webEventTarget
+
+let formTarget = (event: JsxEvent.Form.t) => (event->JsxEvent.Form.target :> webEventTarget)
+
+let relatedTarget = (event: JsxEvent.Focus.t) =>
+  (event->JsxEvent.Focus.relatedTarget :> option<webEventTarget>)
+
+let nativeEvent = (event: JsxEvent.Mouse.t) => (event->JsxEvent.Mouse.nativeEvent :> webEvent)
+let view = (event: JsxEvent.UI.t) => (event->JsxEvent.UI.view :> webWindow)
