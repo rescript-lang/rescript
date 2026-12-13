@@ -260,9 +260,14 @@ let awaited_units (groups : Lam_group.t list) =
    [Lglobal_module] references and have module analysis add them back (see
    #3852); they are read off the Lambda term instead. A reference the
    optimizer deletes still has to be imported when the module it names is
-   impure. *)
-let required_modules (lam : Lambda.t) : unit Lam_module_ident.Hash_set.t =
+   impure. A use of an [@inline] constant of another unit is a literal, so
+   those units come from translation instead. *)
+let required_modules ~inline_const_units (lam : Lambda.t) :
+    unit Lam_module_ident.Hash_set.t =
   let required = Lam_module_ident.Hash_set.create 0 in
+  List.iter
+    (fun id -> Lam_module_ident.set_add required (Lam_module_ident.of_ml id))
+    inline_const_units;
   let rec collect (lam : Lambda.t) =
     (match lam with
     | Lglobal_module id ->
@@ -283,7 +288,12 @@ let required_modules (lam : Lambda.t) : unit Lam_module_ident.Hash_set.t =
 let max_inline_rounds = 6
 
 let compile ?on_optimized_lambda (output_prefix : string)
-    ({lambda = lam; exports = export_idents; flat_make_paths} :
+    ({
+       lambda = lam;
+       exports = export_idents;
+       flat_make_paths;
+       inline_const_units;
+     } :
       Translmod.implementation) =
   let debug_ir = !((Js_config.current ()).debug_ir) in
   let diagnostics =
@@ -319,7 +329,7 @@ let compile ?on_optimized_lambda (output_prefix : string)
         export_idents;
     Lam_compile_env.reset ()
   in
-  let may_required_modules = required_modules lam in
+  let may_required_modules = required_modules ~inline_const_units lam in
   let lam = d "initial" lam in
   let lam =
     Lam_pass_collapse_var_aliases.collapse ~exports:export_ident_sets lam
