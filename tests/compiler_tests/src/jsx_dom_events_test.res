@@ -140,4 +140,13 @@ let relatedTarget = (event: JsxEvent.Focus.t) =>
   (event->JsxEvent.Focus.relatedTarget :> option<webEventTarget>)
 
 let nativeEvent = (event: JsxEvent.Mouse.t) => (event->JsxEvent.Mouse.nativeEvent :> webEvent)
-let view = (event: JsxEvent.UI.t) => (event->JsxEvent.UI.view :> webWindow)
+let currentTarget = (event: JsxEvent.Mouse.t) => (event->JsxEvent.Mouse.currentTarget :> webElement)
+let view = (event: JsxEvent.UI.t) => (event->JsxEvent.UI.view :> option<webWindow>)
+
+@instanceOf("DataTransfer") type webDataTransfer
+@instanceOf("TouchList") type webTouchList
+
+let clipboardData = (event: JsxEvent.Clipboard.t) =>
+  (event->JsxEvent.Clipboard.clipboardData :> webDataTransfer)
+
+let touches = (event: JsxEvent.Touch.t) => (event->JsxEvent.Touch.touches :> webTouchList)
