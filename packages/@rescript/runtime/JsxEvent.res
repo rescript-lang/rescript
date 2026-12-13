@@ -25,7 +25,7 @@ module MakeEventWithType = (
 ) => {
   @get external bubbles: Type.t => bool = "bubbles"
   @get external cancelable: Type.t => bool = "cancelable"
-  @get external currentTarget: Type.t => eventTarget = "currentTarget"
+  @get external currentTarget: Type.t => element = "currentTarget"
 
   @get external defaultPrevented: Type.t => bool = "defaultPrevented"
   @get external eventPhase: Type.t => int = "eventPhase"
@@ -53,7 +53,7 @@ module Synthetic = {
 
   @get external bubbles: synthetic<'a> => bool = "bubbles"
   @get external cancelable: synthetic<'a> => bool = "cancelable"
-  @get external currentTarget: synthetic<'a> => eventTarget = "currentTarget"
+  @get external currentTarget: synthetic<'a> => element = "currentTarget"
 
   @get external defaultPrevented: synthetic<'a> => bool = "defaultPrevented"
 
@@ -173,7 +173,7 @@ module Pointer = {
   @get @get
   external detail: t => int = "detail"
 
-  @get external view: t => window = "view"
+  @get @return(nullable) external view: t => option<window> = "view"
 
   /* MouseEvent */
   @get external screenX: t => int = "screenX"
@@ -243,7 +243,7 @@ module UI = {
   include MakeEventWithType({type t = t})
 
   @get external detail: t => int = "detail"
-  @get external view: t => window = "view"
+  @get @return(nullable) external view: t => option<window> = "view"
 }
 
 module Wheel = {

@@ -156,8 +156,20 @@ function nativeEvent(event) {
   return event.nativeEvent;
 }
 
+function currentTarget(event) {
+  return event.currentTarget;
+}
+
 function view(event) {
-  return event.view;
+  return Primitive_option.fromNullable(event.view);
+}
+
+function clipboardData(event) {
+  return event.clipboardData;
+}
+
+function touches(event) {
+  return event.touches;
 }
 
 export {
@@ -170,6 +182,9 @@ export {
   formTarget,
   relatedTarget,
   nativeEvent,
+  currentTarget,
   view,
+  clipboardData,
+  touches,
 }
 /* handlers Not a pure module */

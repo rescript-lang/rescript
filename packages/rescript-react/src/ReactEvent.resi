@@ -37,6 +37,7 @@
    2. myKeyboardEvent.which -> ReactEvent.Keyboard.which(myKeyboardEvent)
  */
 type eventTarget = JsxEvent.eventTarget
+type element = JsxEvent.element
 type event = JsxEvent.event
 type dataTransfer = JsxEvent.dataTransfer
 type touchList = JsxEvent.touchList
@@ -51,7 +52,7 @@ module Synthetic: {
   @get external cancelable: synthetic<'a> => bool = "cancelable"
 
   @get
-  external currentTarget: synthetic<'a> => eventTarget = "currentTarget"
+  external currentTarget: synthetic<'a> => element = "currentTarget"
 
   @get
   external defaultPrevented: synthetic<'a> => bool = "defaultPrevented"
@@ -88,7 +89,7 @@ module Clipboard: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -109,7 +110,7 @@ module Composition: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -130,7 +131,7 @@ module Keyboard: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -166,7 +167,7 @@ module Focus: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -189,7 +190,7 @@ module Form: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -209,7 +210,7 @@ module Mouse: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -253,7 +254,7 @@ module Pointer: {
   // Event
   @get external type_: t => string = "type"
   @get external target: t => eventTarget = "target"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
 
   @get external eventPhase: t => int = "eventPhase"
 
@@ -274,7 +275,7 @@ module Pointer: {
 
   // UIEvent
   @get external detail: t => int = "detail"
-  @get external view: t => window = "view"
+  @get @return(nullable) external view: t => option<window> = "view"
 
   // MouseEvent
   @get external screenX: t => int = "screenX"
@@ -318,7 +319,7 @@ module Selection: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -338,7 +339,7 @@ module Touch: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -369,7 +370,7 @@ module UI: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -383,7 +384,7 @@ module UI: {
   @get external type_: t => string = "type"
   @send external persist: t => unit = "persist"
   @get external detail: t => int = "detail"
-  @get external view: t => window = "view"
+  @get @return(nullable) external view: t => option<window> = "view"
 }
 
 module Wheel: {
@@ -391,7 +392,7 @@ module Wheel: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -415,7 +416,7 @@ module Media: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -435,7 +436,7 @@ module Image: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -455,7 +456,7 @@ module Animation: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
@@ -478,7 +479,7 @@ module Transition: {
   type t = synthetic<tag>
   @get external bubbles: t => bool = "bubbles"
   @get external cancelable: t => bool = "cancelable"
-  @get external currentTarget: t => eventTarget = "currentTarget"
+  @get external currentTarget: t => element = "currentTarget"
   @get external defaultPrevented: t => bool = "defaultPrevented"
   @get external eventPhase: t => int = "eventPhase"
   @get external isTrusted: t => bool = "isTrusted"
