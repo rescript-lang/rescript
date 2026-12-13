@@ -24,7 +24,8 @@ Mocha.describe("Inline_unused_arg_order_test", () => {
     log(1);
     log(2);
     log(3);
-    let r = Math.max(log(4), 0);
+    let d = log(4);
+    let r = Math.max(d, 0);
     Test_utils.eq("File \"inline_unused_arg_order_test.res\", line 22, characters 7-14", r, 4);
     Test_utils.eq("File \"inline_unused_arg_order_test.res\", line 23, characters 7-14", recorded, [
       1,
