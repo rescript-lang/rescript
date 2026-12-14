@@ -1301,6 +1301,48 @@ let transl_marked_result (e : expression) (lam : Lambda.t) =
     Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
   | _ -> lam
 
+(* Whether an argument reads the same wherever it is evaluated, so it can stay
+   in place when the arguments around it move. *)
+let rec is_module_path (m : Typedtree.module_expr) =
+  match m.mod_desc with
+  | Tmod_ident _ -> true
+  | Tmod_constraint (m, _, _, _) -> is_module_path m
+  | _ -> false
+
+let rec is_stable_arg (e : Typedtree.expression) =
+  match e.exp_desc with
+  | Texp_constant _
+  | Texp_ident (_, _, {val_kind = Val_reg})
+  | Texp_function _
+  | Texp_variant (_, None) ->
+    true
+  | Texp_construct (_, _, args) -> List.for_all is_stable_arg args
+  | Texp_variant (_, Some arg) -> is_stable_arg arg
+  | Texp_pack m -> is_module_path m
+  | _ -> false
+
+(* A labelled argument can be passed before arguments declared ahead of it, as
+   in [f(~b=g(), x)], but an application lists its arguments in declared
+   order. When that changes the order of the arguments that are not stable,
+   those arguments have to be evaluated in source order first (#9340). A
+   stable argument reads the same wherever it is evaluated. An [await] has a
+   ghost location at its real position, so ghost locations count too. *)
+let args_out_of_source_order
+    (args : (Asttypes.arg_label * Typedtree.expression option) list) =
+  let rec sorted = function
+    | a :: (b :: _ as rest) -> a <= b && sorted rest
+    | _ -> true
+  in
+  let positions =
+    List.filter_map
+      (function
+        | _, Some (e : Typedtree.expression) when not (is_stable_arg e) ->
+          Some e.exp_loc.loc_start.pos_cnum
+        | _ -> None)
+      args
+  in
+  not (sorted positions)
+
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
@@ -1345,6 +1387,9 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
       e.exp_loc
   | Texp_template {segments; values} ->
     prim ~primitive:(Ptemplate segments) ~args:(transl_list values) e.exp_loc
+  | Texp_apply {funct; args; partial; transformed_jsx = false}
+    when args_out_of_source_order args ->
+    transl_apply_in_source_order e funct args ~partial
   | Texp_apply
       ({
          funct =
@@ -1701,6 +1746,81 @@ and transl_case {c_lhs; c_guard; c_rhs} =
   (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)
 
 and transl_cases cases = List.map transl_case cases
+
+(* Binds the callee, unless it is an identifier, and then every argument that
+   is not stable to a temporary, in source order, and translates the
+   application with the temporaries in their place. *)
+and transl_apply_in_source_order (e : Typedtree.expression) funct args ~partial
+    =
+  let defs = ref [] in
+  let bind (arg : Typedtree.expression) : Typedtree.expression =
+    let id = Ident.create "arg" in
+    defs := (id, transl_exp arg) :: !defs;
+    {
+      arg with
+      exp_desc =
+        Texp_ident
+          ( Path.Pident id,
+            mknoloc (Longident.Lident (Ident.name id)),
+            {
+              val_type = arg.exp_type;
+              val_kind = Val_reg;
+              val_loc = arg.exp_loc;
+              val_attributes = [];
+              val_throws = [];
+            } );
+      exp_extra = [];
+      exp_attributes = [];
+    }
+  in
+  let bind_unless_stable arg = if is_stable_arg arg then arg else bind arg in
+  (* A field or method callee is called with its object as [this], so only
+     the object is bound. *)
+  let funct =
+    match funct.exp_desc with
+    | Texp_ident _ -> funct
+    | Texp_field (obj, lid, label) ->
+      {funct with exp_desc = Texp_field (bind_unless_stable obj, lid, label)}
+    | Texp_object_get (obj, name) ->
+      {funct with exp_desc = Texp_object_get (bind_unless_stable obj, name)}
+    | _ -> bind funct
+  in
+  (* Only the payload of a [Some] is bound, so that an external still sees
+     that an optional argument is present. *)
+  let bind_arg (arg : Typedtree.expression) =
+    match arg.exp_desc with
+    | Texp_construct (lid, constr, [payload]) ->
+      {arg with exp_desc = Texp_construct (lid, constr, [bind payload])}
+    | _ -> bind arg
+  in
+  let to_bind =
+    List.filter_map
+      (function
+        | _, Some (arg : Typedtree.expression) when not (is_stable_arg arg) ->
+          Some arg
+        | _ -> None)
+      args
+    |> List.stable_sort (fun (a : Typedtree.expression) b ->
+        compare a.exp_loc.loc_start.pos_cnum b.exp_loc.loc_start.pos_cnum)
+  in
+  let bound = List.map (fun arg -> (arg, bind_arg arg)) to_bind in
+  let args =
+    List.map
+      (fun (l, arg) ->
+        match arg with
+        | Some arg when not (is_stable_arg arg) ->
+          (l, Some (List.assq arg bound))
+        | _ -> (l, arg))
+      args
+  in
+  let body =
+    transl_exp0
+      {
+        e with
+        exp_desc = Texp_apply {funct; args; partial; transformed_jsx = false};
+      }
+  in
+  List.fold_left (fun body (id, lam) -> let_ Strict id lam body) body !defs
 
 and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
   let lapply ap_func ap_args = apply ap_func ap_args loc in
