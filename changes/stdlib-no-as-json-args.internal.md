@@ -1,0 +1,1 @@
+- Pass the constant arguments of `Dict.concat`, `Dict.concatMany`, `Dict.concatAll`, `Dict.copy`, `Object.copy`, `Object.createWithNull` and `Object.createWithNullAndProperties` from `@inline` functions instead of `@as(json)`.
