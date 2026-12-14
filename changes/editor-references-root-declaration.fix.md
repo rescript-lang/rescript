@@ -1,0 +1,1 @@
+- Editor: find references and rename also find the uses of a member through every module that includes it, and through `module type of`.
