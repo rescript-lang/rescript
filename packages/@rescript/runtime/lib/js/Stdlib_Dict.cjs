@@ -1,5 +1,6 @@
 'use strict';
 
+let Primitive_option = require("./Primitive_option.cjs");
 
 function $$delete$1(dict, string) {
   delete(dict[string]);
@@ -40,6 +41,13 @@ let isEmpty = ((dict) => {
   return true
 });
 
+function getChecked(dict, key) {
+  if (key in dict) {
+    return Primitive_option.some(dict[key]);
+  }
+}
+
+exports.getChecked = getChecked;
 exports.$$delete = $$delete$1;
 exports.size = size;
 exports.isEmpty = isEmpty;
