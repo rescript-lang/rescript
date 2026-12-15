@@ -2,6 +2,7 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
+import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.mjs";
 
 let v = [
   1,
@@ -11,13 +12,13 @@ let v = [
 ];
 
 function f(v) {
-  let x = v.pop();
+  let x = Stdlib_Array.popChecked(v);
   if (x !== undefined) {
     console.log("hi");
   } else {
     console.log("hi2");
   }
-  console.log((v.pop(), undefined));
+  console.log((Stdlib_Array.popChecked(v), undefined));
 }
 
 function fff(x) {
