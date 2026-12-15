@@ -26,15 +26,31 @@ function consume(_n) {
   };
 }
 
+function countWithRef(n) {
+  let total = 0;
+  let _left = n;
+  while (true) {
+    let left = _left;
+    if (left <= 0) {
+      return total;
+    }
+    total = total + 2 | 0;
+    _left = left - 1 | 0;
+    continue;
+  };
+}
+
 Mocha.describe("Tailcall_warning_test", () => {
   Mocha.test("annotated self-calls stay stack-safe", () => {
-    Test_utils.eq("File \"tailcall_warning_test.res\", line 22, characters 7-14", 0, countdown(100000));
-    Test_utils.eq("File \"tailcall_warning_test.res\", line 23, characters 7-14", undefined, consume(100000));
+    Test_utils.eq("File \"tailcall_warning_test.res\", line 41, characters 7-14", 0, countdown(100000));
+    Test_utils.eq("File \"tailcall_warning_test.res\", line 42, characters 7-14", undefined, consume(100000));
   });
+  Mocha.test("an annotated self-call survives inlining around a ref", () => Test_utils.eq("File \"tailcall_warning_test.res\", line 45, characters 7-14", 200000, countWithRef(100000)));
 });
 
 export {
   countdown,
   consume,
+  countWithRef,
 }
 /*  Not a pure module */

@@ -9,6 +9,9 @@
   7 [2m┆[0m 
 
   This @tailcall call was not compiled to a self-recursion loop.
+For a loop, call the same function directly with no work left afterward.
+For example, use an accumulator instead of adding to the call's result.
+If you intended a regular call, remove @tailcall.
 
 
   [1;33mWarning number 51[0m
@@ -21,6 +24,9 @@
   17 [2m┆[0m   } finally {
 
   This @tailcall call was not compiled to a self-recursion loop.
+For a loop, call the same function directly with no work left afterward.
+For example, use an accumulator instead of adding to the call's result.
+If you intended a regular call, remove @tailcall.
 
 
   [1;33mWarning number 51[0m
@@ -33,3 +39,6 @@
   28 [2m┆[0m }
 
   This @tailcall call was not compiled to a self-recursion loop.
+For a loop, call the same function directly with no work left afterward.
+For example, use an accumulator instead of adding to the call's result.
+If you intended a regular call, remove @tailcall.

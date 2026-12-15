@@ -381,7 +381,10 @@ let message = function
     Printf.sprintf "no valid cmi file was found in path for module %s. %s" name
       msg
   | Expect_tailcall ->
-    "This @tailcall call was not compiled to a self-recursion loop."
+    "This @tailcall call was not compiled to a self-recursion loop.\n\
+     For a loop, call the same function directly with no work left afterward.\n\
+     For example, use an accumulator instead of adding to the call's result.\n\
+     If you intended a regular call, remove @tailcall."
   | Fragile_literal_pattern ->
     Printf.sprintf
       "Code should not depend on the actual values of\n\
