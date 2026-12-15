@@ -46,18 +46,72 @@ let clauses ~same ~shares arms =
     (Ext_list.stable_group arms (fun (key1, body1) (key2, body2) ->
          shares key1 key2 && same body1 body2))
 
-(* A subclass is checked before its superclasses, otherwise the declaration
-   order decides *)
-let rec subclasses_first = function
-  | [] -> []
-  | instances ->
-    let first =
-      List.find
-        (fun i ->
-          not (List.exists (fun j -> Instance.is_subclass j ~of_:i) instances))
-        instances
-    in
-    first :: subclasses_first (List.filter (fun i -> i <> first) instances)
+(* Orders the class checks so that a subclass is checked before its
+   superclasses; otherwise the declaration order is kept.
+
+   Which class is a subclass of which comes from every case's list of
+   superclasses, nearest first: in any case's class followed by its
+   superclasses, each class is a subclass of the ones after it. So with a
+   case of [@instanceOf({name: "Alpha", extends: ["Beta", "Base"]})], a Beta
+   case is checked before a Base case, even when Beta's own declaration
+   states no superclass.
+
+   The next class to check is the first one with no subclass among the
+   remaining cases. Superclasses written in an annotation are not checked,
+   so two classes can name each other as superclass, a cycle. Then every
+   class of the cycle has a subclass, and no class qualifies. The classes of
+   a cycle must still be checked before the superclasses they name, so then
+   the next class is the first one whose subclasses, and their subclasses,
+   are all also its superclasses: a class of the cycle. That search is
+   slower, so it only runs when the first one finds nothing. *)
+let subclasses_first (instances : Instance.t list) =
+  (* The pairs (subclass, superclass) that some case's list states *)
+  let pairs = Hashtbl.create 16 in
+  List.iter
+    (function
+      | Instance.Class {name; ancestors} ->
+        let rec add = function
+          | [] -> ()
+          | c :: superclasses ->
+            List.iter (fun s -> Hashtbl.replace pairs (c, s) ()) superclasses;
+            add superclasses
+        in
+        add (name :: ancestors)
+      | Array -> ())
+    instances;
+  let is_subclass (j : Instance.t) ~(of_ : Instance.t) =
+    match (j, of_) with
+    | Class {name = j}, Class {name = i} -> Hashtbl.mem pairs (j, i)
+    | (Array | Class _), _ -> false
+  in
+  let rec order = function
+    | [] -> []
+    | instances ->
+      let has_no_subclass i =
+        not (List.exists (fun j -> is_subclass j ~of_:i) instances)
+      in
+      (* The subclasses of [i] among the cases, and their subclasses *)
+      let below i =
+        let rec visit seen i =
+          List.fold_left
+            (fun seen j ->
+              if List.mem j seen || not (is_subclass j ~of_:i) then seen
+              else visit (j :: seen) j)
+            seen instances
+        in
+        visit [] i
+      in
+      let first =
+        match List.find_opt has_no_subclass instances with
+        | Some first -> first
+        | None ->
+          List.find
+            (fun i -> List.for_all (fun j -> List.mem i (below j)) (below i))
+            instances
+      in
+      first :: order (List.filter (fun i -> i <> first) instances)
+  in
+  order instances
 
 (* The payload cases, after the literals: one [switch (typeof x)] over the
    primitive kinds, whose default is an [if] chain over the classes

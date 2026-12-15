@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/instance_of_extends_twice.res[0m:[2m1:1-11[0m
+
+  [1;31m1[0m [2m│[0m [1;31m@instanceOf[0m({name: "Element", extends: ["Node", "Element"]})
+  2 [2m│[0m type element
+  3 [2m│[0m 
+
+  Element appears twice among this class and its superclasses, so it would be its own superclass.

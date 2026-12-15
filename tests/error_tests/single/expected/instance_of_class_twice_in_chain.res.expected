@@ -7,4 +7,4 @@
   [1;31m3[0m [2m│[0m @instanceOf("Animal") [1;31mtype t = private dog[0m
   4 [2m│[0m 
 
-  Animal appears twice in this chain of abbreviations, so it would be its own superclass.
+  Animal appears twice among this class and its superclasses, so it would be its own superclass.

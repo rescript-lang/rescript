@@ -60,6 +60,7 @@ type error =
   | SubclassOfPublicAbbreviation of string * string
   | ClassOnPublicAbbreviation of string
   | ClassTwiceInChain of string
+  | InvalidInstanceOfRecord
 exception Error of Location.t * error
 
 let report_error ppf =
@@ -263,9 +264,14 @@ let report_error ppf =
       ancestor name
   | ClassTwiceInChain name ->
     fprintf ppf
-      "%s appears twice in this chain of abbreviations, so it would be its own \
-       superclass."
+      "%s appears twice among this class and its superclasses, so it would be \
+       its own superclass."
       name
+  | InvalidInstanceOfRecord ->
+    fprintf ppf
+      "@instanceOf with a record expects the class and its superclasses, \
+       nearest first: @instanceOf({name: \"Element\", extends: [\"Node\", \
+       \"EventTarget\"]})."
 
 (*
   Type of the runtime representation of a tag.
@@ -347,8 +353,15 @@ let report_constructor_more_than_one_arg ~loc ~name =
    states about the runtime representation of its values. *)
 type runtime_annotation =
   | Not_undefined  (** values that are never [undefined] *)
-  | Instance_of of Instance.class_name
-      (** instances of this class: a global, or with [@module], an export *)
+  | Instance_of of {
+      class_name: Instance.class_name;
+          (** a global class, or with [@module], a class the module
+              exports *)
+      extends: Instance.class_name list;
+          (** the superclasses listed in [extends], nearest first, looked
+              up where the class is: under the same [@module] and
+              [@scope] *)
+    }  (** instances of this class *)
   | Type_of of block_type  (** values with this [typeof] *)
 
 let not_undefined = "notUndefined"
@@ -404,13 +417,25 @@ let typeof_name block_type =
 
 let runtime_annotation_to_string = function
   | Not_undefined -> "@" ^ not_undefined
-  | Instance_of ({module_; path} as name) -> (
+  | Instance_of {class_name = {module_; path} as name; extends} -> (
+    (* The superclasses are looked up under the class's @module and
+       @scope, so only their paths are written, like the class's *)
+    let payload =
+      match extends with
+      | [] -> Printf.sprintf "\"%s\"" path
+      | _ ->
+        Printf.sprintf "{name: \"%s\", extends: [%s]}" path
+          (String.concat ", "
+             (List.map
+                (fun ({path} : Instance.class_name) -> "\"" ^ path ^ "\"")
+                extends))
+    in
     match module_ with
-    | Global -> Printf.sprintf "@%s(\"%s\")" instance_of path
+    | Global -> Printf.sprintf "@%s(%s)" instance_of payload
     | Module module_ ->
-      Printf.sprintf "@%s(\"%s\") @%s(\"%s\")" class_module
+      Printf.sprintf "@%s(\"%s\") @%s(%s)" class_module
         (String_literal.encode_js_string module_)
-        instance_of path
+        instance_of payload
     (* The path to a file is another one in each directory *)
     | File _ -> "instanceof " ^ Instance.class_name_to_string name)
   | Type_of block_type ->
@@ -543,6 +568,42 @@ let declared_class ~loc (name : Instance.class_name) : Instance.class_name =
     )
   | Global | Module _ | File _ -> name
 
+(* Reads the payload of [@instanceOf]: either a string, the class, or a
+   record [{name: "C", extends: ["B", "A"]}], the class and its superclasses
+   with the nearest first. Returns a pair: the class name ([None] if the
+   payload is neither a string nor a record; the caller reports that), and
+   the superclasses ([] for the string form). *)
+let instance_of_payload ~loc (payload : Parsetree.payload) =
+  match payload with
+  | PStr
+      [{pstr_desc = Pstr_eval ({pexp_desc = Pexp_record (fields, spread)}, _)}]
+    ->
+    let invalid () = raise (Error (loc, InvalidInstanceOfRecord)) in
+    if spread <> None then invalid ();
+    let string expression =
+      match Ast_payload.semantic_string_of_expression expression with
+      | Some s -> s
+      | None -> invalid ()
+    in
+    let name, extends =
+      List.fold_left
+        (fun (name, extends)
+             ({lid = {txt}; x; opt} :
+               Parsetree.expression Parsetree.record_element) ->
+          match (txt, x.pexp_desc, name, extends) with
+          | _ when opt -> invalid ()
+          | Longident.Lident "name", _, None, _ -> (Some (string x), extends)
+          (* An empty list would mean the string form, but would skip the
+             check that a list over a class type is that type's *)
+          | Lident "extends", Pexp_array (_ :: _ as superclasses), _, None ->
+            (name, Some (List.map string superclasses))
+          | _ -> invalid ())
+        (None, None) fields
+    in
+    if name = None then invalid ();
+    (name, Option.value ~default:[] extends)
+  | _ -> (Ast_payload.semantic_string_of_payload payload, [])
+
 (* The [@notUndefined], [@instanceOf] or [@typeOf] annotation in [attrs],
    validated, with the [@module] and [@scope] of an [@instanceOf]. Only
    [Typedecl] passes [~loc]; later readers see attributes it accepted. *)
@@ -551,11 +612,23 @@ let process_runtime_annotation ?(loc = Location.none)
   let annotation_of ({Location.txt; loc = attr_loc}, payload) =
     let loc = attribute_loc ~loc attr_loc in
     if txt = not_undefined then Some Not_undefined
-    else if txt = instance_of then
-      Some
-        (Instance_of
-           (class_of_attributes ~loc attrs
-              (Ast_payload.semantic_string_of_payload payload)))
+    else if txt = instance_of then (
+      let name, extends = instance_of_payload ~loc payload in
+      let class_name = class_of_attributes ~loc attrs name in
+      let extends =
+        List.map
+          (fun name -> class_of_attributes ~loc attrs (Some name))
+          extends
+      in
+      let rec twice = function
+        | [] -> ()
+        | (class_name : Instance.class_name) :: rest
+          when List.mem class_name rest ->
+          raise (Error (loc, ClassTwiceInChain class_name.path))
+        | _ :: rest -> twice rest
+      in
+      twice (class_name :: extends);
+      Some (Instance_of {class_name; extends}))
     else if txt = type_of then
       match Ast_payload.semantic_string_of_payload payload with
       | Some name -> (

@@ -4,6 +4,9 @@ type shape
 @module("./shapes.js") @instanceOf("Circle")
 type circle = private shape
 
+@module("./shapes.js") @instanceOf({name: "Circle", extends: ["Shape"]})
+type statedCircle
+
 @module("./shapes.js") @scope("scoped") @instanceOf("Square")
 type square = private shape
 

@@ -64,12 +64,13 @@ let payload_kind ~env (t : Types.type_expr) : block_type option =
 
 (* The shape a declaration states, resolved against what the type it
    abbreviates states in [env]: a class's superclasses are the classes
-   annotated further down a chain of abbreviations. *)
+   annotated further down a chain of abbreviations, or, when the annotation
+   has extends, the classes listed there. *)
 let declaration_shape ~env (decl : Types.type_declaration) : value_shape =
   match process_runtime_annotation decl.type_attributes with
   | None -> Unstated
   | Some (Type_of block_type) -> Recognized_as block_type
-  | Some (Instance_of written as annotation) -> (
+  | Some (Instance_of {class_name = written; extends} as annotation) -> (
     let abbreviated =
       Option.bind decl.type_manifest (stating_declaration ~env)
     in
@@ -94,11 +95,17 @@ let declaration_shape ~env (decl : Types.type_declaration) : value_shape =
             {
               type_shape =
                 Recognized_as (InstanceType (Class {name = inner; ancestors}));
-            } ->
+            }
+          when extends = [] ->
           (* An annotation that names the abbreviated type's class states
              no new class *)
           if inner = name then ancestors else inner :: ancestors
-        | Some _ | None -> []
+        | Some _ | None ->
+          (* The superclasses listed in the annotation's extends, looked up
+             in the class's own module. When this type abbreviates a class
+             type, [Typedecl] rejects a list that differs from that type's
+             superclasses. *)
+          List.map (declared_class ~loc:decl.type_loc) extends
       in
       Recognized_as (InstanceType (Class {name; ancestors})))
   | Some Not_undefined -> (

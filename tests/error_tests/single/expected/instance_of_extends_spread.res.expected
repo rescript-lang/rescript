@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/instance_of_extends_spread.res[0m:[2m3:1-11[0m
+
+  1 [2m│[0m let base = {"name": "Element"}
+  2 [2m│[0m 
+  [1;31m3[0m [2m│[0m [1;31m@instanceOf[0m({...base, extends: ["Node"]})
+  4 [2m│[0m type element
+  5 [2m│[0m 
+
+  @instanceOf with a record expects the class and its superclasses, nearest first: @instanceOf({name: "Element", extends: ["Node", "EventTarget"]}).

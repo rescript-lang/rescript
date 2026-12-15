@@ -1,0 +1,22 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/instance_of_extends_signature_mismatch.res[0m:[2m3:5-5:1[0m
+
+  1 [2m│[0m module M: {
+  2 [2m│[0m   @instanceOf("Element") type element
+  [1;31m3[0m [2m│[0m } = [1;31m{[0m
+  [1;31m4[0m [2m│[0m [1;31m  @instanceOf({name: "Element", extends: ["Node"]}) type element[0m
+  [1;31m5[0m [2m│[0m [1;31m}[0m
+  6 [2m│[0m 
+
+  Signature mismatch:
+  
+  Actual declaration ([36m/.../fixtures/instance_of_extends_signature_mismatch.res[0m:[2m4:53-64[0m):
+    @instanceOf({name: "Element", extends: ["Node"]}) type element
+  
+  Expected declaration ([36m/.../fixtures/instance_of_extends_signature_mismatch.res[0m:[2m2:26-37[0m):
+    @instanceOf("Element") type element
+  
+  Their runtime representations differ:
+    Actual declaration: instances of Element, a subclass of Node
+    Expected declaration: instances of Element

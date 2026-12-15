@@ -3,7 +3,8 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 
-globalThis.ClassIdentityNode = class ClassIdentityNode {}
+globalThis.ClassIdentityTarget = class ClassIdentityTarget {}
+globalThis.ClassIdentityNode = class ClassIdentityNode extends globalThis.ClassIdentityTarget {}
 globalThis.ClassIdentityElement = class ClassIdentityElement extends globalThis.ClassIdentityNode {
   focus() { this.focused = true }
 }
@@ -14,6 +15,62 @@ globalThis.ClassIdentityEvent = class ClassIdentityEvent {}
 let View = {};
 
 let Slice = {};
+
+function isInput(value) {
+  return value instanceof ClassIdentityInput;
+}
+
+function kind(value) {
+  if (value instanceof ClassIdentityElement) {
+    return "element";
+  } else {
+    return "node";
+  }
+}
+
+let Stated = {
+  isInput: isInput,
+  kind: kind
+};
+
+function kind$1(value) {
+  if (value instanceof ClassIdentityInput) {
+    return "input";
+  } else if (value instanceof ClassIdentityElement) {
+    return "element";
+  } else {
+    return "node";
+  }
+}
+
+let ListedOrder = {
+  kind: kind$1
+};
+
+function kind$2(value) {
+  if (value instanceof ClassIdentityNode) {
+    return "node";
+  } else {
+    return "element";
+  }
+}
+
+function kindWithSuperclasses(value) {
+  if (value instanceof ClassIdentityElement) {
+    return "element";
+  } else if (value instanceof ClassIdentityInput) {
+    return "input";
+  } else if (value instanceof ClassIdentityNode) {
+    return "node";
+  } else {
+    return "target";
+  }
+}
+
+let Cycle = {
+  kind: kind$2,
+  kindWithSuperclasses: kindWithSuperclasses
+};
 
 let Three = {};
 
@@ -37,6 +94,16 @@ function toShape(circle) {
   return circle;
 }
 
+let StatedScene = {};
+
+function statedToThree(mesh) {
+  return mesh;
+}
+
+function statedToScene(mesh) {
+  return mesh;
+}
+
 let input = new ClassIdentityInput();
 
 function same(a, b) {
@@ -45,27 +112,59 @@ function same(a, b) {
 
 Mocha.describe("Class_identity_test", () => {
   Mocha.test("a class type coerces to another declaration of its class", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 58, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 59, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 60, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 204, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 205, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 206, characters 7-14", input === input);
   });
   Mocha.test("a class type coerces to a declaration that states fewer classes", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 65, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 66, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 211, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 212, characters 7-14", input === input);
+  });
+  Mocha.test("a class type coerces to and from a declaration that states its superclasses", () => {
+    Test_utils.ok("File \"class_identity_test.res\", line 217, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 218, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 219, characters 7-14", input === input);
+  });
+  Mocha.test("a class with stated superclasses can abbreviate a private record or object type", () => {
+    input.focus();
+    Test_utils.ok("File \"class_identity_test.res\", line 225, characters 7-14", input.focused);
+    Test_utils.ok("File \"class_identity_test.res\", line 226, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 228, characters 7-14", input.focused);
+    Test_utils.ok("File \"class_identity_test.res\", line 229, characters 7-14", isInput(input));
+    Test_utils.ok("File \"class_identity_test.res\", line 230, characters 7-14", !isInput(new ClassIdentityNode()));
+  });
+  Mocha.test("the record form can list the abbreviated class type's class and superclasses", () => {
+    Test_utils.ok("File \"class_identity_test.res\", line 235, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 236, characters 7-14", input === input);
+  });
+  Mocha.test("a stated superclass orders the cases of an untagged variant", () => {
+    Test_utils.eq("File \"class_identity_test.res\", line 240, characters 7-14", "element", kind(input));
+    Test_utils.eq("File \"class_identity_test.res\", line 241, characters 7-14", "node", kind(new ClassIdentityNode()));
+  });
+  Mocha.test("a case's superclasses order the other cases", () => {
+    Test_utils.eq("File \"class_identity_test.res\", line 245, characters 7-14", "input", kind$1(input));
+    Test_utils.eq("File \"class_identity_test.res\", line 246, characters 7-14", "element", kind$1(new ClassIdentityElement()));
+  });
+  Mocha.test("classes that state each other as superclasses are checked before their other superclasses", () => {
+    Test_utils.eq("File \"class_identity_test.res\", line 252, characters 9-16", "node", kind$2(input));
+    Test_utils.eq("File \"class_identity_test.res\", line 253, characters 9-16", "element", kindWithSuperclasses(input));
   });
   Mocha.test("two declarations of a class are equal inside other types", () => {
     let elements = [input];
-    Test_utils.eq("File \"class_identity_test.res\", line 72, characters 7-14", 1, elements.length);
+    Test_utils.eq("File \"class_identity_test.res\", line 260, characters 7-14", 1, elements.length);
     let cell = {
       contents: input
     };
-    Test_utils.ok("File \"class_identity_test.res\", line 75, characters 7-14", cell === cell);
+    Test_utils.ok("File \"class_identity_test.res\", line 263, characters 7-14", cell === cell);
   });
 });
 
 export {
   View,
   Slice,
+  Stated,
+  ListedOrder,
+  Cycle,
   Three,
   Scene,
   Shapes,
@@ -73,6 +172,9 @@ export {
   toObject3D,
   toScene,
   toShape,
+  StatedScene,
+  statedToThree,
+  statedToScene,
   input,
   same,
 }

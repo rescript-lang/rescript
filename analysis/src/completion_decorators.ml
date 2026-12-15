@@ -277,6 +277,8 @@ With `@module("m")`, the class is the one the module `m` exports under that name
 
 A private abbreviation of another annotated type declares a subclass. A case of the superclass then excludes the instances of a subclass that is a case too, whatever the order of the cases.
 
+A declaration that needs only the subclass can state its superclasses in the annotation instead, nearest first: `@instanceOf({name: "File", extends: ["Blob"]})`. They are found where the class is, with the same `@module` and `@scope`.
+
 A class type coerces with `:>` to a class type declared anywhere when it states that type's class and all its superclasses. The class and the superclasses a declaration states are trusted, like the type of an external: the compiler cannot check them.
 
 Example usage:
@@ -289,6 +291,9 @@ type file = private blob
 
 @module("three") @instanceOf("Mesh")
 type mesh
+
+@instanceOf({name: "Element", extends: ["Node", "EventTarget"]})
+type element
 ```|};
       ] );
     ( "typeOf",

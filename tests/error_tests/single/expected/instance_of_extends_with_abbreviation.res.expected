@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/instance_of_extends_with_abbreviation.res[0m:[2m7:1-27[0m
+
+  5 [2m│[0m // superclasses: here ["Node", "EventTarget"]
+  6 [2m│[0m @instanceOf({name: "Element", extends: ["Node"]})
+  [1;31m7[0m [2m│[0m [1;31mtype element = private node[0m
+  8 [2m│[0m 
+
+  This annotation, @instanceOf({name: "Element", extends: ["Node"]}), contradicts the abbreviated type, whose values are recognized by @instanceOf({name: "Node", extends: ["EventTarget"]}).

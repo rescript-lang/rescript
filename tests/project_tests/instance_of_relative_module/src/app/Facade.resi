@@ -6,6 +6,11 @@ type restated = Shapes.circle
 @module("./shapes.js") @instanceOf("Circle")
 type copied = Shapes.circle
 
+@module("./shapes.js") @instanceOf({name: "Circle", extends: ["Shape"]})
+type copiedStated = Shapes.statedCircle
+
+let statedToCircle: copiedStated => Shapes.circle
+
 @module("../shapes/shapes.js") @instanceOf("Shape")
 type hidden
 

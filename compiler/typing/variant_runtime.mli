@@ -39,10 +39,6 @@ module Instance : sig
       export of a file of the package [shapes] *)
 
   val to_string : t -> string
-
-  val is_subclass : t -> of_:t -> bool
-  (** Whether every instance of the first is an instance of [of_] too, without
-      the two being the same class. *)
 end
 
 type block_type =

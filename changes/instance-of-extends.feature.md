@@ -1,0 +1,1 @@
+- `@instanceOf` takes a record that states the class's superclasses, nearest first: `@instanceOf({name: "Element", extends: ["Node", "EventTarget"]}) type element`. A binding that needs only the subclass no longer declares a type for each superclass.

@@ -209,6 +209,33 @@ abbreviations are the superclasses (rule 8):
 @instanceOf("Dog") type dog = private animal
 ```
 
+A declaration that needs only the subclass can state its superclasses in its
+own annotation instead, nearest first:
+
+```rescript
+@instanceOf({name: "Dog", extends: ["Animal"]}) type dog
+```
+
+The superclasses are found where the class is, through the same `@module`
+and `@scope`; a superclass found elsewhere, such as a global class that a
+module's class extends, needs the chain of abbreviations. The names are
+trusted like the class's, and unlike the types of a chain nothing checks
+them. When the declaration abbreviates a class type, the chain already gives the
+superclasses. So `extends` there must list exactly that type's class and
+then its superclasses: `@instanceOf({name: "C", extends: ["B", "A"]}) type c
+= private b` declares a subclass of `b`'s class `B`, and a public
+abbreviation that repeats the abbreviated type's own annotation, which is
+what a generated interface writes for `module B = A`, names the same class.
+Any other list is reported as a contradiction
+(`Typedecl.check_manifest_annotation`). Over a private record or object
+type, `extends` works as on an abstract type.
+
+Since the stated names are trusted, classes can state each other as
+superclasses. The classes of such a cycle are checked before the
+superclasses they state. The first of them in declaration order is checked
+first; after it, the usual rule orders the rest: a class before the
+superclasses it states (`Untagged_dispatch.subclasses_first`).
+
 The classifier and every other reader take the shape of the payload type as
 written, or of the first type it abbreviates that states one, so the
 outermost annotation decides. A shape is resolved in the environment the
@@ -256,11 +283,12 @@ module has the functions of `TypedArray` for its own type, through the
 | --- | --- | --- |
 | `@typeOf("string") type t = option<string>`, `type t<'a> = 'a`, an abbreviation of `unit`, `list<_>` or a variant | @typeOf on a type abbreviation must describe an abstract type, ... | `runtime_annotation_on_option.res`, `runtime_annotation_on_type_variable.res` |
 | `@notUndefined type t = option<int>` | @notUndefined on a type abbreviation must describe an abstract type, ... | `not_undefined_on_option.res`, `tests/project_tests/not_undefined_attribute` |
-| `@typeOf("number") type t = sym` with `@typeOf("symbol") type sym`, `@typeOf("string") type t = int`, or an abbreviation of a function type, a record or a tuple | This annotation, @typeOf("number"), contradicts the abbreviated type, whose values are recognized by @typeOf("symbol"). An array or tuple is recognized by Array.isArray. | `runtime_annotation_contradicts_manifest.res`, `runtime_annotation_contradicts_builtin.res`, `runtime_annotation_contradicts_function.res`, `runtime_annotation_contradicts_tuple.res` |
+| `@typeOf("number") type t = sym` with `@typeOf("symbol") type sym`, `@typeOf("string") type t = int`, an abbreviation of a function type, a record or a tuple, or `@instanceOf({name: "Element", extends: ["Node"]}) type element = private node` | This annotation, @typeOf("number"), contradicts the abbreviated type, whose values are recognized by @typeOf("symbol"). An array or tuple is recognized by Array.isArray. | `runtime_annotation_contradicts_manifest.res`, `runtime_annotation_contradicts_builtin.res`, `runtime_annotation_contradicts_function.res`, `runtime_annotation_contradicts_tuple.res`, `instance_of_extends_with_abbreviation.res`, `runtime_annotation_contradicts_class.res`, `runtime_annotation_contradicts_class_mixed_modules.res` |
 | `@instanceOf("Date") type date = X.t` in a functor of `X`, or over `(type a)`; `@notUndefined type t = X.t` | @instanceOf cannot describe the type of a functor parameter, ... | `instance_of_functor_parameter.res`, `type_of_locally_abstract_type.res`, `not_undefined_on_functor_parameter_type.res` |
 | `@instanceOf("Dog") type dog = animal`, `= animal<int>`, or `= phantom<int>` with `type phantom<'a> = animal` | A subclass must be a private abbreviation ... | `instance_of_public_subclass.res`, `instance_of_public_subclass_instance.res`, `instance_of_public_subclass_through_alias.res` |
 | `@instanceOf("Element") type element = node` with `type node` | A class must be declared on an abstract type or a private abbreviation ... | `instance_of_public_abbreviation.res`; `typed_array_cases_distinct.res` (typed arrays are distinct types) |
-| `@instanceOf("Animal") type t = private dog` | Animal appears twice in this chain of abbreviations ... | `instance_of_class_twice_in_chain.res` |
+| `@instanceOf("Animal") type t = private dog`, `@instanceOf({name: "Element", extends: ["Node", "Element"]})` | Animal appears twice among this class and its superclasses ... | `instance_of_class_twice_in_chain.res`, `instance_of_extends_twice.res` |
+| a record with another field or a spread, a `name` that is not a string, or `extends` not a non-empty array of strings | @instanceOf with a record expects the class and its superclasses, nearest first ... | `instance_of_extends_invalid_record.res`, `instance_of_extends_spread.res`, `instance_of_extends_empty.res` |
 | `@instanceOf("MyList") type t = private array<int>` | @instanceOf("MyList") cannot describe the values of an array type: ... subclasses of Array are not supported. | `instance_of_array_subclass.res` |
 | any of the three on a record or variant | @instanceOf can only be used on abstract types and type abbreviations ... | `runtime_annotation_on_record.res`, `invalid_attribute_not_undefined.res` |
 | two of the three | A type can have only one of @notUndefined, @instanceOf and @typeOf. ... | `runtime_annotation_conflict.res`, `runtime_annotation_not_undefined_conflict.res` |
@@ -570,7 +598,11 @@ primitive kinds (string, number, bigint, boolean, symbol), an `if` for one
 kind, whose default is an `if` chain over the other arms:
 
 1. the instance cases (arrays, tuples and classes), a subclass before its
-   superclasses (rule 5), otherwise in declaration order;
+   superclasses (rule 5), otherwise in declaration order. Which class is a
+   subclass of which comes from every case's superclasses: with a case of
+   `@instanceOf({name: "Alpha", extends: ["Beta", "Base"]})`, a Beta case is
+   checked before a Base case even when Beta's own declaration states no
+   superclass;
 2. the function case, `typeof x === "function"`;
 3. the object case, `typeof x === "object"`;
 4. the unknown-kind case, unchecked.

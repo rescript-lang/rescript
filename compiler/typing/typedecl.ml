@@ -380,16 +380,30 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
            instances of two classes, and the type checker would not tell
            them apart *)
         match outer with
-        | Instance_of name when decl.type_private = Public ->
+        | Instance_of {class_name = name} when decl.type_private = Public ->
           error (ClassOnPublicAbbreviation (Instance.class_name_to_string name))
         | Not_undefined | Instance_of _ | Type_of _ -> ())
       | Stands_for_another -> stands_for_another ()
       | Not_abstract -> unrelated ())
     | Type_of block_type, Some inner when block_type = inner -> ()
     | Instance_of _, Some inner when decl.type_shape = Recognized_as inner ->
-      (* The annotation names the class of the abbreviated type *)
+      (* The annotation repeats the abbreviated type's class. If it lists
+         superclasses, they are that type's superclasses too. *)
       ()
-    | Instance_of name, Some ((InstanceType (Class _) | ObjectType) as inner) ->
+    | ( Instance_of {class_name = name; extends},
+        Some ((InstanceType (Class _) | ObjectType) as inner) )
+      when match inner with
+           | InstanceType (Class {name = superclass; ancestors}) ->
+             (* Over a class type, the chain already gives the
+                superclasses. A record form may list them too, but only
+                exactly: that type's class, then its superclasses. *)
+             extends = []
+             || List.map (declared_class ~loc) extends = superclass :: ancestors
+           | _ ->
+             (* A record or object type has no class, so the annotation may
+                list any superclasses, as on an abstract type *)
+             true ->
+      (* The annotation declares a subclass of the abbreviated type *)
       let name = declared_class ~loc name in
       (* A public abbreviation would make every value of the superclass type
          a value of the subclass, without a coercion *)
@@ -411,8 +425,24 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
     | (Instance_of _ | Type_of _), Some inner ->
       let recognized_by =
         match inner with
-        | InstanceType (Class {name}) ->
-          runtime_annotation_to_string (Instance_of name)
+        | InstanceType (Class {name; ancestors}) ->
+          (* Print the superclasses only when they are found where the class
+             is, under the same @module and @scope. In the record form every
+             name in extends is looked up there: @module("three")
+             @instanceOf({name: "Mesh", extends: ["Object3D"]}) means three's
+             Object3D. A global superclass of three's Mesh could not be
+             written that way. *)
+          let extends =
+            if
+              List.for_all
+                (fun (ancestor : Instance.class_name) ->
+                  ancestor.module_ = name.module_)
+                ancestors
+            then ancestors
+            else []
+          in
+          runtime_annotation_to_string
+            (Instance_of {class_name = name; extends})
         | InstanceType Array -> "Array.isArray"
         | block_type -> runtime_annotation_to_string (Type_of block_type)
       in

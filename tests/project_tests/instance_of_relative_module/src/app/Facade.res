@@ -13,6 +13,13 @@ type restated = Shapes.circle
 @module("./shapes.js") @instanceOf("Circle")
 type copied = Shapes.circle
 
+// The same with superclasses stated in the annotation: they are found where
+// the class is, so they too name the classes of Shapes.res
+@module("./shapes.js") @instanceOf({name: "Circle", extends: ["Shape"]})
+type copiedStated = Shapes.statedCircle
+
+let statedToCircle = (circle: copiedStated) => (circle :> Shapes.circle)
+
 // A type of Shapes.res behind the abstract type of the interface, which
 // states the class again
 type hidden = Shapes.shape
