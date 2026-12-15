@@ -1,5 +1,6 @@
 
 
+import * as Primitive_option from "./Primitive_option.mjs";
 
 function $$delete$1(dict, string) {
   delete(dict[string]);
@@ -40,7 +41,14 @@ let isEmpty = ((dict) => {
   return true
 });
 
+function getChecked(dict, key) {
+  if (key in dict) {
+    return Primitive_option.some(dict[key]);
+  }
+}
+
 export {
+  getChecked,
   $$delete$1 as $$delete,
   size,
   isEmpty,

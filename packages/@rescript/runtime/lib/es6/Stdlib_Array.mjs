@@ -71,6 +71,18 @@ function compare(a, b, cmp) {
   }
 }
 
+function popChecked(array) {
+  if (array.length !== 0) {
+    return Primitive_option.some(array.pop());
+  }
+}
+
+function shiftChecked(array) {
+  if (array.length !== 0) {
+    return Primitive_option.some(array.shift());
+  }
+}
+
 function concatAll(arrays) {
   return [].concat(...arrays);
 }
@@ -89,6 +101,30 @@ function lastIndexOfOpt(arr, item) {
   }
 }
 
+function elementAt(array, index) {
+  if (index === -1) {
+    return;
+  } else {
+    return Primitive_option.some(array[index]);
+  }
+}
+
+function findChecked(array, f) {
+  return elementAt(array, array.findIndex(f));
+}
+
+function findWithIndexChecked(array, f) {
+  return elementAt(array, array.findIndex(f));
+}
+
+function findLastChecked(array, f) {
+  return elementAt(array, array.findLastIndex(f));
+}
+
+function findLastWithIndexChecked(array, f) {
+  return elementAt(array, array.findLastIndex(f));
+}
+
 function reduce(arr, init, f) {
   return arr.reduce(f, init);
 }
@@ -103,6 +139,12 @@ function reduceRight(arr, init, f) {
 
 function reduceRightWithIndex(arr, init, f) {
   return arr.reduceRight(f, init);
+}
+
+function getChecked(array, index) {
+  if (index >= 0 && index < array.length) {
+    return Primitive_option.some(array[index]);
+  }
 }
 
 function findIndexOpt(array, finder) {
@@ -258,8 +300,19 @@ function unzip(a) {
   ];
 }
 
+function atChecked(array, index) {
+  let length = array.length;
+  let index$1 = index < 0 ? index + length | 0 : index;
+  if (index$1 >= 0 && index$1 < length) {
+    return Primitive_option.some(array[index$1]);
+  }
+}
+
 function last(a) {
-  return a[a.length - 1 | 0];
+  let index = a.length - 1 | 0;
+  if (index >= 0) {
+    return Primitive_option.some(a[index]);
+  }
 }
 
 export {
@@ -268,13 +321,20 @@ export {
   equal,
   compare,
   isEmpty,
+  popChecked,
+  shiftChecked,
   concatAll,
   indexOfOpt,
   lastIndexOfOpt,
+  findChecked,
+  findWithIndexChecked,
+  findLastChecked,
+  findLastWithIndexChecked,
   reduce,
   reduceWithIndex,
   reduceRight,
   reduceRightWithIndex,
+  getChecked,
   findIndexOpt,
   findLastIndexOpt,
   filterMap,
@@ -287,6 +347,7 @@ export {
   zipBy,
   partition,
   unzip,
+  atChecked,
   last,
 }
 /* No side effect */
