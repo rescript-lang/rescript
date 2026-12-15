@@ -1,0 +1,11 @@
+
+  [1;31mWarning number 51[0m (configured as error) 
+  [36m/.../fixtures/warning_51_tailcall_error.res[0m:[2m7:10-18[0m
+
+  5 [2m┆[0m   0
+  6 [2m┆[0m } else {
+  [1;31m7[0m [2m┆[0m   1 + ([1;31m@tailcall[0m count(n - 1))
+  8 [2m┆[0m }
+  9 [2m┆[0m 
+
+  This @tailcall call was not compiled to a self-recursion loop.

@@ -1304,6 +1304,7 @@ let transl_marked_result (e : expression) (lam : Lambda.t) =
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
+      Translattribute.record_tailcall e;
       transl_exp0 e)
 
 and transl_exp0 (e : Typedtree.expression) : Lambda.t =

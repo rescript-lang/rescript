@@ -58,6 +58,8 @@ type t =
   | Open_shadow_label_constructor of string * string (* 45 *)
   | Attribute_payload of string * string (* 47 *)
   | No_cmi_file of string * string option (* 49 *)
+  (* Restore the original use of 51, not a new meaning for an old number. *)
+  | Expect_tailcall (* 51 *)
   | Fragile_literal_pattern (* 52 *)
   | Misplaced_attribute of string (* 53 *)
   | Duplicated_attribute of string (* 54 *)
@@ -114,6 +116,7 @@ let number = function
   | Open_shadow_label_constructor _ -> 45
   | Attribute_payload _ -> 47
   | No_cmi_file _ -> 49
+  | Expect_tailcall -> 51
   | Fragile_literal_pattern -> 52
   | Misplaced_attribute _ -> 53
   | Duplicated_attribute _ -> 54
@@ -377,6 +380,8 @@ let message = function
   | No_cmi_file (name, Some msg) ->
     Printf.sprintf "no valid cmi file was found in path for module %s. %s" name
       msg
+  | Expect_tailcall ->
+    "This @tailcall call was not compiled to a self-recursion loop."
   | Fragile_literal_pattern ->
     Printf.sprintf
       "Code should not depend on the actual values of\n\
@@ -558,6 +563,7 @@ let descriptions =
     (45, "Open statement shadows an already defined label or constructor.");
     (47, "Illegal attribute payload.");
     (49, "Absent cmi file when looking up module alias.");
+    (51, "An @tailcall call was not compiled to a self-recursion loop.");
     (52, "Fragile constant pattern.");
     (53, "Attribute cannot appear in this context");
     (54, "Attribute used more than once on an expression");
