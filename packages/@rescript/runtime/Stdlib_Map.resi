@@ -176,8 +176,14 @@ switch map->Map.get("someKey") {
 }
 ```
 */
-@send
+@send @checked(getChecked)
 external get: (t<'k, 'v>, 'k) => option<'v> = "get"
+
+/**
+`getChecked` is what `get` compiles to when the value type could hold `undefined`,
+such as an option: it tells a missing key from one whose value is `None`. Use `get`.
+*/
+let getChecked: (t<'k, 'v>, 'k) => option<'v>
 
 /**
 Checks whether the map has a specific key.
