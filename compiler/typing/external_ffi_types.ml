@@ -65,6 +65,10 @@ type external_decl = {
       (* counted (non-@ignore) declared parameters; a function of the
          declared type, stored because the padded trailing unit makes it
          unrecoverable from the parameter specs alone *)
+  checked: string option;
+      (* @checked(name): a value of the same module and type that a use of
+         the external becomes when its [option] result could hold a nested
+         option, which [undefined] alone cannot tell apart from [None] *)
 }
 
 type return_wrapper =

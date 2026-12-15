@@ -162,6 +162,7 @@ type external_desc = {
   get_name: bundle_source option;
   mk_obj: bool;
   return_wrapper: External_ffi_types.return_wrapper;
+  checked: (Location.t * string) option;  (** the [@checked] attribute *)
 }
 
 let init_st =
@@ -180,6 +181,7 @@ let init_st =
     get_name = None;
     mk_obj = false;
     return_wrapper = Return_unset;
+    checked = None;
   }
 
 let return_wrapper loc (txt : string) : External_ffi_types.return_wrapper =
@@ -374,6 +376,13 @@ let parse_external_attributes (no_arguments : bool) (prim_name_check : string)
                  placeholder empty string";
             {st with get_index = true}
           | "obj" -> {st with mk_obj = true}
+          | "checked" -> (
+            match Ast_payload.ident_or_record_as_config loc payload with
+            | [({txt}, None)] -> {st with checked = Some (loc, txt)}
+            | _ ->
+              Loc_report.raise_errorf ~loc
+                "%@checked expects the name of a value, e.g. \
+                 %@checked(getChecked)")
           | "return" -> (
             let actions = Ast_payload.ident_or_record_as_config loc payload in
             match actions with
@@ -430,6 +439,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
    get_name = None;
    get_index = false;
    return_wrapper = Return_unset;
+   checked = None;
    set_index = false;
    mk_obj = _;
    scope =
@@ -621,7 +631,14 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
     External_ffi_types.external_decl =
   let mk ?module_ ?(scopes = []) ?(variadic = false) kind :
       External_ffi_types.external_decl =
-    {kind; module_; scopes; variadic; effective_arity = arg_type_specs_length}
+    {
+      kind;
+      module_;
+      scopes;
+      variadic;
+      effective_arity = arg_type_specs_length;
+      checked = Option.map snd st.checked;
+    }
   in
   (* The properties of a [@scope]. The first one is a global when the external
      reads a value or a class without [@module], and otherwise a property of
@@ -1067,6 +1084,14 @@ let resolve (loc : Location.t) (type_annotation : Parsetree.core_type)
     let return_wrapper =
       check_return_wrapper loc external_desc.return_wrapper result_type
     in
+    (match external_desc.checked with
+    | Some (loc, _) when not (Ast_core_type.is_user_option result_type) ->
+      Loc_report.raise_errorf ~loc
+        "%@checked is only for an external that returns an option"
+    | Some (loc, _) when arg_type_specs_length = 0 ->
+      Loc_report.raise_errorf ~loc
+        "%@checked is only for an external that takes arguments"
+    | _ -> ());
     {
       pval_type =
         (match args with
