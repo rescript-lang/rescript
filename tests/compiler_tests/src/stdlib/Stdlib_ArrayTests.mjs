@@ -4,6 +4,7 @@ import * as Test from "./Test.mjs";
 import * as Stdlib_List from "@rescript/runtime/lib/es6/Stdlib_List.mjs";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 let eq = Primitive_object.equal;
 
@@ -539,6 +540,8 @@ let a = [
   3
 ];
 
+let index = a.length - 1 | 0;
+
 Test.run([
   [
     "Stdlib_ArrayTests.res",
@@ -547,9 +550,11 @@ Test.run([
     39
   ],
   "last - with items"
-], a[a.length - 1 | 0], eq, 3);
+], index >= 0 ? a[index] : undefined, eq, 3);
 
 let a$1 = [];
+
+let index$1 = a$1.length - 1 | 0;
 
 Test.run([
   [
@@ -559,7 +564,7 @@ Test.run([
     34
   ],
   "last - empty"
-], a$1[a$1.length - 1 | 0], eq, undefined);
+], index$1 >= 0 ? Primitive_option.some(a$1[index$1]) : undefined, eq, undefined);
 
 let array = [];
 
