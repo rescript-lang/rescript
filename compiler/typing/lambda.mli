@@ -412,6 +412,7 @@ and lambda_apply = private {
   ap_func: t;
   ap_args: t list;
   ap_loc: Location.t;
+  ap_tailcall: Tailcall_check.t option;
   ap_result_not_nested: bool;
       (** The call's own type is [option<t>], where [t] cannot be [undefined]:
           a body inlined here returns a [Some(v)] as [v], without
@@ -518,7 +519,17 @@ val may_skip_operands : primitive -> bool
     depending on its value, as [&&] and [||] do. Others evaluate all of them,
     left to right. *)
 
-val apply : ?result_not_nested:bool -> t -> t list -> Location.t -> t
+val apply :
+  ?tailcall:Tailcall_check.t ->
+  ?result_not_nested:bool ->
+  t ->
+  t list ->
+  Location.t ->
+  t
+
+val reapply : ?result_not_nested:bool -> lambda_apply -> t -> t list -> t
+(** Rebuild a call with its original location, annotation and result mark.
+    [~result_not_nested:true] adds the mark. *)
 
 val function_ :
   loc:Location.t ->

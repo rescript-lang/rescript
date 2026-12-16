@@ -135,7 +135,7 @@ let unmark_arguments params (body : Lambda.t) (args : Lambda.t list) =
       | Lprim {primitive = Pval_from_option; args = [(Lvar param as var)]; loc}
         when Set_ident.mem param marked ->
         Lambda.prim ~primitive:Pval_from_option_not_nest ~args:[var] loc
-      | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested} ->
+      | Lapply ({ap_func; ap_args; ap_loc} as ap) ->
         let mark (arg : Lambda.t) =
           match arg with
           | Lvar param when Set_ident.mem param marked ->
@@ -145,9 +145,7 @@ let unmark_arguments params (body : Lambda.t) (args : Lambda.t list) =
         let ap_func' = unwrap ap_func in
         let ap_args' = Ext_list.map_sharing ap_args mark in
         if ap_func' == ap_func && ap_args' == ap_args then lam
-        else
-          Lambda.apply ~result_not_nested:ap_result_not_nested ap_func' ap_args'
-            ap_loc
+        else Lambda.reapply ap ap_func' ap_args'
       | _ -> Lambda_traverse.shallow_map_sharing unwrap lam
     in
     (unwrap body, args)
@@ -164,10 +162,10 @@ let rec mark_result (body : Lambda.t) : Lambda.t =
   match body with
   | Lprim {primitive = Psome; args = [v]; loc} ->
     Lambda.prim ~primitive:Psome_not_nest ~args:[v] loc
-  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested = false} ->
+  | Lapply ({ap_func; ap_args; ap_result_not_nested = false} as ap) ->
     (* Every call is built by [Lambda.apply], whose shortcuts depend on the
        function and arguments only, so they leave this one a call *)
-    Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
+    Lambda.reapply ~result_not_nested:true ap ap_func ap_args
   | Llet (kind, id, arg, rest) ->
     let rest' = mark_result rest in
     if rest' == rest then body else Lambda.let_ kind id arg rest'

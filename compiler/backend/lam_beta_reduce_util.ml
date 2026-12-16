@@ -166,14 +166,12 @@ let simple_beta_reduce params body args =
       Some result
     with Not_simple_apply -> None)
   | Lapply
-      {
-        ap_func =
-          (Lvar _ | Lprim {primitive = Pfield _; args = [Lglobal_module _]}) as
-          f;
-        ap_args;
-        ap_loc;
-        ap_result_not_nested = result_not_nested;
-      } -> (
+      ({
+         ap_func =
+           (Lvar _ | Lprim {primitive = Pfield _; args = [Lglobal_module _]}) as
+           f;
+         ap_args;
+       } as ap) -> (
     add_params ();
     (*since we adde each param only once,
       iff it is removed once, no exception,
@@ -192,8 +190,7 @@ let simple_beta_reduce params body args =
       in
       check_order_exn ();
       let result =
-        seq_unused param_hash params
-          (Lambda.apply ~result_not_nested f new_args ap_loc)
+        seq_unused param_hash params (Lambda.reapply ap f new_args)
       in
       Some result
     with Not_simple_apply -> None)
