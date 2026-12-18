@@ -327,6 +327,9 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
       string_call Js_packages_state.set_package_name,
       "*internal* Set package name, useful when you want to produce npm \
        packages" );
+    ( "-bs-source-dir",
+      string_call Js_packages_state.set_source_dir,
+      "*internal* Set the directory of the source file from the package root" );
     ( "-bs-ns",
       string_call Js_packages_state.set_package_map,
       "*internal* Set package map, not only set package name but also use it \

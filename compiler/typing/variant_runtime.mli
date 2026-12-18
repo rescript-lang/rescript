@@ -1,9 +1,26 @@
 module Instance : sig
-  type class_name = {module_: string option; path: string}
+  type file = {package: string; path: string}
+  (** A JavaScript file beside the sources of a package, by its path from
+      the package root, such as ["src/shapes/shapes.js"]. A path that ends
+      with ["/"] or is empty names a directory. *)
+
+  (** Where the module of a class is found *)
+  type module_ =
+    | Global  (** no module: the class is a global *)
+    | Module of string
+        (** the module at this path, written as a [@module] external imports
+            it: a package such as ["three"], or a relative path in a file
+            that is compiled without a package *)
+    | File of file
+        (** the file a relative path such as ["./shapes.js"] leads to from
+            the file that declares the type, in a package *)
+
+  type class_name = {module_: module_; path: string}
   (** Where a class's constructor is found: at [path], such as ["Date"] or
-      ["Intl.Locale"], among the globals or, with [module_], among the exports
-      of that module, as a [@module] external reads it. Two classes are the
-      same class when both are equal. *)
+      ["Intl.Locale"], among the globals or among the exports of [module_].
+      Two classes are the same class when both are equal, so a file is one
+      class whichever module names it and however the path to it is
+      written. *)
 
   (** A JavaScript class whose instances a value is recognized by, with
       [ancestors] the superclasses that are declared too, nearest first.
@@ -13,8 +30,13 @@ module Instance : sig
   val global : string -> class_name
   (** The global class at a path *)
 
+  val file_to_string : file -> string
+  (** A file with its package, such as ["shapes/src/shapes/shapes.js"] *)
+
   val class_name_to_string : class_name -> string
-  (** The path of a global class, or ["Mesh from \"three\""] for an export *)
+  (** The path of a global class, ["Mesh from \"three\""] for an export of a
+      module, or ["Circle from \"shapes/src/shapes/shapes.js\""] for an
+      export of a file of the package [shapes] *)
 
   val to_string : t -> string
 

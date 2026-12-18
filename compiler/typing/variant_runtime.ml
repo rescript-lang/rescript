@@ -5,17 +5,27 @@
    each declaration. *)
 
 module Instance = struct
-  type class_name = {module_: string option; path: string}
+  type file = {package: string; path: string}
+
+  type module_ = Global | Module of string | File of file
+
+  type class_name = {module_: module_; path: string}
 
   type t = Array | Class of {name: class_name; ancestors: class_name list}
 
-  let global path = {module_ = None; path}
+  let global path = {module_ = Global; path}
 
-  let class_name_to_string = function
-    | {module_ = None; path} -> path
-    | {module_ = Some module_; path} ->
+  let file_to_string {package; path} = package ^ "/" ^ path
+
+  let class_name_to_string {module_; path} =
+    let from_module module_ =
       Printf.sprintf "%s from \"%s\"" path
         (String_literal.encode_js_string module_)
+    in
+    match module_ with
+    | Global -> path
+    | Module module_ -> from_module module_
+    | File file -> from_module (file_to_string file)
 
   let to_string = function
     | Array -> "Array"

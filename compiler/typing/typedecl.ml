@@ -386,10 +386,11 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
       | Stands_for_another -> stands_for_another ()
       | Not_abstract -> unrelated ())
     | Type_of block_type, Some inner when block_type = inner -> ()
-    | Instance_of name, Some (InstanceType (Class {name = inner}))
-      when name = inner ->
+    | Instance_of _, Some inner when decl.type_shape = Recognized_as inner ->
+      (* The annotation names the class of the abbreviated type *)
       ()
     | Instance_of name, Some ((InstanceType (Class _) | ObjectType) as inner) ->
+      let name = declared_class ~loc name in
       (* A public abbreviation would make every value of the superclass type
          a value of the subclass, without a coercion *)
       let superclass, ancestors =

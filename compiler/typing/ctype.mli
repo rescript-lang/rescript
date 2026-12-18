@@ -76,6 +76,26 @@ type subtype_context =
   | Coercion_into_private_type of {typename: Path.t}
       (** The target is a private record or variant, whose values only its own
           module can build. *)
+  | Class_not_stated of {
+      source: Path.t;
+      source_class: Variant_runtime.Instance.class_name;
+      source_ancestors: Variant_runtime.Instance.class_name list;
+      target: Path.t;
+      target_class: Variant_runtime.Instance.class_name;
+      target_ancestors: Variant_runtime.Instance.class_name list;
+      missing: Variant_runtime.Instance.class_name list;
+    }
+      (** Both types are class types ([@instanceOf]), and [missing], nonempty,
+          lists the classes [target] states (its class and its declared
+          superclasses, nearest first) that [source] does not. *)
+  | Class_of_relative_module of {
+      target: Path.t;
+      class_name: Variant_runtime.Instance.class_name;
+    }
+      (** Both types are class types, and [target] states [class_name], a class
+          of a module path relative to the file that declares it. Another
+          declaration is not known to state that class, also with the same
+          path. *)
   | Record_array_mismatch of {
       array_record_name: Path.t;
       object_record_name: Path.t;

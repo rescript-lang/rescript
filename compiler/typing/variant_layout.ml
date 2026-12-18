@@ -8,24 +8,30 @@
 open Variant_runtime
 open Runtime_attributes
 
-(* The shape of [t]: the one stated by the first declaration on its expansion
-   chain that states one. Each declaration's shape already includes what the
-   types it abbreviates state, such as a class's superclasses. [fuel] bounds
-   the walk, since a recursive group's shapes are resolved before its
-   abbreviations are checked for cycles. *)
-let value_shape ~env (t : Types.type_expr) : value_shape =
+(* The first declaration on the expansion chain of [t] that states a shape.
+   [fuel] bounds the walk, since a recursive group's shapes are resolved
+   before its abbreviations are checked for cycles. *)
+let stating_declaration ~env (t : Types.type_expr) =
   let rec walk fuel (t : Types.type_expr) =
     match (Btype.repr t).desc with
     | Tconstr (path, _, _) when fuel > 0 -> (
       match Env.find_type path env with
-      | {type_shape = (Never_undefined | Recognized_as _) as shape} -> shape
+      | {type_shape = Never_undefined | Recognized_as _} as decl -> Some decl
       | {type_shape = Unstated} | (exception Not_found) -> (
         match Ctype.try_expand_once_opt env t with
         | expanded -> walk (fuel - 1) expanded
-        | exception Ctype.Cannot_expand -> Unstated))
-    | _ -> Unstated
+        | exception Ctype.Cannot_expand -> None))
+    | _ -> None
   in
   walk 100 t
+
+(* The shape of [t]: the one stated by the first declaration on its expansion
+   chain that states one. Each declaration's shape already includes what the
+   types it abbreviates state, such as a class's superclasses. *)
+let value_shape ~env (t : Types.type_expr) : value_shape =
+  match stating_declaration ~env t with
+  | Some decl -> decl.type_shape
+  | None -> Unstated
 
 (* The payload kind [t] is declared to have *)
 let recognized_as ~env t =
@@ -63,16 +69,38 @@ let declaration_shape ~env (decl : Types.type_declaration) : value_shape =
   match process_runtime_annotation decl.type_attributes with
   | None -> Unstated
   | Some (Type_of block_type) -> Recognized_as block_type
-  | Some (Instance_of name) ->
-    let ancestors =
-      match Option.map (recognized_as ~env) decl.type_manifest with
-      | Some (Some (InstanceType (Class {name = inner; ancestors}))) ->
-        (* An annotation repeating the abbreviated type's, as a module alias
-           does, states no new class *)
-        if inner = name then ancestors else inner :: ancestors
-      | Some _ | None -> []
+  | Some (Instance_of written as annotation) -> (
+    let abbreviated =
+      Option.bind decl.type_manifest (stating_declaration ~env)
     in
-    Recognized_as (InstanceType (Class {name; ancestors}))
+    match abbreviated with
+    | Some
+        ({type_shape = Recognized_as (InstanceType (Class _)) as shape} as
+         abbreviated)
+      when decl.type_private = Public
+           && process_runtime_annotation abbreviated.type_attributes
+              = Some annotation ->
+      (* A public abbreviation cannot declare a class. With the annotation of
+         the abbreviated type, word for word, it names that type's class,
+         also in another directory, where the relative path leads elsewhere:
+         an interface that is printed for an included module has such
+         declarations *)
+      shape
+    | _ ->
+      let name = declared_class ~loc:decl.type_loc written in
+      let ancestors =
+        match abbreviated with
+        | Some
+            {
+              type_shape =
+                Recognized_as (InstanceType (Class {name = inner; ancestors}));
+            } ->
+          (* An annotation that names the abbreviated type's class states
+             no new class *)
+          if inner = name then ancestors else inner :: ancestors
+        | Some _ | None -> []
+      in
+      Recognized_as (InstanceType (Class {name; ancestors})))
   | Some Not_undefined -> (
     (* Restating a kind the abbreviated type is recognized by keeps it *)
     match Option.map (value_shape ~env) decl.type_manifest with

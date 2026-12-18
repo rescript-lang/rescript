@@ -25,11 +25,17 @@
 type state = {
   mutable packages_info: Js_packages_info.t;
   mutable making_runtime: bool;
+  mutable source_dir: string option;
 }
 
 (* Package and output specifications belong to a compiler request. Keep the
    record in this module because its type depends on Js_packages_info. *)
-let fresh () = {packages_info = Js_packages_info.empty; making_runtime = false}
+let fresh () =
+  {
+    packages_info = Js_packages_info.empty;
+    making_runtime = false;
+    source_dir = None;
+  }
 
 let key = Request_local.new_key fresh
 let current () = Domain.DLS.get key
@@ -57,3 +63,23 @@ let update_npm_package_path s =
     Js_packages_info.add_npm_package_path state.packages_info s
 
 let get_packages_info () = (current ()).packages_info
+
+let set_source_dir dir =
+  if not (Filename.is_relative dir) then
+    Bsc_args.bad_arg "-bs-source-dir expects a path from the package root";
+  (current ()).source_dir <-
+    Some
+      (if Ext_sys.is_windows_or_cygwin then
+         Ext_string.replace_backward_slash dir
+       else dir)
+
+let get_source_dir () = (current ()).source_dir
+
+(* The type checker finds the file that a relative module path of a class
+   names with these *)
+let () =
+  Runtime_attributes.package_source_dir :=
+    fun () ->
+      Option.map
+        (fun package -> (package, get_source_dir ()))
+        (Js_packages_info.name (get_packages_info ()))

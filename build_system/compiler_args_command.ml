@@ -61,7 +61,14 @@ let run ~verbosity path =
       ~diagnostic_mode:Package_resolution.Suppress_diagnostics root_config
   in
   let config = Config.with_root_options package_config root_config in
-  let relative = Project_context.relative_to config.root source in
+  (* The path the build compiles the source by, which is under a configured
+     source directory as written even where that is a symlink: the compiler
+     reads the classes of relative modules from the source's directory *)
+  let relative =
+    match Config.configured_source_path config source with
+    | Some path -> Source.without_current_dir_segments path
+    | None -> Project_context.relative_to config.root source
+  in
   let contents =
     try File_util.read_file source with
     | Sys_error message -> source_error path message

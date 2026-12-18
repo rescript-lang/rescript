@@ -38,10 +38,12 @@ module Cmp = struct
   type nonrec t = t
   let equal (x : t) y =
     match x.kind with
-    | External {name = x_kind; default = x_default; _} -> (
+    | External {name = x_kind; default = x_default; file = x_file; _} -> (
       match y.kind with
-      | External {name = y_kind; default = y_default; _} ->
-        x_kind = (y_kind : string) && x_default = y_default
+      | External {name = y_kind; default = y_default; file = y_file; _} ->
+        x_kind = (y_kind : string)
+        && x_default = y_default
+        && x_file = (y_file : Variant_runtime.Instance.file option)
       | _ -> false)
     | Ml | Runtime -> Ext_ident.equal x.id y.id
 
@@ -82,4 +84,11 @@ let compare_same_name (x : t) (y : t) =
     | External {default = false} -> 2
     | External {default = true} -> 3
   in
-  compare (rank x) (rank y)
+  match compare (rank x) (rank y) with
+  | 0 -> (
+    (* the same name for a path and for a file of a package *)
+    match (x.kind, y.kind) with
+    | External {file = x_file}, External {file = y_file} ->
+      compare (x_file : Variant_runtime.Instance.file option) y_file
+    | _ -> 0)
+  | order -> order

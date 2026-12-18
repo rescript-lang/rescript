@@ -126,8 +126,13 @@ let compiler_arguments_with_common ~(config : Config.t) ~common_args
         (fun spec -> ["-bs-package-output"; package_output config path spec])
         config.package_specs
   in
+  (* The artifact directory is flat, so the compiler does not see where in
+     the package the source is. A relative @module path of an @instanceOf
+     type is read from there, in an interface as in an implementation. *)
   namespace_args config module_name
-  @ interface_args @ common_args @ output_args
+  @ interface_args @ common_args
+  @ ["-bs-source-dir"; Filename.dirname path]
+  @ output_args
   @ [Source.ast_path path]
 
 let compiler_arguments ~project_root ~(config : Config.t) ~runtime
