@@ -212,4 +212,14 @@ describe(__MODULE__, () => {
     r.x = 1
     eq(__LOC__, throughTry(r, withGetter(r)), 1)
   })
+  test("a field alias keeps its value after a conditional write", () => {
+    let r = fresh()
+    let {x} = (r :> view)
+    let a = x
+    let b = a
+    if r.x == 1 {
+      r.x = 2
+    }
+    eq(__LOC__, (b, r.x), (1, 2))
+  })
 })

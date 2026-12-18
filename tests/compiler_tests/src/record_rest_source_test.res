@@ -377,7 +377,24 @@ let setI: (inner, int) => unit = %raw(`(inner, i) => { inner.i = i; }`)
 let setInner: (outer, inner) => unit = %raw(`(o, inner) => { o.inner = inner; }`)
 let setName: (counter, string) => unit = %raw(`(c, name) => { c.name = name; }`)
 
+// The optional field makes the spread copy the record before applying overrides.
+type spreadSource = {x: int, y?: int}
+
 describe(__MODULE__, () => {
+  test("a field binding precedes the getter run by a spread", () => {
+    let r: spreadSource = %raw(`({x: 1, get y() { this.x++; return 10 }})`)
+    let {x} = r
+    let copy = {...r, x}
+    deepStrictEqual((copy.x, r.x), (1, 2))
+  })
+
+  test("a field binding precedes the getter run by a rest pattern", () => {
+    let r = countingY()
+    let {y} = r
+    let {x: _, ...onlyY as rest} = r
+    deepStrictEqual((rest, y), ({y: 2}, 1))
+  })
+
   test("a read of another field before the rest", () => {
     let (x, y, rest, _, _) = readsBeforeRest(countingY())
     deepStrictEqual((x, y, rest), (1, 1, {y: 2}))

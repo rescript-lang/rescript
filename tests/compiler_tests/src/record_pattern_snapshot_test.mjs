@@ -350,6 +350,20 @@ Mocha.describe("Record_pattern_snapshot_test", () => {
     }
     Test_utils.eq("File \"record_pattern_snapshot_test.res\", line 213, characters 7-14", tmp, 1);
   });
+  Mocha.test("a field alias keeps its value after a conditional write", () => {
+    let r_x = 1;
+    let x = r_x;
+    if (r_x === 1) {
+      r_x = 2;
+    }
+    Test_utils.eq("File \"record_pattern_snapshot_test.res\", line 223, characters 7-14", [
+      x,
+      r_x
+    ], [
+      1,
+      2
+    ]);
+  });
 });
 
 export {
