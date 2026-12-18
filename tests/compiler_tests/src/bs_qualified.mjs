@@ -19,10 +19,10 @@ function f2() {
 }
 
 function f3(x) {
-  new (global.Buffer)(20);
-  new (global.a0.a1.a2.Buffer)(20);
-  new (ZZ.global.a0.a1.a2.Buffer)(100);
-  new (ZZ.global.a0.a1.a2.makeBuffer3)(20);
+  new global.Buffer(20);
+  new global.a0.a1.a2.Buffer(20);
+  new ZZ.global.a0.a1.a2.Buffer(100);
+  new ZZ.global.a0.a1.a2.makeBuffer3(20);
   console.log(Math.max(1.0, 2.0));
   console.log(x.a0[0]);
   console.log(x.a0.a1[0]);

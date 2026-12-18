@@ -105,7 +105,7 @@ function effectBeforeExternal() {
 
 function effectBeforeNew() {
   let x = installBox();
-  return new (globalThis.LetBeforeCalleeBox)(x);
+  return new globalThis.LetBeforeCalleeBox(x);
 }
 
 function fold(cb) {

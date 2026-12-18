@@ -9,7 +9,7 @@ function f() {
 }
 
 function g() {
-  return new (Mod1$1.Klass)();
+  return new Mod1$1.Klass();
 }
 
 export {

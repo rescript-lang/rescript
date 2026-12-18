@@ -22,7 +22,7 @@ function newInstance() {
 }
 
 function newLocale() {
-  return new (Intl.Locale)();
+  return new Intl.Locale();
 }
 
 function newModInstance() {
