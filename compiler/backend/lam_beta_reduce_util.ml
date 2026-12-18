@@ -36,7 +36,7 @@
       and the other reads state that they can change, keep their order; the
       variables the body reads count as arguments after the last one, and so
       does the function, method or [@scope] path that an external call reads
-      in JavaScript before one of its operands ([Lam_analysis.callee_read_at])
+      in JavaScript before one of its operands ([Lam_analysis.callee_read])
    3. an argument with side effects is not put in an operand that may not be
       evaluated, the right one of [&&] and [||] *)
 
@@ -99,7 +99,10 @@ let simple_beta_reduce params body args =
      external function, method or [@scope] path right before operand
      [read_at]. *)
   let rec aux_exn ~conditional_from ~read_at i (us : Lambda.t list) =
-    if read_at = Some i then evaluate ~conditional:false body_rank Reads;
+    (match read_at with
+    | Some (pos, motion) when i = pos ->
+      evaluate ~conditional:false body_rank motion
+    | _ -> ());
     match us with
     | [] -> []
     | u :: rest ->
@@ -155,7 +158,7 @@ let simple_beta_reduce params body args =
     let conditional_from =
       if Lambda.may_skip_operands primitive then 1 else max_int
     in
-    let read_at = Lam_analysis.callee_read_at primitive in
+    let read_at = Lam_analysis.callee_read primitive in
     try
       let new_args = aux_exn ~conditional_from ~read_at 0 ap_args in
       check_order_exn ();

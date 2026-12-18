@@ -217,9 +217,23 @@ function callSourceAndBound(c) {
 
 function boundFieldOfField(o, f) {
   let {inner: match, ...rest} = o;
+  let i = match.i;
   f();
   return [
     rest,
+    i
+  ];
+}
+
+function nestedAlias(o, f) {
+  let {inner: match, ...rest} = o;
+  let i = match.i;
+  let j = match.j;
+  f(match);
+  return [
+    rest,
+    i,
+    j,
     match.i
   ];
 }
@@ -464,11 +478,40 @@ let sharedCountingTriple = (() => {
   };
 });
 
+let setI = ((inner, i) => { inner.i = i; });
+
 let setInner = ((o, inner) => { o.inner = inner; });
 
 let setName = ((c, name) => { c.name = name; });
 
 Mocha.describe("Record_rest_source_test", () => {
+  Mocha.test("a field binding precedes the getter run by a spread", () => {
+    let r = (({x: 1, get y() { this.x++; return 10 }}));
+    let x = r.x;
+    let newrecord = {...r};
+    newrecord.x = x;
+    Nodeassert.deepStrictEqual([
+      newrecord.x,
+      r.x
+    ], [
+      1,
+      2
+    ]);
+  });
+  Mocha.test("a field binding precedes the getter run by a rest pattern", () => {
+    let r = countingY();
+    let y = r.y;
+    let {x: __unused0, ...rest} = r;
+    Nodeassert.deepStrictEqual([
+      rest,
+      y
+    ], [
+      {
+        y: 2
+      },
+      1
+    ]);
+  });
   Mocha.test("a read of another field before the rest", () => {
     let match = readsBeforeRest(countingY());
     Nodeassert.deepStrictEqual([
@@ -680,7 +723,7 @@ Mocha.describe("Record_rest_source_test", () => {
   });
   Mocha.test("a bound field next to an unused rest", () => {
     let c = makeCounter();
-    Test_utils.eq("File \"record_rest_source_test.res\", line 453, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
+    Test_utils.eq("File \"record_rest_source_test.res\", line 477, characters 7-14", boundWithoutRest(c, () => setName(c, "new")), "old");
   });
   Mocha.test("a bound field in a switch case", () => {
     let c = makeCounter();
@@ -785,6 +828,50 @@ Mocha.describe("Record_rest_source_test", () => {
       {
         z: 3
       },
+      1
+    ]);
+  });
+  Mocha.test("a nested binding reads the field once and before a later mutation", () => {
+    let match = nestedGetter();
+    Nodeassert.deepStrictEqual([
+      boundFieldOfField(match[0], () => {}),
+      match[1]()
+    ], [
+      [
+        {
+          z: 3
+        },
+        1
+      ],
+      1
+    ]);
+    let o = {
+      inner: {
+        i: 1,
+        j: 2
+      },
+      z: 3
+    };
+    Nodeassert.deepStrictEqual(boundFieldOfField(o, () => setI(o.inner, 42)), [
+      {
+        z: 3
+      },
+      1
+    ]);
+    let match$1 = nestedGetter();
+    let result = nestedAlias(match$1[0], inner => setI(inner, 42));
+    Nodeassert.deepStrictEqual([
+      result,
+      match$1[1]()
+    ], [
+      [
+        {
+          z: 3
+        },
+        1,
+        2,
+        42
+      ],
       1
     ]);
   });
@@ -1058,6 +1145,7 @@ export {
   callBound,
   callSourceAndBound,
   boundFieldOfField,
+  nestedAlias,
   nestedRests,
   restsInTuple,
   explicitAndBound,
@@ -1082,6 +1170,7 @@ export {
   countingXy,
   countingY,
   sharedCountingTriple,
+  setI,
   setInner,
   setName,
 }

@@ -1682,9 +1682,8 @@ let matcher_record num_fields p rem =
     record_matching_line num_fields lbl_pat_list @ rem
   | _ -> raise NoMatch
 
-(* The positions of the fields whose patterns bind variables next to a rest
-   in a record pattern of [cases]. A field bound to a plain variable is not
-   among them: [bind_record_fields_and_rest] binds it with the rest. *)
+(* The fields whose patterns still bind variables next to a rest after
+   [bind_record_fields_and_rest] moves untested bindings into the action. *)
 let fields_bound_next_to_rest cases =
   let add_bound positions (_, lbl, pat, _) =
     if Set_ident.is_empty (extract_vars Set_ident.empty pat) then positions
@@ -1742,52 +1741,62 @@ let make_record_matching loc all_labels ~bound_next_to_rest def = function
     let def = make_default (matcher_record nfields) def in
     {cases = []; args = make_args 0; default = def}
 
-(* The variable(s) bound by [pat] when it matches unconditionally without
-   inspecting the value: a variable, or a chain of aliases around a variable
-   or wildcard. Returns [Some (id, aliases)] where [id] is bound to the field
-   access and each alias in [aliases] is aliased to [id], or [None] when [pat]
-   tests or destructures the field. *)
-let plain_field_vars pat =
-  let rec collect aliases pat =
+(* Bind an untested field next to a rest. The destructuring reads the
+   field once, so use its binding for aliases and for nested projections:
+   [{inner: {i}, ...rest}] binds [inner] with [rest], then [i] from [inner]
+   before the guard or body. Tests and nested rest copies must still run
+   through the matcher, before the outer copy. *)
+let field_bindings pat action =
+  let exception Needs_match in
+  let rec collect pat action =
     match pat.pat_desc with
-    | Tpat_var (id, _) -> Some (id, aliases)
-    | Tpat_any -> (
-      match aliases with
-      | id :: rest -> Some (id, rest)
-      | [] -> None)
-    | Tpat_alias (inner, id, _) -> collect (id :: aliases) inner
-    | _ -> None
+    | Tpat_any -> None
+    | Tpat_var (id, _) -> Some (id, action)
+    | Tpat_alias (inner, id, _) -> (
+      match collect inner action with
+      | None -> Some (id, action)
+      | Some (v, action) -> Some (v, bind_action Alias id (var v) action))
+    | Tpat_record (fields, _, None) ->
+      let id = Ident.create "match" in
+      let bind_field (_, lbl, p, _) action =
+        match collect p action with
+        | None -> action
+        | Some (v, action) ->
+          let kind =
+            match lbl.lbl_mut with
+            | Mutable -> StrictOpt
+            | Immutable -> Alias
+          in
+          bind_action kind v (record_field_access p.pat_loc lbl (var id)) action
+      in
+      let nested = List.fold_right bind_field fields action in
+      if nested == action then None else Some (id, nested)
+    | Tpat_record (_, _, Some _)
+    | Tpat_constant _ | Tpat_interval _ | Tpat_tuple _ | Tpat_construct _
+    | Tpat_variant _ | Tpat_dict _ | Tpat_array _ | Tpat_or _ ->
+      raise_notrace Needs_match
   in
-  collect [] pat
+  try collect pat action with Needs_match -> None
 
-(* The case [patl, action] of a record pattern with a rest also binds the
-   variables of its plain-variable fields when the rest is copied, after every
-   test of the match, in field-declaration order: the copy is made by a
-   destructuring that reads them as well. Such a field's own pattern becomes a
-   wildcard, so the match does not bind it again. A field with an alias over a
-   test or subpattern stays in the record pattern so the alias shares the read
-   that was matched. *)
+(* The destructuring binds the fields in declaration order, after all the
+   tests of this case. Replace their patterns by wildcards so the match does
+   not read them a second time. *)
 let bind_record_fields_and_rest arg ((patl, action) as case) =
   match patl with
   | ({pat_desc = Tpat_record (lbls, closed, Some rest)} as pat) :: patl ->
-    let take_variable (bound, lbls) ((lid, lbl, field_pat, opt) as field) =
-      match plain_field_vars field_pat with
-      | Some (id, aliases) ->
-        ((id, aliases, lbl) :: bound, (lid, lbl, omega, opt) :: lbls)
-      | None -> (bound, field :: lbls)
+    let take_variable (bound, lbls, action)
+        ((lid, lbl, field_pat, opt) as field) =
+      match field_bindings field_pat action with
+      | Some (id, action) ->
+        ((id, lbl) :: bound, (lid, lbl, omega, opt) :: lbls, action)
+      | None -> (bound, field :: lbls, action)
     in
-    let bound, lbls = List.fold_left take_variable ([], []) lbls in
-    let action =
-      List.fold_left
-        (fun action (id, aliases, _) ->
-          List.fold_left
-            (fun action alias -> bind_action Alias alias (var id) action)
-            action aliases)
-        action bound
+    let bound, lbls, action =
+      List.fold_left take_variable ([], [], action) lbls
     in
     let action =
       List.fold_left
-        (fun action (id, _, lbl) ->
+        (fun action (id, lbl) ->
           bind_action Strict id (record_field_access pat.pat_loc lbl arg) action)
         (bind_record_rest pat.pat_loc arg rest action)
         bound
@@ -2807,6 +2816,8 @@ let rec approx_present v = function
   | Lvar vv -> Ident.same v vv
   | _ -> true
 
+(* An alias may read a field of a mutable record through a read-only view.
+   Don't lower the binding across a test that can change what it reads. *)
 let rec lower_bind v arg lam =
   match lam with
   | Lifthenelse (cond, ifso, ifnot, locs) -> (
@@ -2821,14 +2832,16 @@ let rec lower_bind v arg lam =
     in
     match (pcond, pso, pnot) with
     | false, false, false -> lam
-    | false, true, false -> rebuild (lower_bind v arg ifso) ifnot
-    | false, false, true -> rebuild ifso (lower_bind v arg ifnot)
+    | false, true, false when Lambda_effects.no_side_effects cond ->
+      rebuild (lower_bind v arg ifso) ifnot
+    | false, false, true when Lambda_effects.no_side_effects cond ->
+      rebuild ifso (lower_bind v arg ifnot)
     | _, _, _ -> bind Alias v arg lam)
   | Lswitch (ls, ({sw_consts = [(i, act, loc)]; sw_blocks = []} as sw))
-    when not (approx_present v ls) ->
+    when (not (approx_present v ls)) && Lambda_effects.no_side_effects ls ->
     switch ls {sw with sw_consts = [(i, lower_bind v arg act, loc)]}
   | Lswitch (ls, ({sw_consts = []; sw_blocks = [(i, act, loc)]} as sw))
-    when not (approx_present v ls) ->
+    when (not (approx_present v ls)) && Lambda_effects.no_side_effects ls ->
     switch ls {sw with sw_blocks = [(i, lower_bind v arg act, loc)]}
   | Llet (Alias, vv, lv, l) ->
     if approx_present v lv then bind Alias v arg lam
@@ -3130,7 +3143,42 @@ let check_total ~loc total lambda i handler_fun =
   if jumps_is_empty total then lambda
   else staticcatch ~loc:(branch_loc loc) lambda (i, []) (handler_fun ())
 
-let compile_matching ~switch_loc repr handler_fun arg pat_act_list partial =
+(* A failed guard can change fields that the remaining patterns read, even
+   through a record type that declares them immutable. Compile the remaining
+   rows as a fresh match instead of sharing the first match's projections
+   and tests. Each group is partial: the new value may match no later row. *)
+let guard_groups cases =
+  let rec split = function
+    | [] -> (false, [], [])
+    | ((pat, act) as row) :: rest -> (
+      let later_record, group, groups = split rest in
+      match act.guard with
+      | Some (guard, _)
+        when later_record && not (Lambda_effects.no_side_effects guard) ->
+        (true, [row], group :: groups)
+      | _ ->
+        let record =
+          later_record
+          || find_in_pat
+               (function
+                 | Tpat_record _ -> true
+                 | _ -> false)
+               pat
+        in
+        (record, row :: group, groups))
+  in
+  if List.exists (fun (_, act) -> act.guard <> None) cases then
+    let _, group, groups = split cases in
+    (group, groups)
+  else (cases, [])
+
+let rec compile_groups compile handler group = function
+  | [] -> compile handler group Partial
+  | next :: rest ->
+    compile (fun () -> compile_groups compile handler next rest) group Partial
+
+let compile_matching_group ~switch_loc repr arg handler_fun pat_act_list partial
+    =
   let partial = check_partial pat_act_list partial in
   match partial with
   | Partial -> (
@@ -3161,6 +3209,17 @@ let compile_matching ~switch_loc repr handler_fun arg pat_act_list partial =
     in
     assert (jumps_is_empty total);
     lambda
+
+let compile_matching ~switch_loc repr handler arg cases partial =
+  match guard_groups cases with
+  | group, [] ->
+    compile_matching_group ~switch_loc repr arg handler group partial
+  | group, rest ->
+    let id, saved = arg_to_var arg [] in
+    bind Strict id arg
+      (compile_groups
+         (compile_matching_group ~switch_loc repr saved)
+         handler group rest)
 
 let partial_function loc () =
   let fname, line, char = Utf16_column.pos_info loc.Location.loc_start in
@@ -3337,7 +3396,7 @@ let compile_flattened ~switch_loc repr partial ctx _ pmh =
       lam arm_loc total ctx hs
   | PmVar _ -> assert false
 
-let do_for_multiple_match loc paraml pat_act_list partial =
+let do_for_multiple_match loc paraml handler pat_act_list partial =
   let repr = None in
   let partial = check_partial pat_act_list partial in
   let raise_num, pm1 =
@@ -3382,7 +3441,7 @@ let do_for_multiple_match loc paraml pat_act_list partial =
       in
       List.fold_right2 (bind Strict) idl paraml
         (match partial with
-        | Partial -> check_total ~loc total lam raise_num (partial_function loc)
+        | Partial -> check_total ~loc total lam raise_num handler
         | Total ->
           assert (jumps_is_empty total);
           lam)
@@ -3391,8 +3450,7 @@ let do_for_multiple_match loc paraml pat_act_list partial =
         compile_match ~switch_loc:loc None partial (start_ctx 1) pm1
       in
       match partial with
-      | Partial ->
-        check_total ~loc total lambda raise_num (partial_function loc)
+      | Partial -> check_total ~loc total lambda raise_num handler
       | Total ->
         assert (jumps_is_empty total);
         lambda)
@@ -3415,5 +3473,9 @@ let for_multiple_match loc paraml pat_act_list partial =
   let pat_act_list = lower_dict_patterns pat_act_list in
   let v_paraml = List.map param_to_var paraml in
   let paraml = List.map (fun (v, _) -> var v) v_paraml in
+  let compile = do_for_multiple_match loc paraml in
+  let handler = partial_function loc in
   List.fold_right bind_opt v_paraml
-    (do_for_multiple_match loc paraml pat_act_list partial)
+    (match guard_groups pat_act_list with
+    | group, [] -> compile handler group partial
+    | group, rest -> compile_groups compile handler group rest)

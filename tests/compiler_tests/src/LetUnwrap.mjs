@@ -120,7 +120,8 @@ async function getXWithResultAsync(s) {
     return x;
   }
   let res = x._0;
-  console.log(res.s);
+  let s$1 = res.s;
+  console.log(s$1);
   let x$1 = await decodeResAsync(res);
   if (x$1.TAG === "Ok") {
     return {

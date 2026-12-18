@@ -178,6 +178,12 @@ let boundFieldOfField = (o: outer, f: unit => unit) => {
   (rest, i)
 }
 
+let nestedAlias = (o: outer, f: inner => unit) => {
+  let {inner: {i, j} as original, ...onlyZ as rest} = o
+  f(original)
+  (rest, i, j, original.i)
+}
+
 let nestedRests = (o: outer, f: unit => unit) => {
   let {inner: {i, ...onlyJ as innerRest}, ...onlyZ as rest} = o
   f()
@@ -367,10 +373,28 @@ let sharedCountingTriple: unit => triple = %raw(`() => {
   };
 }`)
 
+let setI: (inner, int) => unit = %raw(`(inner, i) => { inner.i = i; }`)
 let setInner: (outer, inner) => unit = %raw(`(o, inner) => { o.inner = inner; }`)
 let setName: (counter, string) => unit = %raw(`(c, name) => { c.name = name; }`)
 
+// The optional field makes the spread copy the record before applying overrides.
+type spreadSource = {x: int, y?: int}
+
 describe(__MODULE__, () => {
+  test("a field binding precedes the getter run by a spread", () => {
+    let r: spreadSource = %raw(`({x: 1, get y() { this.x++; return 10 }})`)
+    let {x} = r
+    let copy = {...r, x}
+    deepStrictEqual((copy.x, r.x), (1, 2))
+  })
+
+  test("a field binding precedes the getter run by a rest pattern", () => {
+    let r = countingY()
+    let {y} = r
+    let {x: _, ...onlyY as rest} = r
+    deepStrictEqual((rest, y), ({y: 2}, 1))
+  })
+
   test("a read of another field before the rest", () => {
     let (x, y, rest, _, _) = readsBeforeRest(countingY())
     deepStrictEqual((x, y, rest), (1, 1, {y: 2}))
@@ -494,6 +518,16 @@ describe(__MODULE__, () => {
     let o = {inner: {i: 1, j: 2}, z: 3}
     let result = boundFieldOfField(o, () => setInner(o, {i: 42, j: 42}))
     deepStrictEqual(result, ({z: 3}, 1))
+  })
+
+  test("a nested binding reads the field once and before a later mutation", () => {
+    let (o, reads) = nestedGetter()
+    deepStrictEqual((boundFieldOfField(o, () => ()), reads()), (({z: 3}, 1), 1))
+    let o = {inner: {i: 1, j: 2}, z: 3}
+    deepStrictEqual(boundFieldOfField(o, () => setI(o.inner, 42)), ({z: 3}, 1))
+    let (o, reads) = nestedGetter()
+    let result = nestedAlias(o, inner => setI(inner, 42))
+    deepStrictEqual((result, reads()), (({z: 3}, 1, 2, 42), 1))
   })
 
   test("nested rests", () => {

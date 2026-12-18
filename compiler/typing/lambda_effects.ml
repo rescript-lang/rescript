@@ -30,6 +30,81 @@ let not_zero_constant (x : Lambda.structured_constant) =
   | Const_bigint (_, i) -> i <> "0"
   | _ -> false
 
+(* Only inspect the operation itself. Callers that already walk the operands
+   must not recursively visit them again at each enclosing primitive. *)
+let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
+  match primitive with
+  | Pmodint | Pdivint | Pdivbigint | Pmodbigint -> (
+    match args with
+    | [_; Lconst cst] -> not_zero_constant cst
+    | _ -> false)
+  | Ppowbigint -> (
+    (* Raises on a negative exponent, so pure only when the exponent is a
+       nonnegative constant. *)
+    match args with
+    | [_; Lconst (Const_bigint (true, _))] -> true
+    | _ -> false)
+  | Pcreate_extension _ | Ptypeof | Pis_null | Pis_not_none | Psome
+  | Psome_not_nest | Pnot_nested_option | Pis_null_undefined | Pnull_to_opt
+  | Pnull_undefined_to_opt | Pjs_object_create _ | Pimport _
+  (* TODO: check *)
+  | Pmakeblock _
+  (* whether it's mutable or not *)
+  | Pfield _ | Pval_from_option | Pval_from_option_not_nest
+  (* NOP The compiler already [t option] is the same as t *)
+  | Pduprecord | Precord_rest _
+  (* generic primitives *)
+  | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize
+  (* bool primitives *)
+  | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
+  (* int primitives *)
+  | Pnegint | Paddint | Psubint | Pmulint | Ppowint | Pnotint | Pandint | Porint
+  | Pxorint | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder | Pintmin
+  | Pintmax
+  (* float primitives *)
+  | Pintoffloat | Pfloatofint | Pnegfloat | Paddfloat | Psubfloat | Pmulfloat
+  | Ppowfloat | Pdivfloat | Pmodfloat | Pfloatcomp _ | Pjscomp _ | Pfloatorder
+  | Pfloatmin | Pfloatmax
+  (* bigint primitives *)
+  | Pnegbigint | Paddbigint | Psubbigint | Pmulbigint | Pnotbigint | Pandbigint
+  | Porbigint | Pxorbigint | Plslbigint | Pasrbigint | Pbigintcomp _
+  | Pbigintorder | Pbigintmin | Pbigintmax
+  (* string primitives *)
+  | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax
+  (* array primitives *)
+  | Pmakearray | Parraylength | Parrayrefu
+  (* list primitives *)
+  | Pmakelist
+  (* dict primitives *)
+  | Pmakedict | Pdict_has
+  (* Test if the argument is a block or an immediate integer *)
+  | Pis_poly_var_block
+  (* Test if the (integer) argument is outside an interval *)
+  (* Operations on big arrays: (unsafe, #dimensions, kind, layout) *)
+  (* Compile time constants *)
+  | Pstringadd | Ptemplate _ | Phash | Phash_mixstring | Phash_mixint
+  | Phash_finalmix
+  | Praw_js_code
+      {code_info = Exp (Js_function _ | Js_literal _) | Stmt Js_stmt_comment} ->
+    true
+  (* A tagged template invokes its tag at runtime, so it always has side
+     effects. *)
+  | Ptagged_template _ | Pjs_call _ | Pjsx _ | Pinit_mod | Pupdate_mod
+  (* A spread reads the source's properties, which may run getters or
+     proxy traps *)
+  | Pdict_spread | Pjs_object_get _ | Pjs_object_set _ | Pdebugger
+  (* Runtime calls, like the [Lapply] they were parsed into *)
+  | Parray_spread | Plist_spread | Pjs_fn_method
+  (* Await promise *)
+  | Pawait
+  (* TODO *)
+  | Praw_js_code _
+  (* byte swap *)
+  | Parraysetu | Praise | Psetfield _
+  (* bounds-checked reads throw when the index is out of range *)
+  | Parrayrefs | Pstringrefs | Pstringrefu ->
+    false
+
 let rec no_side_effects (lam : Lambda.t) : bool =
   match lam with
   | Lvar _ | Lconst _ | Lfunction _ -> true
@@ -37,81 +112,8 @@ let rec no_side_effects (lam : Lambda.t) : bool =
   (* we record side effect in the global level,
      this expression itself is side effect free
   *)
-  | Lprim {primitive; args; _} -> (
-    List.for_all no_side_effects args
-    &&
-    match primitive with
-    | Pmodint | Pdivint | Pdivbigint | Pmodbigint -> (
-      match args with
-      | [_; Lconst cst] -> not_zero_constant cst
-      | _ -> false)
-    | Ppowbigint -> (
-      (* Raises on a negative exponent, so pure only when the exponent is a
-         nonnegative constant. *)
-      match args with
-      | [_; Lconst (Const_bigint (true, _))] -> true
-      | _ -> false)
-    | Pcreate_extension _ | Ptypeof | Pis_null | Pis_not_none | Psome
-    | Psome_not_nest | Pnot_nested_option | Pis_null_undefined | Pnull_to_opt
-    | Pnull_undefined_to_opt | Pjs_object_create _ | Pimport _
-    (* TODO: check *)
-    | Pmakeblock _
-    (* whether it's mutable or not *)
-    | Pfield _ | Pval_from_option | Pval_from_option_not_nest
-    (* NOP The compiler already [t option] is the same as t *)
-    | Pduprecord | Precord_rest _
-    (* generic primitives *)
-    | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize
-    (* bool primitives *)
-    | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
-    (* int primitives *)
-    | Pnegint | Paddint | Psubint | Pmulint | Ppowint | Pnotint | Pandint
-    | Porint | Pxorint | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder
-    | Pintmin | Pintmax
-    (* float primitives *)
-    | Pintoffloat | Pfloatofint | Pnegfloat | Paddfloat | Psubfloat | Pmulfloat
-    | Ppowfloat | Pdivfloat | Pmodfloat | Pfloatcomp _ | Pjscomp _ | Pfloatorder
-    | Pfloatmin | Pfloatmax
-    (* bigint primitives *)
-    | Pnegbigint | Paddbigint | Psubbigint | Pmulbigint | Pnotbigint
-    | Pandbigint | Porbigint | Pxorbigint | Plslbigint | Pasrbigint
-    | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax
-    (* string primitives *)
-    | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax
-    (* array primitives *)
-    | Pmakearray | Parraylength | Parrayrefu
-    (* list primitives *)
-    | Pmakelist
-    (* dict primitives *)
-    | Pmakedict | Pdict_has
-    (* Test if the argument is a block or an immediate integer *)
-    | Pis_poly_var_block
-    (* Test if the (integer) argument is outside an interval *)
-    (* Operations on big arrays: (unsafe, #dimensions, kind, layout) *)
-    (* Compile time constants *)
-    | Pstringadd | Ptemplate _ | Phash | Phash_mixstring | Phash_mixint
-    | Phash_finalmix
-    | Praw_js_code
-        {code_info = Exp (Js_function _ | Js_literal _) | Stmt Js_stmt_comment}
-      ->
-      true
-    (* A tagged template invokes its tag at runtime, so it always has side
-       effects. *)
-    | Ptagged_template _ | Pjs_call _ | Pjsx _ | Pinit_mod | Pupdate_mod
-    (* A spread reads the source's properties, which may run getters or
-       proxy traps *)
-    | Pdict_spread | Pjs_object_get _ | Pjs_object_set _ | Pdebugger
-    (* Runtime calls, like the [Lapply] they were parsed into *)
-    | Parray_spread | Plist_spread | Pjs_fn_method
-    (* Await promise *)
-    | Pawait
-    (* TODO *)
-    | Praw_js_code _
-    (* byte swap *)
-    | Parraysetu | Praise | Psetfield _
-    (* bounds-checked reads throw when the index is out of range *)
-    | Parrayrefs | Pstringrefs | Pstringrefu ->
-      false)
+  | Lprim {primitive; args} ->
+    List.for_all no_side_effects args && prim_no_side_effects primitive args
   | Llet (_, _, arg, body) -> no_side_effects arg && no_side_effects body
   | Lswitch (_, _) -> false
   | Lstringswitch (_, _, _, _) -> false

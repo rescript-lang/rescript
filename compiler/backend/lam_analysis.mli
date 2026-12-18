@@ -27,26 +27,25 @@
 val no_side_effects : Lambda.t -> bool
 (** No side effect, but it might depend on data store *)
 
-val delay_safe : Lambda.t -> bool
+val delay_safe : ?var:(Ident.t -> bool) -> Lambda.t -> bool
 (** No side effect, and does not depend on data store: evaluating it later,
     after other code, gives the same value. No variable is assigned yet
-    where it is used (checked by [Lam_check.check]). *)
+    where it is used (checked by [Lam_check.check]). [var] supplies the
+    safety of substitutions for variables, which otherwise are stable. *)
 
-val callee_read_at : Lambda.primitive -> int option
-(** Operand position at which [primitive] reads an external function, class,
-    method, or [@scope] path in JavaScript before evaluating operands from that
-    position on: [Some 0] for [@val]/[@new], [Some 1] for [@send] or [@scope]d
-    property/index access after the receiver, [None] otherwise. *)
-
-val reads_callee : Lambda.primitive -> bool
-(** The call of an external function or class, which reads it from its global
-    or module before the arguments run *)
+val prim_barrier : Lambda.primitive -> Lambda.t list -> bool
+(** Whether a read must stay before the operation itself, excluding its arguments. *)
 
 (** How the evaluation of a term may move with respect to other code *)
 type motion =
   | Anywhere  (** no side effects, and depends on no state that may change *)
   | Reads  (** no side effects, but reads state that may change *)
   | Effects
+
+val callee_read : Lambda.primitive -> (int * motion) option
+(** Operand position and motion of an external lookup in JavaScript:
+    before operand 0 for [@val]/[@new], after the receiver for [@send]
+    or a scoped property/index access. *)
 
 val motion : Lambda.t -> motion
 

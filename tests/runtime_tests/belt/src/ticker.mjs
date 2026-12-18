@@ -65,11 +65,12 @@ function find_ticker_by_name(all_tickers, ticker) {
 
 function print_all_composite(all_tickers) {
   Belt_List.forEach(all_tickers, x => {
+    let ticker_name = x.ticker_name;
     let tmp = x.type_;
     if (typeof tmp !== "object") {
       return;
     }
-    console.log(x.ticker_name);
+    console.log(ticker_name);
   });
 }
 
@@ -94,8 +95,9 @@ function compute_update_sequences(all_tickers) {
         return counter$1;
       }
       let match$1 = match._0;
+      let rhs = match$1.rhs;
       let counter$2 = loop(counter, match$1.lhs);
-      let counter$3 = loop(counter$2, match$1.rhs);
+      let counter$3 = loop(counter$2, rhs);
       let counter$4 = counter$3 + 1 | 0;
       ticker.rank = {
         TAG: "Ranked",
@@ -122,10 +124,11 @@ function compute_update_sequences(all_tickers) {
           return Belt_MapString.set(map, ticker_name, Belt_List.concat(up, l));
         }
         let match = type_._0;
+        let rhs = match.rhs;
         let map$1 = loop({hd: ticker, tl: up}, map, match.lhs);
         _up = {hd: ticker, tl: up};
         _map = map$1;
-        _ticker = match.rhs;
+        _ticker = rhs;
         continue;
       };
     };

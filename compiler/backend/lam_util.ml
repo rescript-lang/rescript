@@ -114,7 +114,10 @@ let refine_let ?original ~kind param (arg : Lambda.t) (l : Lambda.t) : Lambda.t
   | _, _, Lprim {primitive; args = [Lvar w]; loc; _}
     when Ident.same w param
          && (not (keeps_binding primitive))
-         && ((not (Lam_analysis.reads_callee primitive)) || may_follow Reads) ->
+         &&
+         match Lam_analysis.callee_read primitive with
+         | Some (0, motion) -> may_follow motion
+         | _ -> true ->
     (* When we immediately feed the binding into a primitive, like
          `{ let x = value; Array.length(x) }`, we inline the primitive call
          with `value`. Only the call of an external function does something

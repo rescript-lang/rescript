@@ -30,17 +30,19 @@ let no_side_effects = Lambda_effects.no_side_effects
    arrays and dictionaries can change. A variable can't: only
    [Lam_pass_sroa] makes [Lassign]s (checked by [Lam_check.check]), and the code
    it moves can't reach the variables it assigns (see [Lam_pass_sroa.replace]). *)
-let rec delay_safe (lam : Lambda.t) : bool =
+let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
   match lam with
-  | Lconst _ | Lfunction _ | Lglobal_module _ | Lvar _ -> true
-  | Lifthenelse (a, b, c, _) -> delay_safe a && delay_safe b && delay_safe c
+  | Lvar id -> var id
+  | Lconst _ | Lfunction _ | Lglobal_module _ -> true
+  | Lifthenelse (a, b, c, _) ->
+    delay_safe ~var a && delay_safe ~var b && delay_safe ~var c
   | Lprim {primitive; args} -> (
-    List.for_all delay_safe args
+    List.for_all (delay_safe ~var) args
     &&
     match primitive with
     | Pdivint | Pmodint | Pdivbigint | Pmodbigint | Ppowbigint ->
       (* they raise unless an operand is a suitable constant *)
-      no_side_effects lam
+      Lambda_effects.prim_no_side_effects primitive args
     | Pfield
         ( _,
           ( Fld_module _ | Fld_tuple | Fld_poly_var_tag | Fld_poly_var_content
@@ -77,22 +79,31 @@ let rec delay_safe (lam : Lambda.t) : bool =
   | Lfor _ | Lfor_of _ | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
     false
 
-let callee_read_at (primitive : Lambda.primitive) =
+(* A live record copy can run getters as it enumerates its source. Treat it
+   as a barrier to moving other reads without changing dead-copy removal. *)
+let prim_barrier primitive args =
+  match (primitive : Lambda.primitive) with
+  | Precord_rest _ | Pduprecord -> true
+  | _ -> not (Lambda_effects.prim_no_side_effects primitive args)
+
+type motion = Anywhere | Reads | Effects
+
+(* Direct imports read module bindings. Other JavaScript lookups may run
+   getters before the operands that follow them. *)
+let callee_read (primitive : Lambda.primitive) =
   match primitive with
-  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> Some 0
-  | Pjs_call {ffi = {kind = Decl_send _}} -> Some 1
+  | Pjs_call
+      {ffi = {kind = Decl_val _ | Decl_new _; module_ = Some _; scopes = []}} ->
+    Some (0, Reads)
+  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> Some (0, Effects)
+  | Pjs_call {ffi = {kind = Decl_send _}} -> Some (1, Effects)
   | Pjs_call
       {
         ffi =
           {kind = Decl_set _ | Decl_get_index | Decl_set_index; scopes = _ :: _};
       } ->
-    Some 1
+    Some (1, Effects)
   | _ -> None
-
-let reads_callee (primitive : Lambda.primitive) =
-  callee_read_at primitive = Some 0
-
-type motion = Anywhere | Reads | Effects
 
 let motion lam : motion =
   if delay_safe lam then Anywhere

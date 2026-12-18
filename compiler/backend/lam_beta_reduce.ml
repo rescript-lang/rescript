@@ -60,9 +60,18 @@ let read_before_effects param (body : Lambda.t) =
     | Lvar v ->
       if !effects && Ident.same v param then raise_notrace Read_after_effects
     | Lconst _ | Lglobal_module _ -> ()
-    | Lprim {args} ->
-      List.iter walk args;
-      if not (Lam_analysis.no_side_effects lam) then effects := true
+    | Lprim {primitive; args} ->
+      (match (Lam_analysis.callee_read primitive, args) with
+      | Some (0, Effects), _ ->
+        effects := true;
+        List.iter walk args
+      | Some (1, Effects), receiver :: rest ->
+        walk receiver;
+        effects := true;
+        List.iter walk rest
+      | _ -> List.iter walk args);
+      if (not !effects) && Lam_analysis.prim_barrier primitive args then
+        effects := true
     | Lapply {ap_func; ap_args} ->
       walk ap_func;
       List.iter walk ap_args;
@@ -85,7 +94,8 @@ let read_before_effects param (body : Lambda.t) =
     | Lstaticcatch _ | Ltrywith _ | Ltryfinally _ | Lwhile _ | Lfor _
     | Lfor_of _ | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
       if Lam_hit.hit_variable param lam then raise_notrace Read_after_effects;
-      if not (Lam_analysis.no_side_effects lam) then effects := true
+      if (not !effects) && not (Lam_analysis.no_side_effects lam) then
+        effects := true
   in
   match walk body with
   | () -> true

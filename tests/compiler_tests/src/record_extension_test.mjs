@@ -13,9 +13,10 @@ let TuplePayload = /* @__PURE__ */Primitive_exceptions.create("Record_extension_
 
 function f(x) {
   if (x.RE_EXN_ID === Inline_record) {
+    let x$1 = x.x;
     let y = Stdlib_Int.fromString(x.y);
     if (y !== undefined) {
-      return x.x + y | 0;
+      return x$1 + y | 0;
     } else {
       return;
     }

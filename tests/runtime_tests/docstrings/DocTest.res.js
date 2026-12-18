@@ -52,8 +52,9 @@ async function extractDocFromFile(file) {
     file,
     "--transform-assert-equal"
   ], undefined);
+  let stdout = match.stdout;
   try {
-    return JSON.parse(getOutput(match.stdout));
+    return JSON.parse(getOutput(stdout));
   } catch (raw_e) {
     let e = Primitive_exceptions.internalToException(raw_e);
     if (e.RE_EXN_ID === "JsExn") {

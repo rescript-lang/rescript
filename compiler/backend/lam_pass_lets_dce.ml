@@ -11,61 +11,77 @@
 (***********************************************************************)
 (* Adapted for Javascript backend : Hongbo Zhang,  *)
 
+type substitution = {value: Lambda.t; delay_safe: bool}
+
 let lets_helper (count_var : Ident.t -> Lam_pass_count.used_info) lam : Lambda.t
     =
-  let subst : Lambda.t Hash_ident.t = Hash_ident.create 16 in
+  let subst : substitution Hash_ident.t = Hash_ident.create 16 in
+  let stable v =
+    match Hash_ident.find_opt subst v with
+    | None -> true
+    | Some s -> s.delay_safe
+  in
   let string_table : string Hash_ident.t = Hash_ident.create 16 in
   let used v = (count_var v).times > 0 in
   let rec simplif (lam : Lambda.t) =
     match lam with
     | Lvar v -> (
       match Hash_ident.find_opt subst v with
-      | Some lam -> lam
+      | Some s -> s.value
       | None -> lam)
     | Llet ((Strict | Alias | StrictOpt), v, Lvar w, l2) ->
-      Hash_ident.add subst v (simplif (Lambda.var w));
+      let replacement =
+        match Hash_ident.find_opt subst w with
+        | Some s -> s
+        | None -> {value = Lambda.var w; delay_safe = true}
+      in
+      Hash_ident.add subst v replacement;
       simplif l2
     | Llet (Alias, v, l1, l2) -> (
-      (* For alias, [l1] is pure, we can always inline,
-          when captured, we should avoid recomputation
-      *)
+      let keep rhs body =
+        if rhs == l1 && body == l2 then lam else Lambda.let_ Alias v rhs body
+      in
       match (count_var v, l1) with
-      | {times = 0; _}, _ -> simplif l2
-      | {times = 1; captured = false}, _
-      | {times = 1; captured = true}, Lvar _
+      | {times = 0}, _ -> simplif l2
+      | {times = 1; captured = false; read}, _ ->
+        (* Analyze the original RHS using the summaries of earlier aliases.
+           Rechecking the expanded RHS here would be quadratic on chains of
+           projections or pure wrappers. [delay_safe] stops at nested lets. *)
+        let delay_safe = Lam_analysis.delay_safe ~var:stable l1 in
+        let value = simplif l1 in
+        if read = Before_effects || delay_safe then (
+          Hash_ident.add subst v {value; delay_safe};
+          simplif l2)
+        else keep value (simplif l2)
       | ( _,
           ( Lconst
               ( Const_int _ | Const_assertfalse | Const_constructor _
               | Const_char _ | Const_float _ | Const_bigint _ | Const_polyvar _
               | Const_js_true | Const_js_false | Const_js_undefined _ )
           (* could be poly-variant [`A] -> [65a]*)
-          | Lprim {primitive = Pfield _; args = [Lglobal_module _]} ) )
+          | Lprim
+              {primitive = Pfield (_, Fld_module _); args = [Lglobal_module _]}
+            ) )
       (* Note for some constant which is not
          inlined, we can still record it and
          do constant folding independently
       *)
         ->
-        Hash_ident.add subst v (simplif l1);
+        Hash_ident.add subst v {value = l1; delay_safe = true};
         simplif l2
       (* A captured constant is moved into the closure only when it allocates
          nothing: a block would be a new one on each call. *)
       | {times = 1; captured = true}, Lconst c
         when not (Lambda.const_is_allocating c) ->
-        Hash_ident.add subst v (simplif l1);
+        Hash_ident.add subst v {value = l1; delay_safe = true};
         simplif l2
       | _, Lconst (Const_string s) ->
         (* only "" added for later inlining *)
         Hash_ident.add string_table v s;
         Lambda.let_ Alias v l1 (simplif l2)
-      (* we need move [simplif l2] later, since adding Hash does have side effect *)
       | _ ->
-        (* [simplif] records substitutions as it goes, and the body was
-           already being simplified before the bound expression here, so keep
-           that order explicit. *)
-        let l2' = simplif l2 in
-        let l1' = simplif l1 in
-        if l1' == l1 && l2' == l2 then lam else Lambda.let_ Alias v l1' l2'
-        (* for Alias, in most cases [l1] is already simplified *))
+        let body = simplif l2 in
+        keep (simplif l1) body)
     | Llet ((StrictOpt as kind), v, l1, lbody) -> (
       if
         (* can not be inlined since [l1] depend on the store
