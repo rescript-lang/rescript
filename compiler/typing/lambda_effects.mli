@@ -24,3 +24,7 @@
 
 val no_side_effects : Lambda.t -> bool
 (** No side effect, but it might depend on data store *)
+
+val prim_no_side_effects : Lambda.primitive -> Lambda.t list -> bool
+(** Whether the operation itself is free of effects, assuming its operands
+    have already been evaluated. *)

@@ -65,11 +65,12 @@ function find_ticker_by_name(all_tickers, ticker) {
 
 function print_all_composite(all_tickers) {
   Belt_List.forEach(all_tickers, x => {
+    let ticker_name = x.ticker_name;
     let tmp = x.type_;
     if (typeof tmp !== "object") {
       return;
     }
-    console.log(x.ticker_name);
+    console.log(ticker_name);
   });
 }
 

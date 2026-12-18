@@ -460,7 +460,8 @@ async function classify$10(a) {
     console.log(await a);
     return;
   }
-  console.log(a.userName);
+  let userName = a.userName;
+  console.log(userName);
 }
 
 let Arr = {
@@ -564,7 +565,8 @@ async function classifyAll(t) {
     console.log("WeakMap");
     return;
   }
-  console.log(t.userName);
+  let userName = t.userName;
+  console.log(userName);
 }
 
 let AllInstanceofTypes = {

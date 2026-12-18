@@ -1,1 +1,1 @@
-- Keep record pattern field bindings evaluated before side effects (such as call callees, assignments, `await`, or `when` guards), fixing cases where a record coerced from a mutable type or mutated by JavaScript was read after the mutation.
+- Fix record patterns reading fields too late when a call, assignment or guard mutates the record through another reference.

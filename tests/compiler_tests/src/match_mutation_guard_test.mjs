@@ -16,15 +16,17 @@ function setB(r) {
 }
 
 function pair(r) {
+  if (r.a) {
+    let match = r.b;
+    if (match[0] === undefined) {
+      return 1;
+    }
+    if (setB(r)) {
+      return 0;
+    }
+  }
   if (!r.a) {
     return 3;
-  }
-  let match = r.b;
-  if (match[0] === undefined) {
-    return 1;
-  }
-  if (setB(r)) {
-    return 0;
   }
   let match$1 = r.b;
   let x = match$1[0];

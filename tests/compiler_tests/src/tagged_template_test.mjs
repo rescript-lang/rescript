@@ -48,12 +48,15 @@ function runQuery(tag) {
 
 let paramQuery = sql`SELECT id = ${id}`;
 
-let s = Stdlib_TaggedTemplate.make((strings, parameters) => parameters.reduce((acc, param, i) => {
-  let suffix = strings[i + 1 | 0];
-  let p;
-  p = param.TAG === "I" ? param._0.toString() : param._0;
-  return acc + p + suffix;
-}, strings[0]));
+let s = Stdlib_TaggedTemplate.make((strings, parameters) => {
+  let init = strings[0];
+  return parameters.reduce((acc, param, i) => {
+    let suffix = strings[i + 1 | 0];
+    let p;
+    p = param.TAG === "I" ? param._0.toString() : param._0;
+    return acc + p + suffix;
+  }, init);
+});
 
 let greeting = s`hello ${{
   TAG: "S",

@@ -27,14 +27,14 @@
 val no_side_effects : Lambda.t -> bool
 (** No side effect, but it might depend on data store *)
 
-val delay_safe : Lambda.t -> bool
+val delay_safe : ?var:(Ident.t -> bool) -> Lambda.t -> bool
 (** No side effect, and does not depend on data store: evaluating it later,
     after other code, gives the same value. No variable is assigned yet
-    where it is used (checked by [Lam_check.check]). *)
+    where it is used (checked by [Lam_check.check]). [var] supplies the
+    safety of substitutions for variables, which otherwise are stable. *)
 
-val reads_callee : Lambda.primitive -> bool
-(** The call of an external function or class, which reads it from its global
-    or module before the arguments run *)
+val prim_barrier : Lambda.primitive -> Lambda.t list -> bool
+(** Whether a read must stay before the operation itself, excluding its arguments. *)
 
 (** How the evaluation of a term may move with respect to other code *)
 type motion =
@@ -42,16 +42,16 @@ type motion =
   | Reads  (** no side effects, but reads state that may change *)
   | Effects
 
+val callee_read : Lambda.primitive -> (int * motion) option
+(** Operand position and motion of an external lookup in JavaScript:
+    before operand 0 for [@val]/[@new], after the receiver for [@send]
+    or a scoped property/index access. *)
+
 val motion : Lambda.t -> motion
 
 val conflict : motion -> motion -> bool
 (** Whether code of the two motions can give other results when it runs in
     the other order *)
-
-val read_before_effects : Ident.t -> Lambda.t -> bool
-(** Whether [body] reads [param] only before it runs code with side effects.
-    A read in code that may run later, such as a function or a loop, does not
-    count as before. *)
 
 val size_upto : limit:int -> Lambda.t -> int
 (** The size of a lambda for inlining decisions if it is below [limit],

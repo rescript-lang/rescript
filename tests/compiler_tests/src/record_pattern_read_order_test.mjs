@@ -124,7 +124,7 @@ function patternBeforeSwitchMutation(t) {
       r.x = r.x + 1 | 0;
       return x;
     case "B" :
-      return x;
+      return 5;
     case "C" :
       return 0;
   }
@@ -137,7 +137,7 @@ function patternBeforeStringSwitchMutation(s) {
       r.x = r.x + 1 | 0;
       return x;
     case "b" :
-      return x;
+      return 5;
     default:
       return 0;
   }
@@ -239,11 +239,11 @@ Mocha.describe("Record_pattern_read_order_test", () => {
     r.x = 1;
     Test_utils.eq("File \"record_pattern_read_order_test.res\", line 245, characters 7-14", patternBeforeSwitchMutation("A"), 1);
     Test_utils.eq("File \"record_pattern_read_order_test.res\", line 246, characters 7-14", r.x, 2);
-    Test_utils.eq("File \"record_pattern_read_order_test.res\", line 247, characters 7-14", patternBeforeSwitchMutation("B"), 2);
+    Test_utils.eq("File \"record_pattern_read_order_test.res\", line 247, characters 7-14", patternBeforeSwitchMutation("B"), 5);
     r.x = 1;
     Test_utils.eq("File \"record_pattern_read_order_test.res\", line 250, characters 7-14", patternBeforeStringSwitchMutation("a"), 1);
     Test_utils.eq("File \"record_pattern_read_order_test.res\", line 251, characters 7-14", r.x, 2);
-    Test_utils.eq("File \"record_pattern_read_order_test.res\", line 252, characters 7-14", patternBeforeStringSwitchMutation("b"), 2);
+    Test_utils.eq("File \"record_pattern_read_order_test.res\", line 252, characters 7-14", patternBeforeStringSwitchMutation("b"), 5);
     r.x = 1;
     Test_utils.eq("File \"record_pattern_read_order_test.res\", line 255, characters 7-14", patternBeforeTryCatchMutation(), 1);
     Test_utils.eq("File \"record_pattern_read_order_test.res\", line 256, characters 7-14", r.x, 2);

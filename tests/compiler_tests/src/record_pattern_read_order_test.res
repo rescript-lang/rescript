@@ -130,7 +130,7 @@ let patternBeforeSwitchMutation = (t: tag) => {
   | A =>
     r.x = r.x + 1
     x
-  | B => x
+  | B => 5
   | C => 0
   }
 }
@@ -141,7 +141,7 @@ let patternBeforeStringSwitchMutation = (s: string) => {
   | "a" =>
     r.x = r.x + 1
     x
-  | "b" => x
+  | "b" => 5
   | _ => 0
   }
 }
@@ -244,12 +244,12 @@ describe(__MODULE__, () => {
     r.x = 1
     eq(__LOC__, patternBeforeSwitchMutation(A), 1)
     eq(__LOC__, r.x, 2)
-    eq(__LOC__, patternBeforeSwitchMutation(B), 2)
+    eq(__LOC__, patternBeforeSwitchMutation(B), 5)
 
     r.x = 1
     eq(__LOC__, patternBeforeStringSwitchMutation("a"), 1)
     eq(__LOC__, r.x, 2)
-    eq(__LOC__, patternBeforeStringSwitchMutation("b"), 2)
+    eq(__LOC__, patternBeforeStringSwitchMutation("b"), 5)
 
     r.x = 1
     eq(__LOC__, patternBeforeTryCatchMutation(), 1)

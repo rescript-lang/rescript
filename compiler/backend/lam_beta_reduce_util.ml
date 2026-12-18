@@ -34,7 +34,9 @@
    1. each parameter is used at most once (avoid eval duplication)
    2. two arguments that both have side effects, or where one has side effects
       and the other reads state that they can change, keep their order; the
-      variables the body reads count as arguments after the last one
+      variables the body reads count as arguments after the last one, and so
+      does the function, method or [@scope] path that an external call reads
+      in JavaScript before one of its operands ([Lam_analysis.callee_read])
    3. an argument with side effects is not put in an operand that may not be
       evaluated, the right one of [&&] and [||] *)
 
@@ -93,8 +95,14 @@ let simple_beta_reduce params body args =
       opt
   in
   (* Substitutes in the operands from left to right. The operands from
-     position [conditional_from] on may not be evaluated. *)
-  let rec aux_exn ~conditional_from i (us : Lambda.t list) =
+     position [conditional_from] on may not be evaluated. The call reads its
+     external function, method or [@scope] path right before operand
+     [read_at]. *)
+  let rec aux_exn ~conditional_from ~read_at i (us : Lambda.t list) =
+    (match read_at with
+    | Some (pos, motion) when i = pos ->
+      evaluate ~conditional:false body_rank motion
+    | _ -> ());
     match us with
     | [] -> []
     | u :: rest ->
@@ -111,7 +119,7 @@ let simple_beta_reduce params body args =
         | Lconst _ -> u
         | _ -> raise_notrace Not_simple_apply
       in
-      u :: aux_exn ~conditional_from (i + 1) rest
+      u :: aux_exn ~conditional_from ~read_at (i + 1) rest
   in
   (* The reduced term runs the unused arguments first, then what the body
      evaluates *)
@@ -150,8 +158,9 @@ let simple_beta_reduce params body args =
     let conditional_from =
       if Lambda.may_skip_operands primitive then 1 else max_int
     in
+    let read_at = Lam_analysis.callee_read primitive in
     try
-      let new_args = aux_exn ~conditional_from 0 ap_args in
+      let new_args = aux_exn ~conditional_from ~read_at 0 ap_args in
       check_order_exn ();
       let result =
         seq_unused param_hash params
@@ -181,7 +190,9 @@ let simple_beta_reduce params body args =
         | Lvar fn_name -> find_param_exn ~conditional:false fn_name f
         | _ -> f
       in
-      let new_args = aux_exn ~conditional_from:max_int 0 ap_args in
+      let new_args =
+        aux_exn ~conditional_from:max_int ~read_at:None 0 ap_args
+      in
       check_order_exn ();
       let result =
         seq_unused param_hash params

@@ -30,17 +30,19 @@ let no_side_effects = Lambda_effects.no_side_effects
    arrays and dictionaries can change. A variable can't: only
    [Lam_pass_sroa] makes [Lassign]s (checked by [Lam_check.check]), and the code
    it moves can't reach the variables it assigns (see [Lam_pass_sroa.replace]). *)
-let rec delay_safe (lam : Lambda.t) : bool =
+let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
   match lam with
-  | Lconst _ | Lfunction _ | Lglobal_module _ | Lvar _ -> true
-  | Lifthenelse (a, b, c, _) -> delay_safe a && delay_safe b && delay_safe c
+  | Lvar id -> var id
+  | Lconst _ | Lfunction _ | Lglobal_module _ -> true
+  | Lifthenelse (a, b, c, _) ->
+    delay_safe ~var a && delay_safe ~var b && delay_safe ~var c
   | Lprim {primitive; args} -> (
-    List.for_all delay_safe args
+    List.for_all (delay_safe ~var) args
     &&
     match primitive with
     | Pdivint | Pmodint | Pdivbigint | Pmodbigint | Ppowbigint ->
       (* they raise unless an operand is a suitable constant *)
-      no_side_effects lam
+      Lambda_effects.prim_no_side_effects primitive args
     | Pfield
         ( _,
           ( Fld_module _ | Fld_tuple | Fld_poly_var_tag | Fld_poly_var_content
@@ -77,12 +79,31 @@ let rec delay_safe (lam : Lambda.t) : bool =
   | Lfor _ | Lfor_of _ | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
     false
 
-let reads_callee (primitive : Lambda.primitive) =
-  match primitive with
-  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> true
-  | _ -> false
+(* A live record copy can run getters as it enumerates its source. Treat it
+   as a barrier to moving other reads without changing dead-copy removal. *)
+let prim_barrier primitive args =
+  match (primitive : Lambda.primitive) with
+  | Precord_rest _ | Pduprecord -> true
+  | _ -> not (Lambda_effects.prim_no_side_effects primitive args)
 
 type motion = Anywhere | Reads | Effects
+
+(* Direct imports read module bindings. Other JavaScript lookups may run
+   getters before the operands that follow them. *)
+let callee_read (primitive : Lambda.primitive) =
+  match primitive with
+  | Pjs_call
+      {ffi = {kind = Decl_val _ | Decl_new _; module_ = Some _; scopes = []}} ->
+    Some (0, Reads)
+  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> Some (0, Effects)
+  | Pjs_call {ffi = {kind = Decl_send _}} -> Some (1, Effects)
+  | Pjs_call
+      {
+        ffi =
+          {kind = Decl_set _ | Decl_get_index | Decl_set_index; scopes = _ :: _};
+      } ->
+    Some (1, Effects)
+  | _ -> None
 
 let motion lam : motion =
   if delay_safe lam then Anywhere
@@ -93,80 +114,6 @@ let conflict (a : motion) (b : motion) =
   match (a, b) with
   | Anywhere, _ | _, Anywhere | Reads, Reads -> false
   | Effects, (Reads | Effects) | Reads, Effects -> true
-
-(* Whether [body] reads [param] only before it runs code with side effects.
-   A read in code that may run later, such as a function or a loop, does not
-   count as before. *)
-let read_before_effects param (body : Lambda.t) =
-  let exception Read_after_effects in
-  let effects = ref false in
-  let rec walk (lam : Lambda.t) =
-    match lam with
-    | Lvar v ->
-      if !effects && Ident.same v param then raise_notrace Read_after_effects
-    | Lconst _ | Lglobal_module _ -> ()
-    | Lprim {args} ->
-      List.iter walk args;
-      if not (no_side_effects lam) then effects := true
-    | Lapply {ap_func; ap_args} ->
-      walk ap_func;
-      List.iter walk ap_args;
-      effects := true
-    | Llet (_, _, arg, body) ->
-      walk arg;
-      walk body
-    | Lsequence (a, b) ->
-      walk a;
-      walk b
-    | Lifthenelse (cond, then_, else_, _) ->
-      walk cond;
-      let before = !effects in
-      walk then_;
-      let after_then = !effects in
-      effects := before;
-      walk else_;
-      effects := !effects || after_then
-    | Lswitch (arg, sw) ->
-      walk arg;
-      let before = !effects in
-      let after = ref before in
-      let walk_arm arm =
-        effects := before;
-        walk arm;
-        if !effects then after := true
-      in
-      List.iter (fun (_, arm, _) -> walk_arm arm) sw.sw_consts;
-      List.iter (fun (_, arm, _) -> walk_arm arm) sw.sw_blocks;
-      Option.iter (fun (arm, _) -> walk_arm arm) sw.sw_failaction;
-      effects := !after
-    | Lstringswitch (arg, cases, default, _) ->
-      walk arg;
-      let before = !effects in
-      let after = ref before in
-      let walk_arm arm =
-        effects := before;
-        walk arm;
-        if !effects then after := true
-      in
-      List.iter (fun (_, arm, _) -> walk_arm arm) cases;
-      Option.iter (fun (arm, _) -> walk_arm arm) default;
-      effects := !after
-    | Lstaticraise (_, args) -> List.iter walk args
-    | Lstaticcatch (body, _, handler, _) ->
-      walk body;
-      walk handler
-    | Ltrywith (body, _, handler) ->
-      walk body;
-      effects := true;
-      walk handler
-    | Lfunction _ | Lletrec _ | Ltryfinally _ | Lwhile _ | Lfor _ | Lfor_of _
-    | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
-      if Lam_hit.hit_variable param lam then raise_notrace Read_after_effects;
-      if not (no_side_effects lam) then effects := true
-  in
-  match walk body with
-  | () -> true
-  | exception Read_after_effects -> false
 
 (* Size of a lambda that is too big to inline, e.g. one containing a loop *)
 let too_big = 1000
