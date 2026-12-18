@@ -90,7 +90,9 @@ let compare = (a, b, cmp) => {
 @send
 external copyWithin: (array<'a>, ~target: int, ~start: int, ~end: int=?) => array<'a> = "copyWithin"
 
-@send external pop: array<'a> => option<'a> = "pop"
+@send @checked(popChecked) external pop: array<'a> => option<'a> = "pop"
+@send external popUnsafe: array<'a> => 'a = "pop"
+let popChecked = array => array->length > 0 ? Some(array->popUnsafe) : None
 
 @send external push: (array<'a>, 'a) => unit = "push"
 
@@ -99,7 +101,9 @@ external copyWithin: (array<'a>, ~target: int, ~start: int, ~end: int=?) => arra
 @send external reverse: array<'a> => unit = "reverse"
 @send external toReversed: array<'a> => array<'a> = "toReversed"
 
-@send external shift: array<'a> => option<'a> = "shift"
+@send @checked(shiftChecked) external shift: array<'a> => option<'a> = "shift"
+@send external shiftUnsafe: array<'a> => 'a = "shift"
+let shiftChecked = array => array->length > 0 ? Some(array->shiftUnsafe) : None
 
 @variadic @send
 external splice: (array<'a>, ~start: int, ~remove: int, ~insert: array<'a>) => unit = "splice"
@@ -165,17 +169,27 @@ let lastIndexOfOpt = (arr, item) =>
 @send external filter: (array<'a>, 'a => bool) => array<'a> = "filter"
 @send external filterWithIndex: (array<'a>, ('a, int) => bool) => array<'a> = "filter"
 
-@send external find: (array<'a>, 'a => bool) => option<'a> = "find"
-@send external findWithIndex: (array<'a>, ('a, int) => bool) => option<'a> = "find"
+@send @checked(findChecked) external find: (array<'a>, 'a => bool) => option<'a> = "find"
 
-@send external findLast: (t<'a>, 'a => bool) => option<'a> = "findLast"
-@send external findLastWithIndex: (t<'a>, ('a, int) => bool) => option<'a> = "findLast"
+@send @checked(findWithIndexChecked)
+external findWithIndex: (array<'a>, ('a, int) => bool) => option<'a> = "find"
+
+@send @checked(findLastChecked) external findLast: (t<'a>, 'a => bool) => option<'a> = "findLast"
+
+@send @checked(findLastWithIndexChecked)
+external findLastWithIndex: (t<'a>, ('a, int) => bool) => option<'a> = "findLast"
 
 @send external findIndex: (array<'a>, 'a => bool) => int = "findIndex"
 @send external findIndexWithIndex: (array<'a>, ('a, int) => bool) => int = "findIndex"
 
 @send external findLastIndex: (t<'a>, 'a => bool) => int = "findLastIndex"
 @send external findLastIndexWithIndex: (t<'a>, ('a, int) => bool) => int = "findLastIndex"
+
+let elementAt = (array, index) => index === -1 ? None : Some(array->getUnsafe(index))
+let findChecked = (array, f) => array->elementAt(array->findIndex(f))
+let findWithIndexChecked = (array, f) => array->elementAt(array->findIndexWithIndex(f))
+let findLastChecked = (array, f) => array->elementAt(array->findLastIndex(f))
+let findLastWithIndexChecked = (array, f) => array->elementAt(array->findLastIndexWithIndex(f))
 
 @send external forEach: (array<'a>, 'a => unit) => unit = "forEach"
 @send external forEachWithIndex: (array<'a>, ('a, int) => unit) => unit = "forEach"
@@ -208,7 +222,11 @@ let reduceRightWithIndex = (arr, init, f) => reduceRightWithIndex(arr, f, init)
 @send external some: (array<'a>, 'a => bool) => bool = "some"
 @send external someWithIndex: (array<'a>, ('a, int) => bool) => bool = "some"
 
-@get_index external get: (array<'a>, int) => option<'a> = ""
+@get_index @checked(getChecked) external get: (array<'a>, int) => option<'a> = ""
+
+let getChecked = (array, index) =>
+  index >= 0 && index < array->length ? Some(array->getUnsafe(index)) : None
+
 @set_index external set: (array<'a>, int, 'a) => unit = ""
 
 @get_index external getSymbol: (array<'a>, Stdlib_Symbol.t) => option<'b> = ""
@@ -364,10 +382,19 @@ let unzip = a => {
   (a1, a2)
 }
 
-@send external at: (array<'a>, int) => option<'a> = "at"
+@send @checked(atChecked) external at: (array<'a>, int) => option<'a> = "at"
+
+let atChecked = (array, index) => {
+  let length = array->length
+  let index = index < 0 ? index + length : index
+  index >= 0 && index < length ? Some(array->getUnsafe(index)) : None
+}
 
 @inline
-let last = a => a->get(a->length - 1)
+let last = a => {
+  let index = a->length - 1
+  index >= 0 ? Some(a->getUnsafe(index)) : None
+}
 
 external ignore: array<'a> => unit = "%ignore"
 

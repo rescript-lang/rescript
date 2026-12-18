@@ -231,8 +231,14 @@ someArray->Array.pop == Some("hello")
 someArray == ["hi"] // Notice last item is gone.
 ```
 */
-@send
+@send @checked(popChecked)
 external pop: array<'a> => option<'a> = "pop"
+
+/**
+`popChecked` is what `pop` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `pop`.
+*/
+let popChecked: array<'a> => option<'a>
 
 /**
 `push(array, item)` appends `item` to the end of `array`.
@@ -309,8 +315,14 @@ someArray->Array.shift == Some("hi")
 someArray == ["hello"] // Notice first item is gone.
 ```
 */
-@send
+@send @checked(shiftChecked)
 external shift: array<'a> => option<'a> = "shift"
+
+/**
+`shiftChecked` is what `shift` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `shift`.
+*/
+let shiftChecked: array<'a> => option<'a>
 
 /**
 `toSorted(array, comparator)` returns a new, sorted array from `array`, using the `comparator` function.
@@ -766,8 +778,14 @@ let array = [ReScript, TypeScript, JavaScript]
 array->Array.find(item => item == ReScript) == Some(ReScript)
 ```
 */
-@send
+@send @checked(findChecked)
 external find: (array<'a>, 'a => bool) => option<'a> = "find"
+
+/**
+`findChecked` is what `find` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `find`.
+*/
+let findChecked: (array<'a>, 'a => bool) => option<'a>
 
 /**
 `findWithIndex(array, checker)` returns the first element of `array` where the provided `checker` function returns true.
@@ -784,8 +802,14 @@ let array = [TypeScript, JavaScript, ReScript]
 array->Array.findWithIndex((item, index) => index > 1 && item == ReScript) == Some(ReScript)
 ```
 */
-@send
+@send @checked(findWithIndexChecked)
 external findWithIndex: (array<'a>, ('a, int) => bool) => option<'a> = "find"
+
+/**
+`findWithIndexChecked` is what `findWithIndex` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `findWithIndex`.
+*/
+let findWithIndexChecked: (array<'a>, ('a, int) => bool) => option<'a>
 
 /**
 `findLast(array, checker)` returns the last element of `array` where the provided `checker` function returns true.
@@ -800,8 +824,14 @@ let array = [1, 2, 3]
 array->Array.findLast(item => item > 0) == Some(3)
 ```
 */
-@send
+@send @checked(findLastChecked)
 external findLast: (array<'a>, 'a => bool) => option<'a> = "findLast"
+
+/**
+`findLastChecked` is what `findLast` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `findLast`.
+*/
+let findLastChecked: (array<'a>, 'a => bool) => option<'a>
 
 /**
 `findLastWithIndex(array, checker)` returns the last element of `array` where the provided `checker` function returns true.
@@ -816,8 +846,14 @@ let array = [1, 2, 3]
 array->Array.findLastWithIndex((item, index) => index < 2 && item > 0) == Some(2)
 ```
 */
-@send
+@send @checked(findLastWithIndexChecked)
 external findLastWithIndex: (array<'a>, ('a, int) => bool) => option<'a> = "findLast"
+
+/**
+`findLastWithIndexChecked` is what `findLastWithIndex` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `findLastWithIndex`.
+*/
+let findLastWithIndexChecked: (array<'a>, ('a, int) => bool) => option<'a>
 
 /**
 `findIndex(array, checker)` returns the index of the first element of `array` where the provided `checker` function returns true.
@@ -1100,8 +1136,14 @@ array->Array.get(0) == Some("Hello")
 array->Array.get(3) == None
 ```
 */
-@get_index
+@get_index @checked(getChecked)
 external get: (array<'a>, int) => option<'a> = ""
+
+/**
+`getChecked` is what `get` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `get`.
+*/
+let getChecked: (array<'a>, int) => option<'a>
 
 /**
 `set(array, index, item)` sets the provided `item` at `index` of `array`.
@@ -1490,8 +1532,14 @@ Get an element by its index. Negative indices count backwards from the last item
 ["a", "b", "c"]->Array.at(-4) == None
 ```
 */
-@send
+@send @checked(atChecked)
 external at: (array<'a>, int) => option<'a> = "at"
+
+/**
+`atChecked` is what `at` compiles to when the element type could hold `undefined`,
+such as an option: it tells a missing element from one that is `None`. Use `at`.
+*/
+let atChecked: (array<'a>, int) => option<'a>
 
 /**
 `last(array)` returns the last element of `array`.

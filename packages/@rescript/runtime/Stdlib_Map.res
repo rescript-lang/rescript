@@ -19,8 +19,10 @@ let isEmpty = map => map->size === 0
 @send external forEach: (t<'k, 'v>, 'v => unit) => unit = "forEach"
 @send external forEachWithKey: (t<'k, 'v>, ('v, 'k) => unit) => unit = "forEach"
 
-@send external get: (t<'k, 'v>, 'k) => option<'v> = "get"
+@send @checked(getChecked) external get: (t<'k, 'v>, 'k) => option<'v> = "get"
 @send external has: (t<'k, 'v>, 'k) => bool = "has"
+@send external getUnsafe: (t<'k, 'v>, 'k) => 'v = "get"
+let getChecked = (map, key) => map->has(key) ? Some(map->getUnsafe(key)) : None
 @send external set: (t<'k, 'v>, 'k, 'v) => unit = "set"
 @send external delete: (t<'k, 'v>, 'k) => bool = "delete"
 

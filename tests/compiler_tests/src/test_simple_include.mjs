@@ -32,11 +32,23 @@ let compare = Stdlib_Array.compare;
 
 let isEmpty = Stdlib_Array.isEmpty;
 
+let popChecked = Stdlib_Array.popChecked;
+
+let shiftChecked = Stdlib_Array.shiftChecked;
+
 let concatAll = Stdlib_Array.concatAll;
 
 let indexOfOpt = Stdlib_Array.indexOfOpt;
 
 let lastIndexOfOpt = Stdlib_Array.lastIndexOfOpt;
+
+let findChecked = Stdlib_Array.findChecked;
+
+let findWithIndexChecked = Stdlib_Array.findWithIndexChecked;
+
+let findLastChecked = Stdlib_Array.findLastChecked;
+
+let findLastWithIndexChecked = Stdlib_Array.findLastWithIndexChecked;
 
 let reduce = Stdlib_Array.reduce;
 
@@ -45,6 +57,8 @@ let reduceWithIndex = Stdlib_Array.reduceWithIndex;
 let reduceRight = Stdlib_Array.reduceRight;
 
 let reduceRightWithIndex = Stdlib_Array.reduceRightWithIndex;
+
+let getChecked = Stdlib_Array.getChecked;
 
 let findIndexOpt = Stdlib_Array.findIndexOpt;
 
@@ -70,6 +84,8 @@ let partition = Stdlib_Array.partition;
 
 let unzip = Stdlib_Array.unzip;
 
+let atChecked = Stdlib_Array.atChecked;
+
 let last = Stdlib_Array.last;
 
 let a = 3;
@@ -80,13 +96,20 @@ export {
   equal,
   compare,
   isEmpty,
+  popChecked,
+  shiftChecked,
   concatAll,
   indexOfOpt,
   lastIndexOfOpt,
+  findChecked,
+  findWithIndexChecked,
+  findLastChecked,
+  findLastWithIndexChecked,
   reduce,
   reduceWithIndex,
   reduceRight,
   reduceRightWithIndex,
+  getChecked,
   findIndexOpt,
   findLastIndexOpt,
   filterMap,
@@ -99,6 +122,7 @@ export {
   zipBy,
   partition,
   unzip,
+  atChecked,
   last,
   N,
   NN,

@@ -68,8 +68,14 @@ let decodeImageUrl = (json: JSON.t) => {
 }
 ```
 */
-@get_index
+@get_index @checked(getChecked)
 external get: (dict<'a>, string) => option<'a> = ""
+
+/**
+`getChecked` is what `get` compiles to when the value type could hold `undefined`,
+such as an option: it tells a missing key from one whose value is `None`. Use `get`.
+*/
+let getChecked: (dict<'a>, string) => option<'a>
 
 /**
 `set(dictionary, key, value)` sets the value at the provided key to the provided value.

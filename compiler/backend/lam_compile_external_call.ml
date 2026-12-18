@@ -305,7 +305,7 @@ let class_constructor ~loc
 (* The function a JSX external refers to; [Translcore] only builds [Pjsx]
    for [Decl_val] externals that aren't the module itself *)
 let jsx_callee
-    ({kind; module_; scopes; variadic = _; effective_arity = _} :
+    ({kind; module_; scopes; variadic = _; effective_arity = _; checked = _} :
       External_ffi_types.external_decl) =
   match (kind, module_) with
   | Decl_val {name}, None -> translate_scoped_module_val None name scopes

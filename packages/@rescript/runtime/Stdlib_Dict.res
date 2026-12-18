@@ -1,13 +1,13 @@
 type t<'a> = dict<'a>
 
 @get_index external getUnsafe: (dict<'a>, string) => 'a = ""
-@get_index external get: (dict<'a>, string) => option<'a> = ""
+@get_index @checked(getChecked) external get: (dict<'a>, string) => option<'a> = ""
 @set_index external set: (dict<'a>, string, 'a) => unit = ""
 @val external delete: 'a => unit = "delete"
 
 @inline
 let delete = (dict, string) => {
-  delete(get(dict, string))
+  delete(getUnsafe(dict, string))
 }
 
 @obj external make: unit => dict<'a> = ""
@@ -77,5 +77,7 @@ let isEmpty: dict<'a> => bool = %raw(`(dict) => {
 }`)
 
 external has: (dict<'a>, string) => bool = "%dict_has"
+
+let getChecked = (dict, key) => dict->has(key) ? Some(dict->getUnsafe(key)) : None
 
 external ignore: dict<'a> => unit = "%ignore"

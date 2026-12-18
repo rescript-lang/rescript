@@ -23,7 +23,7 @@ open Typedtree
 open Typeopt
 open Lambda
 
-type error = Unknown_builtin_primitive of string
+type error = Unknown_builtin_primitive of string | Checked_not_found of string
 
 exception Error of Location.t * error
 
@@ -622,6 +622,7 @@ let transl_adapted_external_import loc env
                  scopes;
                  variadic;
                  effective_arity = List.length arg_types + 1;
+                 checked = None;
                };
            })
       ~args:(receiver :: args) loc
@@ -660,6 +661,7 @@ let transl_adapted_external_import loc env
                scopes = [];
                variadic = false;
                effective_arity = 2;
+               checked = None;
              };
          })
     ~args:
@@ -1301,6 +1303,48 @@ let transl_marked_result (e : expression) (lam : Lambda.t) =
     Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
   | _ -> lam
 
+(* The [@checked(name)] of an external [e] whose [option] result, at the
+   type [e] is used at, could hold a nested option: its JS value is
+   [undefined] both when it is missing and when it is [None], so the use
+   must become [name]. A payload that cannot be [undefined] keeps the
+   external. *)
+let checked_name (e : expression) =
+  match e.exp_desc with
+  | Texp_ident
+      ( _,
+        _,
+        {
+          val_kind =
+            Val_prim
+              {prim_kind = Kind_external (Ffi_bs (_, _, {checked = Some name}))};
+        } ) -> (
+    match (Ctype.expand_head e.exp_env e.exp_type).desc with
+    | Tarrow (_, result) when option_cannot_be_nested e.exp_env result -> None
+    | _ -> Some name)
+  | _ -> None
+
+(* [e], an external with [@checked(name)], as the value [name] of the module
+   that declares it, which must have the external's type *)
+let checked_value (e : expression) (path : Path.t) (lid : Longident.t loc)
+    (external_vd : Types.value_description) name =
+  let not_found () = raise (Error (e.exp_loc, Checked_not_found name)) in
+  (* a functor application has no longident to look a name up with *)
+  let rec lid_of_path : Path.t -> Longident.t = function
+    | Pident id -> Lident (Ident.name id)
+    | Pdot (p, s, _) -> Ldot (lid_of_path p, s)
+    | Papply _ -> not_found ()
+  in
+  let checked_lid : Longident.t =
+    match path with
+    | Pdot (prefix, _, _) -> Ldot (lid_of_path prefix, name)
+    | Pident _ | Papply _ -> Lident name
+  in
+  match Env.lookup_value checked_lid e.exp_env with
+  | path, ({val_kind = Val_reg} as vd)
+    when Ctype.moregeneral e.exp_env true vd.val_type external_vd.val_type ->
+    {e with exp_desc = Texp_ident (path, {lid with txt = checked_lid}, vd)}
+  | _ | (exception Not_found) -> not_found ()
+
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
@@ -1308,8 +1352,11 @@ let rec transl_exp e =
 
 and transl_exp0 (e : Typedtree.expression) : Lambda.t =
   match e.exp_desc with
-  | Texp_ident (_, _, ({val_kind = Val_prim p} as vd)) ->
-    transl_primitive e.exp_loc p e.exp_env e.exp_type ~val_type:vd.val_type
+  | Texp_ident (path, lid, ({val_kind = Val_prim p} as vd)) -> (
+    match checked_name e with
+    | Some name -> transl_exp0 (checked_value e path lid vd name)
+    | None ->
+      transl_primitive e.exp_loc p e.exp_env e.exp_type ~val_type:vd.val_type)
   | Texp_ident (path, _, {val_kind = Val_reg}) ->
     Transl_path.transl_value_path ~loc:e.exp_loc e.exp_env path
   | Texp_constant cst -> const (const_of_typed cst)
@@ -1371,7 +1418,8 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         args = oargs;
       }
     when List.length oargs >= p.prim_arity
-         && List.for_all (fun (_, arg) -> arg <> None) oargs -> (
+         && List.for_all (fun (_, arg) -> arg <> None) oargs
+         && checked_name funct = None -> (
     check_callee_attributes funct;
     let args, args' = cut p.prim_arity oargs in
     let wrap f = if args' = [] then f else transl_apply f args' e.exp_loc in
@@ -2142,6 +2190,11 @@ open Format
 let report_error ppf = function
   | Unknown_builtin_primitive prim_name ->
     fprintf ppf "Unknown builtin primitive \"%s\"" prim_name
+  | Checked_not_found name ->
+    fprintf ppf
+      "This external is declared with %@checked(%s), but no value %s of the \
+       external's type is defined with let next to it, here."
+      name name
 
 let () =
   Loc_report.register_error_of_exn (function

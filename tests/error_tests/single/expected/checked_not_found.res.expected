@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/checked_not_found.res[0m:[2m4:48-53[0m
+
+  2 [2m│[0m external lookup: (dict<'a>, string) => option<'a> = ""
+  3 [2m│[0m 
+  [1;31m4[0m [2m│[0m let first = (dict: dict<option<int>>) => dict->[1;31mlookup[0m("k")
+  5 [2m│[0m 
+
+  This external is declared with @checked(lookupChecked), but no value lookupChecked of the external's type is defined with let next to it, here.

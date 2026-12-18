@@ -37,7 +37,7 @@ let _ = Stdlib_WeakMap.set(cache, key, "user")
 Stdlib_WeakMap.get(cache, key) == Some("user")
 ```
 */
-@send external get: (t<'k, 'v>, 'k) => option<'v> = "get"
+@send @checked(getChecked) external get: (t<'k, 'v>, 'k) => option<'v> = "get"
 
 /**
 `has(map, key)` checks whether `key` exists in the weak map.
@@ -55,6 +55,14 @@ Stdlib_WeakMap.has(cache, key) == true
 ```
 */
 @send external has: (t<'k, 'v>, 'k) => bool = "has"
+
+%%private(@send external getUnsafe: (t<'k, 'v>, 'k) => 'v = "get")
+
+/**
+`getChecked` is what `get` compiles to when the value type could hold `undefined`,
+such as an option: it tells a missing key from one whose value is `None`. Use `get`.
+*/
+let getChecked = (map, key) => map->has(key) ? Some(map->getUnsafe(key)) : None
 
 /**
 `set(map, key, value)` stores `value` for `key` and returns the map for chaining.
