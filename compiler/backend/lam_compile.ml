@@ -656,7 +656,7 @@ let starts_with_binding (lam : Lambda.t) =
   | Llet _ | Lletrec (_ :: _, _) -> true
   | _ -> false
 
-let compile ~tailcalls output_prefix =
+let compile output_prefix =
   (* When compiling a read from another module, a nested source path like
      Other.A.B.make reaches this point as nested module-field reads:
 
@@ -2095,7 +2095,7 @@ let compile ~tailcalls output_prefix =
     } -> (
       match fld_info with
       | Fld_module {name} ->
-        Tailcall_check.lowered tailcalls appinfo.ap_loc ~loop:false;
+        Tailcall_check.warn appinfo.ap_tailcall;
         compile_external_field_apply appinfo id name lambda_cxt
       | _ -> assert false)
     | _ -> (
@@ -2128,7 +2128,6 @@ let compile ~tailcalls output_prefix =
            the parameter count; such a call is compiled as an ordinary call.
            A function that takes a unit has no JS parameters, so a call to it
            loops whatever it passes. *)
-        Tailcall_check.lowered tailcalls appinfo.ap_loc ~loop:true;
         ret.triggered <- true;
         (* Here we mark [finished] true, since the continuation
             does not make sense any more (due to that we have [continue])
@@ -2187,7 +2186,7 @@ let compile ~tailcalls output_prefix =
         Js_output.make ~output_finished:True
           (List.concat [args_code; effects; block])
       | _ ->
-        Tailcall_check.lowered tailcalls appinfo.ap_loc ~loop:false;
+        Tailcall_check.warn appinfo.ap_tailcall;
         Js_output.output_of_block_and_expression lambda_cxt.continuation
           args_code
           (with_source_loc appinfo.ap_loc
@@ -2675,7 +2674,5 @@ let compile ~tailcalls output_prefix =
 
   (compile_recursive_lets, compile_lambda)
 
-let compile_recursive_lets ~tailcalls ~output_prefix =
-  fst (compile ~tailcalls output_prefix)
-let compile_lambda ~tailcalls ~output_prefix =
-  snd (compile ~tailcalls output_prefix)
+let compile_recursive_lets ~output_prefix = fst (compile output_prefix)
+let compile_lambda ~output_prefix = snd (compile output_prefix)

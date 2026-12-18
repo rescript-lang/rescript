@@ -47,8 +47,7 @@ let shallow_map_sharing (f : t -> t) (lam : t) : t =
   | Lapply ap ->
     let fn = f ap.ap_func in
     let args = Ext_list.map_sharing ap.ap_args f in
-    if fn == ap.ap_func && args == ap.ap_args then lam
-    else apply ~result_not_nested:ap.ap_result_not_nested fn args ap.ap_loc
+    if fn == ap.ap_func && args == ap.ap_args then lam else reapply ap fn args
   | Lfunction {params; body; attr; loc} ->
     let body' = f body in
     if body' == body then lam else function_ ~loc ~attr ~params ~body:body'
@@ -137,12 +136,16 @@ and drop_opt_branch_sharing = function
 and drop_locations (lam : t) : t =
   let loc = Location.none in
   match lam with
-  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested} ->
+  | Lapply {ap_func; ap_args; ap_loc; ap_tailcall; ap_result_not_nested} ->
     (* The mark is a fact about the value at this module's types, so it is
        kept for the module that inlines this body *)
     let ap_func' = drop_locations ap_func in
     let ap_args' = Ext_list.map_sharing ap_args drop_locations in
-    if ap_loc == loc && ap_func' == ap_func && ap_args' == ap_args then lam
+    (* Exported bodies lose the defining module’s diagnostics. *)
+    if
+      Option.is_none ap_tailcall && ap_loc == loc && ap_func' == ap_func
+      && ap_args' == ap_args
+    then lam
     else apply ~result_not_nested:ap_result_not_nested ap_func' ap_args' loc
   | Lfunction {params; body; attr; loc = fn_loc} ->
     let body' = drop_locations body in

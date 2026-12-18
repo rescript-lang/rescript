@@ -1296,18 +1296,17 @@ let option_cannot_be_nested env ty =
    cast. *)
 let transl_marked_result (e : expression) (lam : Lambda.t) =
   match lam with
-  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested = false}
+  | Lapply ({ap_func; ap_args; ap_result_not_nested = false} as ap)
     when option_cannot_be_nested e.exp_env e.exp_type ->
-    Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
+    Lambda.reapply ~result_not_nested:true ap ap_func ap_args
   | _ -> lam
 
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
-      Translattribute.record_tailcall e;
-      transl_exp0 e)
+      transl_exp0 ~tailcall:(Translattribute.get_tailcall e) e)
 
-and transl_exp0 (e : Typedtree.expression) : Lambda.t =
+and transl_exp0 ~tailcall (e : Typedtree.expression) : Lambda.t =
   match e.exp_desc with
   | Texp_ident (_, _, ({val_kind = Val_prim p} as vd)) ->
     transl_primitive e.exp_loc p e.exp_env e.exp_type ~val_type:vd.val_type
@@ -1357,10 +1356,11 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     match jsx_call e.exp_env funct p ~val_type args with
     | Some call ->
       check_callee_attributes funct;
+      Tailcall_check.warn tailcall;
       transl_jsx_element e.exp_loc call
     | None ->
       (* not the shape the PPX produces: translate it as any other call *)
-      transl_exp0
+      transl_exp0 ~tailcall
         {e with exp_desc = Texp_apply {apply with transformed_jsx = false}})
   | Texp_apply
       {
@@ -1375,7 +1375,12 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
          && List.for_all (fun (_, arg) -> arg <> None) oargs -> (
     check_callee_attributes funct;
     let args, args' = cut p.prim_arity oargs in
-    let wrap f = if args' = [] then f else transl_apply f args' e.exp_loc in
+    let wrap f =
+      if args' = [] then (
+        Tailcall_check.warn tailcall;
+        f)
+      else transl_apply ?tailcall f args' e.exp_loc
+    in
     let args =
       List.map
         (function
@@ -1445,8 +1450,8 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
       else None
     in
     let lam =
-      transl_apply ~uncurried_partial_application (transl_exp funct) oargs
-        e.exp_loc
+      transl_apply ?tailcall ~uncurried_partial_application (transl_exp funct)
+        oargs e.exp_loc
     in
     if partial then lam else transl_marked_result e lam
   | Texp_match (arg, pat_expr_list, exn_pat_expr_list, partial) ->
@@ -1703,8 +1708,9 @@ and transl_case {c_lhs; c_guard; c_rhs} =
 
 and transl_cases cases = List.map transl_case cases
 
-and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
-  let lapply ap_func ap_args = apply ap_func ap_args loc in
+and transl_apply ?tailcall ?(uncurried_partial_application = None) lam sargs loc
+    =
+  let lapply ap_func ap_args = apply ?tailcall ap_func ap_args loc in
   (* A partial application creates a function. Its callee and arguments are
      bound outside that function, so they are evaluated once, where the
      application is, and an await in them stays in the enclosing function. *)
@@ -1775,7 +1781,7 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
     in
     let extra_args = List.map (fun id -> var id) extra_ids in
     let ap_args = args @ extra_args in
-    let l0 = apply lam ap_args loc in
+    let l0 = apply ?tailcall lam ap_args loc in
     bind_strict !defs
       (function_ ~loc ~attr:default_function_attribute
          ~params:(List.rev_append !none_ids extra_ids)

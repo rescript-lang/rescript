@@ -22,11 +22,11 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-let compile_group ~tailcalls output_prefix (meta : Lam_stats.t)
-    (x : Lam_group.t) : Js_output.t =
+let compile_group output_prefix (meta : Lam_stats.t) (x : Lam_group.t) :
+    Js_output.t =
   match x with
   | Single (kind, id, lam) ->
-    Lam_compile.compile_lambda ~tailcalls ~output_prefix
+    Lam_compile.compile_lambda ~output_prefix
       {
         continuation = Declare (kind, id);
         jmp_table = Lam_compile_context.empty_handler_map;
@@ -37,7 +37,7 @@ let compile_group ~tailcalls output_prefix (meta : Lam_stats.t)
       }
       lam
   | Recursive id_lams ->
-    Lam_compile.compile_recursive_lets ~tailcalls ~output_prefix
+    Lam_compile.compile_recursive_lets ~output_prefix
       {
         continuation = EffectCall Not_tail;
         jmp_table = Lam_compile_context.empty_handler_map;
@@ -49,7 +49,7 @@ let compile_group ~tailcalls output_prefix (meta : Lam_stats.t)
       id_lams
   | Nop lam ->
     (* TODO: Side effect callls, log and see statistics *)
-    Lam_compile.compile_lambda ~tailcalls ~output_prefix
+    Lam_compile.compile_lambda ~output_prefix
       {
         continuation = EffectCall Not_tail;
         jmp_table = Lam_compile_context.empty_handler_map;
@@ -283,7 +283,7 @@ let required_modules (lam : Lambda.t) : unit Lam_module_ident.Hash_set.t =
 let max_inline_rounds = 6
 
 let compile ?on_optimized_lambda (output_prefix : string)
-    ({lambda = lam; exports = export_idents; flat_make_paths; tailcalls} :
+    ({lambda = lam; exports = export_idents; flat_make_paths} :
       Translmod.implementation) =
   let debug_ir = !((Js_config.current ()).debug_ir) in
   let diagnostics =
@@ -419,12 +419,9 @@ let compile ?on_optimized_lambda (output_prefix : string)
       Ir_log.dwarn ~__POS__ "\n@[[TIME:]Pre-compile: %f@]@."
         (Sys.time () *. 1000.)
   in
-  let tailcall_check = Tailcall_check.create tailcalls in
   let body =
     let output =
-      List.map
-        (compile_group ~tailcalls:tailcall_check output_prefix meta)
-        groups
+      List.map (fun group -> compile_group output_prefix meta group) groups
       |> Js_output.concat
     in
     let block = Js_output.output_as_block output in
@@ -484,7 +481,6 @@ let compile ?on_optimized_lambda (output_prefix : string)
     Lam_stats_export.export_to_cmj meta effect_ export_map
       (Ext_filename.case output_prefix)
   in
-  Tailcall_check.report tailcall_check;
   (* After the export, which reports warning 113. *)
   Warnings.check_fatal ();
   if not !((Clflags.current ()).dont_write_files) then

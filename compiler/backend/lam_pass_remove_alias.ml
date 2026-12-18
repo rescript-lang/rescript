@@ -92,12 +92,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       let body' = simpl body in
       if v' == v && body' == body then lam
       else Lambda.let_ kind id (Lambda.prim ~primitive ~args:[v'] loc) body'
-    | Lapply {ap_func = Lvar v; ap_args; ap_loc; ap_result_not_nested}
+    | Lapply ({ap_func = Lvar v; ap_args} as ap)
       when Hash_ident.mem module_values v ->
-      simpl
-        (Lambda.apply ~result_not_nested:ap_result_not_nested
-           (Hash_ident.find module_values v)
-           ap_args ap_loc)
+      simpl (Lambda.reapply ap (Hash_ident.find module_values v) ap_args)
     (* In JSX preserve mode, keep a JSX tag like [M.make] as it is: flattening
        it may give a variable with a lowercase name, which JSX reads as an
        intrinsic element (#7432) *)
@@ -187,18 +184,17 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
          return [0, $$let[5],... $$let[16]]}
     *)
     | Lapply
-        {
-          ap_func =
-            Lprim
-              {
-                primitive = Pfield (_, Fld_module {name = fld_name});
-                args = [Lglobal_module ident];
-                _;
-              } as l1;
-          ap_args = args;
-          ap_loc;
-          ap_result_not_nested;
-        } -> (
+        ({
+           ap_func =
+             Lprim
+               {
+                 primitive = Pfield (_, Fld_module {name = fld_name});
+                 args = [Lglobal_module ident];
+                 _;
+               } as l1;
+           ap_args = args;
+           ap_result_not_nested;
+         } as ap) -> (
       match Lam_compile_env.query_external_id_info ident fld_name with
       | {
        persistent_closed_lambda = Some (Lfunction ({params; body} as lfunction));
@@ -219,9 +215,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       | _ ->
         let fn = simpl l1 in
         let args' = Ext_list.map_sharing args simpl in
-        if fn == l1 && args' == args then lam
-        else
-          Lambda.apply ~result_not_nested:ap_result_not_nested fn args' ap_loc)
+        if fn == l1 && args' == args then lam else Lambda.reapply ap fn args')
     (* Function inlining interact with other optimizations...
 
        - parameter attributes
@@ -229,16 +223,14 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
        - code bloat
     *)
     | Lapply
-        {ap_func = Lvar v as fn; ap_args = args; ap_loc; ap_result_not_nested}
+        ({ap_func = Lvar v as fn; ap_args = args; ap_result_not_nested} as ap)
       -> (
       (* Check info for always inlining *)
       let ap_args = Ext_list.map_sharing args simpl in
       let[@local] normal () =
         let fn' = simpl fn in
         if fn' == fn && ap_args == args then lam
-        else
-          Lambda.apply ~result_not_nested:ap_result_not_nested fn' ap_args
-            ap_loc
+        else Lambda.reapply ap fn' ap_args
       in
       match Hash_ident.find_opt meta.ident_tbl v with
       | Some
