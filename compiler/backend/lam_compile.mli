@@ -25,10 +25,15 @@
 (** Compile single lambda IR to JS IR  *)
 
 val compile_recursive_lets :
+  tailcalls:Tailcall_check.t ->
   output_prefix:string ->
   Lam_compile_context.t ->
   (Ident.t * Lambda.t) list ->
   Js_output.t
 
 val compile_lambda :
-  output_prefix:string -> Lam_compile_context.t -> Lambda.t -> Js_output.t
+  tailcalls:Tailcall_check.t ->
+  output_prefix:string ->
+  Lam_compile_context.t ->
+  Lambda.t ->
+  Js_output.t
