@@ -39,7 +39,7 @@ type t =
   | Unused_argument (* 20 *)
   | Nonreturning_statement (* 21 *)
   | Preprocessor of string (* 22 *)
-  | Useless_record_with (* 23 *)
+  | Useless_record_with of {source_is_variable: bool} (* 23 *)
   | All_clauses_guarded (* 8, used to be 25 *)
   | Unused_var of string (* 26 *)
   | Unused_var_strict of string (* 27 *)
@@ -95,7 +95,7 @@ let number = function
   | Unused_argument -> 20
   | Nonreturning_statement -> 21
   | Preprocessor _ -> 22
-  | Useless_record_with -> 23
+  | Useless_record_with _ -> 23
   | All_clauses_guarded -> 8 (* used to be 25 *)
   | Unused_var _ -> 26
   | Unused_var_strict _ -> 27
@@ -309,9 +309,13 @@ let message = function
   | Nonreturning_statement ->
     "This statement does not continue execution; following code is unreachable."
   | Preprocessor s -> s
-  | Useless_record_with ->
+  | Useless_record_with {source_is_variable = true} ->
     "All the fields are already explicitly listed in this record. You can \
      remove the `...` spread."
+  | Useless_record_with {source_is_variable = false} ->
+    "All the fields are already explicitly listed in this record, so the `...` \
+     spread copies none of them. Its source is still evaluated: if you remove \
+     the spread, keep any effect the source has."
   | All_clauses_guarded ->
     "this pattern-matching is not exhaustive.\n\
      All clauses in this pattern-matching are guarded."
