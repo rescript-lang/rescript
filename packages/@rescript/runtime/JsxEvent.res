@@ -11,6 +11,11 @@
 @instanceOf("Node") type node = private eventTarget
 @instanceOf("Element") type element = private node
 
+@instanceOf("Window") type window = private eventTarget
+@instanceOf("Event") type event
+@instanceOf("DataTransfer") type dataTransfer
+@instanceOf("TouchList") type touchList
+
 type synthetic<'a>
 
 module MakeEventWithType = (
@@ -20,15 +25,13 @@ module MakeEventWithType = (
 ) => {
   @get external bubbles: Type.t => bool = "bubbles"
   @get external cancelable: Type.t => bool = "cancelable"
-  @get external currentTarget: Type.t => {..} = "currentTarget"
+  @get external currentTarget: Type.t => element = "currentTarget"
 
-  /* Should return an EventTarget */
   @get external defaultPrevented: Type.t => bool = "defaultPrevented"
   @get external eventPhase: Type.t => int = "eventPhase"
   @get external isTrusted: Type.t => bool = "isTrusted"
-  @get external nativeEvent: Type.t => {..} = "nativeEvent"
+  @get external nativeEvent: Type.t => event = "nativeEvent"
 
-  /* Should return an Event */
   @send external preventDefault: Type.t => unit = "preventDefault"
 
   @send external isDefaultPrevented: Type.t => bool = "isDefaultPrevented"
@@ -37,9 +40,8 @@ module MakeEventWithType = (
 
   @send external isPropagationStopped: Type.t => bool = "isPropagationStopped"
 
-  @get external target: Type.t => {..} = "target"
+  @get external target: Type.t => eventTarget = "target"
 
-  /* Should return an EventTarget */
   @get external timeStamp: Type.t => float = "timeStamp"
   @get external type_: Type.t => string = "type"
   @send external persist: Type.t => unit = "persist"
@@ -51,16 +53,14 @@ module Synthetic = {
 
   @get external bubbles: synthetic<'a> => bool = "bubbles"
   @get external cancelable: synthetic<'a> => bool = "cancelable"
-  @get external currentTarget: synthetic<'a> => {..} = "currentTarget"
-  /* Should return an EventTarget */
+  @get external currentTarget: synthetic<'a> => element = "currentTarget"
 
   @get external defaultPrevented: synthetic<'a> => bool = "defaultPrevented"
 
   @get external eventPhase: synthetic<'a> => int = "eventPhase"
   @get external isTrusted: synthetic<'a> => bool = "isTrusted"
-  @get external nativeEvent: synthetic<'a> => {..} = "nativeEvent"
+  @get external nativeEvent: synthetic<'a> => event = "nativeEvent"
 
-  /* Should return an Event */
   @send external preventDefault: synthetic<'a> => unit = "preventDefault"
 
   @send external isDefaultPrevented: synthetic<'a> => bool = "isDefaultPrevented"
@@ -69,9 +69,8 @@ module Synthetic = {
 
   @send external isPropagationStopped: synthetic<'a> => bool = "isPropagationStopped"
 
-  @get external target: synthetic<'a> => {..} = "target"
+  @get external target: synthetic<'a> => eventTarget = "target"
 
-  /* Should return an EventTarget */
   @get external timeStamp: synthetic<'a> => float = "timeStamp"
   @get external type_: synthetic<'a> => string = "type"
   @send external persist: synthetic<'a> => unit = "persist"
@@ -86,8 +85,7 @@ module Clipboard = {
 
   include MakeEventWithType({type t = t})
 
-  @get external clipboardData: t => {..} = "clipboardData"
-  /* Should return a DataTransfer */
+  @get external clipboardData: t => dataTransfer = "clipboardData"
 }
 
 module Composition = {
@@ -127,8 +125,7 @@ module Focus = {
 
   include MakeEventWithType({type t = t})
 
-  @get @return(nullable) external relatedTarget: t => option<{..}> = "relatedTarget"
-  /* Should return an EventTarget */
+  @get @return(nullable) external relatedTarget: t => option<eventTarget> = "relatedTarget"
 }
 
 module Form = {
@@ -159,9 +156,8 @@ module Mouse = {
   @get external pageX: t => int = "pageX"
   @get external pageY: t => int = "pageY"
 
-  @get @return(nullable) external relatedTarget: t => option<{..}> = "relatedTarget"
+  @get @return(nullable) external relatedTarget: t => option<eventTarget> = "relatedTarget"
 
-  /* Should return an EventTarget */
   @get external screenX: t => int = "screenX"
   @get external screenY: t => int = "screenY"
   @get external shiftKey: t => bool = "shiftKey"
@@ -177,8 +173,7 @@ module Pointer = {
   @get @get
   external detail: t => int = "detail"
 
-  /* external view : t -> Window = "view" */
-  /* Should return DOMAbstractView/WindowProxy */
+  @get @return(nullable) external view: t => option<window> = "view"
 
   /* MouseEvent */
   @get external screenX: t => int = "screenX"
@@ -199,8 +194,7 @@ module Pointer = {
   @get external button: t => int = "button"
   @get external buttons: t => int = "buttons"
 
-  @get @return(nullable) external relatedTarget: t => option<{..}> = "relatedTarget"
-  /* Should return an EventTarget */
+  @get @return(nullable) external relatedTarget: t => option<eventTarget> = "relatedTarget"
 
   /* PointerEvent */
   /* external pointerId : t -> int = "pointerId" [@@get] */
@@ -229,8 +223,7 @@ module Touch = {
   include MakeEventWithType({type t = t})
 
   @get external altKey: t => bool = "altKey"
-  @get external changedTouches: t => {..} = "changedTouches"
-  /* Should return a TouchList */
+  @get external changedTouches: t => touchList = "changedTouches"
 
   @get external ctrlKey: t => bool = "ctrlKey"
 
@@ -238,11 +231,9 @@ module Touch = {
 
   @get external metaKey: t => bool = "metaKey"
   @get external shiftKey: t => bool = "shiftKey"
-  @get external targetTouches: t => {..} = "targetTouches"
-  /* Should return a TouchList */
+  @get external targetTouches: t => touchList = "targetTouches"
 
-  @get external touches: t => {..} = "touches"
-  /* Should return a TouchList */
+  @get external touches: t => touchList = "touches"
 }
 
 module UI = {
@@ -252,8 +243,7 @@ module UI = {
   include MakeEventWithType({type t = t})
 
   @get external detail: t => int = "detail"
-  /* external view : t -> Window = "view" [@@get] */
-  /* Should return DOMAbstractView/WindowProxy */
+  @get @return(nullable) external view: t => option<window> = "view"
 }
 
 module Wheel = {
