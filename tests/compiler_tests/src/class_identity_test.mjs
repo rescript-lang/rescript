@@ -9,11 +9,77 @@ globalThis.ClassIdentityElement = class ClassIdentityElement extends globalThis.
 }
 globalThis.ClassIdentityInput = class ClassIdentityInput extends globalThis.ClassIdentityElement {}
 globalThis.ClassIdentityEvent = class ClassIdentityEvent {}
+globalThis.ClassIdentityBase = class ClassIdentityBase {}
+globalThis.ClassIdentityMiddle = class ClassIdentityMiddle extends globalThis.ClassIdentityBase {}
+globalThis.ClassIdentityAlpha = class ClassIdentityAlpha extends globalThis.ClassIdentityMiddle {}
+globalThis.ClassIdentityBeta = class ClassIdentityBeta extends globalThis.ClassIdentityMiddle {}
 ;
 
 let View = {};
 
 let Slice = {};
+
+let One = {};
+
+let Other = {};
+
+function kind(value) {
+  if (value instanceof ClassIdentityAlpha) {
+    return "alpha";
+  } else if (value instanceof ClassIdentityBeta) {
+    return "beta";
+  } else {
+    return "base";
+  }
+}
+
+let Chains = {
+  One: One,
+  Other: Other,
+  kind: kind
+};
+
+let One$1 = {};
+
+let Other$1 = {};
+
+function kind$1(value) {
+  if (value instanceof ClassIdentityNode) {
+    return "node";
+  } else {
+    return "element";
+  }
+}
+
+let Contradicting = {
+  One: One$1,
+  Other: Other$1,
+  kind: kind$1
+};
+
+let Honest = {};
+
+let Contradicting$1 = {};
+
+function kind$2(value) {
+  if (value instanceof ClassIdentityEvent) {
+    return "event";
+  } else if (value instanceof ClassIdentityBeta) {
+    return "beta";
+  } else if (value instanceof ClassIdentityMiddle) {
+    return "middle";
+  } else if (value instanceof ClassIdentityAlpha) {
+    return "alpha";
+  } else {
+    return "base";
+  }
+}
+
+let CycleAmongOthers = {
+  Honest: Honest,
+  Contradicting: Contradicting$1,
+  kind: kind$2
+};
 
 let Three = {};
 
@@ -45,27 +111,38 @@ function same(a, b) {
 
 Mocha.describe("Class_identity_test", () => {
   Mocha.test("a class type coerces to another declaration of its class", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 58, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 59, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 60, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 151, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 152, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 153, characters 7-14", input === input);
   });
   Mocha.test("a class type coerces to a declaration that states fewer classes", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 65, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 66, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 158, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 159, characters 7-14", input === input);
   });
   Mocha.test("two declarations of a class are equal inside other types", () => {
     let elements = [input];
-    Test_utils.eq("File \"class_identity_test.res\", line 72, characters 7-14", 1, elements.length);
+    Test_utils.eq("File \"class_identity_test.res\", line 165, characters 7-14", 1, elements.length);
     let cell = {
       contents: input
     };
-    Test_utils.ok("File \"class_identity_test.res\", line 75, characters 7-14", cell === cell);
+    Test_utils.ok("File \"class_identity_test.res\", line 168, characters 7-14", cell === cell);
+  });
+  Mocha.test("the chains of all cases order the class checks", () => Test_utils.eq("File \"class_identity_test.res\", line 172, characters 7-14", "beta", kind(new ClassIdentityBeta())));
+  Mocha.test("contradicting chains are checked in declaration order", () => Test_utils.eq("File \"class_identity_test.res\", line 176, characters 7-14", "node", kind$1(input)));
+  Mocha.test("a contradicting pair goes after its real subclasses and before its superclasses", () => {
+    Test_utils.eq("File \"class_identity_test.res\", line 181, characters 7-14", "beta", kind$2(new ClassIdentityBeta()));
+    Test_utils.eq("File \"class_identity_test.res\", line 182, characters 7-14", "middle", kind$2(new ClassIdentityAlpha()));
+    Test_utils.eq("File \"class_identity_test.res\", line 183, characters 7-14", "base", kind$2(new ClassIdentityBase()));
+    Test_utils.eq("File \"class_identity_test.res\", line 184, characters 7-14", "event", kind$2(new ClassIdentityEvent()));
   });
 });
 
 export {
   View,
   Slice,
+  Chains,
+  Contradicting,
+  CycleAmongOthers,
   Three,
   Scene,
   Shapes,

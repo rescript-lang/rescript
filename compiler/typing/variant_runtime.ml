@@ -30,11 +30,6 @@ module Instance = struct
   let to_string = function
     | Array -> "Array"
     | Class {name} -> class_name_to_string name
-
-  let is_subclass t ~of_ =
-    match (t, of_) with
-    | Class {ancestors}, Class {name} -> List.mem name ancestors
-    | (Array | Class _), _ -> false
 end
 
 (* Type of the runtime representation of an untagged block (case with payload) *)

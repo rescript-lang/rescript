@@ -1,0 +1,1 @@
+- Fix a compiler crash, and a superclass case matching a subclass's values, in an untagged variant whose class cases come from declarations that state different superclasses.

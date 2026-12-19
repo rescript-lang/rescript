@@ -46,18 +46,81 @@ let clauses ~same ~shares arms =
     (Ext_list.stable_group arms (fun (key1, body1) (key2, body2) ->
          shares key1 key2 && same body1 body2))
 
-(* A subclass is checked before its superclasses, otherwise the declaration
-   order decides *)
-let rec subclasses_first = function
-  | [] -> []
-  | instances ->
-    let first =
-      List.find
-        (fun i ->
-          not (List.exists (fun j -> Instance.is_subclass j ~of_:i) instances))
-        instances
-    in
-    first :: subclasses_first (List.filter (fun i -> i <> first) instances)
+(* Orders the class checks so that a subclass is checked before its
+   superclasses; otherwise the declaration order is kept.
+
+   A class type declared as [type input = private element] says its class
+   extends element's class. So each case carries a chain: its class, then
+   its superclasses, nearest first. Two declarations of a class can state
+   different chains, so the chains of all cases are combined: each class is
+   linked to the next one in any chain, and a class is a subclass of every
+   class it reaches through these links. With [Alpha -> Middle -> Base] in
+   one case's chain and [Beta -> Middle] in another's, Beta is a subclass of
+   Base, although Middle has no case.
+
+   The next class to check is the first one that is a superclass of each of
+   its remaining subclasses. Normally that means the first class with no
+   subclass left. Declarations can contradict each other, one saying E
+   extends N and another N extends E. Then E and N count as each other's
+   subclass, and they keep their declaration order. A class that has a real
+   subclass left, one it is not also a subclass of, still waits for it. *)
+let subclasses_first (instances : Instance.t list) =
+  (* A class can have several direct superclasses when declarations state
+     different ones for it *)
+  let direct_superclasses = Hashtbl.create 16 in
+  List.iter
+    (function
+      | Instance.Class {name; ancestors} ->
+        let rec link = function
+          | c :: (s :: _ as rest) ->
+            if not (List.mem s (Hashtbl.find_all direct_superclasses c)) then
+              Hashtbl.add direct_superclasses c s;
+            link rest
+          | [_] | [] -> ()
+        in
+        link (name :: ancestors)
+      | Array -> ())
+    instances;
+  (* All classes a class reaches through the links, computed once per
+     class *)
+  let reached = Hashtbl.create 16 in
+  let all_superclasses c =
+    match Hashtbl.find_opt reached c with
+    | Some found -> found
+    | None ->
+      let found = Hashtbl.create 8 in
+      let rec visit c =
+        List.iter
+          (fun s ->
+            if not (Hashtbl.mem found s) then (
+              Hashtbl.replace found s ();
+              visit s))
+          (Hashtbl.find_all direct_superclasses c)
+      in
+      visit c;
+      Hashtbl.replace reached c found;
+      found
+  in
+  let is_subclass (sub : Instance.t) ~(of_ : Instance.t) =
+    match (sub, of_) with
+    | Class {name = sub}, Class {name = super} ->
+      Hashtbl.mem (all_superclasses sub) super
+    | (Array | Class _), _ -> false
+  in
+  let rec order = function
+    | [] -> []
+    | instances ->
+      let first =
+        List.find
+          (fun i ->
+            List.for_all
+              (fun j -> (not (is_subclass j ~of_:i)) || is_subclass i ~of_:j)
+              instances)
+          instances
+      in
+      first :: order (List.filter (fun i -> i <> first) instances)
+  in
+  order instances
 
 (* The payload cases, after the literals: one [switch (typeof x)] over the
    primitive kinds, whose default is an [if] chain over the classes
