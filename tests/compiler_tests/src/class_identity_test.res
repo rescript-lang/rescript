@@ -8,6 +8,10 @@ globalThis.ClassIdentityElement = class ClassIdentityElement extends globalThis.
 }
 globalThis.ClassIdentityInput = class ClassIdentityInput extends globalThis.ClassIdentityElement {}
 globalThis.ClassIdentityEvent = class ClassIdentityEvent {}
+globalThis.ClassIdentityBase = class ClassIdentityBase {}
+globalThis.ClassIdentityMiddle = class ClassIdentityMiddle extends globalThis.ClassIdentityBase {}
+globalThis.ClassIdentityAlpha = class ClassIdentityAlpha extends globalThis.ClassIdentityMiddle {}
+globalThis.ClassIdentityBeta = class ClassIdentityBeta extends globalThis.ClassIdentityMiddle {}
 `)
 
 // Another package's declarations of the same classes
@@ -19,6 +23,95 @@ module View = {
 // A third package's declaration, which states no superclass
 module Slice = {
   @instanceOf("ClassIdentityElement") type element
+}
+
+// Two packages' chains of the same classes, which an untagged variant
+// combines: one says Middle extends Base, the other only that Beta extends
+// Middle. Beta is still checked before Base, although Middle has no case.
+module Chains = {
+  module One = {
+    @instanceOf("ClassIdentityBase") type base
+    @instanceOf("ClassIdentityMiddle") type middle = private base
+    @instanceOf("ClassIdentityAlpha") type alpha = private middle
+  }
+
+  module Other = {
+    @instanceOf("ClassIdentityMiddle") type middle
+    @instanceOf("ClassIdentityBeta") type beta = private middle
+
+    @new external makeBeta: unit => beta = "ClassIdentityBeta"
+  }
+
+  @unboxed type t = Base(One.base) | Alpha(One.alpha) | Beta(Other.beta)
+
+  let kind = value =>
+    switch value {
+    | Base(_) => "base"
+    | Alpha(_) => "alpha"
+    | Beta(_) => "beta"
+    }
+}
+
+// Two declarations that contradict each other: one says Element extends
+// Node, the other Node extends Element. Their classes are then each other's
+// subclass, and the first in declaration order is checked first.
+module Contradicting = {
+  module One = {
+    @instanceOf("ClassIdentityNode") type node
+    @instanceOf("ClassIdentityElement") type element = private node
+  }
+
+  module Other = {
+    @instanceOf("ClassIdentityElement") type element
+    @instanceOf("ClassIdentityNode") type node = private element
+  }
+
+  @unboxed type t = Node(Other.node) | Element(One.element)
+
+  let kind = value =>
+    switch value {
+    | Node(_) => "node"
+    | Element(_) => "element"
+    }
+}
+
+// A contradicting pair among other cases: Middle and Alpha state each other,
+// Beta is a real subclass of Middle, Base is a superclass of both, and Event
+// is unrelated. Beta is checked before the pair, the pair in declaration
+// order, and Base after it.
+module CycleAmongOthers = {
+  module Honest = {
+    @instanceOf("ClassIdentityBase") type base
+    @instanceOf("ClassIdentityMiddle") type middle = private base
+    @instanceOf("ClassIdentityAlpha") type alpha = private middle
+    @instanceOf("ClassIdentityBeta") type beta = private middle
+
+    @new external makeBase: unit => base = "ClassIdentityBase"
+    @new external makeAlpha: unit => alpha = "ClassIdentityAlpha"
+    @new external makeBeta: unit => beta = "ClassIdentityBeta"
+  }
+
+  module Contradicting = {
+    @instanceOf("ClassIdentityAlpha") type alpha
+    @instanceOf("ClassIdentityMiddle") type middle = private alpha
+  }
+
+  @unboxed
+  type t =
+    | Middle(Contradicting.middle)
+    | Alpha(Honest.alpha)
+    | Event(Class_identity_dom.event)
+    | Base(Honest.base)
+    | Beta(Honest.beta)
+
+  let kind = value =>
+    switch value {
+    | Middle(_) => "middle"
+    | Alpha(_) => "alpha"
+    | Event(_) => "event"
+    | Base(_) => "base"
+    | Beta(_) => "beta"
+    }
 }
 
 // Two packages' declarations of the classes that a module exports
@@ -73,5 +166,21 @@ describe(__MODULE__, () => {
     let cell = ref(Some(input :> View.element))
     let domCell = (cell :> ref<option<Class_identity_dom.element>>)
     ok(__LOC__, same(domCell, cell))
+  })
+
+  test("the chains of all cases order the class checks", () => {
+    eq(__LOC__, "beta", Chains.kind(Beta(Chains.Other.makeBeta())))
+  })
+
+  test("contradicting chains are checked in declaration order", () => {
+    eq(__LOC__, "node", Contradicting.kind(Obj.magic(input)))
+  })
+
+  test("a contradicting pair goes after its real subclasses and before its superclasses", () => {
+    open CycleAmongOthers
+    eq(__LOC__, "beta", kind(Beta(Honest.makeBeta())))
+    eq(__LOC__, "middle", kind(Alpha(Honest.makeAlpha())))
+    eq(__LOC__, "base", kind(Base(Honest.makeBase())))
+    eq(__LOC__, "event", kind(Event(Class_identity_dom.makeEvent())))
   })
 })

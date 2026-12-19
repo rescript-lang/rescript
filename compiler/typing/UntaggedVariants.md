@@ -570,7 +570,13 @@ primitive kinds (string, number, bigint, boolean, symbol), an `if` for one
 kind, whose default is an `if` chain over the other arms:
 
 1. the instance cases (arrays, tuples and classes), a subclass before its
-   superclasses (rule 5), otherwise in declaration order;
+   superclasses (rule 5), otherwise in declaration order. Which class is a
+   subclass of which comes from the chains of all cases together: with
+   `Alpha -> Middle -> Base` in one case's chain and `Beta -> Middle` in
+   another's, a Beta case is checked before a Base case. When declarations
+   contradict each other, making classes each other's subclass, those
+   classes are checked in declaration order, still before any superclass
+   outside their group (`Untagged_dispatch.subclasses_first`);
 2. the function case, `typeof x === "function"`;
 3. the object case, `typeof x === "object"`;
 4. the unknown-kind case, unchecked.
