@@ -273,19 +273,19 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
         Source.compiler_basename package.compile_config module_.Source.name
       in
       let key = task_key ~logical_key task.kind in
-      let logical_base =
-        Source.compiler_asset_basename package.compile_config
-          (Source.logical_source_path module_)
-      in
-      let logical_asset extension =
-        Filename.concat package.artifact_dir (logical_base ^ extension)
-      in
       let last_compiled_cmi, last_compiled_cmt =
         match task.kind with
         | Ordinary ->
           ( Compile_assets.cmi compile_assets logical_key |> modified,
             Compile_assets.cmt compile_assets logical_key |> modified )
         | Contract ->
+          let logical_base =
+            Source.compiler_asset_basename package.compile_config
+              (Source.logical_source_path module_)
+          in
+          let logical_asset extension =
+            Filename.concat package.artifact_dir (logical_base ^ extension)
+          in
           let cmi_time =
             match
               ( Compile_assets.cmi compile_assets logical_key |> modified,
@@ -302,6 +302,10 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
           in
           (cmi_time, completed)
         | Implementation label ->
+          let logical_base =
+            Source.compiler_asset_basename package.compile_config
+              (Source.logical_source_path module_)
+          in
           let private_asset extension =
             Filename.concat
               (Filename.concat package.artifact_dir
@@ -653,6 +657,6 @@ let find_variant_cycle modules namespace_maps build_state =
 (* Without variant tasks the logical and executable graphs are identical.
    Do not allocate a second dependency graph for an ordinary build. *)
 let find_cycle modules namespace_maps build_state =
-  if List.for_all (fun (node : module_node) -> node.kind = Ordinary) modules then
-    find_ordinary_cycle modules namespace_maps build_state
+  if List.for_all (fun (node : module_node) -> node.kind = Ordinary) modules
+  then find_ordinary_cycle modules namespace_maps build_state
   else find_variant_cycle modules namespace_maps build_state

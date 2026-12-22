@@ -98,6 +98,10 @@ function fixture(name, labels) {
       return nextResolve(specifier, context);
     }});
     const result = await import("./Use.mjs");
+    if (existsSync(new URL("./Mirror.mjs", import.meta.url))) {
+      const mirror = await import("./Mirror.mjs");
+      if (mirror.flag !== result.flag) throw new Error("Mirror retained stale variant value");
+    }
     console.log(JSON.stringify([result.flag, result.count]));
   `);
   return cwd;
@@ -245,7 +249,7 @@ try {
   write(transition, "src/Mirror.res", "let flag = Use.flag\n");
   build(transition, "Ordinary module");
   assert.match(text(transition, "src/Use.mjs"), /let flag = true/);
-  assert.match(text(transition, "src/Mirror.mjs"), /let flag = true/);
+  select(transition, "missing", [true, 142]);
 
   write(transition, "src/Device.android.res", body(false, 200));
   const familyBuild = build(transition, "First variant added to ordinary module");
@@ -261,7 +265,7 @@ try {
   assert(ordinaryBuild.calls.includes("implementation:Use.ast"), ordinaryBuild.output);
   assert(ordinaryBuild.calls.includes("implementation:Mirror.ast"), ordinaryBuild.output);
   assert.match(text(transition, "src/Use.mjs"), /let flag = true/);
-  assert.match(text(transition, "src/Mirror.mjs"), /let flag = true/);
+  select(transition, "missing", [true, 142]);
   absent(transition, "src/Device.android.mjs");
   for (const path of privateFiles("android")) absent(transition, path);
   for (const path of privateFiles("default")) absent(transition, path);

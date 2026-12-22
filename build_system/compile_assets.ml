@@ -56,13 +56,17 @@ let read_directory ~variant_assets directory =
   let variant_assets = variant_assets || private_names <> [] in
   let names, managed =
     if private_names = [] then (names, is_managed_basename)
-    else (names @ private_names, fun name -> is_managed_basename (Filename.basename name))
+    else
+      ( names @ private_names,
+        fun name -> is_managed_basename (Filename.basename name) )
   in
   let files =
     names |> List.filter managed |> List.map (Filename.concat directory)
   in
   let state_names =
-    List.filter (fun name -> state_extension ~variant_assets (Filename.extension name)) names
+    List.filter
+      (fun name -> state_extension ~variant_assets (Filename.extension name))
+      names
   in
   (files, state_names, variant_assets)
 
@@ -93,7 +97,7 @@ let add_module_artifact state ~variant_assets (entry, name) =
      | ".cmj" | ".cmt" | ".cmti" ->
        Hashtbl.replace state.completion_by_path entry.path entry
      | _ -> ());
-  if not variant_assets || Filename.basename name = name then
+  if (not variant_assets) || Filename.basename name = name then
     match extension with
     | ".cmi" -> Hashtbl.replace state.cmi_by_module (module_key name) entry
     | ".cmt" -> Hashtbl.replace state.cmt_by_module (module_key name) entry
@@ -115,7 +119,10 @@ let create ?(variant_directories = []) directories =
     directories
     |> List.sort_uniq String.compare
     |> List.map (fun directory ->
-        (directory, read_directory ~variant_assets:(List.mem directory variant_directories) directory))
+        ( directory,
+          read_directory
+            ~variant_assets:(List.mem directory variant_directories)
+            directory ))
   in
   (* A large project has thousands of artifacts, and reading them one after
      another was most of a small rebuild. *)

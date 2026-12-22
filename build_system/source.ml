@@ -28,7 +28,8 @@ let implementation_paths module_ =
 
 let source_paths module_ =
   match module_.kind with
-  | Ordinary {implementation; interface} -> implementation :: Option.to_list interface
+  | Ordinary {implementation; interface} ->
+    implementation :: Option.to_list interface
   | Variant_family {interface; implementations} ->
     List.map (fun member -> member.path) implementations @ [interface]
 
@@ -489,8 +490,12 @@ let discover_ordinary ~display_root ~(config : Config.t) ~matches_filter
           Some
             {
               name;
-              kind = Ordinary
-                {implementation = implementation.path; interface = Option.map (fun file -> file.path) interface};
+              kind =
+                Ordinary
+                  {
+                    implementation = implementation.path;
+                    interface = Option.map (fun file -> file.path) interface;
+                  };
               is_dev;
             })
     |> List.of_seq
@@ -534,7 +539,8 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
           let name =
             match variant with
             | None -> module_name source.file.path
-            | Some (stem, _) -> Filename.basename stem |> String.capitalize_ascii
+            | Some (stem, _) ->
+              Filename.basename stem |> String.capitalize_ascii
           in
           (name, variant, source))
         files
@@ -585,8 +591,9 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
                  file.path)
           | None ->
             Hashtbl.replace table name
-              ((variant, source) :: implementations, interface, old_dev || is_dev)
-          ))
+              ( (variant, source) :: implementations,
+                interface,
+                old_dev || is_dev )))
       (List.filter
          (fun (name, _, source) ->
            matches_filter source.file.path

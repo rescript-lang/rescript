@@ -74,11 +74,14 @@ let new_bs_package ~root_path =
           | _ when Find_files.manifest_has_variant_families root_path -> None
           | _ -> (
             match
-              Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
+              Cache.read_cache
+                (Cache.target_file_from_artifact_dir artifact_dir)
             with
             | Some cached
               when Hashtbl.to_seq_values cached.paths_for_module
-                   |> Seq.exists (function VariantFamily _ -> true | _ -> false) ->
+                   |> Seq.exists (function
+                     | VariantFamily _ -> true
+                     | _ -> false) ->
               None
             | cached -> cached)
         in

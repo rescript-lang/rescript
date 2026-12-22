@@ -27,6 +27,8 @@ const env = {
   ...process.env,
   RESCRIPT_RUNTIME: join(root, "packages", "@rescript", "runtime"),
 };
+const normalizedRealPath = path =>
+  realpathSync(path).replace(/^[a-zA-Z]:/, drive => drive.toUpperCase());
 const put = (name, content) => writeFileSync(join(work, name), content);
 function command(bin, args, expectedStatus = 0, options = {}) {
   const result = spawnSync(bin, args, {
@@ -138,8 +140,8 @@ function dependencyVariants() {
       run(analysis, ["definition", consumer, "0", "17"], true),
     );
     assert.equal(
-      realpathSync(fileURLToPath(definition.uri)),
-      realpathSync(join(dependencyRoot, "src", "Dep.resi")),
+      normalizedRealPath(fileURLToPath(definition.uri)),
+      normalizedRealPath(join(dependencyRoot, "src", "Dep.resi")),
     );
     const renames = JSON.parse(
       run(analysis, ["rename", consumer, "0", "13", "RenamedDep"], true),
@@ -149,8 +151,8 @@ function dependencyVariants() {
       .map(edit => {
         const target = fileURLToPath(edit.newUri);
         assert.equal(
-          realpathSync(dirname(target)),
-          realpathSync(join(dependencyRoot, "src")),
+          normalizedRealPath(dirname(target)),
+          normalizedRealPath(join(dependencyRoot, "src")),
         );
         return basename(target);
       });
@@ -262,12 +264,12 @@ try {
       const target = fileURLToPath(edit.newUri);
       const source = fileURLToPath(edit.oldUri);
       assert.equal(
-        realpathSync(dirname(target)),
-        realpathSync(join(work, "src")),
+        normalizedRealPath(dirname(target)),
+        normalizedRealPath(join(work, "src")),
       );
       assert.equal(
-        realpathSync(dirname(source)),
-        realpathSync(join(work, "src")),
+        normalizedRealPath(dirname(source)),
+        normalizedRealPath(join(work, "src")),
       );
       return basename(target);
     });

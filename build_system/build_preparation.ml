@@ -38,7 +38,9 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
   let variant_directories =
     package_plans
     |> List.filter_map (fun (package : Package_plan.t) ->
-        if List.exists Source.is_variant_family package.modules then Some package.artifact_dir else None)
+        if List.exists Source.is_variant_family package.modules then
+          Some package.artifact_dir
+        else None)
   in
   let previous_compile_assets =
     package_plans

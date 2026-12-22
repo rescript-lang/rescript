@@ -148,8 +148,10 @@ let rec read_sourcedirs_manifest base =
     if parent = base then None else read_sourcedirs_manifest parent
 
 let variant_entries json =
-  json |> Yojson_helpers.get "module_variants"
-  |> bind Yojson_helpers.to_list_opt |> Option.value ~default:[]
+  json
+  |> Yojson_helpers.get "module_variants"
+  |> bind Yojson_helpers.to_list_opt
+  |> Option.value ~default:[]
 
 let manifest_has_variant_families base =
   match read_sourcedirs_manifest base with
@@ -411,8 +413,8 @@ let find_dependency_files base config =
                     let compiled_directories = [artifact_dir] in
                     let project_files =
                       find_project_files ~metadata_root:base
-                        ~include_private_variants:false ~public:(get_public inner)
-                        ~namespace ~path
+                        ~include_private_variants:false
+                        ~public:(get_public inner) ~namespace ~path
                         ~source_directories ~artifact_dir
                     in
                     Some (compiled_directories, project_files))

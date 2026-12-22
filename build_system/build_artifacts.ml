@@ -128,7 +128,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
     || File_util.is_directory (Filename.concat directory "__variants")
   in
   let artifact_key =
-    if track_variants then Project_context.relative_to directory else Filename.basename
+    if track_variants then Project_context.relative_to directory
+    else Filename.basename
   in
   let receipt = Filename.concat directory transition_file in
   let transitioned =
@@ -192,7 +193,10 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       match module_.Source.kind with
       | Ordinary {implementation; interface = _} -> expect_output implementation
       | Variant_family {implementations; interface = _} ->
-        List.iter (fun (member : Source.variant_implementation) -> expect_output member.path) implementations)
+        List.iter
+          (fun (member : Source.variant_implementation) ->
+            expect_output member.path)
+          implementations)
     modules;
   let current_sources = Hashtbl.create (List.length modules * 2) in
   List.iter
@@ -253,17 +257,17 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   let current_families = Hashtbl.create 8 in
   let old_private_bases = Hashtbl.create 8 in
   let old_root_files = Hashtbl.create 32 in
-  (if track_variants then
-     List.iter
-       (fun path ->
-         let relative = artifact_key path in
-         if Filename.dirname relative = "." then
-           Hashtbl.replace old_root_files relative ()
-         else
-           Hashtbl.replace old_private_bases
-             (Filename.remove_extension (Filename.basename relative))
-             ())
-       artifact_files);
+  if track_variants then
+    List.iter
+      (fun path ->
+        let relative = artifact_key path in
+        if Filename.dirname relative = "." then
+          Hashtbl.replace old_root_files relative ()
+        else
+          Hashtbl.replace old_private_bases
+            (Filename.remove_extension (Filename.basename relative))
+            ())
+      artifact_files;
   let removed_modules = ref [] in
   let mark_removed name =
     on_removed_module name;
@@ -275,17 +279,20 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       let compiler_base = Source.compiler_asset_basename config logical_path in
       match module_.Source.kind with
       | Source.Ordinary {implementation; interface} ->
-        let base = Filename.basename implementation |> Filename.remove_extension in
+        let base =
+          Filename.basename implementation |> Filename.remove_extension
+        in
         add_expected base [".ast"];
         if Option.is_some interface then (
           add_expected base [".iast"];
           add_expected compiler_base [".cmti"]);
         add_expected compiler_base [".cmi"; ".cmj"; ".cmt"];
-        if track_variants &&
-          (Hashtbl.mem old_private_bases compiler_base
-          || Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
-             && (not (Hashtbl.mem old_root_files (compiler_base ^ ".cmt")))
-             && conservative_contract compiler_base)
+        if
+          track_variants
+          && (Hashtbl.mem old_private_bases compiler_base
+             || Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
+                && (not (Hashtbl.mem old_root_files (compiler_base ^ ".cmt")))
+                && conservative_contract compiler_base)
         then mark_transition module_.name
       | Source.Variant_family {interface = _; implementations} ->
         Source.source_paths module_

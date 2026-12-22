@@ -36,19 +36,25 @@ let run ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
     Hashtbl.replace dirty_modules key ();
     (Build_state.find_exn build_state key).compile_dirty <- true
   in
-  (if dirty_parse_paths <> [] then
-     List.iter
-       (fun module_ ->
-         if List.exists (Hashtbl.mem dirty_parse_path_set) (Source.source_paths module_) then (
-           let logical_key = Source.compiler_basename config module_.Source.name in
-           match module_.Source.kind with
-           | Ordinary _ -> mark_dirty logical_key
-           | Variant_family _ ->
-             Module_graph.tasks module_
-             |> List.iter (fun (task : Module_graph.task) ->
-                 if List.exists (Hashtbl.mem dirty_parse_path_set) task.paths then
-                   mark_dirty (Module_graph.task_key ~logical_key task.kind))))
-       package.modules);
+  if dirty_parse_paths <> [] then
+    List.iter
+      (fun module_ ->
+        if
+          List.exists
+            (Hashtbl.mem dirty_parse_path_set)
+            (Source.source_paths module_)
+        then
+          let logical_key =
+            Source.compiler_basename config module_.Source.name
+          in
+          match module_.Source.kind with
+          | Ordinary _ -> mark_dirty logical_key
+          | Variant_family _ ->
+            Module_graph.tasks module_
+            |> List.iter (fun (task : Module_graph.task) ->
+                if List.exists (Hashtbl.mem dirty_parse_path_set) task.paths
+                then mark_dirty (Module_graph.task_key ~logical_key task.kind)))
+      package.modules;
   let parse_paths_to_run =
     dirty_parse_paths
     |> List.filter (fun path ->

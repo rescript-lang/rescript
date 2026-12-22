@@ -236,7 +236,8 @@ let rename ~state ~full ~pos ~new_name ~debug =
                         (if !Uri.strip_path then Filename.basename new_path
                          else new_path))
                    ~oldUri:
-                     (if !Uri.strip_path then Uri.from_path (Filename.basename path)
+                     (if !Uri.strip_path then
+                        Uri.from_path (Filename.basename path)
                       else uri)
                    ()))
         in
