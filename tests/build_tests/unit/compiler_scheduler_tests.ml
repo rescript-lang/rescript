@@ -27,13 +27,8 @@ let with_single_domain action =
       action ())
 
 let source name =
-  Source.
-    {
-      name;
-      implementation = Filename.concat "src" (name ^ ".res");
-      interface = None;
-      is_dev = false;
-    }
+  let path = Filename.concat "src" (name ^ ".res") in
+  Module_graph.{kind = Ordinary; source_path = path; paths = [path]}
 
 let tests =
   "compiler_scheduler_tests" >:: fun _context ->
@@ -75,7 +70,8 @@ let tests =
           let make_scheduled key source state cmi_path =
             Compiler_scheduler.create ~key
               ~dependencies:state.Build_state.dependencies ~source ~state
-              ~cmi_path
+              ~artifact_dir ~cmi_path
+              ~cmt_path:(Filename.remove_extension cmi_path ^ ".cmt")
               ~prepare:(fun () -> ())
               ~compile:(fun ~source_kind:_ _path ->
                 if key = "B" then incr b_compilations;
@@ -185,7 +181,8 @@ let tests =
               ~state:interrupted_module ~warning_paths:[] ~make:(fun () ->
                 Compiler_scheduler.create ~key:"Interrupted" ~dependencies:[]
                   ~source:(source "Interrupted") ~state:interrupted_module
-                  ~cmi_path:interrupted_cmi
+                  ~artifact_dir ~cmi_path:interrupted_cmi
+                  ~cmt_path:(Filename.remove_extension interrupted_cmi ^ ".cmt")
                   ~prepare:(fun () -> ())
                   ~compile:(fun ~source_kind:_ _path ->
                     Process.task (process_job ()))
