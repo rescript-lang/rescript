@@ -83,7 +83,9 @@ let esmodule_export cxt f (idents : Ident.t list) =
   P.at_least_two_lines f;
   (* [-bs-emit-ts]: functions printed as [export function] leave the list *)
   let idents =
-    List.filter (fun id -> not (Js_ts_annot.exported_inline id)) idents
+    if Js_ts_annot.enabled () then
+      List.filter (fun id -> not (Js_ts_annot.exported_inline id)) idents
+    else idents
   in
   match idents with
   | [] -> cxt

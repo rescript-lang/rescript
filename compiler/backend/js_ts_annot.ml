@@ -60,8 +60,11 @@ let fresh () =
     inline_exports = Hashtbl.create 16;
   }
 
-let key = Request_local.new_key fresh
-let current () = Domain.DLS.get key
+(* Most requests do not emit TypeScript, so allocate annotation tables only
+   when a request actually uses them. Each nested request still gets its own
+   lazy value and restores the previous one on exit. *)
+let key = Request_local.new_key (fun () -> lazy (fresh ()))
+let current () = Lazy.force (Domain.DLS.get key)
 let enabled () = !((Js_config.current ()).emit_ts)
 let key_of (id : Ident.t) : key = (id.name, id.stamp)
 

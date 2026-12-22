@@ -124,6 +124,30 @@ let request_local_tests _context =
    with Failure _ -> ());
   assert_equal 5 !(counter ())
 
+let ts_annotation_state_tests _context =
+  Request_local.with_fresh (fun () ->
+      let is_initialized () = Lazy.is_val (Request_local.get Js_ts_annot.key) in
+      let id = Ident.create "value" in
+      let renamed = Ident.create "renamed" in
+      check (not (is_initialized ())) "fresh request avoids TS tables";
+      check
+        (not (Js_ts_annot.export_inline id ~printed:"value"))
+        "ordinary JS keeps the regular exports";
+      check (not (Js_ts_annot.exported_inline id)) "no inline TS export";
+      Js_ts_annot.rename ~from:id ~to_:renamed;
+      Js_ts_annot.sroa_replace ~block:id ~fields:[|renamed|];
+      check (not (is_initialized ())) "ordinary JS does not force TS tables";
+      (Js_config.current ()).emit_ts := true;
+      Js_ts_annot.set_exports [id];
+      check (is_initialized ()) "TS initializes annotation tables";
+      check (Js_ts_annot.export_inline id ~printed:"value") "inline TS export";
+      Request_local.with_fresh (fun () ->
+          check (not (is_initialized ())) "nested request starts fresh";
+          (Js_config.current ()).emit_ts := true;
+          Js_ts_annot.set_exports [];
+          check (not (Js_ts_annot.exported_inline id)) "no inherited exports");
+      check (Js_ts_annot.exported_inline id) "outer TS exports restored")
+
 let ctype_level_isolation_tests _context =
   let original = Ctype.save_levels () in
   Fun.protect
@@ -1709,6 +1733,7 @@ let suites =
   >::: [
          "request_local" >:: request_local_tests;
          "request_local_order" >:: request_local_order_tests;
+         "ts_annotation_state" >:: ts_annotation_state_tests;
          "failed_capture" >:: failed_capture_tests;
          "captured_line_endings" >:: captured_line_endings_tests;
          "captured_binary_output" >:: captured_binary_output_tests;
