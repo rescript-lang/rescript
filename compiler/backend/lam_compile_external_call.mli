@@ -43,12 +43,16 @@ val hold_arg :
     of the argument. *)
 
 val hold_args :
+  read_at:int option ->
   External_ffi_types.external_decl ->
   External_arg_spec.params ->
   (J.block * J.expression) list ->
   (J.block * J.expression) list
 (** [hold_arg] for the compiled arguments of a call to an external, but for
-    the object of a [@send] call, which [translate_ffi] uses as it is *)
+    the object of a [@send] call, which [translate_ffi] uses as it is. The
+    effects that an argument at or after [read_at], where JavaScript reads
+    the external, evaluates first become statements of the argument, so
+    that they run before that read. *)
 
 val translate_ffi :
   Lam_compile_context.t ->

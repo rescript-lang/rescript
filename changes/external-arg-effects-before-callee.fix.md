@@ -1,0 +1,1 @@
+- Fix the effects of a block, `if`, `switch`, `&&` or `||` argument of an external, such as `ext({install(); 2})`, running after JavaScript reads the external function, method or `@scope` path.

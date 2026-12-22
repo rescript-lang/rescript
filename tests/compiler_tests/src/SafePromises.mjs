@@ -4,13 +4,19 @@ import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_excep
 
 async function nestedPromise(xxx) {
   let xx = await xxx;
-  xx.then(x => Promise.resolve((console.log("Promise2.then", x), undefined)));
+  xx.then(x => {
+    console.log("Promise2.then", x);
+    return Promise.resolve(undefined);
+  });
   xx.catch(err => {
     let x = Primitive_exceptions.internalToException(err);
     console.log("Promise2.catch_", x);
     return Promise.resolve(0);
   });
-  xx.then(x => Promise.resolve((console.log("Promise.then_", x), undefined)));
+  xx.then(x => {
+    console.log("Promise.then_", x);
+    return Promise.resolve(undefined);
+  });
 }
 
 async function create(x) {

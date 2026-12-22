@@ -17,7 +17,8 @@ function f(v) {
   } else {
     console.log("hi2");
   }
-  console.log((v.pop(), undefined));
+  v.pop();
+  console.log(undefined);
 }
 
 function fff(x) {
