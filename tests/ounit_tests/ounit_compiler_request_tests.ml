@@ -1713,12 +1713,16 @@ let variant_contract_tests _context =
         let _, result = run root ~extra input in
         if result.exit_code <> 0 then assert_failure result.stderr
       in
-      write root "Variant.resi" "let enabled: bool\n";
+      write root "Variant.resi" "@genType let enabled: bool\n";
       write root "Ordinary.resi" "let enabled: bool\n";
       write root "Variant.android.res" "let enabled = true\n";
       write root "Variant.ios.res" "let enabled = false\n";
       write root "Consumer.res" "let enabled = Variant.enabled\n";
-      compile ~extra:["-bs-variant-interface"] "Variant.resi";
+      compile ~extra:["-bs-variant-interface"; "-bs-gentype"; "-bs-gentype-source-dir"; "."] "Variant.resi";
+      let wrapper = Filename.concat root "Variant.gen.tsx" in
+      check (Sys.file_exists wrapper) "shared GenType wrapper without a generic source";
+      let wrapper_contents = read_file wrapper in
+      check (contains_text wrapper_contents "'./Variant'") "GenType uses logical resolver import";
       compile "Ordinary.resi";
       check (not (Sys.file_exists (Filename.concat root "Ordinary.cmj")))
         "ordinary interface does not publish a CMJ";
@@ -1748,6 +1752,7 @@ let variant_contract_tests _context =
             "public variant JavaScript";
           assert_equal before (read_file shared))
         ["android"; "ios"];
+      assert_equal wrapper_contents (read_file wrapper);
       check (not (Sys.file_exists (Filename.concat root "Variant.js")))
         "no manufactured fallback";
       compile ~extra:["-I"; "."] "Consumer.res";

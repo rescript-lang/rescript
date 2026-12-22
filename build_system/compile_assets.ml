@@ -33,14 +33,23 @@ let read_directory directory =
     try File_util.directory_entries directory
     with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> []
   in
+  (* Unlike source discovery, compiler artifact cleanup must not follow
+     a symlink out of the owned artifact tree. *)
+  let owned_directory_entries path =
+    try
+      if (Unix.lstat path).Unix.st_kind = Unix.S_DIR then
+        File_util.directory_entries path
+      else []
+    with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> []
+  in
   let private_names =
     let private_dir = Filename.concat directory "__variants" in
-    (try File_util.directory_entries private_dir with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> [])
+    owned_directory_entries private_dir
     |> List.concat_map (fun label ->
         if label = "default" || String.starts_with ~prefix:"v-" label then
           let relative = Filename.concat "__variants" label in
           let dir = Filename.concat directory relative in
-          (try File_util.directory_entries dir with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> [])
+          owned_directory_entries dir
           |> List.map (Filename.concat relative)
         else [])
   in
