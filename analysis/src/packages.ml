@@ -66,11 +66,21 @@ let new_bs_package ~root_path =
         let cached =
           (* Family membership may change after a normal build, and the
              old editor cache has no mapping generation. Read fresh metadata
-             for opted-in projects rather than using a former ordinary CMT. *)
+             for opted-in projects and consumers of variant dependencies
+             rather than using a former ordinary CMT. *)
           match Yojson_helpers.get "module-variants" config with
+          | _ when not !Cfg.read_project_config_cache -> None
           | Some (`List (_ :: _)) -> None
-          | _ ->
-            Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
+          | _ when Find_files.manifest_has_variant_families root_path -> None
+          | _ -> (
+            match
+              Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
+            with
+            | Some cached
+              when Hashtbl.to_seq_values cached.paths_for_module
+                   |> Seq.exists (function VariantFamily _ -> true | _ -> false) ->
+              None
+            | cached -> cached)
         in
         let project_files, dependencies_files, paths_for_module =
           match cached with
@@ -90,7 +100,8 @@ let new_bs_package ~root_path =
                 ~base_dir:root_path config
             in
             let project_files_and_paths =
-              Find_files.find_project_files ~include_private_variants:true
+              Find_files.find_project_files ~metadata_root:root_path
+                ~include_private_variants:true
                 ~public:(Find_files.get_public config)
                 ~namespace ~path:root_path ~source_directories ~artifact_dir
             in

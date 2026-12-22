@@ -21,10 +21,16 @@ let implementations module_ =
   | Variant_family {implementations; interface = _} -> implementations
 
 let implementation_paths module_ =
-  List.map (fun member -> member.path) (implementations module_)
+  match module_.kind with
+  | Ordinary {implementation; interface = _} -> [implementation]
+  | Variant_family {implementations; interface = _} ->
+    List.map (fun member -> member.path) implementations
 
 let source_paths module_ =
-  implementation_paths module_ @ Option.to_list (interface module_)
+  match module_.kind with
+  | Ordinary {implementation; interface} -> implementation :: Option.to_list interface
+  | Variant_family {interface; implementations} ->
+    List.map (fun member -> member.path) implementations @ [interface]
 
 let logical_source_path module_ =
   match module_.kind with
@@ -424,6 +430,87 @@ let discover_files ~on_missing (config : Config.t) ~prod ~features =
   |> List.map (fun source -> source.file.path)
   |> List.sort_uniq String.compare
 
+(* The ordinary pairing algorithm keeps its existing representation and
+   diagnostics when the package has not opted into module variants. *)
+let discover_ordinary ~display_root ~(config : Config.t) ~matches_filter
+    ~on_orphan (scanned : scanned_sources) =
+  let files = scanned.files in
+  let table = Hashtbl.create (List.length files) in
+  List.iter
+    (fun source ->
+      let file = source.file in
+      let is_dev = source.is_dev in
+      let name = module_name file.path in
+      let implementation, interface, old_dev =
+        match Hashtbl.find_opt table name with
+        | None -> (None, None, is_dev)
+        | Some values -> values
+      in
+      match source.kind with
+      | Interface -> (
+        match interface with
+        | Some previous ->
+          raise
+            (duplicate_error ~display_root config.root name previous.path
+               file.path)
+        | None ->
+          Hashtbl.replace table name
+            (implementation, Some file, old_dev || is_dev))
+      | Implementation -> (
+        match implementation with
+        | Some previous ->
+          raise
+            (duplicate_error ~display_root config.root name previous.path
+               file.path)
+        | None ->
+          Hashtbl.replace table name (Some file, interface, old_dev || is_dev)))
+    (List.filter (fun source -> matches_filter source.file.path) files);
+  Hashtbl.iter
+    (fun _ (implementation, interface, _) ->
+      match (implementation, interface) with
+      | Some implementation, Some interface
+        when Filename.remove_extension implementation.path
+             <> Filename.remove_extension interface.path ->
+        raise (interface_mismatch_error implementation.path interface.path)
+      | _ -> ())
+    table;
+  Hashtbl.to_seq table
+  |> Seq.filter_map (fun (_, (implementation, interface, _)) ->
+      match (implementation, interface) with
+      | None, Some interface -> Some interface.path
+      | _ -> None)
+  |> List.of_seq |> List.sort String.compare |> List.iter on_orphan;
+  let modules =
+    Hashtbl.to_seq table
+    |> Seq.filter_map (fun (name, (implementation, interface, is_dev)) ->
+        match implementation with
+        | None -> None
+        | Some implementation ->
+          Some
+            {
+              name;
+              kind = Ordinary
+                {implementation = implementation.path; interface = Option.map (fun file -> file.path) interface};
+              is_dev;
+            })
+    |> List.of_seq
+    |> List.sort (fun a b -> String.compare a.name b.name)
+  in
+  let source_mtimes =
+    Hashtbl.to_seq_values table
+    |> Seq.flat_map (fun (implementation, interface, _) ->
+        List.to_seq (Option.to_list implementation @ Option.to_list interface))
+    |> Seq.map (fun file -> (file.path, file.modified))
+    |> List.of_seq
+  in
+  {
+    modules;
+    source_mtimes;
+    inventory_files = scanned.inventory_files;
+    present_files = scanned.present_files;
+    gentype_dirs = scanned.gentype_dirs;
+  }
+
 let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
     ?(display_root = Sys.getcwd ()) (config : Config.t) ~prod ~features ~filter
     =
@@ -436,166 +523,169 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
     scan_sources ~on_missing config ~prod ~features ~collect_inventory:true
       ~collect_gentype:(config.gentype_args <> [])
   in
-  let files = scanned.files in
-  let classified =
-    List.map
-      (fun source ->
-        let variant = variant_path config source.file.path in
-        let name =
-          match variant with
-          | None -> module_name source.file.path
-          | Some (stem, _) -> Filename.basename stem |> String.capitalize_ascii
-        in
-        (name, variant, source))
-      files
-  in
-  let families = Hashtbl.create 16 in
-  List.iter
-    (fun (name, variant, _) ->
-      if Option.is_some variant then Hashtbl.replace families name false)
-    classified;
-  (* Selecting a physical member selects the entire active family. Ordinary
-     files retain the existing basename-filter behavior. *)
-  List.iter
-    (fun (name, _, source) ->
-      if Hashtbl.mem families name && matches_filter source.file.path then
-        Hashtbl.replace families name true)
-    classified;
-  let table = Hashtbl.create (List.length files) in
-  List.iter
-    (fun (name, variant, source) ->
-      let file = source.file in
-      let is_dev = source.is_dev in
-      let implementations, interface, old_dev =
-        match Hashtbl.find_opt table name with
-        | None -> ([], None, is_dev)
-        | Some values -> values
-      in
-      match source.kind with
-      | Interface -> (
-        match interface with
-        | Some previous ->
-          raise
-            (duplicate_error ~display_root config.root name previous.file.path
-               file.path)
-        | None ->
-          Hashtbl.replace table name
-            (implementations, Some source, old_dev || is_dev))
-      | Implementation -> (
-        let label = Option.map snd variant in
-        match
-          List.find_opt
-            (fun (previous_variant, _) ->
-              Option.map snd previous_variant = label)
-            implementations
-        with
-        | Some (_, previous) ->
-          raise
-            (duplicate_error ~display_root config.root name previous.file.path
-               file.path)
-        | None ->
-          Hashtbl.replace table name
-            ((variant, source) :: implementations, interface, old_dev || is_dev)
-        ))
-    (List.filter
-       (fun (name, _, source) ->
-         matches_filter source.file.path
-         || Hashtbl.find_opt families name = Some true)
-       classified);
-  let entries =
-    Hashtbl.to_seq table |> List.of_seq
-    |> List.sort (fun (a, _) (b, _) -> String.compare a b)
-  in
-  let modules =
-    entries
-    |> List.filter_map (fun (name, (implementations, interface, is_dev)) ->
-        let variant_family =
-          List.exists
-            (fun (variant, _) -> Option.is_some variant)
-            implementations
-        in
-        if variant_family then
-          let shared =
-            match interface with
-            | Some shared -> shared
-            | None ->
-              raise
-                (Error
-                   (Printf.sprintf
-                      "Could not initialize build: Module variant family %s \
-                       requires an ordinary shared .resi interface."
-                      name))
+  if config.module_variants = [] then
+    discover_ordinary ~display_root ~config ~matches_filter ~on_orphan scanned
+  else
+    let files = scanned.files in
+    let classified =
+      List.map
+        (fun source ->
+          let variant = variant_path config source.file.path in
+          let name =
+            match variant with
+            | None -> module_name source.file.path
+            | Some (stem, _) -> Filename.basename stem |> String.capitalize_ascii
           in
-          let interface = shared.file.path in
-          let shared_stem = Filename.remove_extension interface in
-          let implementations =
-            List.map
-              (fun (variant, member) ->
-                let path = member.file.path in
-                let stem, label =
-                  match variant with
-                  | None -> (Filename.remove_extension path, None)
-                  | Some (stem, label) -> (stem, Some label)
-                in
-                if stem <> shared_stem then
-                  raise (interface_mismatch_error path interface);
-                if member.is_dev <> shared.is_dev then
-                  raise
-                    (Error
-                       (Printf.sprintf
-                          "Could not initialize build: Module variant family \
-                           %s must have the same source classification: `%s` \
-                           vs `%s`."
-                          name path interface));
-                {path; label})
+          (name, variant, source))
+        files
+    in
+    let families = Hashtbl.create 16 in
+    List.iter
+      (fun (name, variant, _) ->
+        if Option.is_some variant then Hashtbl.replace families name false)
+      classified;
+    (* Selecting a physical member selects the entire active family. Ordinary
+       files retain the existing basename-filter behavior. *)
+    List.iter
+      (fun (name, _, source) ->
+        if Hashtbl.mem families name && matches_filter source.file.path then
+          Hashtbl.replace families name true)
+      classified;
+    let table = Hashtbl.create (List.length files) in
+    List.iter
+      (fun (name, variant, source) ->
+        let file = source.file in
+        let is_dev = source.is_dev in
+        let implementations, interface, old_dev =
+          match Hashtbl.find_opt table name with
+          | None -> ([], None, is_dev)
+          | Some values -> values
+        in
+        match source.kind with
+        | Interface -> (
+          match interface with
+          | Some previous ->
+            raise
+              (duplicate_error ~display_root config.root name previous.file.path
+                 file.path)
+          | None ->
+            Hashtbl.replace table name
+              (implementations, Some source, old_dev || is_dev))
+        | Implementation -> (
+          let label = Option.map snd variant in
+          match
+            List.find_opt
+              (fun (previous_variant, _) ->
+                Option.map snd previous_variant = label)
               implementations
-            |> List.sort (fun (a : variant_implementation) b ->
-                String.compare a.path b.path)
+          with
+          | Some (_, previous) ->
+            raise
+              (duplicate_error ~display_root config.root name previous.file.path
+                 file.path)
+          | None ->
+            Hashtbl.replace table name
+              ((variant, source) :: implementations, interface, old_dev || is_dev)
+          ))
+      (List.filter
+         (fun (name, _, source) ->
+           matches_filter source.file.path
+           || Hashtbl.find_opt families name = Some true)
+         classified);
+    let entries =
+      Hashtbl.to_seq table |> List.of_seq
+      |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+    in
+    let modules =
+      entries
+      |> List.filter_map (fun (name, (implementations, interface, is_dev)) ->
+          let variant_family =
+            List.exists
+              (fun (variant, _) -> Option.is_some variant)
+              implementations
           in
-          Some
-            {
-              name;
-              kind = Variant_family {interface; implementations};
-              is_dev = shared.is_dev;
-            }
-        else
-          match implementations with
-          | [] -> None
-          | [(None, implementation)] ->
-            let implementation = implementation.file.path in
-            let interface =
-              Option.map (fun source -> source.file.path) interface
+          if variant_family then
+            let shared =
+              match interface with
+              | Some shared -> shared
+              | None ->
+                raise
+                  (Error
+                     (Printf.sprintf
+                        "Could not initialize build: Module variant family %s \
+                         requires an ordinary shared .resi interface."
+                        name))
             in
-            Option.iter
-              (fun path ->
-                if
-                  Filename.remove_extension implementation
-                  <> Filename.remove_extension path
-                then raise (interface_mismatch_error implementation path))
-              interface;
-            Some {name; kind = Ordinary {implementation; interface}; is_dev}
-          | _ -> assert false)
-  in
-  entries
-  |> List.filter_map (fun (_, (implementations, interface, _)) ->
-      match (implementations, interface) with
-      | [], Some source -> Some source.file.path
-      | _ -> None)
-  |> List.sort String.compare |> List.iter on_orphan;
-  let source_mtimes =
+            let interface = shared.file.path in
+            let shared_stem = Filename.remove_extension interface in
+            let implementations =
+              List.map
+                (fun (variant, member) ->
+                  let path = member.file.path in
+                  let stem, label =
+                    match variant with
+                    | None -> (Filename.remove_extension path, None)
+                    | Some (stem, label) -> (stem, Some label)
+                  in
+                  if stem <> shared_stem then
+                    raise (interface_mismatch_error path interface);
+                  if member.is_dev <> shared.is_dev then
+                    raise
+                      (Error
+                         (Printf.sprintf
+                            "Could not initialize build: Module variant family \
+                             %s must have the same source classification: `%s` \
+                             vs `%s`."
+                            name path interface));
+                  {path; label})
+                implementations
+              |> List.sort (fun (a : variant_implementation) b ->
+                  String.compare a.path b.path)
+            in
+            Some
+              {
+                name;
+                kind = Variant_family {interface; implementations};
+                is_dev = shared.is_dev;
+              }
+          else
+            match implementations with
+            | [] -> None
+            | [(None, implementation)] ->
+              let implementation = implementation.file.path in
+              let interface =
+                Option.map (fun source -> source.file.path) interface
+              in
+              Option.iter
+                (fun path ->
+                  if
+                    Filename.remove_extension implementation
+                    <> Filename.remove_extension path
+                  then raise (interface_mismatch_error implementation path))
+                interface;
+              Some {name; kind = Ordinary {implementation; interface}; is_dev}
+            | _ -> assert false)
+    in
     entries
-    |> List.concat_map (fun (_, (implementations, interface, _)) ->
-        List.map (fun (_, source) -> source.file) implementations
-        @ List.map (fun source -> source.file) (Option.to_list interface))
-    |> List.map (fun file -> (file.path, file.modified))
-  in
-  {
-    modules;
-    source_mtimes;
-    inventory_files = scanned.inventory_files;
-    present_files = scanned.present_files;
-    gentype_dirs = scanned.gentype_dirs;
-  }
+    |> List.filter_map (fun (_, (implementations, interface, _)) ->
+        match (implementations, interface) with
+        | [], Some source -> Some source.file.path
+        | _ -> None)
+    |> List.sort String.compare |> List.iter on_orphan;
+    let source_mtimes =
+      entries
+      |> List.concat_map (fun (_, (implementations, interface, _)) ->
+          List.map (fun (_, source) -> source.file) implementations
+          @ List.map (fun source -> source.file) (Option.to_list interface))
+      |> List.map (fun file -> (file.path, file.modified))
+    in
+    {
+      modules;
+      source_mtimes;
+      inventory_files = scanned.inventory_files;
+      present_files = scanned.present_files;
+      gentype_dirs = scanned.gentype_dirs;
+    }
 
 (* Module names are unique within a package, so the artifact directory is flat:
    src/nested/A.res and its interface parse to A.ast and A.iast. *)

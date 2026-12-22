@@ -24,11 +24,12 @@ let is_managed_basename basename =
   List.exists (Filename.check_suffix basename) cleanup_extensions
   || String.starts_with ~prefix:File_util.atomic_write_prefix basename
 
-let state_extension = function
-  | ".ast" | ".iast" | ".cmi" | ".cmj" | ".cmt" | ".cmti" -> true
+let state_extension ~variant_assets = function
+  | ".ast" | ".iast" | ".cmi" | ".cmt" -> true
+  | ".cmj" | ".cmti" -> variant_assets
   | _ -> false
 
-let read_directory directory =
+let read_directory ~variant_assets directory =
   let names =
     try File_util.directory_entries directory
     with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> []
@@ -52,16 +53,18 @@ let read_directory directory =
           owned_directory_entries dir |> List.map (Filename.concat relative)
         else [])
   in
-  let names = names @ private_names in
+  let variant_assets = variant_assets || private_names <> [] in
+  let names, managed =
+    if private_names = [] then (names, is_managed_basename)
+    else (names @ private_names, fun name -> is_managed_basename (Filename.basename name))
+  in
   let files =
-    names
-    |> List.filter (fun name -> is_managed_basename (Filename.basename name))
-    |> List.map (Filename.concat directory)
+    names |> List.filter managed |> List.map (Filename.concat directory)
   in
   let state_names =
-    List.filter (fun name -> state_extension (Filename.extension name)) names
+    List.filter (fun name -> state_extension ~variant_assets (Filename.extension name)) names
   in
-  (files, state_names)
+  (files, state_names, variant_assets)
 
 (* Runs on any domain: one [stat] per artifact, and a header read per AST. *)
 let read_state_entry directory name =
@@ -83,18 +86,20 @@ let module_key name =
 
 let source_key = Platform.normalize_path_for_comparison
 
-let add_module_artifact state (entry, name) =
-  (match Filename.extension name with
-  | ".cmj" | ".cmt" | ".cmti" ->
-    Hashtbl.replace state.completion_by_path entry.path entry
-  | _ -> ());
-  if Filename.basename name = name then
-    match Filename.extension name with
+let add_module_artifact state ~variant_assets (entry, name) =
+  let extension = Filename.extension name in
+  (if variant_assets then
+     match extension with
+     | ".cmj" | ".cmt" | ".cmti" ->
+       Hashtbl.replace state.completion_by_path entry.path entry
+     | _ -> ());
+  if not variant_assets || Filename.basename name = name then
+    match extension with
     | ".cmi" -> Hashtbl.replace state.cmi_by_module (module_key name) entry
     | ".cmt" -> Hashtbl.replace state.cmt_by_module (module_key name) entry
     | _ -> ()
 
-let create directories =
+let create ?(variant_directories = []) directories =
   let state =
     {
       files_by_directory = Hashtbl.create (List.length directories);
@@ -109,13 +114,14 @@ let create directories =
   let directories =
     directories
     |> List.sort_uniq String.compare
-    |> List.map (fun directory -> (directory, read_directory directory))
+    |> List.map (fun directory ->
+        (directory, read_directory ~variant_assets:(List.mem directory variant_directories) directory))
   in
   (* A large project has thousands of artifacts, and reading them one after
      another was most of a small rebuild. *)
   let state_entries =
     directories
-    |> List.concat_map (fun (directory, (_, state_names)) ->
+    |> List.concat_map (fun (directory, (_, state_names, _)) ->
         List.map (fun name -> (directory, name)) state_names)
     |> Parallel.map (fun (directory, name) -> read_state_entry directory name)
     |> Array.of_list
@@ -124,7 +130,7 @@ let create directories =
      previous directory's. *)
   let next_entry = ref 0 in
   directories
-  |> List.iter (fun (directory, (files, state_names)) ->
+  |> List.iter (fun (directory, (files, state_names, variant_assets)) ->
       let count = List.length state_names in
       let state_entries =
         Array.sub state_entries !next_entry count
@@ -153,7 +159,7 @@ let create directories =
           Hashtbl.replace state.ast_by_source (source_key source) entry)
         ast_sources;
       List.iter
-        (fun (entry, _) -> add_module_artifact state entry)
+        (fun (entry, _) -> add_module_artifact state ~variant_assets entry)
         state_entries);
   state
 

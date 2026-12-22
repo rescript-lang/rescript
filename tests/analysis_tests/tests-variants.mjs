@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -19,8 +28,12 @@ const env = {
   RESCRIPT_RUNTIME: join(root, "packages", "@rescript", "runtime"),
 };
 const put = (name, content) => writeFileSync(join(work, name), content);
-function command(bin, args, expectedStatus = 0) {
-  const result = spawnSync(bin, args, { cwd: work, env, encoding: "utf8" });
+function command(bin, args, expectedStatus = 0, options = {}) {
+  const result = spawnSync(bin, args, {
+    cwd: options.cwd ?? work,
+    env: { ...env, ...options.env },
+    encoding: "utf8",
+  });
   assert.ifError(result.error);
   assert.equal(result.status, expectedStatus, result.stdout + result.stderr);
   return result.stdout.trim();
@@ -33,6 +46,125 @@ function request(kind, file, ...args) {
 function filename(location) {
   return basename(fileURLToPath(location.uri));
 }
+// A consumer with no module-variants configuration must resolve an external
+// dependency using the consumer's authoritative manifest, including after a
+// previously ordinary module becomes a family while the editor cache exists.
+function dependencyVariants() {
+  const consumerRoot = mkdtempSync(
+    join(tmpdir(), "rescript-variant-consumer-"),
+  );
+  const dependencyRoot = mkdtempSync(
+    join(tmpdir(), "rescript-variant-dependency-"),
+  );
+  const write = (base, name, content) =>
+    writeFileSync(join(base, name), content);
+  const dependencyConfig = {
+    name: "variant-dependency",
+    sources: ["src"],
+    "package-specs": [{ module: "esmodule", "in-source": false }],
+  };
+  const consumerConfig = {
+    name: "variant-consumer",
+    sources: ["src"],
+    dependencies: ["variant-dependency"],
+    "package-specs": [{ module: "esmodule", "in-source": false }],
+  };
+  const run = (bin, args, useCache = false) =>
+    command(bin, args, 0, {
+      cwd: consumerRoot,
+      env: { RESCRIPT_PROJECT_CONFIG_CACHE: useCache ? "true" : "false" },
+    });
+  const consumer = join(consumerRoot, "src", "Consumer.res");
+  try {
+    mkdirSync(join(consumerRoot, "src"));
+    mkdirSync(join(consumerRoot, "node_modules"));
+    mkdirSync(join(dependencyRoot, "src"));
+    symlinkSync(
+      dependencyRoot,
+      join(consumerRoot, "node_modules", "variant-dependency"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    write(consumerRoot, "rescript.json", JSON.stringify(consumerConfig));
+    write(dependencyRoot, "rescript.json", JSON.stringify(dependencyConfig));
+    write(
+      dependencyRoot,
+      "package.json",
+      JSON.stringify({ name: "variant-dependency", version: "0.0.0" }),
+    );
+    write(consumerRoot, "src/Consumer.res", "let value = Dep.answer(1)\n");
+    write(dependencyRoot, "src/Dep.resi", "let answer: int => int\n");
+    write(dependencyRoot, "src/Dep.res", "let answer = n => n + 1\n");
+    run(compiler, ["build"]);
+    assert.equal(run(analysis, ["cache-project", consumerRoot]), '"OK"');
+    const cachePath = join(
+      consumerRoot,
+      "lib",
+      "rescript",
+      ".project-files-cache",
+    );
+    const staleCache = readFileSync(cachePath);
+
+    rmSync(join(dependencyRoot, "src", "Dep.res"));
+    write(
+      dependencyRoot,
+      "rescript.json",
+      JSON.stringify({
+        ...dependencyConfig,
+        "module-variants": ["android", "ios"],
+      }),
+    );
+    write(dependencyRoot, "src/Dep.android.res", "let answer = n => n + 1\n");
+    write(dependencyRoot, "src/Dep.ios.res", "let answer = n => n + 2\n");
+    run(compiler, ["build"]);
+    // Deliberately retain the old mapping even if the build removed it.
+    // The consumer must derive family membership from the new manifest.
+    writeFileSync(cachePath, staleCache);
+    const metadata = JSON.parse(
+      readFileSync(
+        join(consumerRoot, "lib", "rescript", ".sourcedirs.json"),
+        "utf8",
+      ),
+    );
+    const family = metadata.module_variants.find(f => f.name === "Dep");
+    assert(family, "missing dependency family from consumer manifest");
+    assert.equal(
+      realpathSync(resolve(consumerRoot, family.package_root)),
+      realpathSync(dependencyRoot),
+    );
+    assert(
+      !existsSync(join(dependencyRoot, "lib", "rescript", ".sourcedirs.json")),
+    );
+    const definition = JSON.parse(
+      run(analysis, ["definition", consumer, "0", "17"], true),
+    );
+    assert.equal(
+      realpathSync(fileURLToPath(definition.uri)),
+      realpathSync(join(dependencyRoot, "src", "Dep.resi")),
+    );
+    const renames = JSON.parse(
+      run(analysis, ["rename", consumer, "0", "13", "RenamedDep"], true),
+    );
+    const renamedFiles = renames
+      .filter(edit => edit.kind === "rename")
+      .map(edit => {
+        const target = fileURLToPath(edit.newUri);
+        assert.equal(
+          realpathSync(dirname(target)),
+          realpathSync(join(dependencyRoot, "src")),
+        );
+        return basename(target);
+      });
+    assert.deepEqual(renamedFiles.sort(), [
+      "RenamedDep.android.res",
+      "RenamedDep.ios.res",
+      "RenamedDep.resi",
+    ]);
+  } finally {
+    rmSync(consumerRoot, { recursive: true, force: true });
+    rmSync(dependencyRoot, { recursive: true, force: true });
+  }
+}
+
 try {
   mkdirSync(join(work, "src"));
   put(
@@ -47,18 +179,40 @@ try {
   put("src/Shared.resi", "let answer: int => int\n");
   put(
     "src/Shared.android.res",
-    "let androidOnly = 1\nlet answer = n => n + androidOnly\n",
+    'let androidOnly = 1\nlet keep = androidOnly\nlet answer = (_: int) => "bad"\n',
   );
   put(
     "src/Shared.ios.res",
     'let iosOnly = "abc"\nlet answer = n => n + String.length(iosOnly)\n',
   );
   put("src/Consumer.res", "let result = Shared.answer(1)\n");
-  command(compiler, ["build"]);
   const consumer = "src/Consumer.res";
   const contract = "src/Shared.resi";
   const android = "src/Shared.android.res";
   const ios = "src/Shared.ios.res";
+
+  // The initial build has never produced .sourcedirs.json. A type failure
+  // must still publish the discovered family and the physical partial CMT,
+  // while successful independent contract/consumer/sibling tasks stay usable.
+  const firstFailure = spawnSync(compiler, ["build"], {
+    cwd: work,
+    env,
+    encoding: "utf8",
+  });
+  assert.ifError(firstFailure.error);
+  assert.notEqual(firstFailure.status, 0, "expected failing first build");
+  const metadata = JSON.parse(
+    readFileSync(join(work, "lib", "rescript", ".sourcedirs.json"), "utf8"),
+  );
+  assert(metadata.module_variants.some(family => family.name === "Shared"));
+  assert.equal(
+    filename(request("definition", android, 1, 13)),
+    "Shared.android.res",
+  );
+  assert.equal(filename(request("definition", ios, 1, 39)), "Shared.ios.res");
+  assert.equal(filename(request("definition", consumer, 0, 21)), "Shared.resi");
+  put(android, "let androidOnly = 1\nlet answer = n => n + androidOnly\n");
+  command(compiler, ["build"]);
 
   assert.equal(filename(request("definition", consumer, 0, 21)), "Shared.resi");
   assert.match(
@@ -104,7 +258,19 @@ try {
   const renames = request("rename", consumer, 0, 15, "Renamed");
   const renamedFiles = renames
     .filter(edit => edit.kind === "rename")
-    .map(edit => basename(fileURLToPath(edit.newUri)));
+    .map(edit => {
+      const target = fileURLToPath(edit.newUri);
+      const source = fileURLToPath(edit.oldUri);
+      assert.equal(
+        realpathSync(dirname(target)),
+        realpathSync(join(work, "src")),
+      );
+      assert.equal(
+        realpathSync(dirname(source)),
+        realpathSync(join(work, "src")),
+      );
+      return basename(target);
+    });
   for (const name of [
     "Renamed.resi",
     "Renamed.android.res",
@@ -146,6 +312,7 @@ try {
     "Shared.android.res",
   );
   assert.equal(filename(request("definition", ios, 1, 39)), "Shared.ios.res");
+  dependencyVariants();
   console.log(
     "Module variant analysis: shared interface, physical definitions, completion, references, rename and partial CMT passed",
   );

@@ -35,10 +35,15 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
       ~package_output_specs:
         (Compiler_info.package_output_specs workspace_config)
   in
+  let variant_directories =
+    package_plans
+    |> List.filter_map (fun (package : Package_plan.t) ->
+        if List.exists Source.is_variant_family package.modules then Some package.artifact_dir else None)
+  in
   let previous_compile_assets =
     package_plans
     |> List.map (fun (package : Package_plan.t) -> package.artifact_dir)
-    |> Compile_assets.create
+    |> Compile_assets.create ~variant_directories
   in
   let dependents_by_raw_dependency = Hashtbl.create 64 in
   package_plans
@@ -152,7 +157,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
     then
       package_plans
       |> List.map (fun (package : Package_plan.t) -> package.artifact_dir)
-      |> Compile_assets.create
+      |> Compile_assets.create ~variant_directories
     else previous_compile_assets
   in
   on_cleanup (Unix.gettimeofday () -. cleanup_started);

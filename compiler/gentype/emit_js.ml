@@ -265,8 +265,9 @@ let emit_code_item ~config ~emitters ~module_items_emitter ~env ~file_name
       | Some path -> Import_path.from_string_unsafe path
       | None ->
         file_name
-        |> Module_resolver.resolve_module ~config ~import_extension:config.suffix
-             ~output_file_relative ~resolver ~use_bs_dependencies:false
+        |> Module_resolver.resolve_module ~config
+             ~import_extension:config.suffix ~output_file_relative ~resolver
+             ~use_bs_dependencies:false
     in
     let file_name_js = file_name |> Module_name.for_js_file in
     let env_with_requires =

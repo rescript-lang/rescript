@@ -137,9 +137,27 @@ let collect_files ~compiled_directory ~source_directory =
             Shared_types.Impl {cmt = compiled_directory /+ path; res} )
       else None)
 
-(* Dependency resolution uses the package graph recorded by the build system in
-   .sourcedirs.json when available. If a package is not listed there, analysis
-   falls back to walking up node_modules from the project root. *)
+(* The build publishes one manifest at the project root, even for nested
+   packages. Keep its owner because relative paths are relative to that root. *)
+let rec read_sourcedirs_manifest base =
+  match Files.read_file (base /+ "lib" /+ "rescript" /+ ".sourcedirs.json") with
+  | Some text ->
+    Yojson_helpers.from_string_opt text |> Option.map (fun json -> (base, json))
+  | None ->
+    let parent = Filename.dirname base in
+    if parent = base then None else read_sourcedirs_manifest parent
+
+let variant_entries json =
+  json |> Yojson_helpers.get "module_variants"
+  |> bind Yojson_helpers.to_list_opt |> Option.value ~default:[]
+
+let manifest_has_variant_families base =
+  match read_sourcedirs_manifest base with
+  | Some (_, json) -> variant_entries json <> []
+  | None -> false
+
+(* Dependency resolution uses the recorded package graph when available and
+   otherwise falls back to walking up node_modules. *)
 let read_sourcedirs_package_roots base =
   let source_dirs_file = base /+ "lib" /+ "rescript" /+ ".sourcedirs.json" in
   let read_package_entry = function
@@ -168,7 +186,7 @@ let find_package_root ~base ~sourcedirs_package_roots name =
 (* The build publishes authoritative family mappings at the build root, which
    may be an ancestor of a workspace package. Resolve each entry relative to
    the metadata owner, and select only this package's families. *)
-let read_variant_families ~path =
+let read_variant_families ~metadata_root ~path =
   let read_entry base json =
     let string key =
       Yojson_helpers.get key json |> bind Yojson_helpers.string_opt
@@ -207,25 +225,22 @@ let read_variant_families ~path =
               {resi = absolute resi; cmti = absolute cmti; implementations} )
     | _ -> None
   in
-  let rec search base =
-    match
-      Files.read_file (base /+ "lib" /+ "rescript" /+ ".sourcedirs.json")
-    with
-    | Some text ->
-      text |> Yojson_helpers.from_string_opt
-      |> bind (Yojson_helpers.get "module_variants")
-      |> bind Yojson_helpers.to_list_opt
-      |> Option.value ~default:[]
-      |> List.filter_map (read_entry base)
-    | None ->
-      let parent = Filename.dirname base in
-      if parent = base then [] else search parent
+  let read root =
+    match read_sourcedirs_manifest root with
+    | None -> []
+    | Some (owner, json) ->
+      variant_entries json |> List.filter_map (read_entry owner)
   in
-  search path
+  (* The consumer manifest is authoritative for built dependencies, including
+     symlink targets outside its directory ancestry. An independently built
+     package may instead have its own manifest. *)
+  match read metadata_root with
+  | [] when not (Shared_types.same_source_path metadata_root path) -> read path
+  | families -> families
 
 (* returns a list of (absolute path to cmt(i), relative path from base to source file) *)
-let find_project_files ~include_private_variants ~public ~namespace ~path
-    ~source_directories ~artifact_dir =
+let find_project_files ~metadata_root ~include_private_variants ~public
+    ~namespace ~path ~source_directories ~artifact_dir =
   let dirs =
     source_directories |> List.map (Filename.concat path) |> String_set.of_list
   in
@@ -244,7 +259,7 @@ let find_project_files ~include_private_variants ~public ~namespace ~path
       s |> String_set.elements |> List.map Utils.dump_path |> String.concat " ");
 
   let families, files =
-    match read_variant_families ~path with
+    match read_variant_families ~metadata_root ~path with
     | [] -> ([], files)
     | all_families ->
       let source_paths =
@@ -395,8 +410,9 @@ let find_dependency_files base config =
                   | Some artifact_dir ->
                     let compiled_directories = [artifact_dir] in
                     let project_files =
-                      find_project_files ~include_private_variants:false
-                        ~public:(get_public inner) ~namespace ~path
+                      find_project_files ~metadata_root:base
+                        ~include_private_variants:false ~public:(get_public inner)
+                        ~namespace ~path
                         ~source_directories ~artifact_dir
                     in
                     Some (compiled_directories, project_files))

@@ -32,16 +32,23 @@ let run ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
       |> Build_session.mark_parse_pending attempt.session)
     dirty_parse_paths;
   let dirty_modules = Hashtbl.create (List.length package.modules) in
-  List.iter
-    (fun module_ ->
-      let logical_key = Source.compiler_basename config module_.Source.name in
-      Module_graph.tasks module_
-      |> List.iter (fun (task : Module_graph.task) ->
-          if List.exists (Hashtbl.mem dirty_parse_path_set) task.paths then (
-            let key = Module_graph.task_key ~logical_key task.kind in
-            Hashtbl.replace dirty_modules key ();
-            (Build_state.find_exn build_state key).compile_dirty <- true)))
-    package.modules;
+  let mark_dirty key =
+    Hashtbl.replace dirty_modules key ();
+    (Build_state.find_exn build_state key).compile_dirty <- true
+  in
+  (if dirty_parse_paths <> [] then
+     List.iter
+       (fun module_ ->
+         if List.exists (Hashtbl.mem dirty_parse_path_set) (Source.source_paths module_) then (
+           let logical_key = Source.compiler_basename config module_.Source.name in
+           match module_.Source.kind with
+           | Ordinary _ -> mark_dirty logical_key
+           | Variant_family _ ->
+             Module_graph.tasks module_
+             |> List.iter (fun (task : Module_graph.task) ->
+                 if List.exists (Hashtbl.mem dirty_parse_path_set) task.paths then
+                   mark_dirty (Module_graph.task_key ~logical_key task.kind))))
+       package.modules);
   let parse_paths_to_run =
     dirty_parse_paths
     |> List.filter (fun path ->

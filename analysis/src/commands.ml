@@ -232,9 +232,12 @@ let rename ~state ~full ~pos ~new_name ~debug =
               `RenameFile
                 (Lsp.Types.RenameFile.create
                    ~newUri:
-                     (new_path |> Uri.from_path |> Uri.to_string
-                    |> Uri.from_path)
-                   ~oldUri:(uri |> Uri.to_string |> Uri.from_string)
+                     (Uri.from_path
+                        (if !Uri.strip_path then Filename.basename new_path
+                         else new_path))
+                   ~oldUri:
+                     (if !Uri.strip_path then Uri.from_path (Filename.basename path)
+                      else uri)
                    ()))
         in
         let text_document_edits =

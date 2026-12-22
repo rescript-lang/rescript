@@ -32,8 +32,8 @@ let variant_gentype_import cmt_file =
   let package_spec = Js_packages_state.get_packages_info () in
   let from = Option.value ~default:"." (Js_packages_state.get_source_dir ()) in
   let file =
-    Filename.basename cmt_file |> Filename.remove_extension
-    |> fun base -> Ext_namespace.change_ext_ns_suffix base ""
+    Filename.basename cmt_file |> Filename.remove_extension |> fun base ->
+    Ext_namespace.change_ext_ns_suffix base ""
   in
   match Js_packages_info.query_package_infos package_spec module_system with
   | Package_found {rel_path; pkg_rel_path = _; suffix = _} ->
