@@ -322,8 +322,31 @@ let collect_locals (st : Js_ts_annot.state) ~deps type_env
             in
             if type_vars = [] then (
               deps := local_deps @ !deps;
-              match strings with
+              (match strings with
               | [s] -> Hashtbl.replace st.locals (Js_ts_annot.key_of id) s
+              | _ -> ());
+              (* A named monomorphic local function has no contextual type
+                 at its JS definition, unlike a callback passed directly
+                 to a typed method. Preserve its parameter types. *)
+              match vb.vb_expr.exp_desc with
+              | Texp_function {params; _}
+                when List.for_all (fun p -> not (is_optional p)) params ->
+                let param_types =
+                  List.map
+                    (fun (p : Typedtree.function_param) -> p.fp_pat.pat_type)
+                    params
+                in
+                let param_strings, param_vars, _, param_deps =
+                  ts_of_signature ~env ~var:declaration_var type_env param_types
+                in
+                if param_vars = [] then (
+                  deps := param_deps @ !deps;
+                  List.iter2
+                    (fun (p : Typedtree.function_param) ty ->
+                      Hashtbl.replace st.params
+                        (Js_ts_annot.key_of p.fp_param)
+                        {ty; optional = false})
+                    params param_strings)
               | _ -> ());
             match record_or_tuple_fields ~env ty with
             | Some field_tys ->

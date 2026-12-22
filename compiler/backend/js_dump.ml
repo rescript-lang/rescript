@@ -808,10 +808,21 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
             Some x
           | _ -> None
         in
+        let ts_local =
+          match fn_state with
+          | Name_non_top _ when Js_ts_annot.enabled () ->
+            l <> []
+            && List.for_all
+                 (fun id -> Option.is_some (Js_ts_annot.param_type id))
+                 l
+          | _ -> false
+        in
         let cxt =
           match (l, ts_top) with
           | l, Some x ->
             P.string f (Js_ts_annot.type_params x);
+            P.paren_group f 1 (fun _ -> annotated_parameter_list inner_cxt f l)
+          | l, None when ts_local ->
             P.paren_group f 1 (fun _ -> annotated_parameter_list inner_cxt f l)
           | [single], None when arrow -> Ext_pp_scope.ident inner_cxt f single
           | l, None ->
@@ -1684,7 +1695,7 @@ and variable_declaration top cxt f (variable : J.variable_declaration) : cxt =
             match
               (property, e.expression_desc, Js_ts_annot.local_type name)
             with
-            | Variable, _, Some ty | _, Undefined _, Some ty ->
+            | Variable, _, Some ty | _, (Undefined _ | Array []), Some ty ->
               P.string f L.let_;
               P.space f;
               let cxt = Ext_pp_scope.ident cxt f name in
