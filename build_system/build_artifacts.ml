@@ -129,7 +129,11 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   in
   let relative_key path =
     if track_variants && Sys.win32 then
-      String.map (function '/' -> '\\' | character -> character) path
+      String.map
+        (function
+          | '/' -> '\\'
+          | character -> character)
+        path
     else path
   in
   let artifact_key path =
