@@ -19,7 +19,8 @@
 //   (`valgrind --tool=cachegrind --cache-sim=no`), for a subset of the
 //   benchmarks, since valgrind runs a program 20 to 50 times slower. This
 //   catches slowdowns that don't allocate, such as a scan of a list that
-//   already exists.
+//   already exists. The instructions of starting bsc are left out (see
+//   `startup` in measure).
 // - the sizes of the compiler's outputs (.cmi, .cmti, .cmt and .cmj files,
 //   and the playground's compiler), which are exact.
 //
@@ -793,6 +794,28 @@ export function measure(checkout, { instructions, project, playground }) {
   /** @type {Results} */
   const results = {};
 
+  // Under cachegrind, each run's instructions leave out those of starting
+  // bsc, which `bsc -v` measures. Most of them fill the OCaml runtime's table
+  // of frame descriptors, a hash table of return addresses with linear
+  // probing, so their number depends on where the code lies in the binary.
+  // New code anywhere moves the code after it: in #9568, 97 new descriptors
+  // cost 265,000 more instructions per run in CI, more than 1% of the
+  // smallest benchmarks, while what the compiler does for them didn't change.
+  const startup = instructions
+    ? (measureRun(bsc, ["-v"], checkout, true).instructions ?? 0)
+    : 0;
+  /**
+   * @param {string[]} args
+   * @param {string} cwd
+   * @param {boolean} cachegrind
+   */
+  const runBsc = (args, cwd, cachegrind) => {
+    const counts = measureRun(bsc, args, cwd, cachegrind);
+    return counts.instructions === undefined
+      ? counts
+      : { ...counts, instructions: counts.instructions - startup };
+  };
+
   const sources = packageSources(checkout);
   // Each file is compiled against the interfaces of the others, so a change
   // to any of them can change what compiling it allocates.
@@ -821,8 +844,8 @@ export function measure(checkout, { instructions, project, playground }) {
     const cachegrind = underCachegrind.has(name);
     results[name] = {
       ...sumRuns([
-        measureRun(bsc, parser_args, libDir, cachegrind),
-        measureRun(bsc, compiler_args, libDir, cachegrind),
+        runBsc(parser_args, libDir, cachegrind),
+        runBsc(compiler_args, libDir, cachegrind),
       ]),
       inputs: packageInputs,
     };
@@ -842,8 +865,7 @@ export function measure(checkout, { instructions, project, playground }) {
       const file = path.join(workDir, `${name}.res`);
       fs.writeFileSync(file, generate());
       results[`stress/${name}.res`] = {
-        ...measureRun(
-          bsc,
+        ...runBsc(
           ["-runtime-path", runtime, "-bs-no-version-header", `${name}.res`],
           workDir,
           instructions,
@@ -857,8 +879,7 @@ export function measure(checkout, { instructions, project, playground }) {
       fs.copyFileSync(path.join(dataDir, name), file);
       const inputs = hashFiles([file]);
       results[`parse/${name}`] = {
-        ...measureRun(
-          bsc,
+        ...runBsc(
           ["-bs-ast", "-o", `${path.parse(name).name}.ast`, name],
           workDir,
           instructions,
@@ -866,7 +887,7 @@ export function measure(checkout, { instructions, project, playground }) {
         inputs,
       };
       results[`format/${name}`] = {
-        ...measureRun(bsc, ["-format", name], workDir, instructions),
+        ...runBsc(["-format", name], workDir, instructions),
         inputs,
       };
     }
