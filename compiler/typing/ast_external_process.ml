@@ -150,8 +150,9 @@ type external_desc = {
   module_as_val: External_ffi_types.external_module_name option;
   val_send: bundle_source option;
   splice: bool;
-  (* mutable *)
-  scopes: string list;
+  scope: (Location.t * string list) option;
+      (** the [@scope] attribute, read by [scopes] once the kind of external
+          says whether its first property is a global *)
   set_index: bool;
   (* mutable *)
   get_index: bool;
@@ -170,7 +171,7 @@ let init_st =
     module_as_val = None;
     val_send = None;
     splice = false;
-    scopes = [];
+    scope = None;
     set_index = false;
     get_index = false;
     new_name = None;
@@ -341,12 +342,9 @@ let parse_external_attributes (no_arguments : bool) (prim_name_check : string)
                 }
               | _ -> Bs_syntaxerr.err loc Illegal_attribute))
           | "scope" -> (
-            match Ast_payload.assert_strings loc payload with
-            | [] -> Bs_syntaxerr.err loc Illegal_attribute
-            (* We need err on empty scope, so we can tell the difference
-               between unset/set
-            *)
-            | scopes -> {st with scopes})
+            match Ast_payload.scopes_of_payload payload with
+            | Some scopes -> {st with scope = Some (loc, scopes)}
+            | None -> Bs_syntaxerr.err loc (Invalid_scope Scope_not_strings))
           | "taggedTemplate" ->
             Loc_report.raise_errorf ~loc
               "The @@taggedTemplate decorator has been removed. Bind the \
@@ -434,8 +432,9 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
    return_wrapper = Return_unset;
    set_index = false;
    mk_obj = _;
-   scopes =
-     [] (* wrapper does not work with @obj
+   scope =
+     None
+     (* wrapper does not work with @obj
         TODO: better error message *);
   } ->
     if String.length prim_name <> 0 then
@@ -624,6 +623,20 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
       External_ffi_types.external_decl =
     {kind; module_; scopes; variadic; effective_arity = arg_type_specs_length}
   in
+  (* The properties of a [@scope]. The first one is a global when the external
+     reads a value or a class without [@module], and otherwise a property of
+     the module or of the object the external is called on. [next] is the name
+     read after them. *)
+  let scopes ~global ?next scope =
+    match scope with
+    | None -> []
+    | Some (loc, scopes) -> (
+      match
+        if global then Ast_payload.global_scope_error ?next scopes else None
+      with
+      | Some error -> Bs_syntaxerr.err loc (Invalid_scope error)
+      | None -> scopes)
+  in
   match st with
   | {
    set_index = true;
@@ -632,7 +645,7 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    module_as_val = None;
    val_send = None;
    splice = false;
-   scopes;
+   scope;
    get_index = false;
    new_name = None;
    call_name = None;
@@ -643,7 +656,7 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
   } ->
     if arg_type_specs_length = 3 then (
       reject_unit_arg ~loc "set_index" arg_type_specs;
-      mk ~scopes Decl_set_index)
+      mk ~scopes:(scopes ~global:false scope) Decl_set_index)
     else
       Loc_report.raise_errorf ~loc
         "Ill defined attribute %@set_index (arity of 3)"
@@ -657,7 +670,7 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    module_as_val = None;
    val_send = None;
    splice = false;
-   scopes;
+   scope;
    new_name = None;
    call_name = None;
    set_name = None;
@@ -668,7 +681,7 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
   } ->
     if arg_type_specs_length = 2 then (
       reject_unit_arg ~loc "get_index" arg_type_specs;
-      mk ~scopes Decl_get_index)
+      mk ~scopes:(scopes ~global:false scope) Decl_get_index)
     else
       Loc_report.raise_errorf ~loc
         "Ill defined attribute %@get_index (arity expected 2 : while %d)"
@@ -683,7 +696,7 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    new_name;
    external_module_name = None;
    val_send = None;
-   scopes = [];
+   scope = None;
    (* module as var does not need scopes *)
    splice;
    call_name = None;
@@ -732,16 +745,19 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    set_name = None;
    external_module_name = None;
    splice;
-   scopes;
+   scope;
    mk_obj = _;
    (* mk_obj is always false *)
    return_wrapper = _;
   } ->
-    mk ~scopes ~variadic:splice (Decl_val {name = prim_name_or_pval_prim.name})
+    mk
+      ~scopes:(scopes ~global:true ~next:prim_name_or_pval_prim.name scope)
+      ~variadic:splice
+      (Decl_val {name = prim_name_or_pval_prim.name})
   | {
    call_name = Some {name; source = _};
    splice;
-   scopes;
+   scope;
    external_module_name;
    val_name = None;
    module_as_val = None;
@@ -759,7 +775,8 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
         (Option.map
            (fun m -> External_ffi_types.Module_named m)
            external_module_name)
-      ~scopes ~variadic:splice
+      ~scopes:(scopes ~global:(external_module_name = None) ~next:name scope)
+      ~variadic:splice
       (Decl_val {name})
   | {call_name = Some _} ->
     Bs_syntaxerr.err loc
@@ -778,21 +795,21 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    mk_obj = _;
    return_wrapper = _;
    splice = false;
-   scopes;
+   scope;
   } ->
     mk
       ?module_:
         (Option.map
            (fun m -> External_ffi_types.Module_named m)
            external_module_name)
-      ~scopes
+      ~scopes:(scopes ~global:(external_module_name = None) ~next:name scope)
       (Decl_val {name})
   | {val_name = Some _} ->
     Bs_syntaxerr.err loc
       (Conflict_ffi_attribute "Attribute found that conflicts with @val")
   | {
    splice;
-   scopes;
+   scope;
    external_module_name = Some _ as external_module_name;
    val_name = None;
    call_name = None;
@@ -811,12 +828,13 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
         (Option.map
            (fun m -> External_ffi_types.Module_named m)
            external_module_name)
-      ~scopes ~variadic:splice
+      ~scopes:(scopes ~global:false scope)
+      ~variadic:splice
       (Decl_val {name = prim_name_or_pval_prim.name})
   | {
    val_send = Some {name; source = _};
    splice;
-   scopes;
+   scope;
    val_name = None;
    call_name = None;
    module_as_val = None;
@@ -840,7 +858,11 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
     | {arg_type = Arg_cst _; arg_label = _} :: _ ->
       Loc_report.raise_errorf ~loc
         "Ill defined attribute %@send(first argument can't be const)"
-    | _ :: _ -> mk ~scopes ~variadic:splice (Decl_send {name}))
+    | _ :: _ ->
+      mk
+        ~scopes:(scopes ~global:false scope)
+        ~variadic:splice
+        (Decl_send {name}))
   | {val_send = Some _} ->
     Loc_report.raise_errorf ~loc
       "You used a FFI attribute that can't be used with %@send"
@@ -856,7 +878,7 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    set_name = None;
    get_name = None;
    splice;
-   scopes;
+   scope;
    mk_obj = _;
    return_wrapper = _;
   } ->
@@ -865,7 +887,8 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
         (Option.map
            (fun m -> External_ffi_types.Module_named m)
            external_module_name)
-      ~scopes ~variadic:splice
+      ~scopes:(scopes ~global:(external_module_name = None) ~next:name scope)
+      ~variadic:splice
       (Decl_new {name})
   | {new_name = Some _} ->
     Bs_syntaxerr.err loc
@@ -884,11 +907,11 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    splice = false;
    mk_obj = _;
    return_wrapper = _;
-   scopes;
+   scope;
   } ->
     if arg_type_specs_length = 2 then (
       reject_unit_arg ~loc "set" arg_type_specs;
-      mk ~scopes (Decl_set {name}))
+      mk ~scopes:(scopes ~global:false scope) (Decl_set {name}))
     else
       Loc_report.raise_errorf ~loc
         "Ill defined attribute %@set (two args required)"
@@ -908,11 +931,11 @@ let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
    splice = false;
    mk_obj = _;
    return_wrapper = _;
-   scopes;
+   scope;
   } ->
     if arg_type_specs_length = 1 then (
       reject_unit_arg ~loc "get" arg_type_specs;
-      mk ~scopes (Decl_get {name}))
+      mk ~scopes:(scopes ~global:false scope) (Decl_get {name}))
     else
       Loc_report.raise_errorf ~loc
         "Ill defined attribute %@get (only one argument)"

@@ -1,0 +1,13 @@
+{
+  "name": "cross_module_relative_external",
+  "sources": {
+    "dir": "src",
+    "subdirs": true
+  },
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".mjs",
+  "warnings": { "error": "A-113" }
+}

@@ -1,0 +1,1 @@
+- Add warning 113, on by default, for an exported `@inline` function that other modules can't inline, with the reason: it uses another value of its module, it's async or has a directive, or it calls an external with a relative path. It's still inlined in its own module. Turn it off for one binding with `@warning("-113")`.

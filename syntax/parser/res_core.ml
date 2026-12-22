@@ -357,82 +357,6 @@ let rec go_to_closing closing_token state =
     Parser.next state;
     go_to_closing closing_token state
 
-let is_es6_arrow_expression ~in_ternary p =
-  match Parser.peek p with
-  | Lident "async" | Lparen ->
-    Parser.lookahead p (fun state ->
-        (match Parser.peek state with
-        | Lident "async" -> Parser.next state
-        | _ -> ());
-        match Parser.peek state with
-        | Lident _ | Underscore -> (
-          Parser.next state;
-          match Parser.peek state with
-          | EqualGreater -> true
-          | _ -> false)
-        | Lparen -> (
-          let position = Parser.position state in
-          Parser.next state;
-          match Parser.peek state with
-          (* arrived at `()` here *)
-          | Rparen -> (
-            Parser.next state;
-            match Parser.peek state with
-            (* arrived at `() :` here *)
-            | Colon when not in_ternary -> (
-              Parser.next state;
-              match Parser.peek state with
-              (* arrived at `() :typ` here *)
-              | Lident _ -> (
-                Parser.next state;
-                (match Parser.peek state with
-                (* arrived at `() :typ<` here *)
-                | LessThan ->
-                  Parser.next state;
-                  go_to_closing GreaterThan state
-                | _ -> ());
-                match Parser.peek state with
-                (* arrived at `() :typ =>` or `() :typ<'a,'b> =>` here *)
-                | EqualGreater -> true
-                | _ -> false)
-              | _ -> true)
-            | EqualGreater -> true
-            | _ -> false)
-          | Dot (* uncurried *) -> true
-          | Backtick ->
-            false
-            (* (` always indicates the start of an expr, can't be es6 parameter *)
-          | _ -> (
-            go_to_closing Rparen state;
-            match Parser.peek state with
-            | EqualGreater -> true
-            (* | Lbrace TODO: detect missing =>, is this possible? *)
-            | Colon when not in_ternary -> true
-            | Rparen ->
-              (* imagine having something as :
-               * switch colour {
-               * | Red
-               *    when l == l'
-               *    || (&Clflags.classic && (l == Nolabel && !is_optional(l'))) => (t1, t2)
-               * We'll arrive at the outer rparen just before the =>.
-               * This is not an es6 arrow.
-               *)
-              false
-            | _ -> (
-              Parser.next_unsafe state;
-              (* error recovery, peek at the next token,
-               * (elements, providerId] => {
-               *  in the example above, we have an unbalanced ] here
-               *)
-              match Parser.peek state with
-              | EqualGreater
-                when (Parser.start_pos state).pos_lnum == position.pos_lnum ->
-                true
-              | _ -> false)))
-        | _ -> false)
-  | Lident _ | Underscore -> Parser.peek2 p = EqualGreater
-  | _ -> false
-
 let is_es6_arrow_functor p =
   Parser.peek p = Lparen
   && Parser.lookahead p (fun state ->
@@ -1781,6 +1705,105 @@ and parse_ternary_expr left_operand p =
     Ast_helper.Exp.ternary ~loc left_operand true_branch false_branch
   | _ -> left_operand
 
+(* After `(...):` outside a ternary, distinguish an arrow return type from a
+   type-constrained expression (e.g. `(async(1): int)`, `[(1, 2): (int, int)]`,
+   `unpack((x): s with type t = int)`). A valid return type followed by `=>`,
+   `{`, `->`, or a same-line expression body (other than `with` in `unpack`)
+   commits to arrow parsing so a missing `=>` still reports
+   `Did you forget a '=>' here?`. *)
+and has_arrow_return_type ~in_ternary state =
+  (not in_ternary)
+  &&
+  match Parser.peek state with
+  | Colon -> (
+    Parser.next state;
+    match Parser.peek state with
+    | EqualGreater -> true
+    | _ -> (
+      Parser.begin_region state;
+      let diagnostics_before = state.diagnostics in
+      ignore (parse_typ_expr ~es6_arrow:false state);
+      let typ_ok = state.diagnostics == diagnostics_before in
+      Parser.end_region state;
+      match Parser.peek state with
+      | EqualGreater -> true
+      | Lbrace | MinusGreater -> typ_ok
+      | token
+        when typ_ok
+             && (Parser.start_pos state).pos_lnum
+                == (Parser.position state).pos_lnum
+             && token <> Lident "with"
+             && Grammar.is_expr_start token ->
+        true
+      | _ -> false))
+  | _ -> false
+
+and is_lparen_es6_arrow_expression ~in_ternary state =
+  let position = Parser.position state in
+  Parser.next state;
+  match Parser.peek state with
+  (* arrived at `()` here *)
+  | Rparen -> (
+    Parser.next state;
+    match Parser.peek state with
+    | EqualGreater -> true
+    | Colon -> has_arrow_return_type ~in_ternary state
+    | _ -> false)
+  | Dot (* uncurried *) -> true
+  | Backtick ->
+    (* (` always indicates the start of an expr, can't be es6 parameter *)
+    false
+  | _ -> (
+    go_to_closing Rparen state;
+    match Parser.peek state with
+    | EqualGreater -> true
+    | Colon -> has_arrow_return_type ~in_ternary state
+    | Rparen ->
+      (* imagine having something as :
+       * switch colour {
+       * | Red
+       *    when l == l'
+       *    || (&Clflags.classic && (l == Nolabel && !is_optional(l'))) => (t1, t2)
+       * We'll arrive at the outer rparen just before the =>.
+       * This is not an es6 arrow.
+       *)
+      false
+    | _ -> (
+      Parser.next_unsafe state;
+      (* error recovery, peek at the next token,
+       * (elements, providerId] => {
+       *  in the example above, we have an unbalanced ] here
+       *)
+      match Parser.peek state with
+      | EqualGreater when (Parser.start_pos state).pos_lnum == position.pos_lnum
+        ->
+        true
+      | _ -> false))
+
+and is_async_es6_arrow_expression ~in_ternary p =
+  match Parser.peek p with
+  | Lident "async" -> (
+    match Parser.peek2 p with
+    | Lident _ | Underscore | Lparen ->
+      Parser.lookahead p (fun state ->
+          Parser.next state;
+          match Parser.peek state with
+          | Lident _ | Underscore ->
+            Parser.next state;
+            Parser.peek state = EqualGreater
+          | Lparen -> is_lparen_es6_arrow_expression ~in_ternary state
+          | _ -> false)
+    | _ -> false)
+  | _ -> false
+
+and is_es6_arrow_expression ~in_ternary p =
+  match Parser.peek p with
+  | Lparen ->
+    Parser.lookahead p (fun state ->
+        is_lparen_es6_arrow_expression ~in_ternary state)
+  | Lident _ | Underscore -> Parser.peek2 p = EqualGreater
+  | _ -> false
+
 and parse_es6_arrow_expression ?(arrow_attrs = []) ?context ?term_parameters
     ~async p =
   let start_pos = Parser.start_pos p in
@@ -2344,7 +2367,7 @@ and parse_operand_expr ~context p =
        In a guard, `async(x) =>` is a call followed by the case's `=>`.
     *)
       when context != GuardExpr
-           && is_es6_arrow_expression
+           && is_async_es6_arrow_expression
                 ~in_ternary:(context = TernaryTrueBranchExpr)
                 p ->
       let arrow_attrs = !attrs in
@@ -3090,7 +3113,7 @@ and parse_braced_or_record_expr p =
       2) expression x which happens to wrapped in braces
     Due to historical reasons, we always follow 2
   *)
-  | Lident "async" when is_es6_arrow_expression ~in_ternary:false p ->
+  | Lident "async" when is_async_es6_arrow_expression ~in_ternary:false p ->
     let expr = parse_async_arrow_expression p in
     let expr = parse_expr_block ~first:expr p in
     Parser.expect Rbrace p;

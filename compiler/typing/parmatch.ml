@@ -2358,23 +2358,14 @@ and shadowed_argument_liveness ~shadowing arg =
     | Some shadowed -> Never_matches [shadowed]
     | None -> payload_liveness arg)
 
-let literal_to_string : Variant_runtime.literal_tag -> string = function
-  | String s -> "\"" ^ s ^ "\""
-  | Int i -> string_of_int i
-  | Float f -> f
-  | BigInt b -> b ^ "n"
-  | Bool b -> string_of_bool b
-  | Null -> "null"
-  | Undefined -> "undefined"
-
 let shadowed_payload_reason shadowed =
   shadowed |> List.sort_uniq compare
   |> List.map (fun {payload_constructor; value; literal_constructor} ->
       Printf.sprintf
         "%s is the runtime value of constructor %s, so it is always matched as \
          %s, never as %s."
-        (literal_to_string value) literal_constructor literal_constructor
-        payload_constructor)
+        (Variant_runtime.literal_to_string value)
+        literal_constructor literal_constructor payload_constructor)
   |> String.concat "\n  "
 
 (********************************)

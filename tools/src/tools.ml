@@ -385,7 +385,8 @@ let make_id module_path ~identifier =
   identifier :: module_path |> List.rev |> Shared_types.ident
 
 let get_source ~root_path ({loc_start} : Location.t) =
-  let line, col = Pos.of_lexing loc_start in
+  let line = loc_start.pos_lnum - 1 in
+  let col = Utf16_column.of_position loc_start in
   let filepath =
     Files.relpath root_path loc_start.pos_fname
     |> Files.split Filename.dir_sep

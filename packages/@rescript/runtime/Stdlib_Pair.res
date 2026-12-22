@@ -46,6 +46,7 @@ Pair.equal((1, "test"), (1, "test"), Int.equal, String.equal) == true
 Pair.equal((1, "test"), (2, "test"), Int.equal, String.equal) == false
 ```
 */
+@inline
 let equal = ((a1, a2), (b1, b2), eq1, eq2) => eq1(a1, b1) && eq2(a2, b2)
 
 /**
@@ -61,6 +62,7 @@ Pair.compare((1, "a"), (1, "b"), Int.compare, String.compare) == Ordering.less
 Pair.compare((2, "a"), (1, "b"), Int.compare, String.compare) == Ordering.greater
 ```
 */
+@inline
 let compare = ((a1, a2), (b1, b2), cmp1, cmp2) =>
   switch cmp1(a1, b1) {
   | 0. => cmp2(a2, b2)

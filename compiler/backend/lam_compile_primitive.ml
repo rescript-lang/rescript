@@ -74,7 +74,7 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
   match prim with
   | Pis_not_none -> Js_of_lam_option.is_not_none (Ext_list.singleton_exn args)
   | Pcreate_extension s -> E.make_exception s
-  | Praw_js_code {code; code_info} -> E.raw_js_code code_info code
+  | Praw_js_code raw -> E.raw_js_code raw
   (* FIXME: save one allocation
      trim can not be done before syntax checking
      otherwise location is incorrect
@@ -141,7 +141,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
       let oid : Lam_module_ident.t =
         {
           id;
-          kind = External {name = bundle; default; import_attributes};
+          kind =
+            External {name = bundle; default; import_attributes; file = None};
           dynamic_import = true;
         }
       in
@@ -181,7 +182,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
       tag_info args
   | Pval_from_option ->
     Js_of_lam_option.val_from_option (Ext_list.singleton_exn args)
-  | Pval_from_option_not_nest -> Ext_list.singleton_exn args
+  | Pval_from_option_not_nest | Pnot_nested_option ->
+    Ext_list.singleton_exn args
   | Pfield (i, fld_info) ->
     Js_of_lam_block.field fld_info
       (Ext_list.singleton_exn args)
@@ -191,7 +193,7 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
   | Pnegint ->
     (* #977 *)
     E.int32_minus E.zero_int_literal (Ext_list.singleton_exn args)
-  | Pnegfloat -> E.float_minus E.zero_float_lit (Ext_list.singleton_exn args)
+  | Pnegfloat -> E.float_neg (Ext_list.singleton_exn args)
   | Pnegbigint ->
     E.bigint_op Minus E.zero_bigint_literal (Ext_list.singleton_exn args)
   (* Negate boxed int end*)
@@ -566,7 +568,7 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
          {
            name = "::";
            num_nonconst = 1;
-           runtime = Ast_untagged_variants.generated_block_runtime ~name:"::";
+           runtime = Runtime_attributes.generated_block_runtime ~name:"::";
          })
       args
   | Pmakedict -> (
@@ -599,6 +601,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
          args)
   | Pdict_has -> (
     match args with
+    (* [Lam_compile.hold_dict_has] has bound the dict to a temporary when it
+       must be evaluated before the key *)
     | [obj; prop] -> E.in_ prop obj
     | _ ->
       Loc_report.raise_errorf ~loc

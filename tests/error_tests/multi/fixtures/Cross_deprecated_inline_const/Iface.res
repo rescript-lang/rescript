@@ -1,0 +1,1 @@
+@inline let name = "old"

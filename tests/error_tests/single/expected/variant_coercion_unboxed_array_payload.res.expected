@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_coercion_unboxed_array_payload.res[0m:[2m2:20-30[0m
+
+  1 [2m│[0m @unboxed type t = Strings(array<string>) | @as("none") None
+  [1;31m2[0m [2m│[0m let g = (v: t) => ([1;31mv :> string[0m)
+  3 [2m│[0m 
+
+  Type t is not a subtype of string 
+
+  The constructor [1;33mStrings[0m of unboxed variant [1;33mt[0m has a payload of type [1;33marray<string>[0m, which is not compatible with [1;33mstring[0m.

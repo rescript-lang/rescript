@@ -11,9 +11,9 @@ apart (rule 6). The user manual describes the feature in
 This document states the rules the compiler implements. Each rule names the
 code that implements it and the tests that pin it. Tests named
 `spec_test` are in
-[`tests/tests/src/untagged_variants_spec_test.res`](../../tests/tests/src/untagged_variants_spec_test.res);
+[`tests/compiler_tests/src/untagged_variants_spec_test.res`](../../tests/compiler_tests/src/untagged_variants_spec_test.res);
 the committed `.mjs` beside it shows the checks emitted for each declaration.
-Fixtures are in `tests/build_tests/super_errors/fixtures/` unless another
+Fixtures are in `tests/error_tests/single/fixtures/` unless another
 directory is named.
 
 ## Rules
@@ -66,7 +66,7 @@ a payload and `@tag` on the type do not change the representation.
 | `@unboxed @tag("kind") type t = TI({x: int}) \| TS(string)` | `TI({x: 1})` | `{x: 1}` |
 | `@unboxed type t = @as("x") AsX(string) \| AsY(int)` | `AsX("v")` | `"v"` |
 
-- Implementation: `ast_untagged_variants.ml:declared_tag` (a case without
+- Implementation: `runtime_attributes.ml:declared_tag` (a case without
   `@as` is its name, resolved once in the layout), `translcore.ml:transl_exp0`
   (constructor application).
 - Tests: `spec_test` rule 2.
@@ -79,13 +79,13 @@ constructor. An int literal must fit the compiler's native integer; it is
 emitted with the 32-bit representation of `int` values, so `@as(4294967297)`
 is the number `1`.
 
-- Implementation: `ast_untagged_variants.ml:runtime_tag_of_parsetree`,
+- Implementation: `runtime_attributes.ml:runtime_tag_of_parsetree`,
   `process_constructor_tag`.
 - Tests: fixtures `UntaggedInvalidVariantAsAnnotation.res`
   ("A variant case annotation @as(...) must be a string, integer, float,
   bigint, boolean, null, or undefined."), `VariantAsIntegerOutOfRange.res`,
   `UntaggedDuplicatedBsAs.res`; `spec_test` rule 2;
-  `tests/tests/src/unboxed_variant_fold_test.res` (`wide`).
+  `tests/compiler_tests/src/unboxed_variant_fold_test.res` (`wide`).
 
 ### 4. Payload kinds
 
@@ -125,7 +125,7 @@ builtin payload type. `@notUndefined` on an abstract type leaves it unknown.
   `UntaggedNonUnary2.res` ("Constructor A has more than one argument."),
   `UntaggedUnknown.res` (`list<float>` is unknown),
   `untagged_unannotated_stdlib_name.res` (a type named like a stdlib class
-  is unknown); `tests/tests/src/untagged_runtime_annotations_test.res`,
+  is unknown); `tests/compiler_tests/src/untagged_runtime_annotations_test.res`,
   `untagged_builtin_alias_test.res`.
 - Shaped by #6121, #6208, #6219, #6279, #6368, #6394, #6550, #6670.
 
@@ -150,6 +150,43 @@ does, and `@scope` puts its properties in front of the path, so
 @module("three") @instanceOf("Mesh") type mesh // x instanceof Three.Mesh
 @module("./shapes.js") @instanceOf("default") type shape
 ```
+
+A module path that is `.`, `..` or starts with `./` or `../` is read from the
+file that declares the type, as the path of an external is. In a package it
+names a file of the package, and that file is the class's module: for a type
+of `src/shapes/Shapes.res` in the package `shapes`, `"./shapes.js"` is
+`src/shapes/shapes.js`, and so is `"../shapes/shapes.js"` in
+`src/app/App.res`. The class records the package and the path from its root,
+with `.` segments left out and `..` resolved. The build system passes the
+directory of the source with `-bs-source-dir`, for an interface as for its
+implementation, since the compiler's artifacts are in one flat directory;
+editor tooling compiles with the same arguments. A tool that passes
+`-bs-package-name` without it gets an error for such a type and for a check
+of one of the same package; the directory is that of the real source, also
+where the tool compiles a copy of it. The path is
+compared as a string and no module is resolved, so `"./shapes"`,
+`"./shapes.js"` and `"./Shapes.js"` are three classes, as are a directory and
+its `index.js`, and a relative path and the package's own name.
+
+A check imports the file by its path from the module being compiled:
+`../shapes/shapes.js` in `src/app` and `./shapes.js` beside `Shapes.res`. A
+module of another package imports `shapes/src/shapes/shapes.js`
+(`tests/project_tests/instance_of_relative_module`). That also holds for a
+package that reaches the type through a dependency and does not depend on
+`shapes` itself: nothing checks that it can resolve `shapes`, as nothing does
+for the package of a `@module("three")` class. Like the module of an
+external, the file has to be beside the output of its directory: output that
+is not written beside the sources needs a copy of it, which another package
+imports as `shapes/lib/js/src/shapes/shapes.js`. Every package of a build is
+written with the package specs of the root project, so the place of the
+importing module's own output among its sources gives that path. A package
+that limits its `exports` has to export the file for other packages. A path
+that leaves the package, to a file beside it, keeps its `..` in front and is
+imported by the modules of the package only: a check in another package is
+an error. A file that is compiled without
+a package has no package root, so its path stays as it is written, in every
+module that checks the class, and it imports a file of a package from beside
+the package's sources.
 
 On a type without `@instanceOf`, `@module` and `@scope` have no effect, so
 they are errors. Before #9239 the compiler ignored them on every type without
@@ -178,7 +215,16 @@ outermost annotation decides. A shape is resolved in the environment the
 type is declared in, so an interface's shape is what its users see, even
 where the implementation knows more. An annotation that repeats
 the abbreviated type's, as the declarations of a module alias do, adds no
-superclass.
+superclass. It repeats it when it names the same class: in another directory,
+a relative module path is written as the path from there to the same file.
+A public abbreviation cannot declare a class. With the annotation of the
+abbreviated type, word for word, it names that type's class, also in another
+directory, where the relative path leads elsewhere: an interface that is
+printed for a module that includes a module of another directory has such
+declarations. A private abbreviation with that annotation is read like any
+other and declares a subclass in the file the path leads to from its own
+directory, and so is an abstract type: a printed signature with an abstract
+type of a relative class needs its path rewritten for another directory.
 
 An annotation on an abbreviation must agree with the abbreviated type. It can
 refine a type whose representation the compiler does not see, an abstract
@@ -209,7 +255,7 @@ module has the functions of `TypedArray` for its own type, through the
 | Declaration | Error | Fixture |
 | --- | --- | --- |
 | `@typeOf("string") type t = option<string>`, `type t<'a> = 'a`, an abbreviation of `unit`, `list<_>` or a variant | @typeOf on a type abbreviation must describe an abstract type, ... | `runtime_annotation_on_option.res`, `runtime_annotation_on_type_variable.res` |
-| `@notUndefined type t = option<int>` | @notUndefined on a type abbreviation must describe an abstract type, ... | `not_undefined_on_option.res`, `tests/build_tests/not_undefined_attribute` |
+| `@notUndefined type t = option<int>` | @notUndefined on a type abbreviation must describe an abstract type, ... | `not_undefined_on_option.res`, `tests/project_tests/not_undefined_attribute` |
 | `@typeOf("number") type t = sym` with `@typeOf("symbol") type sym`, `@typeOf("string") type t = int`, or an abbreviation of a function type, a record or a tuple | This annotation, @typeOf("number"), contradicts the abbreviated type, whose values are recognized by @typeOf("symbol"). An array or tuple is recognized by Array.isArray. | `runtime_annotation_contradicts_manifest.res`, `runtime_annotation_contradicts_builtin.res`, `runtime_annotation_contradicts_function.res`, `runtime_annotation_contradicts_tuple.res` |
 | `@instanceOf("Date") type date = X.t` in a functor of `X`, or over `(type a)`; `@notUndefined type t = X.t` | @instanceOf cannot describe the type of a functor parameter, ... | `instance_of_functor_parameter.res`, `type_of_locally_abstract_type.res`, `not_undefined_on_functor_parameter_type.res` |
 | `@instanceOf("Dog") type dog = animal`, `= animal<int>`, or `= phantom<int>` with `type phantom<'a> = animal` | A subclass must be a private abbreviation ... | `instance_of_public_subclass.res`, `instance_of_public_subclass_instance.res`, `instance_of_public_subclass_through_alias.res` |
@@ -241,7 +287,104 @@ variant a class is identified by its path and its module, so two types of the
 same class are one case (rule 6), while a global `Mesh` and the `Mesh` that
 `"three"` exports are two; across a signature the two declarations must also
 state the same superclasses and module
-(`runtime_annotation_interface_module_class.res`).
+(`runtime_annotation_interface_module_class.res`). A relative module in a
+package is the file it names, whichever file declares the type and however
+the path is written. Two types that name one file are one class: a variant
+has at most one of them, and a signature in one directory can state the class
+of a type in another, as a facade does with an abstract type over a type of
+an internal module. The same path in two directories names two files, so two
+classes. Without a package the path is compared as it is written
+(`Cross_instance_of_relative_module`).
+
+Coercions go by the classes the declarations state, so that every package
+can declare the slice of a class it uses, such as the DOM's `Element`, and
+still hand its values to another package's declaration of the class. For a
+type $`t`$ whose values are instances of a class, let $`K(t)`$ be the set of
+classes its declarations state: the class of the first declaration on its
+chain of abbreviations that states a shape, and that declaration's
+superclasses. A type $`t`$ *names* a class when it is nothing but that class:
+its own declaration carries `@instanceOf`, and is abstract or a private
+abbreviation of a type that names another class, of which it declares a
+subclass. Every instance of the class is then a value of $`t`$. The rule, in
+any modules or packages:
+
+```math
+\frac{t_2 \ \mathrm{names\ a\ class} \qquad K(t_2) \subseteq K(t_1)}{t_1 :> t_2}
+```
+
+- The relation is reflexive and transitive, because $`\subseteq`$ is. Each
+  value of $`t_1`$ is an instance of every class in $`K(t_1)`$, as its
+  declarations state, so of the class $`t_2`$ names.
+- The compiler cannot check a JavaScript class hierarchy, so it trusts the
+  class and the superclasses a declaration states, like the type of an
+  external. What a declaration states wrongly holds for its values in every
+  package: the values of `@instanceOf("Node") type node = private element`,
+  which calls `Element` a superclass of `Node`, coerce to any declaration of
+  `Element`.
+- A type with something else behind it names no class, so nothing coerces
+  into it by this rule, and it coerces out with the classes of the type it
+  abbreviates. That is a private abbreviation that does not declare a
+  subclass, such as `type mine = private element`,
+  `@notUndefined type mine = private element` or
+  `@instanceOf("Element") type mine = private element`, and an annotated one of a
+  record, an object or an abstract type without a class, such as
+  `@instanceOf("Element") type el = private {secret: int}`: only its own
+  module makes its values.
+- Where a coercion needs equal types, an invariant parameter as in
+  `array<_>` and `ref<_>` or a mutable field, the rule applies both ways, so
+  the two types state the same classes: $`K(t_1) = K(t_2)`$.
+- The rule is for `:>` only. Type equality, signature matching and the types
+  of patterns still take two declarations of a class as two types.
+- A class type with parameters, such as `Map.t<'k, 'v>`, is not covered: it
+  coerces along its own abbreviations only, as before.
+- A class of a relative module, as in `@module("./shapes.js")`, is the file
+  the path leads to from the file that declares the type, so declarations in
+  any directory of a package that lead to one file state one class, and the
+  same path from another directory states another
+  (`tests/project_tests/instance_of_relative_module`). In a file compiled
+  without a package the path is kept as written, which does not say which
+  file it is: nothing coerces by this rule to a type that states such a
+  class; it is still reached along its own abbreviations.
+
+```rescript
+module WebAPI = {
+  @instanceOf("Node") type node
+  @instanceOf("Element") type element = private node
+  @instanceOf("HTMLInputElement") type input = private element
+}
+module ReactDOM = {
+  @instanceOf("Element") type element
+  type props = {container: element}
+}
+
+let f = (input: WebAPI.input, el: WebAPI.element) => {
+  // K(ReactDOM.element) = {Element} ⊆ {HTMLInputElement, Element, Node}
+  let props: ReactDOM.props = {container: (input :> ReactDOM.element)}
+  (el :> ReactDOM.element) // {Element} ⊆ {Element, Node}
+}
+```
+
+A type clash where the rule refuses the coercion between two class types,
+such as an argument of one declaration passed for another, also directly or
+inside another type such as `option<_>`, explains it the same way when the
+source states the target's class, since the two types then both read as that
+class (`error_message_utils.ml:print_extra_type_clash_help`). Two unrelated
+classes get the plain type clash.
+
+| Coercion | Error | Fixture |
+| --- | --- | --- |
+| `(element :> Dom.input)` with `element: View.element` | View.element is the class Element, a subclass of Node. Dom.input is the class HTMLInputElement, a subclass of Element and Node. A class type coerces to a class type when it states that type's class and all its superclasses. View.element does not state HTMLInputElement. | `class_identity_not_an_ancestor.res` |
+| `(el :> WebAPI.element)` with `el: ReactDOM.element` | ReactDOM.element is the class Element and declares no superclass. WebAPI.element is the class Element, a subclass of Node. ... ReactDOM.element does not state Node. | `class_identity_fewer_superclasses.res` |
+| `(els :> array<ReactDOM.element>)` with `els: array<WebAPI.element>` | Type WebAPI.element is not compatible with type ReactDOM.element | `class_identity_invariant.res` |
+| `(x :> Mine.el)` with `x: W.element` and `@instanceOf("Element") type el = private shape`, `shape` a record | Type W.element is not a subtype of Mine.el | `class_identity_behind_record.res` |
+| `(el :> validated)` with `@notUndefined type validated = private element` | Type element is not a subtype of validated | `class_identity_refinement.res` |
+| `(x :> V.checked)` with `@instanceOf("Element") type checked = private W.element` | Type W.element is not a subtype of V.checked | `class_identity_restated_refinement.res` |
+| `(mesh :> Three.mesh)` with `mesh` a global `Mesh` and `Three.mesh` the `Mesh` that `"three"` exports | Scene.mesh does not state Mesh from "three". | `class_identity_module.res` |
+| `(circle :> B.circle)`, both `@module("./shapes.js") @instanceOf("Circle")` | A relative module path names a file next to the one that declares the type, so another declaration with the same path is not known to be the same class, and does not coerce to it. | `class_identity_relative_module.res` |
+| `WebAPI.focus(element)` with `element: ReactDOM.element` | This has type: ReactDOM.element But this function argument is expecting: WebAPI.element ReactDOM.element is the class Element and declares no superclass. ... ReactDOM.element does not state Node. | `class_identity_argument_fewer_superclasses.res` |
+| `WebAPI.focusFirst(element)` with `element: option<ReactDOM.element>` | The incompatible parts: ReactDOM.element vs WebAPI.element ReactDOM.element is the class Element and declares no superclass. ... ReactDOM.element does not state Node. | `class_identity_argument_nested.res` |
+| `W.test(date)` with `date: W.date`, `W.test` taking a `RegExp` class type | This has type: W.date But this function argument is expecting: W.regexp | `class_identity_argument_unrelated.res` |
+| `B.area(circle)` with `circle: A.circle`, both `@module("./shapes.js") @instanceOf("Circle")` | This has type: A.circle But this function argument is expecting: B.circle B.circle is the class Circle from "./shapes.js". A relative module path names a file ... | `class_identity_argument_relative_module.res` |
 
 The class path is a dot-separated list of identifiers whose first one is not
 a JavaScript keyword. In a module, the path names an export, which can be
@@ -269,7 +412,8 @@ An unknown `typeof` is an error too (`type_of_invalid.res`). The class is read
 as a global; where a local binding of the same name is in scope, it is read
 through `globalThis` (#8785). A class of a module is read through the module's
 import, which the module that compiles the check adds, wherever the type is
-declared (`untagged_module_class_test.res`). The compiler trusts the annotations, as it
+declared (`untagged_module_class_test.res`), a file of a package by its path
+from that module. The compiler trusts the annotations, as it
 trusts the type of an external: a value that is not what its type declares is
 recognized by what it is (rule 10).
 
@@ -292,19 +436,21 @@ written (Known bugs).
   `variant_runtime.mli:value_shape`; `variant_layout.ml:declaration_shape`,
   `resolve_shapes`, `value_shape`, `payload_kind`;
   `typedecl.ml:check_manifest_annotation`; `typeopt.ml:abstractness`,
-  `undefinedness`; `ast_untagged_variants.ml:process_runtime_annotation`,
+  `undefinedness`; `runtime_attributes.ml:process_runtime_annotation`,
   `unsupported_class`, `check_runtime_annotation`;
   `includecore.ml:compare_runtime_annotations`;
   `variant_runtime.ml:Instance`;
-  `lam_compile_external_call.ml:class_constructor`.
+  `lam_compile_external_call.ml:class_constructor`; coercions:
+  `ctype.ml:class_coercion`.
 - Tests: `spec_test` rules 4 and 5;
-  `tests/tests/src/untagged_runtime_annotations_test.res`,
+  `tests/compiler_tests/src/untagged_runtime_annotations_test.res`,
   `untagged_runtime_annotations_shadow_test.res`,
   `untagged_file_blob_test.res`, `not_undefined_interface_test.res`,
+  `class_identity_test.res`,
   `not_undefined_abbreviation_test.res`; the fixtures above,
   `UntaggedAtMostOneInstance.res`, `UntaggedTupleAndArray.res`,
   `not_undefined_functor_argument.res`, `not_undefined_functor_parameter.res`;
-  `tests/build_tests/super_errors_multi/fixtures/`
+  `tests/error_tests/multi/fixtures/`
   `Cross_runtime_annotation_hidden_superclass`,
   `Cross_runtime_annotation_hidden_base`,
   `Cross_runtime_annotation_claimed_by_interface`,
@@ -350,7 +496,7 @@ belongs to.
 
 - Implementation: `variant_layout.ml:check_invariant`,
   `variant_runtime.ml:literal_value_key`.
-- Tests: the fixtures above; `tests/tests/src/unboxed_variant_fold_test.res`
+- Tests: the fixtures above; `tests/compiler_tests/src/unboxed_variant_fold_test.res`
   (a number and a bigint literal with the same digits); `TaggedDuplicateLiteral.res`,
   `multiple_tag_1.res`, `multiple_tag_2.res` (tagged variants).
 - Shaped by #6128, #6136, #7441, #8777, #8953.
@@ -403,7 +549,7 @@ does not cover it.
 
 - Implementation: `untagged_dispatch.ml:plan` (the literal part);
   `parmatch.ml` (shadowed payload patterns, exhaustiveness).
-- Tests: `spec_test` rule 7; `tests/tests/src/untagged_variants_heuristic.res`
+- Tests: `spec_test` rule 7; `tests/compiler_tests/src/untagged_variants_heuristic.res`
   (literals that skip the `switch`); `unboxed_variant_fold_test.res`
   (`answerName2`, `bigintOrPayloadName`); fixtures
   `warning_11_untagged_literal_shadows_payload.res`,
@@ -467,8 +613,8 @@ context, where they are labeled; an arm of an `if` is not
   `ounit_untagged_dispatch_tests.ml` pin plans as data.
 - Tests: `spec_test` rules 4, 5 and 8 (`instanceName` shows the chain in
   declaration order, `objectFirst` the unchecked last arm);
-  `tests/tests/src/UntaggedVariants.res` (`AllInstanceofTypes`,
-  `MergeCases`); `tests/tests/src/untagged_runtime_annotations_test.res`
+  `tests/compiler_tests/src/UntaggedVariants.res` (`AllInstanceofTypes`,
+  `MergeCases`); `tests/compiler_tests/src/untagged_runtime_annotations_test.res`
   (subclasses, the function case, a missing class);
   `untagged_default_arm_test.res` (`Symbol.hasInstance`, incomplete
   matches); `untagged_loop_control_test.res` (`break`, `continue`).
@@ -494,7 +640,7 @@ as a record case does.
 - Implementation: `untagged_dispatch.ml:plan` (`null_guard`),
   `payload_part`.
 - Tests: `spec_test` rule 9; `UntaggedVariants.res` (`ObjectAndNull`, `Json`);
-  `tests/tests/src/untagged_default_arm_test.res`.
+  `tests/compiler_tests/src/untagged_default_arm_test.res`.
 - Shaped by #6219, #7303, #8253, #8255, #8279, #8995.
 
 ### 10. Values outside every case
@@ -532,7 +678,7 @@ matched at run time.
 
 - Implementation: `lambda.ml:switch` (`untagged_value`, `untagged_plan`),
   `untagged_dispatch.ml:select`.
-- Tests: `tests/tests/src/unboxed_variant_fold_test.res`; `spec_test` rule 10
+- Tests: `tests/compiler_tests/src/unboxed_variant_fold_test.res`; `spec_test` rule 10
   (a folded value outside every case); `ounit_untagged_dispatch_tests.ml`
   compares the plans of random variants and matches with rules 7 to 9.
 - Shaped by #8631.
@@ -578,8 +724,8 @@ hold `undefined`.
 
 - Implementation: `typeopt.ml:type_cannot_contain_undefined`.
 - Tests: `spec_test` rule 12; `UntaggedVariants.res`
-  (`OptionUnboxingHeuristic`); `tests/tests/src/option_wrapping_test.res`;
-  `tests/build_tests/option_transitive_dependency`.
+  (`OptionUnboxingHeuristic`); `tests/compiler_tests/src/option_wrapping_test.res`;
+  `tests/project_tests/option_transitive_dependency`.
 - Shaped by #6222, #6233, #8719, #8954.
 
 ### 13. `@tag` and interfaces
@@ -600,11 +746,11 @@ payload does not change its representation (rule 2) and is not compared.
 Type declarations in messages print the `@as` of nullary and tagged cases.
 
 - Implementation: `variant_layout.ml:layout_from_type_variant`,
-  `ast_untagged_variants.ml:process_tag_name`, `check_tag_field_conflicts`;
+  `runtime_attributes.ml:process_tag_name`, `check_tag_field_conflicts`;
   `includecore.ml:compare_variants`, `type_declarations`.
 - Tests: `spec_test` rule 13; fixtures `UntaggedTagFieldNameConflict.res`,
   `variant_tag_overlaps_with_field.res`, `UntaggedInvalidVariantTagAnnotation.res`,
-  `UntaggedImplIntf.res`; `tests/build_tests/super_errors_multi/fixtures/`
+  `UntaggedImplIntf.res`; `tests/error_tests/multi/fixtures/`
   `Iface_unboxed_variant_mismatch`, `Iface_tag_name_mismatch`,
   `Iface_variant_representation_mismatch`; `variant_payload_tag_mismatch.res`.
 - Shaped by #6498, #6513, #6669, #7875, #8956.

@@ -1,0 +1,1 @@
+- Fix `Dict.has` evaluating its key before its dict.

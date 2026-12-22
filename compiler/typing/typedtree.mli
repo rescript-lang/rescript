@@ -345,7 +345,7 @@ and structure_item = {
 }
 
 and structure_item_desc =
-  | Tstr_eval of expression * attributes
+  | Tstr_eval of expression * attributes * Types.throws list
   | Tstr_value of rec_flag * value_binding list
   | Tstr_primitive of value_description
   | Tstr_type of rec_flag * type_declaration list
@@ -370,6 +370,7 @@ and value_binding = {
   vb_pat: pattern;
   vb_expr: expression;
   vb_attributes: attributes;
+  vb_throws: Types.throws list;  (** The exceptions its [@throws] names *)
   vb_loc: Location.t;
 }
 
@@ -594,3 +595,8 @@ val mknoloc : 'a -> 'a Asttypes.loc
 val mkloc : 'a -> Location.t -> 'a Asttypes.loc
 
 val pat_bound_idents : pattern -> Ident.t list
+
+val exp_warning_attributes : expression -> attributes
+(** The attributes whose warning settings apply to an expression, in the order
+    [Builtin_attributes.warning_scope] takes them: its own, then those of the
+    type constraints around it, which [exp_extra] holds outermost first. *)

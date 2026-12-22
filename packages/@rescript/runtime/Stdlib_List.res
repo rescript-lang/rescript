@@ -82,6 +82,7 @@ external mutableCell: ('a, list<'a>) => list<'a> = "#makemutablelist"
    - the cell is not empty
 */
 
+@inline
 let head = x =>
   switch x {
   | list{} => None
@@ -94,6 +95,7 @@ let headOrThrow = x =>
   | list{x, ..._} => x
   }
 
+@inline
 let tail = x =>
   switch x {
   | list{} => None
@@ -106,6 +108,7 @@ let tailOrThrow = x =>
   | list{_, ...t} => t
   }
 
+@inline
 let add = (xs, x) => list{x, ...xs}
 
 /* Assume `n >=0` */

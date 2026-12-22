@@ -24,17 +24,39 @@ type subtype_context =
   | Coercion_target_variant_not_unboxed of {
       variant_name: Path.t;
       primitive: Path.t;
-    }  (** Coercing a primitive to a variant that is not unboxed. *)
+    }
+      (** Coercing a primitive to a variant that has a catch-all case for it,
+          but is not unboxed. *)
   | Coercion_target_variant_does_not_cover_type of {
       variant_name: Path.t;
       primitive: Path.t;
+      unboxed: bool;
     }
       (** Coercing a primitive to a variant that does not have a catch-all case. *)
+  | Coercion_with_bool_or_unit of {typename: Path.t}
+      (** Coercing [bool] or [unit] to or from another type. *)
+  | Coercion_from_unknown  (** Coercing [unknown] to another type. *)
+  | Coercion_to_unknown  (** Coercing another type to [unknown]. *)
   | Variant_constructor_runtime_representation_mismatch of {
       variant_name: Path.t;
       issues: Variant_coercion.variant_runtime_representation_issue list;
     }
       (** A variant constructor's runtime representation does not match the target variant. *)
+  | Variant_constructor_tag_mismatch of {
+      left_variant_name: Path.t;
+      right_variant_name: Path.t;
+      constructor_name: string;
+      left_tag: Variant_runtime.literal_tag;
+      right_tag: Variant_runtime.literal_tag;
+    }  (** A constructor has different runtime tags in the two variants. *)
+  | Variant_constructor_payload_mismatch of {
+      left_variant_name: Path.t;
+      right_variant_name: Path.t;
+      constructor_name: string;
+      payloads: (type_expr list * type_expr list) option;
+    }
+      (** A constructor's payload does not coerce to its payload in the other
+          variant. [payloads] are both payloads when they are tuples. *)
   | Variant_configurations_mismatch of {
       left_variant_name: Path.t;
       right_variant_name: Path.t;
@@ -54,6 +76,26 @@ type subtype_context =
   | Coercion_into_private_type of {typename: Path.t}
       (** The target is a private record or variant, whose values only its own
           module can build. *)
+  | Class_not_stated of {
+      source: Path.t;
+      source_class: Variant_runtime.Instance.class_name;
+      source_ancestors: Variant_runtime.Instance.class_name list;
+      target: Path.t;
+      target_class: Variant_runtime.Instance.class_name;
+      target_ancestors: Variant_runtime.Instance.class_name list;
+      missing: Variant_runtime.Instance.class_name list;
+    }
+      (** Both types are class types ([@instanceOf]), and [missing], nonempty,
+          lists the classes [target] states (its class and its declared
+          superclasses, nearest first) that [source] does not. *)
+  | Class_of_relative_module of {
+      target: Path.t;
+      class_name: Variant_runtime.Instance.class_name;
+    }
+      (** Both types are class types, and [target] states [class_name], a class
+          of a module path relative to the file that declares it. Another
+          declaration is not known to state that class, also with the same
+          path. *)
   | Record_array_mismatch of {
       array_record_name: Path.t;
       object_record_name: Path.t;

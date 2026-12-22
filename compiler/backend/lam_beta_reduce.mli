@@ -24,19 +24,13 @@
 
 (** Beta reduction of lambda IR *)
 
-val no_names_beta_reduce :
-  assignable:Set_ident.t ->
-  Ident.t list ->
-  Lambda.t ->
-  Lambda.t list ->
-  Lambda.t
+val no_names_beta_reduce : Ident.t list -> Lambda.t -> Lambda.t list -> Lambda.t
 (* Compile-time beta-reduction of functions immediately applied:
       Lapply(Lfunction(Curried, params, body), args, loc) ->
         let param1 = arg1 in ... let paramN = argN in body
       Lapply(Lfunction(Tupled, params, body), [Lprim(Pmakeblock(args))], loc) ->
         let param1 = arg1 in ... let paramN = argN in body
-   Assumes |args| = |params|. [assignable] are the variables some [Lassign]
-   assigns.
+   Assumes |args| = |params|.
 
    This function is used while counting used vars, no new names
    are generated to make this more complex
@@ -49,9 +43,20 @@ val no_names_beta_reduce :
  *)
 
 val propagate_beta_reduce :
-  Lam_stats.t -> Ident.t list -> Lambda.t -> Lambda.t list -> Lambda.t
+  result_not_nested:bool ->
+  Lam_stats.t ->
+  Ident.t list ->
+  Lambda.t ->
+  Lambda.t list ->
+  Lambda.t
+(** [result_not_nested] is the inlined call's [ap_result_not_nested]. When it
+    is set, a [Some] the body returns no longer wraps its payload, and a call
+    it returns gets the same mark; the body is rewritten for that before the
+    arguments are substituted. The same holds for
+    [propagate_beta_reduce_with_map]. *)
 
 val propagate_beta_reduce_with_map :
+  result_not_nested:bool ->
   Lam_stats.t ->
   Lam_var_stats.stats Map_ident.t ->
   Ident.t list ->

@@ -106,7 +106,7 @@ and path_bigint = Pident ident_bigint
 
 and path_string = Pident ident_string
 
-and path_unkonwn = Pident ident_unknown
+and path_unknown = Pident ident_unknown
 
 and path_promise = Pident ident_promise
 
@@ -146,7 +146,7 @@ let type_bigint () = Domain.DLS.get type_bigint_key
 let type_string_key = predefined_type path_string
 let type_string () = Domain.DLS.get type_string_key
 
-let type_unknown_key = predefined_type path_unkonwn
+let type_unknown_key = predefined_type path_unknown
 let type_unknown () = Domain.DLS.get type_unknown_key
 
 let predefined_types =
@@ -159,7 +159,7 @@ let predefined_types =
     (type_exn_key, path_exn);
     (type_bigint_key, path_bigint);
     (type_string_key, path_string);
-    (type_unknown_key, path_unkonwn);
+    (type_unknown_key, path_unknown);
   ]
 
 let reset_for_request () =
@@ -188,8 +188,6 @@ and ident_error = ident_create_predef_exn "Error"
 and ident_js_exn = ident_create_predef_exn "JsExn"
 
 and ident_not_found = ident_create_predef_exn "Not_found"
-
-and ident_end_of_file = ident_create_predef_exn "End_of_file"
 
 and ident_division_by_zero = ident_create_predef_exn "Division_by_zero"
 
@@ -248,10 +246,11 @@ and ident_some = ident_create "Some"
 and ident_ctor_unknown = ident_create "Unknown"
 
 (* Predefined declarations are built by hand, so their layouts are too *)
-let plain_variant (cstrs : Types.constructor_declaration list) =
+let plain_variant ?(unboxed = false)
+    (cstrs : Types.constructor_declaration list) =
   Type_variant
     ( cstrs,
-      Variant_runtime.plain_layout
+      Variant_runtime.plain_layout ~unboxed
         (List.map
            (fun (c : Types.constructor_declaration) ->
              (Ident.name c.cd_id, c.cd_args <> Cstr_tuple []))
@@ -349,7 +348,7 @@ let common_initial_env add_type add_extension empty_env =
       type_params = [];
       type_arity = 0;
       type_kind =
-        plain_variant
+        plain_variant ~unboxed:true
           [
             {
               cd_id = ident_ctor_unknown;
@@ -405,6 +404,7 @@ let common_initial_env add_type add_extension empty_env =
               Parsetree.PStr [] );
           ];
         ext_is_exception = true;
+        ext_identity = None;
       }
   in
   empty_env
@@ -430,7 +430,6 @@ let common_initial_env add_type add_extension empty_env =
   |> add_exception ident_assert_failure
        [newgenty (Ttuple [type_string (); type_int (); type_int ()])]
   |> add_exception ident_division_by_zero []
-  |> add_exception ident_end_of_file []
   |> add_exception ident_not_found []
   |> add_exception ident_failure [type_string ()]
   |> add_exception ident_js_exn [type_unknown ()]
@@ -452,7 +451,6 @@ let () =
       ident_failure;
       ident_js_exn;
       ident_not_found;
-      ident_end_of_file;
       ident_division_by_zero;
       ident_assert_failure;
       ident_undefined_recursive_module;

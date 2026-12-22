@@ -35,7 +35,7 @@ let inlay ~source ~kind_file ~pos ~max_length ~full ~state ~debug =
   let push loc kind =
     let range = Utils.cmt_loc_to_range loc in
     if start_line <= range.end_.line && end_line >= range.start.line then
-      hints := (range, kind) :: !hints
+      hints := (loc, kind) :: !hints
   in
   let rec process_pattern (pat : Parsetree.pattern) =
     match pat.ppat_desc with
@@ -83,14 +83,14 @@ let inlay ~source ~kind_file ~pos ~max_length ~full ~state ~debug =
   | Some full ->
     let result =
       !hints
-      |> List.filter_map (fun ((range : Lsp.Types.Range.t), hint_kind) ->
+      |> List.filter_map (fun ((loc : Location.t), hint_kind) ->
+          let line, character = Loc.start loc in
           match
-            References.get_loc_item ~full
-              ~pos:(range.start.line, range.start.character + 1)
-              ~debug
+            References.get_loc_item ~full ~pos:(line, character + 1) ~debug
           with
           | None -> None
           | Some loc_item -> (
+            let range = Utils.cmt_loc_to_range loc in
             let position =
               Lsp.Types.Position.create ~line:range.start.line
                 ~character:range.end_.character
@@ -113,10 +113,7 @@ let inlay ~source ~kind_file ~pos ~max_length ~full ~state ~debug =
 
 let code_lens ~source ~kind_file ~full ~debug =
   let lenses = ref [] in
-  let push loc =
-    let range = Utils.cmt_loc_to_range loc in
-    lenses := range :: !lenses
-  in
+  let push loc = lenses := loc :: !lenses in
   (* Code lenses are only emitted for functions right now. So look for value bindings that are functions,
      and use the loc of the value binding itself so we can look up the full function type for our code lens. *)
   let value_binding (iterator : Ast_iterator.iterator)
@@ -141,11 +138,10 @@ let code_lens ~source ~kind_file ~full ~debug =
   | Some full ->
     let result =
       !lenses
-      |> List.filter_map (fun (range : Lsp.Types.Range.t) ->
+      |> List.filter_map (fun (loc : Location.t) ->
+          let line, character = Loc.start loc in
           match
-            References.get_loc_item ~full
-              ~pos:(range.start.line, range.start.character + 1)
-              ~debug
+            References.get_loc_item ~full ~pos:(line, character + 1) ~debug
           with
           | Some {loc_type = Typed (_, type_expr, _)} ->
             (* Code lenses can run commands. An empty command string means we just want the editor
@@ -158,7 +154,10 @@ let code_lens ~source ~kind_file ~full ~debug =
                 ~title:(type_expr |> Shared.type_to_string ~line_width:400)
                 ()
             in
-            Some (Lsp.Types.CodeLens.create ~range ~command ())
+            Some
+              (Lsp.Types.CodeLens.create
+                 ~range:(Utils.cmt_loc_to_range loc)
+                 ~command ())
           | _ -> None)
     in
     Some result

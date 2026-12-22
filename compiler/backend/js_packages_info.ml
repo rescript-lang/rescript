@@ -135,6 +135,43 @@ let query_package_infos ({name; module_systems} : t)
       Package_found {rel_path; pkg_rel_path; suffix = k.suffix}
     | None -> Package_not_found)
 
+let name (packages_info : t) =
+  match packages_info.name with
+  | Pkg_normal name -> Some name
+  | Pkg_empty | Pkg_runtime -> None
+
+(* The directories of an output directory that are not those of the source
+   directory it is the output of: "lib/js" for "lib/js/src/app" and
+   "src/app" *)
+let output_root ~source_dir output_dir =
+  let rev_names dir =
+    List.rev
+      (List.filter
+         (fun name -> name <> "" && name <> Filename.current_dir_name)
+         (String.split_on_char '/'
+            (if Ext_sys.is_windows_or_cygwin then
+               Ext_string.replace_backward_slash dir
+             else dir)))
+  in
+  let rec above rev_output rev_source =
+    match (rev_output, rev_source) with
+    | _, [] -> List.rev rev_output
+    | name :: rev_output, source_name :: rev_source when name = source_name ->
+      above rev_output rev_source
+    | _ -> []
+  in
+  above (rev_names output_dir) (rev_names source_dir)
+
+let file_path (current : t) ~source_dir (module_system : module_system)
+    ({package; path} : Variant_runtime.Instance.file) =
+  let root =
+    match (source_dir, query_package_infos current module_system) with
+    | Some source_dir, Package_found {rel_path; _} ->
+      output_root ~source_dir rel_path
+    | _ -> []
+  in
+  String.concat "/" ((package :: root) @ [path])
+
 let add_npm_package_path (packages_info : t) (s : string) : t =
   if is_empty packages_info then
     Bsc_args.bad_arg "Set package name first using -bs-package-name"

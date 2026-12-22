@@ -5,6 +5,7 @@ type t<'a> = dict<'a>
 @set_index external set: (dict<'a>, string, 'a) => unit = ""
 @val external delete: 'a => unit = "delete"
 
+@inline
 let delete = (dict, string) => {
   delete(get(dict, string))
 }

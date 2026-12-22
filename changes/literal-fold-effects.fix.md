@@ -1,0 +1,1 @@
+- Fix `typeof` and `Nullable.isNullable` of an array or tuple literal, or of an array's `length`, dropping the calls in it: they fold to a constant only when the operand runs no code.

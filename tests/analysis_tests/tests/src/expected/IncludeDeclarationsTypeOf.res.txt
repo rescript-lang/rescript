@@ -1,0 +1,50 @@
+References src/IncludeDeclarationsTypeOf.res 1:6
+[
+  {
+    "range": {
+      "end": { "character": 8, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsTypeOf.resi"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 5 },
+      "start": { "character": 8, "line": 5 }
+    },
+    "uri": "file:///IncludeDeclarationsTypeOf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsTypeOf.res"
+  }
+]
+
+References src/IncludeDeclarationsTypeOf.res 5:8
+[
+  {
+    "range": {
+      "end": { "character": 8, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsTypeOf.resi"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 5 },
+      "start": { "character": 8, "line": 5 }
+    },
+    "uri": "file:///IncludeDeclarationsTypeOf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsTypeOf.res"
+  }
+]
+

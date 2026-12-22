@@ -5,17 +5,27 @@
    each declaration. *)
 
 module Instance = struct
-  type class_name = {module_: string option; path: string}
+  type file = {package: string; path: string}
+
+  type module_ = Global | Module of string | File of file
+
+  type class_name = {module_: module_; path: string}
 
   type t = Array | Class of {name: class_name; ancestors: class_name list}
 
-  let global path = {module_ = None; path}
+  let global path = {module_ = Global; path}
 
-  let class_name_to_string = function
-    | {module_ = None; path} -> path
-    | {module_ = Some module_; path} ->
+  let file_to_string {package; path} = package ^ "/" ^ path
+
+  let class_name_to_string {module_; path} =
+    let from_module module_ =
       Printf.sprintf "%s from \"%s\"" path
         (String_literal.encode_js_string module_)
+    in
+    match module_ with
+    | Global -> path
+    | Module module_ -> from_module module_
+    | File file -> from_module (file_to_string file)
 
   let to_string = function
     | Array -> "Array"
@@ -100,6 +110,15 @@ let literal_value_key = function
   | String s -> "string:" ^ s
 
 let same_literal_value a b = literal_value_key a = literal_value_key b
+
+let literal_to_string = function
+  | String s -> "\"" ^ s ^ "\""
+  | Int i -> string_of_int i
+  | Float f -> f
+  | BigInt b -> b ^ "n"
+  | Bool b -> string_of_bool b
+  | Null -> "null"
+  | Undefined -> "undefined"
 
 (** Information used to recognize a constructor during matching. A literal
     identifies a constant or an object's tag; a payload shape identifies a
@@ -237,17 +256,21 @@ let complete_layout layout_ref layout =
     failwith
       "Variant_runtime.complete_layout: type declaration layout completed twice"
 
-(* Layout of a variant that carries no representation attributes; used for
-   predefined types, whose declarations are built by hand *)
-let plain_layout (cases : (string * bool (* has payload *)) list) : layout_ref =
+(* Layout of a variant that carries no representation attributes other than
+   [@unboxed]; used for predefined types, whose declarations are built by hand.
+   Their payloads are type variables, so an unboxed payload has an unknown
+   runtime type. *)
+let plain_layout ~unboxed (cases : (string * bool (* has payload *)) list) :
+    layout_ref =
   let case (name, has_payload) =
     (* The empty list is the number 0 *)
     let literal = if name = "[]" then Int 0 else String name in
-    if has_payload then Block (Tagged {tag = {name; literal}; tag_name = None})
-    else Constant {name; literal}
+    let tag = {name; literal} in
+    if not has_payload then Constant tag
+    else if unboxed then Block (Untagged {tag; block_type = UnknownType})
+    else Block (Tagged {tag; tag_name = None})
   in
   ref
     (Complete
-       (make_layout
-          ~configuration:{unboxed = false; tag_name = None}
+       (make_layout ~configuration:{unboxed; tag_name = None}
           (Array.of_list (List.map case cases))))

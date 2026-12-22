@@ -1,0 +1,137 @@
+References src/IncludeDeclarationsOverride.res 12:13
+[
+  {
+    "range": {
+      "end": { "character": 14, "line": 12 },
+      "start": { "character": 13, "line": 12 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 14, "line": 20 },
+      "start": { "character": 13, "line": 20 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 12, "line": 3 },
+      "start": { "character": 11, "line": 3 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  }
+]
+
+References src/IncludeDeclarationsOverride.res 14:25
+[
+  {
+    "range": {
+      "end": { "character": 26, "line": 14 },
+      "start": { "character": 25, "line": 14 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 13, "line": 4 },
+      "start": { "character": 12, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  }
+]
+
+References src/IncludeDeclarationsOverride.res 16:13
+[
+  {
+    "range": {
+      "end": { "character": 15, "line": 16 },
+      "start": { "character": 13, "line": 16 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 5 },
+      "start": { "character": 6, "line": 5 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 25, "line": 16 },
+      "start": { "character": 23, "line": 16 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  }
+]
+
+References src/IncludeDeclarationsOverride.res 18:13
+[
+  {
+    "range": {
+      "end": { "character": 11, "line": 10 },
+      "start": { "character": 6, "line": 10 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  },
+  {
+    "range": {
+      "end": { "character": 18, "line": 18 },
+      "start": { "character": 13, "line": 18 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  }
+]
+
+Rename src/IncludeDeclarationsOverride.res 20:13 Q
+[
+  {
+    "edits": [
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 14, "line": 12 },
+          "start": { "character": 13, "line": 12 }
+        }
+      },
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 14, "line": 20 },
+          "start": { "character": 13, "line": 20 }
+        }
+      },
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 12, "line": 3 },
+          "start": { "character": 11, "line": 3 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsOverride.res",
+      "version": 0
+    }
+  }
+]
+
+References src/IncludeDeclarationsOverride.res 30:18
+[
+  {
+    "range": {
+      "end": { "character": 15, "line": 9 },
+      "start": { "character": 13, "line": 9 }
+    },
+    "uri": "file:///IncludeDeclarationsLib.res"
+  },
+  {
+    "range": {
+      "end": { "character": 20, "line": 30 },
+      "start": { "character": 18, "line": 30 }
+    },
+    "uri": "file:///IncludeDeclarationsOverride.res"
+  }
+]
+

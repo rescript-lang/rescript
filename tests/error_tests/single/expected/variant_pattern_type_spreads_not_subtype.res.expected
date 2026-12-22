@@ -1,0 +1,14 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_pattern_type_spreads_not_subtype.res[0m:[2m7:8[0m
+
+  5 [2m│[0m let lookup = (b: b) =>
+  6 [2m│[0m   switch b {
+  [1;31m7[0m [2m│[0m   | ...[1;31mc[0m as c => Console.log(c)
+  8 [2m│[0m   | Four => Console.log("four")
+  9 [2m│[0m   | Five => Console.log("five")
+
+  Type c is not a subtype of b 
+
+  [1;33mc[0m has 2 constructors that [1;33mb[0m does not have: [1;33mSix[0m, [1;33mSeven[0m
+  Therefore, it is not possible for [1;33mb[0m to represent [1;33mc[0m.

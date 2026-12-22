@@ -11,8 +11,10 @@ external asIteratorObject: t<'yield, 'return, 'next> => Stdlib_IteratorObject.t<
   'next,
 > = "%identity"
 
+@inline
 let next = generator => generator->asIterator->Stdlib_Iterator.next
 
+@inline
 let nextValue = (generator, value) => generator->asIterator->Stdlib_Iterator.nextValue(value)
 
 @send
@@ -21,6 +23,7 @@ external returnValueRaw: (
   'return,
 ) => Stdlib_Iterator.rawResult<'yield, 'return> = "return"
 
+@inline
 let returnValue = (generator, value) =>
   generator->returnValueRaw(value)->Stdlib_Iterator.normalizeResult
 
@@ -30,5 +33,6 @@ external throwErrorRaw: (
   exn,
 ) => Stdlib_Iterator.rawResult<'yield, 'return> = "throw"
 
+@inline
 let throwError = (generator, error) =>
   generator->throwErrorRaw(error)->Stdlib_Iterator.normalizeResult

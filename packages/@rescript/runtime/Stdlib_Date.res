@@ -94,8 +94,10 @@ module UTC = {
 @send external getTime: t => msSinceEpoch = "getTime"
 @send external getTimezoneOffset: t => int = "getTimezoneOffset"
 
+@inline
 let equal = (a, b) => a->getTime === b->getTime
 
+@inline
 let compare = (a, b) => Stdlib_Float.compare(a->getTime, b->getTime)
 
 // Locale

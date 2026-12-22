@@ -1,6 +1,6 @@
 ; The compiler driver: compiles one source file from parsing through type
 ; checking to JavaScript, and implements bsc's command line. The bsc executable
-; (compiler/bsc) and the build system (rewatch-ocaml) link it.
+; (compiler/bsc) and the build system (build_system/) link it.
 
 (executable
  (name build_identity_gen)
@@ -27,6 +27,7 @@
  (modules
   rescript_compiler_driver
   rescript_compiler_build_identity
+  compile_phase_hook
   js_implementation
   js_ts_collect
   ext_file_extensions)
@@ -39,4 +40,5 @@
   gentype
   rescript_printer
   rescript_parser
+  rescript_version
   unix))

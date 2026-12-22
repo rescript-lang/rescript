@@ -61,6 +61,10 @@ val decode_raw_template_source : string -> string
     Backslashes belonging to the embedded JavaScript, such as [\\n], are
     preserved. *)
 
+val decode_raw_template_source_with_offsets : string -> string * (int -> int)
+(** [decode_raw_template_source], and a function that turns a byte offset in
+    the decoded source into the offset where that byte is written. *)
+
 val encode_raw_template_source : string -> string
 (** The inverse of [decode_raw_template_source]: the template source for the
     given JavaScript source. *)
@@ -98,9 +102,25 @@ val encode_char_source : int -> string
     use braced Unicode escape spelling so compiler-generated ghost patterns and
     legacy PPX output remain printable. *)
 
+val utf16_units : Uchar.utf_decode -> int
+(** Return the number of UTF-16 code units of a decoded character: 2 above
+    U+FFFF, else 1. An invalid sequence decodes to U+FFFD, so it counts 1. *)
+
 val utf16_length : string -> int
 (** Return the number of UTF-16 code units in a semantic UTF-8 string, matching
     JavaScript's [String.length]. *)
+
+val utf8_offset_of_utf16_index : string -> int -> int
+(** Return the byte offset of a UTF-16 code unit index into a UTF-8 string,
+    such as an editor's column in a line's text. A continuation byte counts
+    nothing, any other byte the units of the character it starts, so invalid
+    UTF-8 counts one unit per lead byte. An index past the end gives the
+    string's length. *)
+
+val utf16_length_between : string -> int -> int -> int
+(** Return the number of UTF-16 code units from one byte offset to another in
+    a UTF-8 string, counted as by [utf8_offset_of_utf16_index], such as from
+    the start of a line to a column of a source position. *)
 
 val code_point_at_utf16_index : string -> int -> int option
 (** Return the result of JavaScript's [String.codePointAt] for a UTF-16 code

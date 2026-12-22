@@ -51,6 +51,7 @@ val ml_var_dot : Ident.t -> string -> t
 
 val external_var_field :
   ?import_attributes:External_ffi_types.import_attributes ->
+  ?file:Variant_runtime.Instance.file ->
   external_name:string ->
   Ident.t ->
   field:string ->
@@ -103,7 +104,7 @@ val method_ :
   J.block ->
   t
 
-val econd : ?comment:string -> t -> t -> t -> t
+val econd : ?comment:string -> ?source_loc:Location.t -> t -> t -> t -> t
 
 val int : ?comment:string -> ?c:int -> int32 -> t
 
@@ -115,7 +116,6 @@ val float : string -> t
 
 (* TODO: we can do hash consing for small integers *)
 val zero_int_literal : t
-val zero_float_lit : t
 
 val zero_bigint_literal : t
 
@@ -213,6 +213,8 @@ val float_add : t -> t -> t
 
 val float_minus : t -> t -> t
 
+val float_neg : t -> t
+
 val float_mul : t -> t -> t
 
 val float_div : t -> t -> t
@@ -275,8 +277,6 @@ val make_block :
 
 val seq : ?comment:string -> t -> t -> t
 
-val fuse_to_seq : t -> t list -> t
-
 val object_entries : ?dup:J.expression -> J.property_map -> J.object_entry list
 
 val obj : ?dup:J.expression -> J.property_map -> t
@@ -313,10 +313,7 @@ val in_ : t -> t -> t
 
 val dummy_obj : Lambda.tag_info -> t
 
-val of_block : J.statement list -> t
-(** convert a block to expresion by using IIFE *)
-
-val raw_js_code : Js_raw_info.code_info -> string -> t
+val raw_js_code : Js_raw_info.t -> t
 
 val nil : t
 

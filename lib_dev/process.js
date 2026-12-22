@@ -1,5 +1,6 @@
 import * as child_process from "node:child_process";
 import * as fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import * as path from "node:path";
 import { bsc_exe, rescript_exe } from "#cli/bins";
 
@@ -14,6 +15,8 @@ import { bsc_exe, rescript_exe } from "#cli/bins";
  *   stderr: string,
  * }} ExecResult
  */
+
+const mochaBin = createRequire(import.meta.url).resolve("mocha/bin/mocha.js");
 
 const signals = {
   SIGINT: 2,
@@ -126,9 +129,9 @@ export function setup(cwd = process.cwd()) {
      * @return {Promise<ExecResult>}
      */
     mocha(args = [], options = {}) {
-      // `yarn mocha` works, but format output differently
-      // No more efforts here since we're plannig to drop Mocha
-      return exec("npx", ["mocha", ...args], options);
+      // Run Mocha's CLI script with Node directly. On Windows, `npx mocha`
+      // failed with Node 26.14.0 to find the script it should run.
+      return exec("node", [mochaBin, ...args], options);
     },
 
     /**

@@ -202,7 +202,7 @@ let eval (s : string) ~suffix =
 
 (* let (//) = Filename.concat *)
 
-let bs_version_string = "ReScript " ^ Config.version
+let bs_version_string = "ReScript " ^ Rescript_version.version
 
 let print_version_string () =
   Compiler_request_output.print_stdout bs_version_string;
@@ -327,6 +327,9 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
       string_call Js_packages_state.set_package_name,
       "*internal* Set package name, useful when you want to produce npm \
        packages" );
+    ( "-bs-source-dir",
+      string_call Js_packages_state.set_source_dir,
+      "*internal* Set the directory of the source file from the package root" );
     ( "-bs-ns",
       string_call Js_packages_state.set_package_map,
       "*internal* Set package map, not only set package name but also use it \
@@ -423,12 +426,6 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
     ( "-bs-no-builtin-ppx",
       set (Js_config.current ()).no_builtin_ppx,
       "*internal* Disable built-in ppx" );
-    ( "-bs-cross-module-opt",
-      set (Js_config.current ()).cross_module_inline,
-      "*internal* Enable cross module inlining(experimental), default(false)" );
-    ( "-bs-no-cross-module-opt",
-      clear (Js_config.current ()).cross_module_inline,
-      "*internal* Disable cross module inlining(experimental)" );
     ( "-debug-ir",
       set (Js_config.current ()).debug_ir,
       "*internal* Dump compiler IR and enable Lambda invariant checks" );

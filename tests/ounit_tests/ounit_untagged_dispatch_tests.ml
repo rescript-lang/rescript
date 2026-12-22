@@ -47,6 +47,11 @@ and clause_to_string : string D.clause -> string = function
 
 (* A class at [path], with superclasses of the same module *)
 let class_ ?module_ ?(ancestors = []) path : R.block_type =
+  let module_ : R.Instance.module_ =
+    match module_ with
+    | Some module_ -> Module module_
+    | None -> Global
+  in
   let name path : R.Instance.class_name = {module_; path} in
   InstanceType (Class {name = name path; ancestors = List.map name ancestors})
 

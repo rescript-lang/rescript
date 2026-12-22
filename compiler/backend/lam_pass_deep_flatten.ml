@@ -22,10 +22,6 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-(* type eliminate =
-   |  Not_eliminatable
-   | *)
-
 let rec eliminate_tuple (id : Ident.t) (lam : Lambda.t) acc =
   match lam with
   | Llet (Alias, v, Lprim {primitive = Pfield (i, _); args = [Lvar tuple]}, e2)
@@ -72,18 +68,6 @@ let rec eliminate_tuple (id : Ident.t) (lam : Lambda.t) acc =
     ---
     the motivation is to capture real tail call
 *)
-(* | Single ((Alias | Strict | StrictOpt), id, ( Lfunction _ )) ->
-   (** FIXME:
-   It should be alias and alias will be optimized away
-   in later optmizations, however,
-   this means if we don't optimize
-   {[ let u/a = v in ..]}
-                          the output would be wrong, we should *optimize
-                          this away right now* instead of delaying it to the
-                          later passes
-                        *)
-                          (acc, set, g :: wrap, stop)
-*)
 (* could also be from nested [let rec]
           like
    {[
@@ -100,21 +84,16 @@ let rec eliminate_tuple (id : Ident.t) (lam : Lambda.t) acc =
                     - also for function compilation, flattening should be done first
                     - [compile_group] and [compile] become mutually recursive function
                 *)
-let lambda_of_groups ~assignable ~(rev_bindings : Lam_group.t list)
-    (result : Lambda.t) : Lambda.t =
+let lambda_of_groups ~(rev_bindings : Lam_group.t list) (result : Lambda.t) :
+    Lambda.t =
   List.fold_left
     (fun acc (x : Lam_group.t) ->
       match x with
       | Nop l -> Lambda.seq l acc
-      | Single (kind, ident, lam) ->
-        Lam_util.refine_let ~assignable ~kind ident lam acc
+      | Single (kind, ident, lam) -> Lam_util.refine_let ~kind ident lam acc
       | Recursive bindings -> Lambda.letrec bindings acc)
     result rev_bindings
 
-(* TODO:
-    refine effectful [ket_kind] to be pure or not
-    return value are in reverse order, but handled by [lambda_of_groups]
-*)
 (* The shape [let x = <immutable block> in ... in apply f args]: the residue
    left by beta reduction of an immediately applied function. *)
 let rec rhs_is_beta_residue (lam : Lambda.t) =
@@ -131,6 +110,14 @@ let rec rhs_is_beta_residue (lam : Lambda.t) =
   | Lapply _ -> true
   | _ -> false
 
+(* What [flatten] does with a binding: keep it, take it apart, or split off
+   the fields of a tuple, as [eliminate_tuple] found *)
+type regrouping =
+  | Same
+  | Regroup
+  | Split_tuple of (Ident.t Map_int.t * Lambda.t)
+      (** what [eliminate_tuple] gave for the body *)
+
 (* [flatten] restructures a binding only when it hoists something out of the
    right hand side, splits a null conversion, or eliminates a tuple. Every
    other binding comes back as the same binding, so it can be rebuilt in place
@@ -141,27 +128,36 @@ let rec rhs_is_beta_residue (lam : Lambda.t) =
    case added there that restructures has to be added here too. Drifting apart
    costs the flattening, silently: the binding takes the fast path and is never
    handed to [flatten] at all. *)
-let regroups_binding (str : Lambda.let_kind) (id : Ident.t) (arg : Lambda.t) =
-  if rhs_is_beta_residue arg then false
+let regroups_binding (str : Lambda.let_kind) (id : Ident.t) (arg : Lambda.t)
+    (body : Lambda.t) =
+  if rhs_is_beta_residue arg then Same
   else
     match arg with
-    | Lambda.Llet _ | Lsequence _ | Lletrec _ -> true
+    | Lambda.Llet _ | Lsequence _ | Lletrec _ -> Regroup
     | Lprim {primitive = Pnull_to_opt | Pnull_undefined_to_opt; args = [Lvar _]}
       ->
-      false
-    | Lprim {primitive = Pnull_to_opt | Pnull_undefined_to_opt} -> true
-    | Lprim {primitive = Pmakeblock info} ->
-      (match (id.name, str) with
-        | ("match" | "include" | "param"), (Alias | Strict | StrictOpt) -> true
-        | _ -> false)
-      && Lambda.is_immutable_block info
-    | _ -> false
+      Same
+    | Lprim {primitive = Pnull_to_opt | Pnull_undefined_to_opt} -> Regroup
+    | Lprim {primitive = Pmakeblock info}
+      when (match (id.name, str) with
+             | ("match" | "include" | "param"), (Alias | Strict | StrictOpt) ->
+               true
+             | _ -> false)
+           && Lambda.is_immutable_block info -> (
+      (* When no field can be split off, [flatten] would rebuild the same
+         binding, and the inlining rounds, which stop when a round gives back
+         the term itself, would not stop. Keeping it means its body is no
+         longer flattened into the same list of groups as the binding but
+         flattened on its own, which gives an equal term; no output of the
+         runtime, Belt and the tests differs. *)
+      match eliminate_tuple id body Map_int.empty with
+      | Some tuple -> Split_tuple tuple
+      | None -> Same)
+    | _ -> Same
 
 let deep_flatten (lam : Lambda.t) : Lambda.t =
-  (* See [Lam_pass_remove_alias.simplify_alias] *)
-  let assignable = Lambda_traverse.assigned_variables lam in
-  let lambda_of_groups = lambda_of_groups ~assignable in
-  let rec flatten (acc : Lam_group.t list) (lam : Lambda.t) :
+  (* [tuple] is what [regroups_binding] found for the first binding *)
+  let rec flatten ?tuple (acc : Lam_group.t list) (lam : Lambda.t) :
       Lambda.t * Lam_group.t list =
     match lam with
     | Llet
@@ -212,7 +208,11 @@ let deep_flatten (lam : Lambda.t) : Lambda.t =
           (Alias | Strict | StrictOpt),
           Lprim {primitive = Pmakeblock info; args} )
         when Lambda.is_immutable_block info -> (
-        match eliminate_tuple id body Map_int.empty with
+        match
+          match tuple with
+          | Some _ -> tuple
+          | None -> eliminate_tuple id body Map_int.empty
+        with
         | Some (tuple_mapping, body) ->
           flatten
             (Ext_list.fold_left_with_offset args accux 0 (fun arg acc i ->
@@ -230,12 +230,16 @@ let deep_flatten (lam : Lambda.t) : Lambda.t =
     | x -> (aux x, acc)
   and aux (lam : Lambda.t) : Lambda.t =
     match lam with
-    | Llet (str, id, arg, body) when not (regroups_binding str id arg) ->
-      Lam_util.refine_let ~original:lam ~assignable ~kind:str id (aux arg)
-        (aux body)
-    | Llet _ ->
-      let res, groups = flatten [] lam in
-      lambda_of_groups res ~rev_bindings:groups
+    | Llet (str, id, arg, body) -> (
+      match regroups_binding str id arg body with
+      | Same ->
+        Lam_util.refine_let ~original:lam ~kind:str id (aux arg) (aux body)
+      | Regroup ->
+        let res, groups = flatten [] lam in
+        lambda_of_groups res ~rev_bindings:groups
+      | Split_tuple tuple ->
+        let res, groups = flatten ~tuple [] lam in
+        lambda_of_groups res ~rev_bindings:groups)
     | Lletrec (bind_args, body) -> (
       (* Attention: don't mess up with internal {let rec} *)
       (* Keep the mapped list so a group from which nothing can be extracted

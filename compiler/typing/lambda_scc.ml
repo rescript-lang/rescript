@@ -28,17 +28,14 @@ type bindings = (Ident.t * Lambda.t) list
 
 (* [p] may have side effects (masking). Returning true stops the walk. *)
 let exists_var (p : Ident.t -> bool) (l : Lambda.t) : bool =
-  let rec hit_opt = function
-    | None -> false
-    | Some a -> hit a
-  and hit_list_snd : 'a. ('a * Lambda.t) list -> bool =
+  let rec hit_list_snd : 'a. ('a * Lambda.t) list -> bool =
    fun x -> Ext_list.exists_snd x hit
   and hit_list xs = List.exists hit xs
   and hit (l : Lambda.t) =
     match l with
     | Lvar id -> p id
     | Lassign (id, e) -> p id || hit e
-    | Lstaticcatch (e1, _, e2)
+    | Lstaticcatch (e1, _, e2, _)
     | Ltrywith (e1, _, e2)
     | Ltryfinally (e1, e2)
     | Lsequence (e1, e2)
@@ -49,17 +46,21 @@ let exists_var (p : Ident.t -> bool) (l : Lambda.t) : bool =
     | Lfunction {body} -> hit body
     | Llet (_, _, arg, body) -> hit arg || hit body
     | Lletrec (decl, body) -> hit body || hit_list_snd decl
-    | Lfor (_, e1, e2, _, e3) | Lifthenelse (e1, e2, e3) ->
+    | Lfor (_, e1, e2, _, e3) | Lifthenelse (e1, e2, e3, _) ->
       hit e1 || hit e2 || hit e3
     | Lconst _ | Lbreak | Lcontinue -> false
     | Lapply {ap_func; ap_args} -> hit ap_func || hit_list ap_args
     | Lprim {primitive = _; args; loc = _} | Lstaticraise (_, args) ->
       hit_list args
     | Lswitch (arg, sw) ->
-      hit arg || hit_list_snd sw.sw_consts || hit_list_snd sw.sw_blocks
-      || hit_opt sw.sw_failaction
-    | Lstringswitch (arg, cases, default) ->
-      hit arg || hit_list_snd cases || hit_opt default
+      hit arg
+      || List.exists (fun (_, e, _) -> hit e) sw.sw_consts
+      || List.exists (fun (_, e, _) -> hit e) sw.sw_blocks
+      || Option.fold ~none:false ~some:(fun (e, _) -> hit e) sw.sw_failaction
+    | Lstringswitch (arg, cases, default, _) ->
+      hit arg
+      || List.exists (fun (_, e, _) -> hit e) cases
+      || Option.fold ~none:false ~some:(fun (e, _) -> hit e) default
     | Lglobal_module _ -> false
   in
   hit l

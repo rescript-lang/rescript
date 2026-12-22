@@ -145,6 +145,12 @@ type primitive =
   | Psome_not_nest
       (** [Some x] where [x] cannot itself be [undefined], so no wrapping is
           needed. *)
+  | Pnot_nested_option
+      (** The identity on an option whose payload cannot be [undefined], so
+          it is never the block that represents [Some] of undefined. The
+          translation of a call marks such arguments, so that the body of an
+          inlined function unwraps them without
+          [Primitive_option.valFromOption]. *)
   (* Operations on heap blocks *)
   | Pmakeblock of tag_info
   | Pfield of int * field_dbg_info
@@ -359,12 +365,13 @@ type t =
   | Lletrec of (Ident.t * t) list * t
   | Lprim of prim_info
   | Lswitch of t * lambda_switch
-  | Lstringswitch of t * (string * t) list * t option
+  | Lstringswitch of
+      t * (string * t * branch_loc) list * (t * branch_loc) option * Location.t
   | Lstaticraise of int * t list
-  | Lstaticcatch of t * (int * Ident.t list) * t
+  | Lstaticcatch of t * (int * Ident.t list) * t * branch_loc
   | Ltrywith of t * Ident.t * t
   | Ltryfinally of t * t
-  | Lifthenelse of t * t * t
+  | Lifthenelse of t * t * t * if_locs
   | Lsequence of t * t
   | Lbreak
   | Lcontinue
@@ -383,7 +390,24 @@ and lfunction = {
 
 and prim_info = {primitive: primitive; args: t list; loc: Location.t}
 
-and lambda_apply = {ap_func: t; ap_args: t list; ap_loc: Location.t}
+and lambda_apply = {
+  ap_func: t;
+  ap_args: t list;
+  ap_loc: Location.t;
+  ap_result_not_nested: bool;
+      (* The call's own type is [option<t>], where [t] cannot be [undefined]:
+         a body inlined here returns a [Some(v)] as [v], without
+         [Primitive_option.some] (see
+         [Lam_beta_reduce.propagate_beta_reduce]) *)
+}
+
+and branch_loc =
+  | No_branch_loc
+  | Branch_loc of {pat_loc: Location.t; body_loc: Location.t}
+
+and if_locs =
+  | No_if_locs
+  | If_locs of {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
 
 and switch_key =
   | Switch_int of int
@@ -395,14 +419,28 @@ and switch_dispatch =
 
 and 'a switch = {
   sw_consts_full: bool;
-  sw_consts: (switch_key * 'a) list;
+  sw_consts: (switch_key * 'a * branch_loc) list;
   sw_blocks_full: bool;
-  sw_blocks: (switch_key * 'a) list;
-  sw_failaction: 'a option;
+  sw_blocks: (switch_key * 'a * branch_loc) list;
+  sw_failaction: ('a * branch_loc) option;
   sw_dispatch: switch_dispatch;
+  sw_loc: Location.t;
 }
 
 and lambda_switch = t switch
+
+let has_loc (loc : Location.t) =
+  (not loc.loc_ghost) && loc.loc_start.pos_cnum >= 0
+
+let no_branch_loc = No_branch_loc
+
+let branch_loc ?(pat_loc = Location.none) body_loc =
+  if pat_loc == Location.none && body_loc == Location.none then No_branch_loc
+  else Branch_loc {pat_loc; body_loc}
+
+let has_branch_loc = function
+  | No_branch_loc -> false
+  | Branch_loc {pat_loc; body_loc} -> has_loc pat_loc || has_loc body_loc
 
 (* This is actually a dummy value
     not necessary "()", it can be used as a place holder for module
@@ -499,10 +537,10 @@ let eq_primitive_approx (lhs : primitive) (rhs : primitive) =
   (* etc *)
   | Pval_from_option | Pval_from_option_not_nest | Pnull_to_opt
   | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Psome | Psome_not_nest
-  | Pis_null_undefined | Ptypeof | Pis_poly_var_block | Pdebugger | Pinit_mod
-  | Pupdate_mod | Pduprecord | Pmakearray | Parraylength | Parrayrefu
-  | Parraysetu | Parrayrefs | Pjs_fn_method | Phash | Phash_mixstring
-  | Phash_mixint | Phash_finalmix | Precord_rest _ ->
+  | Pnot_nested_option | Pis_null_undefined | Ptypeof | Pis_poly_var_block
+  | Pdebugger | Pinit_mod | Pupdate_mod | Pduprecord | Pmakearray | Parraylength
+  | Parrayrefu | Parraysetu | Parrayrefs | Pjs_fn_method | Phash
+  | Phash_mixstring | Phash_mixint | Phash_finalmix | Precord_rest _ ->
     rhs = lhs
   (* Reachable only via the optimizer's term-equality comparison, which the
      test suite doesn't exercise for template primitives. *)
@@ -601,6 +639,21 @@ let rec const_is_allocating (c : structured_constant) : bool =
   | Const_module_alias ->
     false
 
+(* Whether a constant compiles to an object literal, whose identity the program
+   can observe, such as a record or a [Some] around one. Excludes a nested none
+   such as [Some(None)]: [Primitive_option.some] returns one frozen marker
+   object for each nesting depth, so every copy is the same object and [===]
+   still holds. *)
+let rec const_has_identity (c : structured_constant) : bool =
+  match c with
+  | Const_block _ -> true
+  | Const_some t -> const_has_identity t
+  | Const_js_null | Const_js_undefined _ | Const_js_true | Const_js_false
+  | Const_int _ | Const_assertfalse | Const_constructor _ | Const_char _
+  | Const_string _ | Const_float _ | Const_bigint _ | Const_polyvar _
+  | Const_module_alias ->
+    false
+
 let rec const_eq_approx (x : structured_constant) (y : structured_constant) =
   match x with
   | Const_module_alias -> y = Const_module_alias
@@ -680,7 +733,9 @@ let let_ kind id e body : t = Llet (kind, id, e, body)
 let letrec bindings body : t = Lletrec (bindings, body)
 
 let staticraise i args : t = Lstaticraise (i, args)
-let staticcatch body catch handler : t = Lstaticcatch (body, catch, handler)
+
+let staticcatch ?(loc = no_branch_loc) body catch handler : t =
+  Lstaticcatch (body, catch, handler, loc)
 let try_ body id handler : t = Ltrywith (body, id, handler)
 let try_finally body finally : t = Ltryfinally (body, finally)
 let break : t = Lbreak
@@ -721,27 +776,28 @@ let rec is_eta_conversion_exn params inner_args outer_args : t list =
 let may_skip_operands (primitive : primitive) =
   match primitive with
   | Psequand | Psequor -> true
-  | Pdebugger | Ptypeof | Psome | Psome_not_nest | Pmakeblock _ | Pfield _
-  | Psetfield _ | Pduprecord | Precord_rest _ | Pjs_call _ | Pjsx _
-  | Pjs_object_create _ | Pjs_object_get _ | Pjs_object_set _ | Praise
-  | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Pnot
-  | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax | Pnegint | Paddint | Psubint
-  | Pmulint | Pdivint | Pmodint | Ppowint | Pandint | Porint | Pxorint | Pnotint
-  | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder | Pintmin | Pintmax
-  | Pintoffloat | Pfloatofint | Pnegfloat | Pmodfloat | Paddfloat | Psubfloat
-  | Pmulfloat | Pdivfloat | Ppowfloat | Pfloatcomp _ | Pfloatorder | Pfloatmin
-  | Pfloatmax | Pnegbigint | Paddbigint | Psubbigint | Ppowbigint | Pmulbigint
-  | Pdivbigint | Pmodbigint | Pandbigint | Porbigint | Pxorbigint | Pnotbigint
-  | Plslbigint | Pasrbigint | Pbigintcomp _ | Pbigintorder | Pbigintmin
-  | Pbigintmax | Pstringlength | Pstringrefu | Pstringrefs | Pstringcomp _
-  | Pstringorder | Pstringmin | Pstringmax | Pstringadd | Pmakearray
-  | Parraylength | Parrayrefu | Parraysetu | Parrayrefs | Pmakelist | Pmakedict
-  | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod | Phash
-  | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
-  | Pcreate_extension _ | Pjscomp _ | Pnull_to_opt | Pnull_undefined_to_opt
-  | Pis_null | Pis_not_none | Pval_from_option | Pval_from_option_not_nest
-  | Pis_poly_var_block | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
-  | Ptemplate _ | Pdict_spread | Parray_spread | Plist_spread ->
+  | Pdebugger | Ptypeof | Psome | Psome_not_nest | Pnot_nested_option
+  | Pmakeblock _ | Pfield _ | Psetfield _ | Pduprecord | Precord_rest _
+  | Pjs_call _ | Pjsx _ | Pjs_object_create _ | Pjs_object_get _
+  | Pjs_object_set _ | Praise | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax
+  | Pobjtag | Pobjsize | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
+  | Pnegint | Paddint | Psubint | Pmulint | Pdivint | Pmodint | Ppowint
+  | Pandint | Porint | Pxorint | Pnotint | Plslint | Plsrint | Pasrint
+  | Pintcomp _ | Pintorder | Pintmin | Pintmax | Pintoffloat | Pfloatofint
+  | Pnegfloat | Pmodfloat | Paddfloat | Psubfloat | Pmulfloat | Pdivfloat
+  | Ppowfloat | Pfloatcomp _ | Pfloatorder | Pfloatmin | Pfloatmax | Pnegbigint
+  | Paddbigint | Psubbigint | Ppowbigint | Pmulbigint | Pdivbigint | Pmodbigint
+  | Pandbigint | Porbigint | Pxorbigint | Pnotbigint | Plslbigint | Pasrbigint
+  | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax | Pstringlength
+  | Pstringrefu | Pstringrefs | Pstringcomp _ | Pstringorder | Pstringmin
+  | Pstringmax | Pstringadd | Pmakearray | Parraylength | Parrayrefu
+  | Parraysetu | Parrayrefs | Pmakelist | Pmakedict | Pdict_has | Pawait
+  | Pimport _ | Pinit_mod | Pupdate_mod | Phash | Phash_mixint | Phash_mixstring
+  | Phash_finalmix | Pis_null_undefined | Pcreate_extension _ | Pjscomp _
+  | Pnull_to_opt | Pnull_undefined_to_opt | Pis_null | Pis_not_none
+  | Pval_from_option | Pval_from_option_not_nest | Pis_poly_var_block
+  | Praw_js_code _ | Pjs_fn_method | Ptagged_template _ | Ptemplate _
+  | Pdict_spread | Parray_spread | Plist_spread ->
     false
 
 (* Whether [primitive] on [args], the arguments of a call, evaluates them as
@@ -777,12 +833,13 @@ let rec eq_approx (l1 : t) (l2 : t) =
   | Lapply app1 -> (
     match l2 with
     | Lapply app2 ->
-      eq_approx app1.ap_func app2.ap_func
+      app1.ap_result_not_nested = app2.ap_result_not_nested
+      && eq_approx app1.ap_func app2.ap_func
       && eq_approx_list app1.ap_args app2.ap_args
     | _ -> false)
-  | Lifthenelse (a, b, c) -> (
+  | Lifthenelse (a, b, c, _) -> (
     match l2 with
-    | Lifthenelse (a0, b0, c0) ->
+    | Lifthenelse (a0, b0, c0, _) ->
       eq_approx a a0 && eq_approx b b0 && eq_approx c c0
     | _ -> false)
   | Lsequence (a, b) -> (
@@ -809,12 +866,16 @@ let rec eq_approx (l1 : t) (l2 : t) =
       eq_primitive_approx info1.primitive info2.primitive
       && eq_approx_list info1.args info2.args
     | _ -> false)
-  | Lstringswitch (arg, patterns, default) -> (
+  | Lstringswitch (arg, patterns, default, _) -> (
     match l2 with
-    | Lstringswitch (arg2, patterns2, default2) ->
-      eq_approx arg arg2 && eq_option default default2
+    | Lstringswitch (arg2, patterns2, default2, _) ->
+      eq_approx arg arg2
+      && (match (default, default2) with
+        | None, None -> true
+        | Some (a, _), Some (b, _) -> eq_approx a b
+        | _ -> false)
       && Ext_list.for_all2_no_exn patterns patterns2
-           (fun ((k : string), v) (k2, v2) -> k = k2 && eq_approx v v2)
+           (fun ((k : string), v, _) (k2, v2, _) -> k = k2 && eq_approx v v2)
     | _ -> false)
   | Lfunction _
   | Llet (_, _, _, _)
@@ -823,14 +884,6 @@ let rec eq_approx (l1 : t) (l2 : t) =
   | Lfor_of (_, _, _)
   | Lfor_await_of (_, _, _) ->
     false
-
-and eq_option l1 l2 =
-  match l1 with
-  | None -> l2 = None
-  | Some l1 -> (
-    match l2 with
-    | Some l2 -> eq_approx l1 l2
-    | None -> false)
 
 and eq_approx_list ls ls1 = Ext_list.for_all2_no_exn ls ls1 eq_approx
 
@@ -877,16 +930,17 @@ let untagged_plan (sw : lambda_switch) =
     let exception Not_untagged in
     match
       ( List.map
-          (fun (key, action) ->
+          (fun (key, action, arm_loc) ->
             match key with
-            | Switch_constructor (Constant {literal}) -> (literal, action)
+            | Switch_constructor (Constant {literal}) ->
+              (literal, (action, arm_loc))
             | Switch_constructor (Block _) | Switch_int _ -> raise Not_untagged)
           sw.sw_consts,
         List.map
-          (fun (key, action) ->
+          (fun (key, action, arm_loc) ->
             match key with
             | Switch_constructor (Block (Untagged {block_type})) ->
-              (block_type, action)
+              (block_type, (action, arm_loc))
             | Switch_constructor (Constant _ | Block (Tagged _)) | Switch_int _
               ->
               raise Not_untagged)
@@ -894,7 +948,8 @@ let untagged_plan (sw : lambda_switch) =
     with
     | literal_arms, payload_arms ->
       Some
-        (Untagged_dispatch.plan ~same:eq_approx
+        (Untagged_dispatch.plan
+           ~same:(fun (a, _) (b, _) -> eq_approx a b)
            {
              facts;
              literal_arms;
@@ -911,40 +966,15 @@ let switch lam (lam_switch : lambda_switch) : t =
     | Some action -> action
     | None -> (
       match lam_switch.sw_failaction with
-      | Some action -> action
+      | Some (action, _) -> action
       | None -> Lswitch (lam, lam_switch))
   in
-  match (lam, lam_switch.sw_dispatch) with
-  | Lconst cst, Switch_variant {block_types = _ :: _} -> (
-    (* An untagged variant is dispatched on the value, so a constant
-       scrutinee takes the arm the generated code takes for its JavaScript
-       value, not the arm of the constructor it was written with *)
-    match (untagged_plan lam_switch, untagged_value cst) with
-    | Some plan, Some value -> (
-      match Untagged_dispatch.select plan value with
-      | Arm action -> action
-      | Default -> action_or_switch None
-      | Nothing -> Lswitch (lam, lam_switch))
-    | (Some _ | None), _ -> Lswitch (lam, lam_switch))
-  | Lconst (Const_constructor constant), _ ->
-    (* By runtime value: a coercion accepts [@as(1.)] for [@as(1.0)] *)
-    let action =
-      lam_switch.sw_consts
-      |> List.find_map (fun (key, action) ->
-          match key with
-          | Switch_constructor (Constant tag)
-            when literal_denotes_same constant.literal tag.literal ->
-            Some action
-          | Switch_int _ | Switch_constructor _ -> None)
-    in
-    action_or_switch action
-  | Lconst (Const_int i), _ ->
+  let switch_on_int i =
     (* Because of inlining and dead code, we might be looking at a value of unexpected type
        e.g. an integer, so the const case might not be found *)
-    let i = Int32.to_int i in
     let action =
       lam_switch.sw_consts
-      |> List.find_map (fun (key, action) ->
+      |> List.find_map (fun (key, action, _) ->
           match key with
           | Switch_int ordinal when ordinal = i -> Some action
           | Switch_constructor (Constant {literal})
@@ -954,6 +984,33 @@ let switch lam (lam_switch : lambda_switch) : t =
           | Switch_int _ | Switch_constructor _ -> None)
     in
     action_or_switch action
+  in
+  match (lam, lam_switch.sw_dispatch) with
+  | Lconst cst, Switch_variant {block_types = _ :: _} -> (
+    (* An untagged variant is dispatched on the value, so a constant
+       scrutinee takes the arm the generated code takes for its JavaScript
+       value, not the arm of the constructor it was written with *)
+    match (untagged_plan lam_switch, untagged_value cst) with
+    | Some plan, Some value -> (
+      match Untagged_dispatch.select plan value with
+      | Arm (action, _) -> action
+      | Default -> action_or_switch None
+      | Nothing -> Lswitch (lam, lam_switch))
+    | (Some _ | None), _ -> Lswitch (lam, lam_switch))
+  | Lconst (Const_constructor constant), _ ->
+    (* By runtime value: a coercion accepts [@as(1.)] for [@as(1.0)] *)
+    let action =
+      lam_switch.sw_consts
+      |> List.find_map (fun (key, action, _) ->
+          match key with
+          | Switch_constructor (Constant tag)
+            when literal_denotes_same constant.literal tag.literal ->
+            Some action
+          | Switch_int _ | Switch_constructor _ -> None)
+    in
+    action_or_switch action
+  | Lconst (Const_int i), _ -> switch_on_int (Int32.to_int i)
+  | Lconst (Const_char i), _ -> switch_on_int i
   | Lconst (Const_block (tag_info, _)), _ ->
     let runtime =
       match tag_info with
@@ -973,7 +1030,7 @@ let switch lam (lam_switch : lambda_switch) : t =
     in
     let action =
       lam_switch.sw_blocks
-      |> List.find_map (fun (key, action) ->
+      |> List.find_map (fun (key, action, _) ->
           match (key, runtime) with
           | Switch_constructor (Block case_runtime), Some runtime
             when same_runtime runtime case_runtime ->
@@ -983,10 +1040,20 @@ let switch lam (lam_switch : lambda_switch) : t =
     action_or_switch action
   | _ -> Lswitch (lam, lam_switch)
 
-let stringswitch (lam : t) cases default : t =
+let stringswitch ?(loc = Location.none) (lam : t) cases default : t =
   match lam with
-  | Lconst (Const_string s) -> Ext_list.assoc_by_string cases s default
-  | _ -> Lstringswitch (lam, cases, default)
+  | Lconst (Const_string s) -> (
+    match
+      List.find_map
+        (fun (k, action, _) -> if k = s then Some action else None)
+        cases
+    with
+    | Some action -> action
+    | None -> (
+      match default with
+      | Some (action, _) -> action
+      | None -> assert false))
+  | _ -> Lstringswitch (lam, cases, default, loc)
 
 let rec seq (a : t) b : t =
   match a with
@@ -1063,9 +1130,10 @@ let prim ~primitive:(prim : primitive) ~args loc : t =
       | Pandint -> int_ (Int32.logand aa bb)
       | Porint -> int_ (Int32.logor aa bb)
       | Pxorint -> int_ (Int32.logxor aa bb)
-      | Plslint -> int_ (Int32.shift_left aa (Int32.to_int bb))
-      | Plsrint -> int_ (Int32.shift_right_logical aa (Int32.to_int bb))
-      | Pasrint -> int_ (Int32.shift_right aa (Int32.to_int bb))
+      (* JS shifts use only the low 5 bits of the count *)
+      | Plslint -> int_ (Int32.shift_left aa (Int32.to_int bb land 31))
+      | Plsrint -> int_ (Int32.shift_right_logical aa (Int32.to_int bb land 31))
+      | Pasrint -> int_ (Int32.shift_right aa (Int32.to_int bb land 31))
       | _ -> default ())
     | Psequand, Const_js_false, (Const_js_true | Const_js_false) -> lambda_false
     | Psequand, Const_js_true, Const_js_true -> lambda_true
@@ -1117,10 +1185,11 @@ let prim ~primitive:(prim : primitive) ~args loc : t =
 let lfunction_can_be_inlined (lfunction : lfunction) =
   (not lfunction.attr.async) && lfunction.attr.directive = None
 
-let rec apply fn args (ap_loc : Location.t) : t =
+let rec apply ?(result_not_nested = false) fn args (ap_loc : Location.t) : t =
+  let ap_result_not_nested = result_not_nested in
   match fn with
   | Lfunction lfunction when not (lfunction_can_be_inlined lfunction) ->
-    Lapply {ap_func = fn; ap_args = args; ap_loc}
+    Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested}
   | Lfunction
       {
         params;
@@ -1139,14 +1208,15 @@ let rec apply fn args (ap_loc : Location.t) : t =
       prim ~primitive:wrap
         ~args:[prim ~primitive:primitive_call.primitive ~args ap_loc]
         ap_loc
-    | exception Not_simple_form -> Lapply {ap_func = fn; ap_args = args; ap_loc}
-    )
+    | exception Not_simple_form ->
+      Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested})
   | Lfunction
       {params; body = Lprim ({primitive; args = inner_args} as primitive_call)}
     when evaluates_args_as_call primitive args -> (
     match is_eta_conversion_exn params inner_args args with
     | args -> prim ~primitive:primitive_call.primitive ~args ap_loc
-    | exception _ -> Lapply {ap_func = fn; ap_args = args; ap_loc})
+    | exception _ ->
+      Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested})
   | Lfunction
       {
         params;
@@ -1159,17 +1229,17 @@ let rec apply fn args (ap_loc : Location.t) : t =
     match is_eta_conversion_exn params inner_args args with
     | args -> seq (prim ~primitive:primitive_call.primitive ~args ap_loc) const
     | exception _ ->
-      Lapply {ap_func = fn; ap_args = args; ap_loc}
+      Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested}
       (* | Lfunction {params;body} when Ext_list.same_length params args ->
           Ext_list.fold_right2 (fun p arg acc ->
             Llet(Strict,p,arg,acc)
           ) params args body *)
       (* TODO: more rigirous analysis on [let_kind] *))
   | Llet (kind, id, e, (Lfunction _ as fn)) ->
-    let_ kind id e (apply fn args ap_loc)
+    let_ kind id e (apply ~result_not_nested fn args ap_loc)
   (* | Llet (kind0, id0, e0, Llet (kind,id, e, (Lfunction _ as fn))) ->
      Llet(kind0,id0,e0,Llet (kind, id, e, apply fn args loc status)) *)
-  | _ -> Lapply {ap_func = fn; ap_args = args; ap_loc}
+  | _ -> Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested}
 
 let not_ loc x : t =
   match x with
@@ -1210,34 +1280,61 @@ let rec eval_const_as_bool (v : structured_constant) : bool option =
     | Null | Undefined -> Some false
     | Float _ | BigInt _ -> None)
 
-let if_ (a : t) (b : t) (c : t) : t =
+let make_if ~loc ~then_loc ~else_loc (a : t) (b : t) (c : t) : t =
+  let locs =
+    if
+      loc == Location.none && then_loc == No_branch_loc
+      && else_loc == No_branch_loc
+    then No_if_locs
+    else If_locs {if_loc = loc; then_loc; else_loc}
+  in
+  Lifthenelse (a, b, c, locs)
+
+let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
+    ?(else_loc = no_branch_loc) (a : t) (b : t) (c : t) : t =
   match a with
   | Lconst v -> (
     match eval_const_as_bool v with
     | Some v -> if v then b else c
-    | None -> Lifthenelse (a, b, c))
+    | None -> make_if ~loc ~then_loc ~else_loc a b c)
   | _ -> (
     match (b, c) with
     | _, Lconst Const_assertfalse ->
       seq a b (* TODO: we could customize more cases *)
     | Lconst Const_assertfalse, _ -> seq a c
     | Lconst Const_js_true, Lconst Const_js_false ->
-      if has_boolean_type a != None then a else Lifthenelse (a, b, c)
+      if has_boolean_type a != None then a
+      else make_if ~loc ~then_loc ~else_loc a b c
     | Lconst Const_js_false, Lconst Const_js_true -> (
       match has_boolean_type a with
       | Some loc -> not_ loc a
-      | None -> Lifthenelse (a, b, c))
-    (* [if a then raise e else c] could become [(if a then raise e else ()); c],
-       but that is code motion, not normalization: it changes the shape that
-       matching's own exit bookkeeping inspects after the term is assembled,
-       and doing it here leaves static raises without their catch. It is
-       {!Lam_pass_guard_raises} instead. *)
-    | _ -> Lifthenelse (a, b, c))
+      | None -> make_if ~loc ~then_loc ~else_loc a b c)
+    (* [if a then raise e else c] becomes [(if a then raise e else ()); c]
+       during JS lowering ({!Lam_compile}), not here: it is code motion rather
+       than normalization, and doing it during construction would change the
+       shape matching inspects after assembling the term and lose [else_loc]. *)
+    | _ -> make_if ~loc ~then_loc ~else_loc a b c)
 
-let sequor l r = if_ l lambda_true r
+let loc_start_only (loc : Location.t) =
+  if has_loc loc then {loc with loc_end = loc.loc_start} else loc
+
+let loc_end_only (loc : Location.t) =
+  if has_loc loc then {loc with loc_start = loc.loc_end} else loc
+
+let sequor ~loc l r =
+  (* Keep synthesized short-circuit branches zero-width so multiline `||`
+     never sweeps across an executed operand on another line. *)
+  if_ ~loc
+    ~then_loc:(branch_loc (loc_start_only loc))
+    ~else_loc:(branch_loc (loc_end_only loc))
+    l lambda_true r
 
 (** [l && r] *)
-let sequand l r = if_ l r lambda_false
+let sequand ~loc l r =
+  if_ ~loc
+    ~then_loc:(branch_loc (loc_end_only loc))
+    ~else_loc:(branch_loc (loc_start_only loc))
+    l r lambda_false
 
 (** [l && r ] *)
 

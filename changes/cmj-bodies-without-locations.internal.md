@@ -1,0 +1,1 @@
+- Leave source locations out of the function bodies stored in `.cmj` files for inlining, so a `.cmj` no longer changes when only line numbers do and no longer contains build paths.

@@ -59,8 +59,9 @@ end
   returns an action that performs the switch.
 *)
 val zyva :
+  loc:Location.t ->
   int * int ->
   Lambda.t ->
   (int * int * int) array ->
-  Lambda.t t_store ->
-  Lambda.t
+  (Lambda.t * Lambda.branch_loc) t_store ->
+  Lambda.t * Lambda.branch_loc

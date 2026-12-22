@@ -12,34 +12,8 @@ Typedtree translation in `compiler/typing/translcore.ml` and
 
 `lam_pass_*.ml` and the other `lam_*.ml` modules
 : Analyze and transform Lambda. [`lam_compile_main.ml`](lam_compile_main.ml)
-  coordinates the backend pass sequence; read it before inserting or
-  reordering a pass.
-
-  The sequence is hand-unrolled rather than iterated to a fixed point. Only
-  `simplify_alias` reads the statistics, and a fresh `collect_info` runs
-  immediately before each of its three rounds. `simplify_lets` and `sroa`
-  compute what they need themselves. Each `-debug-ir` dump is named after the
-  pass whose output it holds.
-
-  | # | pass | statistics |
-  |---|---|---|
-  | 1 | `collapse_var_aliases` | |
-  | 2 | `deep_flatten` | |
-  | 3 | `simplify_exits` | |
-  | 4 | `simplify_alias` | reads a snapshot taken just before |
-  | 5 | `deep_flatten` | |
-  | 6 | `simplify_alias` | reads a snapshot taken just before |
-  | 7 | `deep_flatten` | |
-  | 8 | `simplify_exits` | |
-  | 9 | `simplify_alias` | reads a snapshot taken just before |
-  | 10 | `simplify_lets` | own occurrence count |
-  | 11 | `sroa` | own field-use classification |
-  | 12 | `simplify_exits` | |
-  | 13 | `guard_raises` | |
-
-  A snapshot is fresh when its pass starts, but `simplify_alias` also mutates
-  the table as it rewrites, so entries can describe an earlier version of the
-  term by the time the pass finishes.
+  coordinates the backend pass sequence; read it and the Lambda pipeline
+  below before inserting or reordering a pass.
 
 [`lam_compile.ml`](lam_compile.ml)
 : Lowers Lambda to JavaScript IR. Primitive-specific and FFI lowering is split
@@ -53,6 +27,56 @@ Typedtree translation in `compiler/typing/translcore.ml` and
 : Analyze and transform JavaScript IR. `js_dump*.ml` renders the final program.
   The driver's [`js_implementation.ml`](../driver/js_implementation.ml) runs a
   source file through all compiler layers.
+
+## Lambda pipeline
+
+`lam_compile_main.ml` runs the passes in a fixed order, with the inlining
+rounds in a loop. Each `-debug-ir` dump is named after the pass whose output
+it holds, with the round's number for the passes of a round.
+
+| # | pass | what it does here |
+|---|---|---|
+| 1 | `collapse_var_aliases` | removes `let x = y` |
+| 2 | `deep_flatten` | lifts nested lets, replaces a tuple that is only read field by field with its fields |
+| 3 | `simplify_exits` | drops unused static exits, inlines those used once |
+| 4 | rounds: `collect_info` + `simplify_alias`, `deep_flatten`, `simplify_exits` | inline, then normalize the inlined code; then `collect_info` until it finds nothing new |
+| 5 | `simplify_lets` | removes and inlines lets by their uses |
+| 6 | `sroa` | turns local refs and mutable records into variables |
+| 7 | `simplify_exits` | |
+
+The rounds stop at the first one that gives back the term it was given,
+which the passes do when they change nothing, or after `max_inline_rounds`.
+Most files change in at most one round; a few need more, as inlining a
+function brings code the next round can inline in turn. Some code changes in
+every round, such as a chain of functors applied one level at a time, which
+gets one more level inlined each round: the cap bounds the work and the code
+this makes. After the rounds, the facts are collected again until nothing
+changes, within the same bound: that can refine an arity without changing
+the term, such as that of a function defined before one it calls.
+
+`simplify_alias` inlines functions and uses what `collect_info` recorded
+about each variable: what it is bound to, such as a function, a `Some` or a
+block. An inlined body brings new bindings and new known values, so a
+later round can resolve more. The facts are collected again before each
+round, because the round before rewrote the term and the old entries can
+name variables that are gone. The pass also updates the table as it
+rewrites, so by its end some entries describe an earlier term.
+`deep_flatten` and `simplify_exits` in each round bring the inlined code
+back to the shape the next round expects. `simplify_lets` and `sroa`
+compute what they need themselves.
+
+There is one cross-module inlining phase: `simplify_alias` inlines a full
+call of another module's `@inline` function or functor, whose body that
+module stored in its `.cmj`, also through a variable bound to it, as in
+`let f = M.f`. A call it leaves alone is compiled as a call.
+Inlining at the JavaScript level (`js_pass_tailcall_inline.ml`) is a
+separate step for local functions.
+
+`sroa` runs last because it is the only pass that creates `Lassign`. Every
+pass before it relies on there being none, so a variable keeps the value it
+is bound to. With `-check-lam`, `Lam_check.check` checks this after every
+pass before `sroa`. A body another module stores was optimized by its own
+`sroa`, so a body that assigns a variable is not stored (warning 113).
 
 ## Changing a representation
 
@@ -81,7 +105,7 @@ Run the full compiler tests for backend changes:
 make test
 ```
 
-End-to-end fixtures under `tests/tests/` check generated `.mjs` output. Add
+End-to-end fixtures under `tests/compiler_tests/` check generated `.mjs` output. Add
 focused OUnit coverage for an isolated analysis or transformation. Use the
 compiler flags below to compare intermediate forms for a small source file:
 

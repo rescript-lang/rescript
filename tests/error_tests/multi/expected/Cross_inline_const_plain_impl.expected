@@ -1,0 +1,17 @@
+===== Plainimpl.res =====
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/Cross_inline_const_plain_impl/Plainimpl.res[0m:[2m2:5[0m
+
+  1 [2m│[0m // A plain value cannot implement an @inline constant
+  [1;31m2[0m [2m│[0m let [1;31mx[0m = 1
+  3 [2m│[0m 
+
+  The implementation /.../fixtures/Cross_inline_const_plain_impl/Plainimpl.res
+  does not match the interface /.../fixtures/Cross_inline_const_plain_impl/plainimpl.cmi:
+  
+  Actual declaration ([36m/.../fixtures/Cross_inline_const_plain_impl/Plainimpl.res[0m:[2m2:5[0m):
+    let x: int
+  
+  Expected declaration ([36m/.../fixtures/Cross_inline_const_plain_impl/Plainimpl.resi[0m:[2m1:1-21[0m):
+    @inline(1) let x: int

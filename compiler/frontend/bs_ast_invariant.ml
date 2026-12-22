@@ -26,25 +26,19 @@ type iterator = Ast_iterator.iterator
 
 let super = Ast_iterator.default_iterator
 
-let rec iter_warnings_on_stru (stru : Parsetree.structure) =
+(* The floating attributes at the start of a structure or signature, which
+   the built-in PPX respects, in source order *)
+let rec leading_attributes_of_structure (stru : Parsetree.structure) =
   match stru with
-  | [] -> ()
-  | head :: rest -> (
-    match head.pstr_desc with
-    | Pstr_attribute attr ->
-      Builtin_attributes.warning_attribute attr;
-      iter_warnings_on_stru rest
-    | _ -> ())
+  | {pstr_desc = Pstr_attribute attr} :: rest ->
+    attr :: leading_attributes_of_structure rest
+  | _ -> []
 
-let rec iter_warnings_on_sigi (stru : Parsetree.signature) =
-  match stru with
-  | [] -> ()
-  | head :: rest -> (
-    match head.psig_desc with
-    | Psig_attribute attr ->
-      Builtin_attributes.warning_attribute attr;
-      iter_warnings_on_sigi rest
-    | _ -> ())
+let rec leading_attributes_of_signature (sigi : Parsetree.signature) =
+  match sigi with
+  | {psig_desc = Psig_attribute attr} :: rest ->
+    attr :: leading_attributes_of_signature rest
+  | _ -> []
 
 let emit_external_warnings_on_structure (stru : Parsetree.structure) =
   Ast_checks.iterator.structure Ast_checks.iterator stru

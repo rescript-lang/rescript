@@ -373,12 +373,16 @@ let jumps_map f env = List.map (fun (i, pss) -> (i, f pss)) env
    accumulate here too, outermost first. *)
 type action = {
   binds: (let_kind * Ident.t * Lambda.t) list;
-  guard: Lambda.t option;
+  guard: (Lambda.t * Location.t) option;
   body: Lambda.t;
+  loc: Lambda.branch_loc;
 }
 
-let unguarded body = {binds = []; guard = None; body}
-let guarded ~guard body = {binds = []; guard = Some guard; body}
+let unguarded ?(loc = no_branch_loc) body =
+  {binds = []; guard = None; body; loc}
+
+let guarded ?(loc = no_branch_loc) ~guard ?(guard_loc = Location.none) body =
+  {binds = []; guard = Some (guard, guard_loc); body; loc}
 
 (* Bring [id = e] into scope over the whole right-hand side. Like
    [Lambda.bind], an alias of a variable to itself is dropped. *)
@@ -387,11 +391,13 @@ let bind_action kind id e (a : action) =
   | Lvar v when Ident.same v id -> a
   | _ -> {a with binds = (kind, id, e) :: a.binds}
 
-let action_body_with ~fail {binds; guard; body} =
+let action_body_with ~fail ?(fail_loc = no_branch_loc) {binds; guard; body; loc}
+    =
   let core =
     match guard with
     | None -> body
-    | Some g -> if_ g body fail
+    | Some (g, g_loc) ->
+      if_ ~loc:g_loc ~then_loc:loc ~else_loc:fail_loc g body fail
   in
   List.fold_right (fun (k, id, e) acc -> let_ k id e acc) binds core
 
@@ -402,11 +408,11 @@ let action_body_with ~fail {binds; guard; body} =
    merging those loses one evaluation of [g]. *)
 let action_key_term ~fail a = action_body_with ~fail a
 
-let action_free_variables {binds; guard; body} =
+let action_free_variables {binds; guard; body; _} =
   let inner =
     match guard with
     | None -> Lambda_traverse.free_variables body
-    | Some g ->
+    | Some (g, _) ->
       Set_ident.union
         (Lambda_traverse.free_variables body)
         (Lambda_traverse.free_variables g)
@@ -512,10 +518,10 @@ let pretty_precompiled_res first nexts =
 *)
 
 module Store_exp = Switch.Store (struct
-  type t = Lambda.t
+  type t = Lambda.t * Lambda.branch_loc
   type key = Lambda.t
   let compare_key = compare
-  let make_key = Lambda_traverse.make_key
+  let make_key (lam, _) = Lambda_traverse.make_key lam
 end)
 
 let tr_raw act =
@@ -526,12 +532,13 @@ let tr_raw act =
 let same_actions = function
   | [] -> None
   | [(_, act)] -> Some act
-  | (_, act0) :: rem -> (
+  | (_, ((act0, _) as res0)) :: rem -> (
     try
       let raw_act0 = tr_raw act0 in
       let rec s_rec = function
-        | [] -> Some act0
-        | (_, act) :: rem -> if raw_act0 = tr_raw act then s_rec rem else None
+        | [] -> Some res0
+        | (_, (act, _)) :: rem ->
+          if raw_act0 = tr_raw act then s_rec rem else None
       in
       s_rec rem
     with Exit -> None)
@@ -605,14 +612,12 @@ let simplify_cases args cls =
           in
           (omega :: patl, action) :: simplify rem
         | Tpat_record (lbls, closed, rest) ->
-          let all_lbls = all_record_args lbls in
+          (* The rest is bound by [divide_record], together with the fields *)
           let full_pat =
-            {pat with pat_desc = Tpat_record (all_lbls, closed, None)}
-          in
-          let action =
-            match rest with
-            | None -> action
-            | Some rest -> bind_record_rest pat.pat_loc arg rest action
+            {
+              pat with
+              pat_desc = Tpat_record (all_record_args lbls, closed, rest);
+            }
           in
           (full_pat :: patl, action) :: simplify rem
         | Tpat_or _ -> (
@@ -696,6 +701,10 @@ let mk_alpha_env arg aliases ids =
         else Ident.create (Ident.name id) ))
     ids
 
+let branch_pat_loc = function
+  | Lambda.No_branch_loc -> Location.none
+  | Branch_loc {pat_loc} -> pat_loc
+
 let rec explode_or_pat arg patl mk_action rem vars aliases = function
   | {pat_desc = Tpat_or (p1, p2, _)} ->
     explode_or_pat arg patl mk_action
@@ -703,12 +712,12 @@ let rec explode_or_pat arg patl mk_action rem vars aliases = function
       vars aliases p1
   | {pat_desc = Tpat_alias (p, id, _)} ->
     explode_or_pat arg patl mk_action rem vars (id :: aliases) p
-  | {pat_desc = Tpat_var (x, _)} ->
+  | {pat_desc = Tpat_var (x, _)} as p ->
     let env = mk_alpha_env arg (x :: aliases) vars in
-    (omega :: patl, mk_action (List.map snd env)) :: rem
+    (omega :: patl, mk_action p.pat_loc (List.map snd env)) :: rem
   | p ->
     let env = mk_alpha_env arg aliases vars in
-    (alpha_pat env p :: patl, mk_action (List.map snd env)) :: rem
+    (alpha_pat env p :: patl, mk_action p.pat_loc (List.map snd env)) :: rem
 
 let pm_free_variables {cases} =
   List.fold_right
@@ -1124,8 +1133,16 @@ and precompile_or argo cls ors args def k =
         let or_num = Lambda_exits.next_raise_count () in
         let new_patl = Parmatch.omega_list patl in
 
-        let mk_new_action vs =
-          unguarded (staticraise or_num (List.map (fun v -> var v) vs))
+        let mk_new_action pat_loc vs =
+          let loc =
+            if others = [] then
+              let pat_loc =
+                if has_loc pat_loc then pat_loc else branch_pat_loc action.loc
+              in
+              branch_loc ~pat_loc Location.none
+            else no_branch_loc
+          in
+          unguarded ~loc (staticraise or_num (List.map (fun v -> var v) vs))
         in
 
         let body, handlers = do_cases rem in
@@ -1456,9 +1473,58 @@ let make_constr_matching p def ctx = function
       pat = normalize_pat p;
     }
 
-let divide_constructor ctx pm =
-  divide make_constr_matching Types.same_constructor get_key_constr
-    get_args_constr ctx pm
+let rec all_same_pat_loc loc = function
+  | [] -> true
+  | (_, act') :: rest ->
+    branch_pat_loc act'.loc = loc && all_same_pat_loc loc rest
+
+let single_arm_loc cases fallback =
+  match cases with
+  | [] -> fallback
+  | (_, act) :: rest ->
+    let loc = branch_pat_loc act.loc in
+    if has_loc loc && all_same_pat_loc loc rest then loc else fallback
+
+let relocate_cell_args ~switch_loc ~orig_args (cell : cell) =
+  if cell.pm.args == orig_args then cell
+  else
+    let loc = single_arm_loc cell.pm.cases switch_loc in
+    let rec relocate args =
+      if args == orig_args then args
+      else
+        match args with
+        | [] -> []
+        | (Lprim {primitive; args = pargs; loc = pr_loc}, str) :: rest ->
+          let rest' = relocate rest in
+          if pr_loc == loc && rest' == rest then args
+          else (prim ~primitive ~args:pargs loc, str) :: rest'
+        | hd :: rest ->
+          let rest' = relocate rest in
+          if rest' == rest then args else hd :: rest'
+    in
+    let args' = relocate cell.pm.args in
+    if args' == cell.pm.args then cell
+    else {cell with pm = {cell.pm with args = args'}}
+
+let rec relocate_cells ~switch_loc ~orig_args = function
+  | [] as xs -> xs
+  | ((key, cell) as pair) :: rest as xs ->
+    let cell' = relocate_cell_args ~switch_loc ~orig_args cell in
+    let rest' = relocate_cells ~switch_loc ~orig_args rest in
+    if cell' == cell && rest' == rest then xs
+    else (if cell' == cell then pair else (key, cell')) :: rest'
+
+let divide_constructor ~switch_loc ctx pm =
+  let orig_args =
+    match pm.args with
+    | _ :: argl -> argl
+    | [] -> []
+  in
+  let cells =
+    divide make_constr_matching Types.same_constructor get_key_constr
+      get_args_constr ctx pm
+  in
+  relocate_cells ~switch_loc ~orig_args cells
 
 (* Matching against a variant *)
 
@@ -1506,7 +1572,12 @@ let make_variant_matching_nonconst p lab def ctx = function
       pat = normalize_pat p;
     }
 
-let divide_variant row ctx {cases = cl; args = al; default = def} =
+let divide_variant ~switch_loc row ctx {cases = cl; args = al; default = def} =
+  let orig_args =
+    match al with
+    | _ :: argl -> argl
+    | [] -> []
+  in
   let row = Btype.row_repr row in
   let rec divide = function
     | (({pat_desc = Tpat_variant (lab, pato, _)} as p) :: patl, action) :: rem
@@ -1532,7 +1603,8 @@ let divide_variant row ctx {cases = cl; args = al; default = def} =
             al)
     | _ -> []
   in
-  divide cl
+  let variants = divide cl in
+  relocate_cells ~switch_loc ~orig_args variants
 
 (*
   Three ``no-test'' cases
@@ -1580,9 +1652,10 @@ let make_tuple_matching loc arity def = function
       default = make_default (matcher_tuple arity) def;
     }
 
-let divide_tuple arity p ctx pm =
+let divide_tuple ~switch_loc arity p ctx pm =
+  let loc = single_arm_loc pm.cases switch_loc in
   divide_line (filter_ctx p)
-    (make_tuple_matching p.pat_loc arity)
+    (make_tuple_matching loc arity)
     (get_args_tuple arity) p ctx pm
 
 (* Matching against a record pattern *)
@@ -1609,39 +1682,58 @@ let matcher_record num_fields p rem =
     record_matching_line num_fields lbl_pat_list @ rem
   | _ -> raise NoMatch
 
-let make_record_matching loc all_labels def = function
+(* The fields whose patterns still bind variables next to a rest after
+   [bind_record_fields_and_rest] moves untested bindings into the action. *)
+let fields_bound_next_to_rest cases =
+  let add_bound positions (_, lbl, pat, _) =
+    if Set_ident.is_empty (extract_vars Set_ident.empty pat) then positions
+    else lbl.lbl_pos :: positions
+  in
+  List.fold_left
+    (fun positions (patl, _) ->
+      match patl with
+      | {pat_desc = Tpat_record (lbls, _, Some _)} :: _ ->
+        List.fold_left add_bound positions lbls
+      | _ -> positions)
+    [] cases
+
+(* The read of the field [lbl] of the record [arg] *)
+let record_field_access loc lbl arg =
+  match lbl.lbl_repres with
+  | Record_regular | Record_array ->
+    prim
+      ~primitive:(Pfield (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name))
+      ~args:[arg] loc
+  | Record_inlined _ ->
+    prim
+      ~primitive:
+        (Pfield (lbl.lbl_pos, Lambda.fld_record_inline lbl.lbl_runtime_name))
+      ~args:[arg] loc
+  | Record_unboxed _ -> arg
+  | Record_extension ->
+    prim
+      ~primitive:
+        (Pfield
+           (lbl.lbl_pos + 1, Lambda.fld_record_extension lbl.lbl_runtime_name))
+      ~args:[arg] loc
+
+let make_record_matching loc all_labels ~bound_next_to_rest def = function
   | [] -> fatal_error "Matching.make_record_matching"
   | (arg, _mut) :: argl ->
     let rec make_args pos =
       if pos >= Array.length all_labels then argl
       else
         let lbl = all_labels.(pos) in
-        let access =
-          match lbl.lbl_repres with
-          | Record_regular | Record_array ->
-            prim
-              ~primitive:
-                (Pfield (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name))
-              ~args:[arg] loc
-          | Record_inlined _ ->
-            prim
-              ~primitive:
-                (Pfield
-                   (lbl.lbl_pos, Lambda.fld_record_inline lbl.lbl_runtime_name))
-              ~args:[arg] loc
-          | Record_unboxed _ -> arg
-          | Record_extension ->
-            prim
-              ~primitive:
-                (Pfield
-                   ( lbl.lbl_pos + 1,
-                     Lambda.fld_record_extension lbl.lbl_runtime_name ))
-              ~args:[arg] loc
-        in
+        let access = record_field_access loc lbl arg in
         let str =
           match lbl.lbl_mut with
-          | Immutable -> Alias
           | Mutable -> StrictOpt
+          | Immutable ->
+            (* The rest is a copy made at the destructuring, and a field whose
+               pattern binds variables next to it is read when the record is
+               matched: the record may be another view of a mutable one, or be
+               written by JavaScript. *)
+            if List.mem pos bound_next_to_rest then StrictOpt else Alias
         in
         (access, str) :: make_args (pos + 1)
     in
@@ -1649,11 +1741,83 @@ let make_record_matching loc all_labels def = function
     let def = make_default (matcher_record nfields) def in
     {cases = []; args = make_args 0; default = def}
 
-let divide_record all_labels p ctx pm =
+(* Bind an untested field next to a rest. The destructuring reads the
+   field once, so use its binding for aliases and for nested projections:
+   [{inner: {i}, ...rest}] binds [inner] with [rest], then [i] from [inner]
+   before the guard or body. Tests and nested rest copies must still run
+   through the matcher, before the outer copy. *)
+let field_bindings pat action =
+  let exception Needs_match in
+  let rec collect pat action =
+    match pat.pat_desc with
+    | Tpat_any -> None
+    | Tpat_var (id, _) -> Some (id, action)
+    | Tpat_alias (inner, id, _) -> (
+      match collect inner action with
+      | None -> Some (id, action)
+      | Some (v, action) -> Some (v, bind_action Alias id (var v) action))
+    | Tpat_record (fields, _, None) ->
+      let id = Ident.create "match" in
+      let bind_field (_, lbl, p, _) action =
+        match collect p action with
+        | None -> action
+        | Some (v, action) ->
+          let kind =
+            match lbl.lbl_mut with
+            | Mutable -> StrictOpt
+            | Immutable -> Alias
+          in
+          bind_action kind v (record_field_access p.pat_loc lbl (var id)) action
+      in
+      let nested = List.fold_right bind_field fields action in
+      if nested == action then None else Some (id, nested)
+    | Tpat_record (_, _, Some _)
+    | Tpat_constant _ | Tpat_interval _ | Tpat_tuple _ | Tpat_construct _
+    | Tpat_variant _ | Tpat_dict _ | Tpat_array _ | Tpat_or _ ->
+      raise_notrace Needs_match
+  in
+  try collect pat action with Needs_match -> None
+
+(* The destructuring binds the fields in declaration order, after all the
+   tests of this case. Replace their patterns by wildcards so the match does
+   not read them a second time. *)
+let bind_record_fields_and_rest arg ((patl, action) as case) =
+  match patl with
+  | ({pat_desc = Tpat_record (lbls, closed, Some rest)} as pat) :: patl ->
+    let take_variable (bound, lbls, action)
+        ((lid, lbl, field_pat, opt) as field) =
+      match field_bindings field_pat action with
+      | Some (id, action) ->
+        ((id, lbl) :: bound, (lid, lbl, omega, opt) :: lbls, action)
+      | None -> (bound, field :: lbls, action)
+    in
+    let bound, lbls, action =
+      List.fold_left take_variable ([], [], action) lbls
+    in
+    let action =
+      List.fold_left
+        (fun action (id, lbl) ->
+          bind_action Strict id (record_field_access pat.pat_loc lbl arg) action)
+        (bind_record_rest pat.pat_loc arg rest action)
+        bound
+    in
+    ( {pat with pat_desc = Tpat_record (List.rev lbls, closed, Some rest)}
+      :: patl,
+      action )
+  | _ -> case
+
+let divide_record ~switch_loc all_labels p ctx pm =
+  let loc = single_arm_loc pm.cases switch_loc in
+  let cases =
+    match pm.args with
+    | (arg, _) :: _ -> List.map (bind_record_fields_and_rest arg) pm.cases
+    | [] -> pm.cases
+  in
   let get_args = get_args_record (Array.length all_labels) in
   divide_line (filter_ctx p)
-    (make_record_matching p.pat_loc all_labels)
-    get_args p ctx pm
+    (make_record_matching loc all_labels
+       ~bound_next_to_rest:(fields_bound_next_to_rest cases))
+    get_args p ctx {pm with cases}
 
 (* Matching against an array pattern *)
 
@@ -1691,20 +1855,27 @@ let make_array_matching p def ctx = function
       pat = normalize_pat p;
     }
 
-let divide_array ctx pm =
+let divide_array ~switch_loc ctx pm =
+  let orig_args =
+    match pm.args with
+    | _ :: argl -> argl
+    | [] -> []
+  in
   divide make_array_matching ( = ) get_key_array get_args_array ctx pm
+  |> List.map (fun (key, cell) ->
+      (key, relocate_cell_args ~switch_loc ~orig_args cell))
 
 (* Entry point *)
 let handle_shared () =
   let hs = ref (fun x -> x) in
   let handle_shared act =
     match act with
-    | Switch.Single act -> act
-    | Switch.Shared act ->
-      let i, h = Lambda_exits.make_catch_delayed act in
+    | Switch.Single (act, loc) -> (act, loc)
+    | Switch.Shared (act, loc) ->
+      let i, h = Lambda_exits.make_catch_delayed ~loc act in
       let ohs = !hs in
       (hs := fun act -> h (ohs act));
-      Lambda_exits.make_exit i
+      (Lambda_exits.make_exit i, loc)
   in
   (hs, handle_shared)
 
@@ -1716,8 +1887,13 @@ let share_actions_tree sw d =
     | None -> None
     | Some d -> Some (store.Switch.act_store_shared d)
   in
-  (* Store all other actions *)
-  let sw = List.map (fun (cst, act) -> (cst, store.Switch.act_store act)) sw in
+  (* Store all other actions, preserving each arm's own location *)
+  let sw =
+    List.map
+      (fun (cst, ((_, arm_loc) as act)) ->
+        (cst, store.Switch.act_store act, arm_loc))
+      sw
+  in
 
   (* Retrieve all actions, including potential default *)
   let acts = store.Switch.act_get_shared () in
@@ -1732,7 +1908,14 @@ let share_actions_tree sw d =
     | None -> None
     | Some d -> Some acts.(d)
   in
-  let sw = List.map (fun (cst, j) -> (cst, acts.(j))) sw in
+  let sw =
+    List.map
+      (fun (cst, j, arm_loc) ->
+        let act, shared_loc = acts.(j) in
+        let loc = if has_branch_loc arm_loc then arm_loc else shared_loc in
+        (cst, (act, loc)))
+      sw
+  in
   (!hs, sw, d)
 
 (* Note: dichotomic search requires sorted input with no duplicates *)
@@ -1756,22 +1939,24 @@ let rec cut n l =
       let l1, l2 = cut (n - 1) l in
       (a :: l1, l2)
 
-let rec do_tests_fail loc fail tst arg = function
-  | [] -> fail
-  | (c, act) :: rem ->
-    if_
-      (prim ~primitive:tst ~args:[arg; const (const_of_typed c)] loc)
-      (do_tests_fail loc fail tst arg rem)
-      act
+let rec do_tests_fail loc (fail, fail_loc) tst arg = function
+  | [] -> (fail, fail_loc)
+  | (c, (act, act_loc)) :: rem ->
+    let next, next_loc = do_tests_fail loc (fail, fail_loc) tst arg rem in
+    ( if_ ~loc ~then_loc:next_loc ~else_loc:act_loc
+        (prim ~primitive:tst ~args:[arg; const (const_of_typed c)] loc)
+        next act,
+      no_branch_loc )
 
 let rec do_tests_nofail loc tst arg = function
   | [] -> fatal_error "Matching.do_tests_nofail"
   | [(_, act)] -> act
-  | (c, act) :: rem ->
-    if_
-      (prim ~primitive:tst ~args:[arg; const (const_of_typed c)] loc)
-      (do_tests_nofail loc tst arg rem)
-      act
+  | (c, (act, act_loc)) :: rem ->
+    let next, next_loc = do_tests_nofail loc tst arg rem in
+    ( if_ ~loc ~then_loc:next_loc ~else_loc:act_loc
+        (prim ~primitive:tst ~args:[arg; const (const_of_typed c)] loc)
+        next act,
+      no_branch_loc )
 
 let make_test_sequence loc fail tst lt_tst arg const_lambda_list =
   let const_lambda_list = sort_lambda_list const_lambda_list in
@@ -1787,13 +1972,17 @@ let make_test_sequence loc fail tst lt_tst arg const_lambda_list =
     let list1, list2 =
       cut (List.length const_lambda_list / 2) const_lambda_list
     in
-    if_
-      (prim ~primitive:lt_tst
-         ~args:[arg; const (const_of_typed (fst (List.hd list2)))]
-         loc)
-      (make_test_sequence list1) (make_test_sequence list2)
+    let lam1, loc1 = make_test_sequence list1 in
+    let lam2, loc2 = make_test_sequence list2 in
+    ( if_ ~loc ~then_loc:loc1 ~else_loc:loc2
+        (prim ~primitive:lt_tst
+           ~args:[arg; const (const_of_typed (fst (List.hd list2)))]
+           loc)
+        lam1 lam2,
+      no_branch_loc )
   in
-  hs (make_test_sequence const_lambda_list)
+  let lam, arm_loc = make_test_sequence const_lambda_list in
+  (hs lam, arm_loc)
 
 (* Action sharing for Lswitch argument *)
 let share_actions_sw sw =
@@ -1807,9 +1996,13 @@ let share_actions_sw sw =
       Some (store.Switch.act_store_shared fail)
   in
   let consts =
-    List.map (fun (i, e) -> (i, store.Switch.act_store e)) sw.sw_consts
+    List.map
+      (fun (i, e, loc) -> (i, store.Switch.act_store (e, loc), loc))
+      sw.sw_consts
   and blocks =
-    List.map (fun (i, e) -> (i, store.Switch.act_store e)) sw.sw_blocks
+    List.map
+      (fun (i, e, loc) -> (i, store.Switch.act_store (e, loc), loc))
+      sw.sw_blocks
   in
   let acts = store.Switch.act_get_shared () in
   let hs, handle_shared = handle_shared () in
@@ -1819,11 +2012,16 @@ let share_actions_sw sw =
     | None -> None
     | Some fail -> Some acts.(fail)
   in
+  let restore (i, j, arm_loc) =
+    let act, shared_loc = acts.(j) in
+    let loc = if has_branch_loc arm_loc then arm_loc else shared_loc in
+    (i, act, loc)
+  in
   ( !hs,
     {
       sw with
-      sw_consts = List.map (fun (i, j) -> (i, acts.(j))) consts;
-      sw_blocks = List.map (fun (i, j) -> (i, acts.(j))) blocks;
+      sw_consts = List.map restore consts;
+      sw_blocks = List.map restore blocks;
       sw_failaction = fail;
     } )
 
@@ -1834,7 +2032,7 @@ let reintroduce_fail sw =
   match sw.sw_failaction with
   | None ->
     let t = Hashtbl.create 17 in
-    let seen (_, l) =
+    let seen (_, l, _) =
       match Lambda_exits.as_simple_exit l with
       | Some i ->
         let old = try Hashtbl.find t i with Not_found -> 0 in
@@ -1857,7 +2055,7 @@ let reintroduce_fail sw =
       let default = !i_max in
       let remove ls =
         List.filter
-          (fun (_, lam) ->
+          (fun (_, lam, _) ->
             match Lambda_exits.as_simple_exit lam with
             | Some j -> j <> default
             | None -> true)
@@ -1873,7 +2071,7 @@ let reintroduce_fail sw =
         sw_blocks_full =
           sw.sw_blocks_full && List.length sw_blocks = List.length sw.sw_blocks;
         sw_blocks;
-        sw_failaction = Some (Lambda_exits.make_exit default);
+        sw_failaction = Some (Lambda_exits.make_exit default, no_branch_loc);
       }
     else sw
   | Some _ -> sw
@@ -1912,20 +2110,21 @@ let as_interval_canfail fail low high l =
       let act_index = do_store "NO" i j act_i in
       if cur_high + 1 = i then
         if act_index = cur_act then nofail_rec cur_low j cur_act rem
-        else if act_index = 0 then (cur_low, i - 1, cur_act) :: fail_rec i j rem
+        else if act_index = 0 then (cur_low, i - 1, cur_act) :: fail_rec i rem
         else (cur_low, i - 1, cur_act) :: nofail_rec i j act_index rem
       else if act_index = 0 then
-        (cur_low, cur_high, cur_act)
-        :: fail_rec (cur_high + 1) (cur_high + 1) all
+        (cur_low, cur_high, cur_act) :: fail_rec (cur_high + 1) all
       else
         (cur_low, cur_high, cur_act)
         :: (cur_high + 1, i - 1, 0)
         :: nofail_rec i j act_index rem
-  and fail_rec cur_low cur_high = function
-    | [] -> [(cur_low, cur_high, 0)]
+  (* The failure range ending the list runs up to [high]: values above the
+     last case must reach the fail action too. *)
+  and fail_rec cur_low = function
+    | [] -> [(cur_low, high, 0)]
     | (i, j, act_i) :: rem ->
       let index = do_store "YES" i j act_i in
-      if index = 0 then fail_rec cur_low j rem
+      if index = 0 then fail_rec cur_low rem
       else (cur_low, i - 1, 0) :: nofail_rec i j index rem
   in
 
@@ -1933,13 +2132,14 @@ let as_interval_canfail fail low high l =
     | [] -> [(low, high, 0)]
     | (i, j, act_i) :: rem ->
       let index = do_store "INIT" i j act_i in
-      if index = 0 then fail_rec low j rem
+      if index = 0 then fail_rec low rem
       else if low < i then (low, i - 1, 0) :: nofail_rec i j index rem
       else nofail_rec i j index rem
   in
 
-  assert (do_store "FAIL" 0 0 fail = 0);
   (* fail has action index 0 *)
+  let fail_index = do_store "FAIL" 0 0 fail in
+  assert (fail_index = 0);
   let r = init_rec l in
   (Array.of_list r, store)
 
@@ -1989,14 +2189,14 @@ let as_interval_ranges fail low high l =
     | None -> as_interval_nofail l
     | Some act -> as_interval_canfail act low high l )
 
-let call_switcher_ranges fail arg low high range_lambda_list =
+let call_switcher_ranges ~loc fail arg low high range_lambda_list =
   let edges, (cases, actions) =
     as_interval_ranges fail low high range_lambda_list
   in
-  Switch.zyva edges arg cases actions
+  Switch.zyva ~loc edges arg cases actions
 
-let call_switcher fail arg low high int_lambda_list =
-  call_switcher_ranges fail arg low high
+let call_switcher ~loc fail arg low high int_lambda_list =
+  call_switcher_ranges ~loc fail arg low high
     (List.map (fun (i, act) -> (i, i, act)) int_lambda_list)
 
 let rec list_as_pat = function
@@ -2019,7 +2219,8 @@ let mk_failaction_neg partial ctx def =
   match partial with
   | Partial -> (
     match def with
-    | (_, idef) :: _ -> (Some (staticraise idef []), jumps_singleton idef ctx)
+    | (_, idef) :: _ ->
+      (Some (staticraise idef [], no_branch_loc), jumps_singleton idef ctx)
     | [] ->
       (* Act as Total, this means
          If no appropriate default matrix exists,
@@ -2038,7 +2239,7 @@ let mk_failaction_pos partial seen ctx defs =
     | [], _ | _, [] ->
       List.fold_left
         (fun (klist, jumps) (pats, i) ->
-          let action = staticraise i [] in
+          let action = (staticraise i [], no_branch_loc) in
           let klist =
             List.fold_right
               (fun pat r -> (get_key_constr pat, action) :: r)
@@ -2072,13 +2273,13 @@ let mk_failaction_pos partial seen ctx defs =
       eprintf "FAIL: %s\n"
         (match fail with
         | None -> "<none>"
-        | Some lam -> string_of_lam lam);
+        | Some (lam, _) -> string_of_lam lam);
     (fail, [], jumps))
 
 let combine_constant loc arg cst partial ctx def
     (const_lambda_list, total, _pats) =
   let fail, local_jumps = mk_failaction_neg partial ctx def in
-  let lambda1 =
+  let lambda1, arm_loc =
     match (cst : Asttypes.constant) with
     | Const_int _ | Const_char _ ->
       (* [char] is an alias of [int], so a column can mix both. Its keys are
@@ -2094,7 +2295,7 @@ let combine_constant loc arg cst partial ctx def
       (* Match intervals must use ReScript's int32 bounds, not the host's.
          Otherwise the upper fail interval starts at 2147483648, which wraps
          when converted to a Lambda integer constant. *)
-      call_switcher_ranges fail arg int32_low int32_high range_lambda_list
+      call_switcher_ranges ~loc fail arg int32_low int32_high range_lambda_list
     | Const_string _ ->
       (* Note as the bytecode compiler may resort to dichotomic search,
          the clauses of stringswitch  are sorted with duplicates removed.
@@ -2113,7 +2314,8 @@ let combine_constant loc arg cst partial ctx def
           const_lambda_list
       in
       let hs, sw, fail = share_actions_tree sw fail in
-      hs (stringswitch arg sw fail)
+      let sw = List.map (fun (s, (act, arm_loc)) -> (s, act, arm_loc)) sw in
+      (hs (stringswitch ~loc arg sw fail), no_branch_loc)
     | Const_float _ ->
       make_test_sequence loc fail (Pfloatcomp Cneq) (Pfloatcomp Clt) arg
         (List.map (fun ((c, _), l) -> (c, l)) const_lambda_list)
@@ -2121,7 +2323,7 @@ let combine_constant loc arg cst partial ctx def
       make_test_sequence loc fail (Pbigintcomp Cneq) (Pbigintcomp Clt) arg
         (List.map (fun ((c, _), l) -> (c, l)) const_lambda_list)
   in
-  (lambda1, jumps_union local_jumps total)
+  (lambda1, arm_loc, jumps_union local_jumps total)
 
 let split_cases tag_lambda_list =
   let rec split_rec = function
@@ -2178,17 +2380,19 @@ let constructor_switch_key (cstr : Types.constructor_description) =
 type payload_presence_test = Is_present_option | Is_nonempty_list
 
 type constructor_matching_plan =
-  | Use_constructor_action of Lambda.t
+  | Use_constructor_action of Lambda.t * branch_loc
       (** Every possible constructor reaches the same action. *)
   | Test_payload_presence of {
       test: payload_presence_test;
-      absent: Lambda.t;
-      present: Lambda.t;
+      absent: Lambda.t * branch_loc;
+      present: Lambda.t * branch_loc;
     }
       (** A two-constructor representation whose runtime value directly
           reveals whether the payload constructor is present. *)
-  | Test_boolean_value of {if_false: Lambda.t; if_true: Lambda.t}
-      (** The predefined boolean constructors are JavaScript booleans. *)
+  | Test_boolean_value of {
+      if_false: Lambda.t * branch_loc;
+      if_true: Lambda.t * branch_loc;
+    }  (** The predefined boolean constructors are JavaScript booleans. *)
   | Switch_on_constructors of Lambda.lambda_switch
       (** General nominal and untagged variant matching. *)
 
@@ -2235,14 +2439,14 @@ let rec value_test_defaults_on_undefined ~arg ~absent present =
     (* The value bound to a name *)
     value_test_defaults_on_undefined ~arg:(Lambda.var id) ~absent body
     || value_test_defaults_on_undefined ~arg:def ~absent body
-  | Lswitch (scrutinee, ({sw_failaction = Some fail} as sw)) ->
+  | Lswitch (scrutinee, ({sw_failaction = Some (fail, _)} as sw)) ->
     is_value scrutinee
     && Lambda.eq_approx fail absent
     && switch_defaults_on_undefined sw
-  | Lstringswitch (scrutinee, _, Some fail) ->
+  | Lstringswitch (scrutinee, _, Some (fail, _), _) ->
     is_value scrutinee && Lambda.eq_approx fail absent
   (* undefined is unequal to every constant *)
-  | Lifthenelse (Lprim {primitive; args}, if_true, if_false)
+  | Lifthenelse (Lprim {primitive; args}, if_true, if_false, _)
     when compares_value args -> (
     match is_equality primitive with
     | Some Cneq -> Lambda.eq_approx if_true absent
@@ -2262,35 +2466,44 @@ and switch_defaults_on_undefined (sw : lambda_switch) =
     && (not (sw.sw_consts_full && sw.sw_consts <> []))
     && List.for_all
          (function
-           | Switch_constructor (Constant {literal}), _ ->
+           | Switch_constructor (Constant {literal}), _, _ ->
              literal <> Variant_runtime.Undefined
            | _ -> true)
          sw.sw_consts
   | Switch_direct -> false
 
 let lower_constructor_matching_plan ~loc ~arg = function
-  | Use_constructor_action action -> action
-  | Test_payload_presence {test = Is_present_option; absent; present}
+  | Use_constructor_action (action, action_loc) -> (action, action_loc)
+  | Test_payload_presence
+      {
+        test = Is_present_option;
+        absent = absent, _;
+        present = present, present_loc;
+      }
     when value_test_defaults_on_undefined ~arg ~absent present ->
-    present
-  | Test_payload_presence {test; absent; present} ->
+    (present, present_loc)
+  | Test_payload_presence
+      {test; absent = absent, else_loc; present = present, then_loc} ->
     let condition =
       match test with
       | Is_present_option -> prim ~primitive:Pis_not_none ~args:[arg] loc
       | Is_nonempty_list ->
         prim ~primitive:(Pjscomp Cneq) ~args:[arg; const (const_int 0)] loc
     in
-    if_ condition present absent
-  | Test_boolean_value {if_false; if_true} -> if_ arg if_true if_false
+    (if_ ~loc ~then_loc ~else_loc condition present absent, no_branch_loc)
+  | Test_boolean_value
+      {if_false = if_false, else_loc; if_true = if_true, then_loc} ->
+    (if_ ~loc ~then_loc ~else_loc arg if_true if_false, no_branch_loc)
   | Switch_on_constructors sw ->
     let hs, sw = share_actions_sw sw in
     let sw = reintroduce_fail sw in
-    hs (switch arg sw)
+    (hs (switch arg sw), no_branch_loc)
 
-let make_constructor_matching_plan ~cstr ~(layout : Variant_runtime.layout)
+let make_constructor_matching_plan ~loc ~cstr ~(layout : Variant_runtime.layout)
     ~fail_opt ~num_consts ~num_nonconsts ~tag_lambda_list ~consts ~nonconsts =
   match (fail_opt, same_actions tag_lambda_list) with
-  | None, Some action -> Use_constructor_action action
+  | None, Some (action, action_loc) ->
+    Use_constructor_action (action, action_loc)
   | _ -> (
     match (num_consts, num_nonconsts, consts, nonconsts) with
     | 1, 1, [(_, absent)], [(_, present)]
@@ -2320,7 +2533,8 @@ let make_constructor_matching_plan ~cstr ~(layout : Variant_runtime.layout)
     | _, _, _, _ ->
       let switch_cases cases =
         List.map
-          (fun (cstr, action) -> (constructor_switch_key cstr, action))
+          (fun (cstr, (action, arm_loc)) ->
+            (constructor_switch_key cstr, action, arm_loc))
           cases
       in
       Switch_on_constructors
@@ -2331,6 +2545,7 @@ let make_constructor_matching_plan ~cstr ~(layout : Variant_runtime.layout)
           sw_blocks = switch_cases nonconsts;
           sw_failaction = fail_opt;
           sw_dispatch = Switch_variant (Variant_runtime.matching_facts layout);
+          sw_loc = loc;
         })
 
 let combine_constructor loc arg ex_pat cstr partial ctx def
@@ -2343,7 +2558,7 @@ let combine_constructor loc arg ex_pat cstr partial ctx def
   if is_extension then
     (* Special cases for extensions *)
     let fail, local_jumps = mk_failaction_neg partial ctx def in
-    let lambda1 =
+    let lambda1, arm_loc =
       let extension_cases = get_extension_cases tag_lambda_list in
       let default, extension_cases =
         match fail with
@@ -2357,28 +2572,30 @@ let combine_constructor loc arg ex_pat cstr partial ctx def
       | [] -> default
       | _ ->
         let tag = Ident.create "tag" in
-        let tests =
+        let tests, _ =
           List.fold_right
-            (fun (path, act) rem ->
+            (fun (path, (act, then_loc)) (rem, else_loc) ->
               let ext = Transl_path.transl_extension_path ex_pat.pat_env path in
-              if_
-                (prim ~primitive:(Pstringcomp Ceq)
-                   ~args:
-                     [
-                       prim
-                         ~primitive:
-                           (Pfield (0, Fld_record {name = Literals.exception_id}))
-                         ~args:[var tag]
-                         loc;
-                       ext;
-                     ]
-                   loc)
-                act rem)
+              ( if_ ~loc ~then_loc ~else_loc
+                  (prim ~primitive:(Pstringcomp Ceq)
+                     ~args:
+                       [
+                         prim
+                           ~primitive:
+                             (Pfield
+                                (0, Fld_record {name = Literals.exception_id}))
+                           ~args:[var tag]
+                           loc;
+                         ext;
+                       ]
+                     loc)
+                  act rem,
+                no_branch_loc ))
             extension_cases default
         in
-        let_ Alias tag arg tests
+        (let_ Alias tag arg tests, no_branch_loc)
     in
-    (lambda1, jumps_union local_jumps total1)
+    (lambda1, arm_loc, jumps_union local_jumps total1)
   else
     (* Regular concrete type *)
     let layout = Datarepr.constructor_variant cstr in
@@ -2396,11 +2613,11 @@ let combine_constructor loc arg ex_pat cstr partial ctx def
     let consts = sort_constructor_cases consts
     and nonconsts = sort_constructor_cases nonconsts in
     let plan =
-      make_constructor_matching_plan ~cstr ~layout ~fail_opt ~num_consts
+      make_constructor_matching_plan ~loc ~cstr ~layout ~fail_opt ~num_consts
         ~num_nonconsts ~tag_lambda_list ~consts ~nonconsts
     in
-    let lambda1 = lower_constructor_matching_plan ~loc ~arg plan in
-    (lambda1, jumps_union local_jumps total1)
+    let lambda1, arm_loc = lower_constructor_matching_plan ~loc ~arg plan in
+    (lambda1, arm_loc, jumps_union local_jumps total1)
 
 let combine_variant loc row arg partial ctx def (tag_lambda_list, total1, _pats)
     =
@@ -2414,8 +2631,11 @@ let combine_variant loc row arg partial ctx def (tag_lambda_list, total1, _pats)
         | _ -> incr num_constr)
       row.row_fields
   else num_constr := max_int;
-  let test_int_or_block arg if_int if_block =
-    if_ (prim ~primitive:Pis_poly_var_block ~args:[arg] loc) if_block if_int
+  let test_int_or_block arg (if_int, else_loc) (if_block, then_loc) =
+    ( if_ ~loc ~then_loc ~else_loc
+        (prim ~primitive:Pis_poly_var_block ~args:[arg] loc)
+        if_block if_int,
+      no_branch_loc )
   in
   let sig_complete = List.length tag_lambda_list = !num_constr
   and one_action = same_actions tag_lambda_list in
@@ -2431,7 +2651,7 @@ let combine_variant loc row arg partial ctx def (tag_lambda_list, total1, _pats)
     else mk_failaction_neg partial ctx def
   in
   let consts, nonconsts = split_variant_cases tag_lambda_list in
-  let lambda1 =
+  let lambda1, arm_loc =
     match (fail, one_action) with
     | None, Some act -> act
     | _, _ -> (
@@ -2440,7 +2660,7 @@ let combine_variant loc row arg partial ctx def (tag_lambda_list, total1, _pats)
         test_int_or_block arg act1 act2
       | _, [] ->
         (* One can compare integers and pointers *)
-        Polyvar_pattern_match.make_test_sequence_variant_constant fail arg
+        Polyvar_pattern_match.make_test_sequence_variant_constant loc fail arg
           consts
       | [], _ -> (
         let lam =
@@ -2453,23 +2673,27 @@ let combine_variant loc row arg partial ctx def (tag_lambda_list, total1, _pats)
         | Some fail -> test_int_or_block arg fail lam)
       | _, _ ->
         let lam_const =
-          Polyvar_pattern_match.call_switcher_variant_constant fail arg consts
+          Polyvar_pattern_match.call_switcher_variant_constant loc fail arg
+            consts
         and lam_nonconst =
           Polyvar_pattern_match.call_switcher_variant_constr loc fail arg
             nonconsts
         in
         test_int_or_block arg lam_const lam_nonconst)
   in
-  (lambda1, jumps_union local_jumps total1)
+  (lambda1, arm_loc, jumps_union local_jumps total1)
 
 let combine_array loc arg partial ctx def (len_lambda_list, total1, _pats) =
   let fail, local_jumps = mk_failaction_neg partial ctx def in
-  let lambda1 =
+  let lambda1, arm_loc =
     let newvar = Ident.create "len" in
-    let switch = call_switcher fail (var newvar) 0 max_int len_lambda_list in
-    bind Alias newvar (prim ~primitive:Parraylength ~args:[arg] loc) switch
+    let switch, arm_loc =
+      call_switcher ~loc fail (var newvar) 0 max_int len_lambda_list
+    in
+    ( bind Alias newvar (prim ~primitive:Parraylength ~args:[arg] loc) switch,
+      arm_loc )
   in
-  (lambda1, jumps_union local_jumps total1)
+  (lambda1, arm_loc, jumps_union local_jumps total1)
 
 (* Insertion of debugging events *)
 
@@ -2499,11 +2723,11 @@ let compile_list compile_fun division =
       | [] -> c_rec totals rem
       | _ -> (
         try
-          let lambda1, total1 = compile_fun cell.ctx cell.pm in
+          let lambda1, arm_loc1, total1 = compile_fun cell.ctx cell.pm in
           let c_rem, total, new_pats =
             c_rec (jumps_map ctx_combine total1 :: totals) rem
           in
-          ((key, lambda1) :: c_rem, total, cell.pat :: new_pats)
+          ((key, (lambda1, arm_loc1)) :: c_rem, total, cell.pat :: new_pats)
         with Unused -> c_rec totals rem))
   in
   c_rec [] division
@@ -2536,36 +2760,39 @@ let rec add_raised_exits raised lam =
     Lambda_traverse.iter (add_raised_exits raised) lam
   | _ -> Lambda_traverse.iter (add_raised_exits raised) lam
 
-let compile_orhandlers compile_fun lambda1 total1 ctx to_catch =
+let compile_orhandlers compile_fun lambda1 arm_loc1 total1 ctx to_catch =
   (* The exits of the match and of the handlers compiled so far *)
   let raised = Hashtbl.create 16 in
   add_raised_exits raised lambda1;
-  let rec do_rec r total_r = function
-    | [] -> (r, total_r)
+  let rec do_rec r arm_loc_r total_r = function
+    | [] -> (r, arm_loc_r, total_r)
     | (_, i, _, _) :: rem when not (Hashtbl.mem raised i) ->
       (* The or-pattern is unreachable, e.g. after a wildcard. Its handler is
          not compiled: with a guard and no default, its failure has no exit. *)
-      do_rec r total_r rem
+      do_rec r arm_loc_r total_r rem
     | (mat, i, vars, pm) :: rem -> (
       try
         let ctx = select_columns mat ctx in
-        let handler_i, total_i = compile_fun ctx pm in
+        let handler_i, handler_loc, total_i = compile_fun ctx pm in
         add_raised_exits raised handler_i;
         match as_exit_call r with
         | Some (j, args) ->
           if i = j then
             ( List.fold_right2 (bind Alias) vars args handler_i,
+              handler_loc,
               jumps_map (ctx_rshift_num (ncols mat)) total_i )
-          else do_rec r total_r rem
+          else do_rec r arm_loc_r total_r rem
         | None ->
           do_rec
-            (staticcatch r (i, vars) handler_i)
+            (staticcatch ~loc:handler_loc r (i, vars) handler_i)
+            arm_loc_r
             (jumps_union (jumps_remove i total_r)
                (jumps_map (ctx_rshift_num (ncols mat)) total_i))
             rem
-      with Unused -> do_rec (staticcatch r (i, vars) lambda_unit) total_r rem)
+      with Unused ->
+        do_rec (staticcatch r (i, vars) lambda_unit) arm_loc_r total_r rem)
   in
-  do_rec lambda1 total1 to_catch
+  do_rec lambda1 arm_loc1 total1 to_catch
 
 let compile_test compile_fun partial divide combine ctx to_match =
   let division = divide ctx to_match in
@@ -2574,7 +2801,7 @@ let compile_test compile_fun partial divide combine ctx to_match =
   | [], _, _ -> (
     match mk_failaction_neg partial ctx to_match.default with
     | None, _ -> raise Unused
-    | Some l, total -> (l, total))
+    | Some (l, loc), total -> (l, loc, total))
   | _ -> combine ctx to_match.default c_div
 
 (* Attempt to avoid some useless bindings by lowering them *)
@@ -2589,23 +2816,33 @@ let rec approx_present v = function
   | Lvar vv -> Ident.same v vv
   | _ -> true
 
+(* An alias may read a field of a mutable record through a read-only view.
+   Don't lower the binding across a test that can change what it reads. *)
 let rec lower_bind v arg lam =
   match lam with
-  | Lifthenelse (cond, ifso, ifnot) -> (
+  | Lifthenelse (cond, ifso, ifnot, locs) -> (
     let pcond = approx_present v cond
     and pso = approx_present v ifso
     and pnot = approx_present v ifnot in
+    let rebuild ifso ifnot =
+      match locs with
+      | No_if_locs -> if_ cond ifso ifnot
+      | If_locs {if_loc; then_loc; else_loc} ->
+        if_ ~loc:if_loc ~then_loc ~else_loc cond ifso ifnot
+    in
     match (pcond, pso, pnot) with
     | false, false, false -> lam
-    | false, true, false -> if_ cond (lower_bind v arg ifso) ifnot
-    | false, false, true -> if_ cond ifso (lower_bind v arg ifnot)
+    | false, true, false when Lambda_effects.no_side_effects cond ->
+      rebuild (lower_bind v arg ifso) ifnot
+    | false, false, true when Lambda_effects.no_side_effects cond ->
+      rebuild ifso (lower_bind v arg ifnot)
     | _, _, _ -> bind Alias v arg lam)
-  | Lswitch (ls, ({sw_consts = [(i, act)]; sw_blocks = []} as sw))
-    when not (approx_present v ls) ->
-    switch ls {sw with sw_consts = [(i, lower_bind v arg act)]}
-  | Lswitch (ls, ({sw_consts = []; sw_blocks = [(i, act)]} as sw))
-    when not (approx_present v ls) ->
-    switch ls {sw with sw_blocks = [(i, lower_bind v arg act)]}
+  | Lswitch (ls, ({sw_consts = [(i, act, loc)]; sw_blocks = []} as sw))
+    when (not (approx_present v ls)) && Lambda_effects.no_side_effects ls ->
+    switch ls {sw with sw_consts = [(i, lower_bind v arg act, loc)]}
+  | Lswitch (ls, ({sw_consts = []; sw_blocks = [(i, act, loc)]} as sw))
+    when (not (approx_present v ls)) && Lambda_effects.no_side_effects ls ->
+    switch ls {sw with sw_blocks = [(i, lower_bind v arg act, loc)]}
   | Llet (Alias, vv, lv, l) ->
     if approx_present v lv then bind Alias v arg lam
     else let_ Alias vv lv (lower_bind v arg l)
@@ -2623,24 +2860,24 @@ let bind_check str v arg lam =
 
 let comp_exit ctx m =
   match m.default with
-  | (_, i) :: _ -> (staticraise i [], jumps_singleton i ctx)
+  | (_, i) :: _ -> (staticraise i [], no_branch_loc, jumps_singleton i ctx)
   | _ -> fatal_error "Matching.comp_exit"
 
 let rec comp_match_handlers comp_fun partial ctx arg first_match next_matchs =
   match next_matchs with
   | [] -> comp_fun partial ctx arg first_match
   | rem -> (
-    let rec c_rec body total_body = function
-      | [] -> (body, total_body)
+    let rec c_rec body arm_loc total_body = function
+      | [] -> (body, arm_loc, total_body)
       (* Hum, -1 means never taken
          | (-1,pm)::rem -> c_rec body total_body rem *)
       | (i, pm) :: rem -> (
         let ctx_i, total_rem = jumps_extract i total_body in
         match ctx_i with
-        | [] -> c_rec body total_body rem
+        | [] -> c_rec body arm_loc total_body rem
         | _ -> (
           try
-            let li, total_i =
+            let li, li_loc, total_i =
               comp_fun
                 (match rem with
                 | [] -> partial
@@ -2648,15 +2885,16 @@ let rec comp_match_handlers comp_fun partial ctx arg first_match next_matchs =
                 ctx_i arg pm
             in
             c_rec
-              (staticcatch body (i, []) li)
+              (staticcatch ~loc:li_loc body (i, []) li)
+              arm_loc
               (jumps_union total_i total_rem)
               rem
           with Unused ->
-            c_rec (staticcatch body (i, []) lambda_unit) total_rem rem))
+            c_rec (staticcatch body (i, []) lambda_unit) arm_loc total_rem rem))
     in
     try
-      let first_lam, total = comp_fun Partial ctx arg first_match in
-      c_rec first_lam total rem
+      let first_lam, first_loc, total = comp_fun Partial ctx arg first_match in
+      c_rec first_lam first_loc total rem
     with Unused -> (
       match next_matchs with
       | [] -> raise Unused
@@ -2692,15 +2930,17 @@ let arg_to_var arg cls =
 (*
   The main compilation function.
    Input:
+      switch_loc=location of the enclosing match/try expression
       repr=used for inserting debug events
       partial=exhaustiveness information from Parmatch
       ctx=a context
       m=a pattern matching
 
-   Output: a lambda term, a jump summary {..., exit number -> context, .. }
+   Output: a lambda term, its arm location when it represents one arm, and a
+   jump summary {..., exit number -> context, .. }
 *)
 
-let rec compile_match repr partial ctx m =
+let rec compile_match ~switch_loc repr partial ctx m =
   match m with
   | {cases = []; args = []} -> comp_exit ctx m
   | {cases = ([], action) :: rem} -> (
@@ -2708,18 +2948,24 @@ let rec compile_match repr partial ctx m =
        falls through to the remaining rows when the guard fails, so those
        are compiled first and become the alternative. *)
     match action.guard with
-    | None -> (action_body_with ~fail:lambda_unit action, jumps_empty)
+    | None ->
+      (action_body_with ~fail:lambda_unit action, action.loc, jumps_empty)
     | Some _ ->
-      let fail, total = compile_match None partial ctx {m with cases = rem} in
-      (action_body_with ~fail action, total))
+      let fail, fail_loc, total =
+        compile_match ~switch_loc None partial ctx {m with cases = rem}
+      in
+      ( action_body_with ~fail ~fail_loc action,
+        branch_loc ~pat_loc:(branch_pat_loc action.loc) Location.none,
+        total ))
   | {args = (arg, str) :: argl} ->
     let v, newarg = arg_to_var arg m.cases in
     let first_match, rem =
       split_precompile (Some v) {m with args = (newarg, Alias) :: argl}
     in
-    let lam, total =
+    let lam, arm_loc, total =
       comp_match_handlers
-        ((if dbg then do_compile_matching_pr else do_compile_matching) repr)
+        ((if dbg then do_compile_matching_pr else do_compile_matching)
+           ~switch_loc repr)
         partial ctx newarg first_match rem
     in
     (* A mutable field or array element is read once into [v] here. The code
@@ -2731,12 +2977,12 @@ let rec compile_match repr partial ctx m =
       | StrictOpt -> jumps_map ctx_erase_first_col total
       | Strict | Alias | Variable -> total
     in
-    (bind_check str v arg lam, total)
+    (bind_check str v arg lam, arm_loc, total)
   | _ -> assert false
 
 (* verbose version of do_compile_matching, for debug *)
 
-and do_compile_matching_pr repr partial ctx arg x =
+and do_compile_matching_pr ~switch_loc repr partial ctx arg x =
   prerr_string "COMPILE: ";
   prerr_endline
     (match partial with
@@ -2746,63 +2992,72 @@ and do_compile_matching_pr repr partial ctx arg x =
   pretty_precompiled x;
   prerr_endline "CTX";
   pretty_ctx ctx;
-  let ((_, jumps) as r) = do_compile_matching repr partial ctx arg x in
+  let ((_, _, jumps) as r) =
+    do_compile_matching ~switch_loc repr partial ctx arg x
+  in
   prerr_endline "JUMPS";
   pretty_jumps jumps;
   r
 
-and do_compile_matching repr partial ctx arg pmh =
+and do_compile_matching ~switch_loc repr partial ctx arg pmh =
   match pmh with
   | Pm pm -> (
     let pat = what_is_cases pm.cases in
     match pat.pat_desc with
-    | Tpat_any -> compile_no_test divide_var ctx_rshift repr partial ctx pm
+    | Tpat_any ->
+      compile_no_test ~switch_loc divide_var ctx_rshift repr partial ctx pm
     | Tpat_tuple patl ->
-      compile_no_test
-        (divide_tuple (List.length patl) (normalize_pat pat))
+      compile_no_test ~switch_loc
+        (divide_tuple ~switch_loc (List.length patl) (normalize_pat pat))
         ctx_combine repr partial ctx pm
     | Tpat_record ((_, lbl, _, _) :: _, _, _rest) ->
-      compile_no_test
-        (divide_record lbl.lbl_all (normalize_pat pat))
+      compile_no_test ~switch_loc
+        (divide_record ~switch_loc lbl.lbl_all (normalize_pat pat))
         ctx_combine repr partial ctx pm
     | Tpat_constant cst | Tpat_interval (cst, _) ->
       compile_test
-        (compile_match repr partial)
+        (compile_match ~switch_loc repr partial)
         partial divide_constant
-        (combine_constant pat.pat_loc arg cst partial)
+        (combine_constant switch_loc arg cst partial)
         ctx pm
     | Tpat_construct (_, cstr, _) ->
       compile_test
-        (compile_match repr partial)
-        partial divide_constructor
-        (combine_constructor pat.pat_loc arg pat cstr partial)
+        (compile_match ~switch_loc repr partial)
+        partial
+        (divide_constructor ~switch_loc)
+        (combine_constructor switch_loc arg pat cstr partial)
         ctx pm
     | Tpat_array _ ->
       compile_test
-        (compile_match repr partial)
-        partial divide_array
-        (combine_array pat.pat_loc arg partial)
+        (compile_match ~switch_loc repr partial)
+        partial (divide_array ~switch_loc)
+        (combine_array switch_loc arg partial)
         ctx pm
     | Tpat_variant (_, _, row) ->
       compile_test
-        (compile_match repr partial)
-        partial (divide_variant !row)
-        (combine_variant pat.pat_loc !row arg partial)
+        (compile_match ~switch_loc repr partial)
+        partial
+        (divide_variant ~switch_loc !row)
+        (combine_variant switch_loc !row arg partial)
         ctx pm
     | _ -> assert false)
   | PmVar {inside = pmh; var_arg = arg} ->
-    let lam, total =
-      do_compile_matching repr partial (ctx_lshift ctx) arg pmh
+    let lam, arm_loc, total =
+      do_compile_matching ~switch_loc repr partial (ctx_lshift ctx) arg pmh
     in
-    (lam, jumps_map ctx_rshift total)
+    (lam, arm_loc, jumps_map ctx_rshift total)
   | PmOr {body; handlers} ->
-    let lam, total = compile_match repr partial ctx body in
-    compile_orhandlers (compile_match repr partial) lam total ctx handlers
+    let lam, arm_loc, total = compile_match ~switch_loc repr partial ctx body in
+    compile_orhandlers
+      (compile_match ~switch_loc repr partial)
+      lam arm_loc total ctx handlers
 
-and compile_no_test divide up_ctx repr partial ctx to_match =
+and compile_no_test ~switch_loc divide up_ctx repr partial ctx to_match =
   let {pm = this_match; ctx = this_ctx} = divide ctx to_match in
-  let lambda, total = compile_match repr partial this_ctx this_match in
-  (lambda, jumps_map up_ctx total)
+  let lambda, arm_loc, total =
+    compile_match ~switch_loc repr partial this_ctx this_match
+  in
+  (lambda, arm_loc, jumps_map up_ctx total)
 
 (* The entry points *)
 
@@ -2884,11 +3139,46 @@ let check_partial = check_partial is_mutable
 
 let start_ctx n = [{left = []; right = omegas n}]
 
-let check_total total lambda i handler_fun =
+let check_total ~loc total lambda i handler_fun =
   if jumps_is_empty total then lambda
-  else staticcatch lambda (i, []) (handler_fun ())
+  else staticcatch ~loc:(branch_loc loc) lambda (i, []) (handler_fun ())
 
-let compile_matching repr handler_fun arg pat_act_list partial =
+(* A failed guard can change fields that the remaining patterns read, even
+   through a record type that declares them immutable. Compile the remaining
+   rows as a fresh match instead of sharing the first match's projections
+   and tests. Each group is partial: the new value may match no later row. *)
+let guard_groups cases =
+  let rec split = function
+    | [] -> (false, [], [])
+    | ((pat, act) as row) :: rest -> (
+      let later_record, group, groups = split rest in
+      match act.guard with
+      | Some (guard, _)
+        when later_record && not (Lambda_effects.no_side_effects guard) ->
+        (true, [row], group :: groups)
+      | _ ->
+        let record =
+          later_record
+          || find_in_pat
+               (function
+                 | Tpat_record _ -> true
+                 | _ -> false)
+               pat
+        in
+        (record, row :: group, groups))
+  in
+  if List.exists (fun (_, act) -> act.guard <> None) cases then
+    let _, group, groups = split cases in
+    (group, groups)
+  else (cases, [])
+
+let rec compile_groups compile handler group = function
+  | [] -> compile handler group Partial
+  | next :: rest ->
+    compile (fun () -> compile_groups compile handler next rest) group Partial
+
+let compile_matching_group ~switch_loc repr arg handler_fun pat_act_list partial
+    =
   let partial = check_partial pat_act_list partial in
   match partial with
   | Partial -> (
@@ -2901,8 +3191,10 @@ let compile_matching repr handler_fun arg pat_act_list partial =
       }
     in
     try
-      let lambda, total = compile_match repr partial (start_ctx 1) pm in
-      check_total total lambda raise_num handler_fun
+      let lambda, _, total =
+        compile_match ~switch_loc repr partial (start_ctx 1) pm
+      in
+      check_total ~loc:switch_loc total lambda raise_num handler_fun
     with Unused -> assert false (* ; handler_fun() *))
   | Total ->
     let pm =
@@ -2912,13 +3204,25 @@ let compile_matching repr handler_fun arg pat_act_list partial =
         default = [];
       }
     in
-    let lambda, total = compile_match repr partial (start_ctx 1) pm in
+    let lambda, _, total =
+      compile_match ~switch_loc repr partial (start_ctx 1) pm
+    in
     assert (jumps_is_empty total);
     lambda
 
+let compile_matching ~switch_loc repr handler arg cases partial =
+  match guard_groups cases with
+  | group, [] ->
+    compile_matching_group ~switch_loc repr arg handler group partial
+  | group, rest ->
+    let id, saved = arg_to_var arg [] in
+    bind Strict id arg
+      (compile_groups
+         (compile_matching_group ~switch_loc repr saved)
+         handler group rest)
+
 let partial_function loc () =
-  (* [Location.get_pos_info] is too expensive *)
-  let fname, line, char = Location.get_pos_info loc.Location.loc_start in
+  let fname, line, char = Utf16_column.pos_info loc.Location.loc_start in
   let fname = Filename.basename fname in
   prim ~primitive:Praise
     ~args:
@@ -2942,17 +3246,18 @@ let lower_dict_patterns pat_act_list =
 
 let for_function loc repr param pat_act_list partial =
   let pat_act_list = lower_dict_patterns pat_act_list in
-  compile_matching repr (partial_function loc) param pat_act_list partial
+  compile_matching ~switch_loc:loc repr (partial_function loc) param
+    pat_act_list partial
 
 (* In the following two cases, exhaustiveness info is not available! *)
-let for_trywith param pat_act_list =
+let for_trywith loc param pat_act_list =
   let pat_act_list = lower_dict_patterns pat_act_list in
-  compile_matching None
-    (fun () -> prim ~primitive:Praise ~args:[param] Location.none)
+  compile_matching ~switch_loc:loc None
+    (fun () -> prim ~primitive:Praise ~args:[param] loc)
     param pat_act_list Partial
 
 let simple_for_let loc param pat body =
-  compile_matching None (partial_function loc) param
+  compile_matching ~switch_loc:loc None (partial_function loc) param
     (lower_dict_patterns [(pat, unguarded body)])
     Partial
 
@@ -3081,15 +3386,17 @@ let flatten_precompiled size args pmh =
    Hence it needs a fourth argument, which it ignores
 *)
 
-let compile_flattened repr partial ctx _ pmh =
+let compile_flattened ~switch_loc repr partial ctx _ pmh =
   match pmh with
-  | Pm pm -> compile_match repr partial ctx pm
+  | Pm pm -> compile_match ~switch_loc repr partial ctx pm
   | PmOr {body = b; handlers = hs} ->
-    let lam, total = compile_match repr partial ctx b in
-    compile_orhandlers (compile_match repr partial) lam total ctx hs
+    let lam, arm_loc, total = compile_match ~switch_loc repr partial ctx b in
+    compile_orhandlers
+      (compile_match ~switch_loc repr partial)
+      lam arm_loc total ctx hs
   | PmVar _ -> assert false
 
-let do_for_multiple_match loc paraml pat_act_list partial =
+let do_for_multiple_match loc paraml handler pat_act_list partial =
   let repr = None in
   let partial = check_partial pat_act_list partial in
   let raise_num, pm1 =
@@ -3127,20 +3434,23 @@ let do_for_multiple_match loc paraml pat_act_list partial =
         List.map (fun (e, pm) -> (e, flatten_precompiled size args pm)) nexts
       in
 
-      let lam, total =
-        comp_match_handlers (compile_flattened repr) partial (start_ctx size) ()
-          flat_next flat_nexts
+      let lam, _, total =
+        comp_match_handlers
+          (compile_flattened ~switch_loc:loc repr)
+          partial (start_ctx size) () flat_next flat_nexts
       in
       List.fold_right2 (bind Strict) idl paraml
         (match partial with
-        | Partial -> check_total total lam raise_num (partial_function loc)
+        | Partial -> check_total ~loc total lam raise_num handler
         | Total ->
           assert (jumps_is_empty total);
           lam)
     with Cannot_flatten -> (
-      let lambda, total = compile_match None partial (start_ctx 1) pm1 in
+      let lambda, _, total =
+        compile_match ~switch_loc:loc None partial (start_ctx 1) pm1
+      in
       match partial with
-      | Partial -> check_total total lambda raise_num (partial_function loc)
+      | Partial -> check_total ~loc total lambda raise_num handler
       | Total ->
         assert (jumps_is_empty total);
         lambda)
@@ -3163,5 +3473,9 @@ let for_multiple_match loc paraml pat_act_list partial =
   let pat_act_list = lower_dict_patterns pat_act_list in
   let v_paraml = List.map param_to_var paraml in
   let paraml = List.map (fun (v, _) -> var v) v_paraml in
+  let compile = do_for_multiple_match loc paraml in
+  let handler = partial_function loc in
   List.fold_right bind_opt v_paraml
-    (do_for_multiple_match loc paraml pat_act_list partial)
+    (match guard_groups pat_act_list with
+    | group, [] -> compile handler group partial
+    | group, rest -> compile_groups compile handler group rest)

@@ -95,7 +95,7 @@ let map_constructors ~(sdecl : Parsetree.type_declaration) ~all_constructors env
                         (fun txt ->
                           {
                             Asttypes.txt =
-                              Ast_untagged_variants.parsetree_tag_of_runtime txt;
+                              Runtime_attributes.parsetree_tag_of_runtime txt;
                             loc = cstr.cd_loc;
                           })
                         cstr.cd_runtime_tag;

@@ -1,0 +1,13 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_coercion_abstract_to_variant.res[0m:[2m2:25-30[0m
+
+  1 [2m│[0m @unboxed type t = String(string) | Int(int)
+  [1;31m2[0m [2m│[0m let g = (d: Date.t) => ([1;31md :> t[0m)
+  3 [2m│[0m 
+
+  Type Date.t is not a subtype of t 
+
+  The types of [1;33mDate.t[0m and [1;33mt[0m are different:
+  - [1;33mDate.t[0m is an abstract type
+  - [1;33mt[0m is a variant

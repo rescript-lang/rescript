@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/class_identity_restated_refinement.res[0m:[2m15:33-46[0m
+
+  13 [2m│[0m 
+  14 [2m│[0m // V.checked restates the class of W.element, so only V.check makes its
+     [2m│[0m  values
+  [1;31m15[0m [2m│[0m let bypass = (x: W.element) => ([1;31mx :> V.checked[0m)
+  16 [2m│[0m 
+
+  Type W.element is not a subtype of V.checked

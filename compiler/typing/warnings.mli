@@ -68,6 +68,8 @@ type t =
   | Bs_todo of string option (* 110 *)
   | Bs_private_record_mutation of string (* 111 *)
   | Bs_record_rest_optional_overlap of string list (* 112 *)
+  | Inline_not_stored of string * string (* 113 *)
+  | Throws_unbound of string (* 114 *)
 
 val parse_options : bool -> string -> unit
 

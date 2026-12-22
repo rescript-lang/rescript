@@ -33,9 +33,9 @@
                     `e` remains forbidden.
      Alias      --> emit `const x = e; body` or substitute `e` directly at each
                     use site, removing the binding if convenient.
-     Variable   --> emit a thunked shape like `function() { return e; }` or keep
-                    the original `let` without forcing; evaluation must stay
-                    deferred.
+     Variable   --> a variable that [Lassign] may change, emitted as
+                    `let x = e`. Only [Lam_pass_sroa] makes these, after the
+                    passes that call this function.
 
    The function implements this contract through ordered rewrite clauses:
    - (Return)      [let[k] x = e in x]               ⟶ e
@@ -51,10 +51,9 @@
    evaluation strategy downstream, so we keep its predicate intentionally
    syntactic and narrow. *)
 (* [original] is the binding this one was taken apart from, if any. When
-   nothing is refined it is handed back untouched rather than rebuilt.
-   [assignable] are the variables some [Lassign] assigns. *)
-let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
-    : Lambda.t =
+   nothing is refined it is handed back untouched rather than rebuilt. *)
+let refine_let ?original ~kind param (arg : Lambda.t) (l : Lambda.t) : Lambda.t
+    =
   (* A JSX element whose only argument is its tag keeps the tag bound: a
      function bound by [let] gets the binding's name, which React shows *)
   let keeps_binding = function
@@ -69,7 +68,7 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
     match callee with
     | Anywhere -> true
     | Reads -> Lam_analysis.no_side_effects arg
-    | Effects -> Lam_analysis.delay_safe ~assignable arg
+    | Effects -> Lam_analysis.delay_safe arg
   in
   (* SafeAlias is the predicate that justifies the (Alias) rewrite
        let[k] x = e in body  -->  let[Alias] x = e in body
@@ -115,22 +114,27 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
   | _, _, Lprim {primitive; args = [Lvar w]; loc; _}
     when Ident.same w param
          && (not (keeps_binding primitive))
-         && ((not (Lam_analysis.reads_callee primitive)) || may_follow Reads) ->
+         &&
+         match Lam_analysis.callee_read primitive with
+         | Some (0, motion) -> may_follow motion
+         | _ -> true ->
     (* When we immediately feed the binding into a primitive, like
          `{ let x = value; Array.length(x) }`, we inline the primitive call
          with `value`. Only the call of an external function does something
          before its argument, which is to read the function, so evaluation
          order and side effects stay the same. *)
     Lambda.prim ~primitive ~args:[arg] loc
-  | _, _, Lapply {ap_func = fn; ap_args = [Lvar w]; ap_loc}
+  | ( _,
+      _,
+      Lapply {ap_func = fn; ap_args = [Lvar w]; ap_loc; ap_result_not_nested} )
     when Ident.same w param
          && (not (Lam_hit.hit_variable param fn))
-         && may_follow (Lam_analysis.motion ~assignable fn) ->
+         && may_follow (Lam_analysis.motion fn) ->
     (* For a function call such as `{ let x = value; someFn(x) }`, we can
          rewrite to `someFn(value)` as long as the callee does not capture `x`
          and `value` may run after it: not `{ let x = c.n; next()(x) }`, where
          `next()` may assign `c.n`. *)
-    Lambda.apply fn [arg] ap_loc
+    Lambda.apply ~result_not_nested:ap_result_not_nested fn [arg] ap_loc
   | (Strict | StrictOpt), arg, _ when is_safe_to_alias arg ->
     (* `Strict` and `StrictOpt` bindings both evaluate the RHS immediately
          (with `StrictOpt` allowing later elimination if unused). When that RHS
@@ -157,17 +161,11 @@ let refine_let ?original ~assignable ~kind param (arg : Lambda.t) (l : Lambda.t)
       o
     | _ -> Lambda.let_ kind param arg l)
 
-let alias_ident_or_global (meta : Lam_stats.t) (k : Ident.t) (v : Ident.t)
-    (v_kind : Lam_id_kind.t) =
-  (* treat rec as Strict, k is assigned to v 
-     {[ let k = v ]}
-  *)
-  match v_kind with
-  | NA -> (
-    match Hash_ident.find_opt meta.ident_tbl v with
-    | None -> ()
-    | Some ident_info -> Hash_ident.replace meta.ident_tbl k ident_info)
-  | ident_info -> Hash_ident.replace meta.ident_tbl k ident_info
+(* [let k = v]: [k] is known as what [v] is *)
+let alias_ident (meta : Lam_stats.t) (k : Ident.t) (v : Ident.t) =
+  match Hash_ident.find_opt meta.ident_tbl v with
+  | None -> ()
+  | Some ident_info -> Hash_ident.replace meta.ident_tbl k ident_info
 
 (* share -- it is safe to share most properties,
     for arity, we might be careful, only [Alias] can share,

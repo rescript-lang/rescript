@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_to_variant_coercion_payload.res[0m:[2m3:20-25[0m
+
+  1 [2m│[0m type t = A | B(int)
+  2 [2m│[0m type u = B(string)
+  [1;31m3[0m [2m│[0m let f = (v: u) => ([1;31mv :> t[0m)
+  4 [2m│[0m 
+
+  Type u is not a subtype of t 
+
+  The constructor [1;33mB(string)[0m of [1;33mu[0m cannot be coerced to [1;33mB(int)[0m of [1;33mt[0m.

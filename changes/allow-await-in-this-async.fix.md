@@ -1,0 +1,1 @@
+- Allow `await`, `for await`, and dynamic module imports inside `@this async` functions.

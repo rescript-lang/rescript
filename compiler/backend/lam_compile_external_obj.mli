@@ -26,7 +26,7 @@
     object literal. *)
 
 val hold_obj_args :
-  delay_safe:(J.expression -> bool) ->
+  order_matters:(J.expression -> J.expression -> bool) ->
   External_arg_spec.obj_params ->
   (J.block * J.expression) list ->
   (J.block * J.expression) list
@@ -34,8 +34,8 @@ val hold_obj_args :
     object-creating external. An optional argument whose presence is not
     known is also bound to a temporary when evaluating it after the object
     literal, as {!assemble_obj_args} does, could change a value or the order
-    of effects. [delay_safe] tells whether evaluating an argument after other
-    code gives the same value and effects. *)
+    of effects. [order_matters a b] tells whether evaluating [a] and [b] in
+    the other order can change a value or the order of effects. *)
 
 val assemble_obj_args :
   External_arg_spec.obj_params -> J.expression list -> J.block * J.expression

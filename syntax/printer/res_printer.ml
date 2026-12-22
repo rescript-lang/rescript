@@ -3771,7 +3771,11 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
         | Braced braces -> print_braces doc expr braces
         | Nothing -> doc
       in
-      Doc.concat [expr_doc; Doc.text ": "; print_typ_expr ~state typ cmt_tbl]
+      let doc =
+        Doc.concat [expr_doc; Doc.text ": "; print_typ_expr ~state typ cmt_tbl]
+      in
+      (* Keep attributes on the constraint rather than its operand. *)
+      if e.pexp_attributes <> [] then add_parens doc else doc
     | Pexp_letmodule ({txt = _modName}, _modExpr, _expr) ->
       print_expression_block ~state ~braces:true e cmt_tbl
     | Pexp_letexception (_extensionConstructor, _expr) ->

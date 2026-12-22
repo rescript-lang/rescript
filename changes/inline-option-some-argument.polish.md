@@ -1,0 +1,1 @@
+- Inlined functions such as `Option.map` no longer call `Primitive_option.valFromOption` on an argument `Some(x)` whose payload cannot be `undefined`, as in `Some(f(x))->Option.map(...)`.

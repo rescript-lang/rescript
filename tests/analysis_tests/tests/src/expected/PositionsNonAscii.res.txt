@@ -1,0 +1,32 @@
+Hover src/PositionsNonAscii.res 0:23
+{ "contents": { "kind": "markdown", "value": "```rescript\nint\n```" } }
+
+Definition src/PositionsNonAscii.res 2:30
+{
+  "range": {
+    "end": { "character": 28, "line": 0 },
+    "start": { "character": 23, "line": 0 }
+  },
+  "uri": "file:///PositionsNonAscii.res"
+}
+
+Complete src/PositionsNonAscii.res 5:20
+Attribute id:depreca:[5:16->5:24] label:depreca
+Completable: Cdecorator(depreca)
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+[
+  {
+    "detail": "",
+    "documentation": {
+      "kind": "markdown",
+      "value": "The `@deprecated` decorator is used to add deprecation notes to types, values and submodules. The compiler and editor tooling will yield a warning whenever a deprecated entity is being used.\n\nAlternatively, use the `@@deprecated` decorator to add a deprecation warning to the file level.\n\n[Read more and see examples in the documentation](https://rescript-lang.org/syntax-lookup#expression-deprecated-decorator)."
+    },
+    "insertText": "deprecated(\"$0\")",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "deprecated",
+    "tags": []
+  }
+]
+

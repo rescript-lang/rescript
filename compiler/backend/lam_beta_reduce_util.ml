@@ -34,7 +34,9 @@
    1. each parameter is used at most once (avoid eval duplication)
    2. two arguments that both have side effects, or where one has side effects
       and the other reads state that they can change, keep their order; the
-      variables the body reads count as arguments after the last one
+      variables the body reads count as arguments after the last one, and so
+      does the function, method or [@scope] path that an external call reads
+      in JavaScript before one of its operands ([Lam_analysis.callee_read])
    3. an argument with side effects is not put in an operand that may not be
       evaluated, the right one of [&&] and [||] *)
 
@@ -67,7 +69,7 @@ let seq_unused param_hash params body =
             | _ -> false ) params args'
    ]}
 *)
-let simple_beta_reduce ~assignable params body args =
+let simple_beta_reduce params body args =
   (* Substitutions and their [used] bits belong to this reduction: compiler
      requests run concurrently on several domains. *)
   let param_hash : value Hash_ident.t = Hash_ident.create 20 in
@@ -89,22 +91,35 @@ let simple_beta_reduce ~assignable params body args =
       evaluate ~conditional exp.rank exp.motion;
       exp.lambda
     | None ->
-      evaluate ~conditional body_rank (Lam_analysis.motion ~assignable opt);
+      evaluate ~conditional body_rank (Lam_analysis.motion opt);
       opt
   in
   (* Substitutes in the operands from left to right. The operands from
-     position [conditional_from] on may not be evaluated. *)
-  let rec aux_exn ~conditional_from i (us : Lambda.t list) =
+     position [conditional_from] on may not be evaluated. The call reads its
+     external function, method or [@scope] path right before operand
+     [read_at]. *)
+  let rec aux_exn ~conditional_from ~read_at i (us : Lambda.t list) =
+    (match read_at with
+    | Some (pos, motion) when i = pos ->
+      evaluate ~conditional:false body_rank motion
+    | _ -> ());
     match us with
     | [] -> []
     | u :: rest ->
       let u =
         match u with
         | Lvar x -> find_param_exn ~conditional:(i >= conditional_from) x u
+        | Lprim {primitive = Pnot_nested_option; args = [(Lvar x as var)]; loc}
+          ->
+          (* The value substituted for [x] is the one [x] was bound to, so
+             the mark still holds for it. *)
+          let arg = find_param_exn ~conditional:(i >= conditional_from) x var in
+          if arg == var then u
+          else Lambda.prim ~primitive:Pnot_nested_option ~args:[arg] loc
         | Lconst _ -> u
         | _ -> raise_notrace Not_simple_apply
       in
-      u :: aux_exn ~conditional_from (i + 1) rest
+      u :: aux_exn ~conditional_from ~read_at (i + 1) rest
   in
   (* The reduced term runs the unused arguments first, then what the body
      evaluates *)
@@ -132,12 +147,7 @@ let simple_beta_reduce ~assignable params body args =
     List.iteri
       (fun rank (p, a) ->
         Hash_ident.add param_hash p
-          {
-            lambda = a;
-            used = false;
-            rank;
-            motion = Lam_analysis.motion ~assignable a;
-          })
+          {lambda = a; used = false; rank; motion = Lam_analysis.motion a})
       (List.combine params args)
   in
   match (body : Lambda.t) with
@@ -148,8 +158,9 @@ let simple_beta_reduce ~assignable params body args =
     let conditional_from =
       if Lambda.may_skip_operands primitive then 1 else max_int
     in
+    let read_at = Lam_analysis.callee_read primitive in
     try
-      let new_args = aux_exn ~conditional_from 0 ap_args in
+      let new_args = aux_exn ~conditional_from ~read_at 0 ap_args in
       check_order_exn ();
       let result =
         seq_unused param_hash params
@@ -164,6 +175,7 @@ let simple_beta_reduce ~assignable params body args =
           f;
         ap_args;
         ap_loc;
+        ap_result_not_nested = result_not_nested;
       } -> (
     add_params ();
     (*since we adde each param only once,
@@ -178,10 +190,13 @@ let simple_beta_reduce ~assignable params body args =
         | Lvar fn_name -> find_param_exn ~conditional:false fn_name f
         | _ -> f
       in
-      let new_args = aux_exn ~conditional_from:max_int 0 ap_args in
+      let new_args =
+        aux_exn ~conditional_from:max_int ~read_at:None 0 ap_args
+      in
       check_order_exn ();
       let result =
-        seq_unused param_hash params (Lambda.apply f new_args ap_loc)
+        seq_unused param_hash params
+          (Lambda.apply ~result_not_nested f new_args ap_loc)
       in
       Some result
     with Not_simple_apply -> None)

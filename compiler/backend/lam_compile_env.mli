@@ -28,6 +28,7 @@ val reset : unit -> unit
 
 val add_js_module :
   ?import_attributes:External_ffi_types.import_attributes ->
+  ?file:Variant_runtime.Instance.file ->
   External_ffi_types.module_bind_name ->
   string ->
   bool ->
@@ -74,6 +75,10 @@ val query_external_id_info : Ident.t -> string -> Js_cmj_format.keyed_cmj_value
    will raise if not found
 *)
 
+val can_import_file : Variant_runtime.Instance.file -> bool
+(** Whether the file being compiled can import a file of a package: one
+    above its package root has a path from that package only *)
+
 val is_pure_module : Lam_module_ident.t -> bool
 
 val get_package_info_from_cmj :
@@ -86,3 +91,9 @@ val get_package_info_from_cmj :
 *)
 val populate_required_modules :
   unit Lam_module_ident.Hash_set.t -> unit Lam_module_ident.Hash_set.t -> unit
+
+(* The modules [populate_required_modules extras] adds: the ones with side
+   effects, which are imported even when the generated code names none of
+   their values, as when all uses were inlined. *)
+val side_effect_modules :
+  unit Lam_module_ident.Hash_set.t -> Lam_module_ident.t list

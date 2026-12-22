@@ -436,6 +436,6 @@ let print_signature ~path ~source ~extractor ~signature =
 let command ~path ~source ~cmi_file =
   match Shared.try_read_cmi cmi_file with
   | Some cmi_info ->
-    let extractor = source |> String.split_on_char '\n' |> Array.of_list in
+    let extractor = Pos.lines source in
     Ok (print_signature ~path ~source ~extractor ~signature:cmi_info.cmi_sign)
   | None -> Error ("Failed to read cmi file " ^ cmi_file)

@@ -36,25 +36,18 @@ type element = NA | SimpleForm of Lambda.t
 type boxed_nullable = Null | Null_undefined
 
 type t =
-  | Normal_optional of Lambda.t (* Some [x] *)
+  | Normal_optional of {payload: Lambda.t; not_nested: bool}
   | OptionalBlock of Lambda.t * boxed_nullable
   | ImmutableBlock of element array
   | Constant of Lambda.structured_constant
   | Module of Ident.t  (** TODO: static module vs first class module *)
   | FunctionId of {
-      mutable arity: Lam_arity.t;
+      arity: Lam_arity.t;
       (* TODO: This may contain some closure environment,
          check how it will interact with dead code elimination
       *)
       lambda: (Lambda.t * rec_flag) option;
     }
-  | Parameter
-      (** For this case, it can help us determine whether it should be inlined or not *)
-  | NA
-      (** Not such information is associated with an identifier, it is immutable, 
-           if you only associate a property to an identifier 
-           we should consider [Lassign]
-       *)
 
 let pp = Format.fprintf
 
@@ -67,5 +60,3 @@ let print fmt (kind : t) =
   | Constant _ -> pp fmt "Constant"
   | Module id -> pp fmt "%s/%d" id.name id.stamp
   | FunctionId _ -> pp fmt "FunctionID"
-  | Parameter -> pp fmt "Parameter"
-  | NA -> pp fmt "NA"

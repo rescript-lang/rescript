@@ -16,18 +16,23 @@ let suites =
       Ounit_untagged_dispatch_tests.suites;
       Ounit_lambda_traverse_tests.suites;
       Ounit_partial_application_tests.suites;
+      Ounit_record_copy_tests.suites;
       Ounit_deep_flatten_tests.suites;
+      Ounit_lets_dce_tests.suites;
       Ounit_exits_tests.suites;
       Ounit_lam_size_tests.suites;
       Ounit_lam_bounded_vars_tests.suites;
       Ounit_sroa_tests.suites;
+      Ounit_constant_argument_tests.suites;
       Ounit_ast_mapper0_tests.suites;
       Ounit_ast_helper_tests.suites;
       Ounit_constructor_arguments_tests.suites;
       Ounit_object_mutability_tests.suites;
+      Ounit_instance_tests.suites;
       Ounit_pattern_printer_tests.suites;
       Ounit_js_analyzer_tests.suites;
       Ounit_external_shadow_tests.suites;
+      Ounit_constant_switch_tests.suites;
       Ounit_flow_parser_tests.suites;
       Ounit_jsx_loc_tests.suites;
       Ounit_parser_cursor_tests.suites;
@@ -35,6 +40,7 @@ let suites =
       Ounit_analysis_config_tests.suites;
       Ounit_analysis_references_tests.suites;
       Ounit_analysis_types_tests.suites;
+      Ounit_analysis_pos_tests.suites;
       Ounit_ffi_inclusion_tests.suites;
       Ounit_typeopt_tests.suites;
       Ounit_gentype_tests.suites;
@@ -42,6 +48,7 @@ let suites =
       Ounit_find_in_path_tests.suites;
       Ounit_build_file_store_tests.suites;
       Ounit_deferred_signature_tests.suites;
+      Ounit_class_file_tests.suites;
     ]
 
 let _ = OUnit.run_test_tt_main suites

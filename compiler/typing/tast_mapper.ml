@@ -85,7 +85,8 @@ let structure_item sub {str_desc; str_loc; str_env} =
   let str_env = sub.env sub str_env in
   let str_desc =
     match str_desc with
-    | Tstr_eval (exp, attrs) -> Tstr_eval (sub.expr sub exp, attrs)
+    | Tstr_eval (exp, attrs, throws) ->
+      Tstr_eval (sub.expr sub exp, attrs, throws)
     | Tstr_value (rec_flag, list) ->
       let rec_flag, list = sub.value_bindings sub (rec_flag, list) in
       Tstr_value (rec_flag, list)

@@ -24,4 +24,12 @@
 
 val is_js_keyword : string -> bool
 
+val is_js_value_keyword : string -> bool
+(** Whether a word of {!is_js_keyword} is itself an expression, such as [this]
+    or [null], so that JavaScript reads it where a global is expected *)
+
+val is_js_identifier : string -> bool
+(** A JavaScript identifier of ASCII characters, such as [THREE] or [$x1], which
+    may be named like a keyword *)
+
 val is_js_global : string -> bool

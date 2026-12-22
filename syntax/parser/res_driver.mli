@@ -14,6 +14,10 @@ type ('ast, 'diagnostics) parse_result = {
          copies literals and comments with their bytes unchanged. *)
 }
 
+val source_filename : string
+(** The file name of the positions that [parse_implementation_from_source] and
+    [parse_interface_from_source] of a parsing engine give. *)
+
 type 'diagnostics parsing_engine = {
   parse_implementation:
     filename:string -> (Parsetree.structure, 'diagnostics) parse_result;

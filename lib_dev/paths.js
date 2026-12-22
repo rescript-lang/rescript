@@ -18,32 +18,50 @@ export const compilerRootDir = path.resolve(projectDir, "compiler");
 export const testDir = path.resolve(projectDir, "tests");
 
 /**
- * path: `<projectDir>/tests/tests/`
+ * path: `<projectDir>/tests/compiler_tests/`
  */
-export const compilerTestDir = path.resolve(testDir, "tests");
+export const compilerTestDir = path.resolve(testDir, "compiler_tests");
 
 /**
- * path: `<projectDir>/tests/build_tests/`
+ * path: `<projectDir>/tests/build_tests/projects/`
  */
-export const buildTestDir = path.resolve(testDir, "build_tests");
+export const buildTestDir = path.resolve(testDir, "build_tests", "projects");
 
 /**
- * path: `<projectDir>/tests/docstring_tests/`
+ * path: `<projectDir>/tests/project_tests/`
  */
-export const docstringTestDir = path.resolve(testDir, "docstring_tests");
+export const projectTestDir = path.resolve(testDir, "project_tests");
 
 /**
- * path: `<projectDir>/tests/commonjs_tests/`
+ * path: `<projectDir>/tests/error_tests/`
  */
-export const commonjsTestDir = path.resolve(testDir, "commonjs_tests");
+export const errorTestDir = path.resolve(testDir, "error_tests");
 
 /**
- * path: `<projectDir>/compiler/typing/config.ml`
+ * path: `<projectDir>/tests/runtime_tests/docstrings/`
+ */
+export const docstringTestDir = path.resolve(
+  testDir,
+  "runtime_tests",
+  "docstrings",
+);
+
+/**
+ * path: `<projectDir>/tests/runtime_tests/commonjs/`
+ */
+export const commonjsTestDir = path.resolve(
+  testDir,
+  "runtime_tests",
+  "commonjs",
+);
+
+/**
+ * path: `<projectDir>/compiler/version/rescript_version.ml`
  */
 export const compilerVersionFile = path.resolve(
   compilerRootDir,
-  "typing",
-  "config.ml",
+  "version",
+  "rescript_version.ml",
 );
 
 /**

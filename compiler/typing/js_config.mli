@@ -30,7 +30,6 @@ type t = {
   no_version_header: bool ref;  (** Suppress the version header. *)
   directives: string list ref;
       (** Directives printed verbatim just after the version header. *)
-  cross_module_inline: bool ref;  (** Cross-module inlining option. *)
   debug_ir: bool ref;
       (** Dump intermediate representations and related diagnostics. *)
   check_lam: bool ref;

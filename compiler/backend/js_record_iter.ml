@@ -169,7 +169,7 @@ let statement_desc : statement_desc fn =
     _self.expression _self _x0;
     _self.block _self _x1
   | ForRange (_label, _x0, _x1, _x2, _x3, _x4) ->
-    option for_ident_expression _self _x0;
+    for_ident_expression _self _x0;
     finish_ident_expression _self _x1;
     _self.for_ident _self _x2;
     for_direction _self _x3;
@@ -220,7 +220,7 @@ let variable_declaration : variable_declaration fn =
 let block : block fn = fun _self arg -> list _self.statement _self arg
 
 let program : program fn =
- fun _self {block = _x0; exports = _x1; export_set = _x2} ->
+ fun _self {block = _x0; exports = _x1; export_set = _x2; assignable = _x3} ->
   _self.block _self _x0
 
 let super : iter =

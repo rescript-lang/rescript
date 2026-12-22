@@ -48,21 +48,13 @@ type boxed_nullable = Null | Null_undefined
        [Lif(v/1)] will be translated into [Lif (v/2 === undefined )]
 *)
 type t =
-  | Normal_optional of Lambda.t
+  | Normal_optional of {payload: Lambda.t; not_nested: bool}
+      (** [Some(payload)]. [not_nested]: made by [Psome_not_nest], so the
+          option is the payload as it is. *)
   | OptionalBlock of Lambda.t * boxed_nullable
   | ImmutableBlock of element array
   | Constant of Lambda.structured_constant
   | Module of Ident.t  (** TODO: static module vs first class module *)
-  | FunctionId of {
-      mutable arity: Lam_arity.t;
-      lambda: (Lambda.t * rec_flag) option;
-    }
-  | Parameter
-      (** For this case, it can help us determine whether it should be inlined or not *)
-  | NA
-      (** Not such information is associated with an identifier, it is immutable, 
-           if you only associate a property to an identifier 
-           we should consider [Lassign]
-       *)
+  | FunctionId of {arity: Lam_arity.t; lambda: (Lambda.t * rec_flag) option}
 
 val print : Format.formatter -> t -> unit

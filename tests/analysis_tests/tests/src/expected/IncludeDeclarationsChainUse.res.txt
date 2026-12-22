@@ -1,0 +1,80 @@
+References src/IncludeDeclarationsChainUse.res 0:33
+[
+  {
+    "range": {
+      "end": { "character": 34, "line": 0 },
+      "start": { "character": 33, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsChainUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 34, "line": 2 },
+      "start": { "character": 33, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsChainUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsChainLib.res"
+  },
+  {
+    "range": {
+      "end": { "character": 9, "line": 1 },
+      "start": { "character": 8, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsChainLib.res"
+  }
+]
+
+Rename src/IncludeDeclarationsChainUse.res 2:33 z
+[
+  {
+    "edits": [
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 34, "line": 0 },
+          "start": { "character": 33, "line": 0 }
+        }
+      },
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 34, "line": 2 },
+          "start": { "character": 33, "line": 2 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsChainUse.res",
+      "version": 0
+    }
+  },
+  {
+    "edits": [
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 5, "line": 0 },
+          "start": { "character": 4, "line": 0 }
+        }
+      },
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 9, "line": 1 },
+          "start": { "character": 8, "line": 1 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsChainLib.res",
+      "version": 0
+    }
+  }
+]
+

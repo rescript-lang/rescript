@@ -33,9 +33,11 @@ let global_this = E.js_global "globalThis"
    reference has to go through [globalThis.x]. *)
 
 (* The name a binding is printed with. Bindings named like JS keywords or
-   reserved globals are printed with a [$$] prefix, so they shadow nothing. *)
+   reserved globals are printed with a [$$] prefix, and a binding the compiler
+   synthesizes is printed with a name that is no raw JS name, so they shadow
+   nothing. *)
 let add_binding (ident : Ident.t) names =
-  if Ext_ident.is_js ident then names
+  if Ext_ident.is_js ident || Ext_ident.is_synthesized ident then names
   else String_set.add (Ext_ident.convert ident.name) names
 
 (* A JS [let], [const] or function declaration is in scope in its whole block,
@@ -45,6 +47,12 @@ let rec add_declarations (block : J.block) names =
   List.fold_left
     (fun acc (st : J.statement) ->
       match st.statement_desc with
+      | Variable
+          {ident; value = Some {expression_desc = Record_rest (fields, _)}} ->
+        List.fold_left
+          (fun acc ident -> add_binding ident acc)
+          (add_binding ident acc)
+          (J.record_rest_field_idents fields)
       | Variable {ident} -> add_binding ident acc
       | Block block -> add_declarations block acc
       | _ -> acc)
@@ -79,9 +87,17 @@ let imported_modules (js : J.program) =
   self.program self js;
   !names
 
-let program (js : J.program) : J.program =
-  (* printed names of the bindings in scope at the current point *)
-  let in_scope = ref (imported_modules js) in
+let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
+  (* printed names of the bindings in scope at the current point. [imports]
+     are the modules imported for their side effects, which the program may
+     name nowhere, as when every use of them was inlined. *)
+  let in_scope =
+    ref
+      (List.fold_left
+         (fun names (m : J.module_id) ->
+           if m.dynamic_import then names else add_binding m.id names)
+         (imported_modules js) imports)
+  in
   let with_bindings add f =
     let outer = !in_scope in
     in_scope := add outer;
@@ -160,3 +176,39 @@ let program (js : J.program) : J.program =
     }
   in
   self.program self js
+
+(* Whether a JS global is read under a name that something in the program
+   may bind: any identifier it names other than the globals, or a module.
+   When none is, the program is left alone rather than rebuilt. *)
+let may_shadow ~(imports : J.module_id list) (js : J.program) =
+  let globals = ref String_set.empty in
+  let names =
+    ref
+      (List.fold_left
+         (fun names (m : J.module_id) -> add_binding m.id names)
+         String_set.empty imports)
+  in
+  let super = Js_record_iter.super in
+  let self =
+    {
+      super with
+      ident =
+        (fun _ id ->
+          if Ext_ident.is_js id then globals := String_set.add id.name !globals
+          else names := add_binding id !names);
+      expression =
+        (fun self e ->
+          (match e.expression_desc with
+          | Record_rest (fields, _) ->
+            List.iter
+              (fun id -> names := add_binding id !names)
+              (J.record_rest_field_idents fields)
+          | _ -> ());
+          super.expression self e);
+    }
+  in
+  self.program self js;
+  not (String_set.disjoint !globals !names)
+
+let program ~imports js =
+  if may_shadow ~imports js then rewrite ~imports js else js

@@ -1,0 +1,1 @@
+- Compile dependents again when a module changes in a way its interface doesn't show, such as a new value behind a `.resi` or a new side effect. Their JavaScript used to keep the old value, or miss the import that runs the side effect.

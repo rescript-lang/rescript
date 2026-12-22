@@ -24,9 +24,13 @@
 
 type iterator = Ast_iterator.iterator
 
-val iter_warnings_on_stru : Parsetree.structure -> unit
+val leading_attributes_of_structure :
+  Parsetree.structure -> Parsetree.attributes
+(** The floating attributes at the start of a structure, in source order *)
 
-val iter_warnings_on_sigi : Parsetree.signature -> unit
+val leading_attributes_of_signature :
+  Parsetree.signature -> Parsetree.attributes
+(** The floating attributes at the start of a signature, in source order *)
 
 (** Run [Ast_checks.iterator] over a file after its PPXes. It skips FFI
     externals, which the type checker checks in their resolved form. *)

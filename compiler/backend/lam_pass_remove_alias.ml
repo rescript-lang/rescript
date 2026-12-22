@@ -28,7 +28,10 @@ let id_is_for_sure_true_in_boolean (tbl : Lam_stats.ident_tbl) id =
   match Hash_ident.find_opt tbl id with
   | Some
       (Normal_optional
-         (Lconst (Const_js_false | Const_js_null | Const_js_undefined _))) ->
+         {
+           payload =
+             Lconst (Const_js_false | Const_js_null | Const_js_undefined _);
+         }) ->
     Eval_false
   | Some (Constant Const_js_true) -> Eval_true
   | Some (Constant (Const_int i)) -> if i = 0l then Eval_false else Eval_true
@@ -36,7 +39,7 @@ let id_is_for_sure_true_in_boolean (tbl : Lam_stats.ident_tbl) id =
     Eval_false
   | Some
       ( Normal_optional _ | ImmutableBlock _ | Constant _ | Module _
-      | FunctionId _ | Parameter | NA
+      | FunctionId _
       | OptionalBlock (_, (Null | Null_undefined)) )
   | None ->
     Eval_unknown
@@ -54,14 +57,47 @@ let is_const_some (cst : Lambda.structured_constant) : bool =
 let max_inline_depth = 4
 
 let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
-  (* Inlining keeps the reads of assigned variables in order (see
-     [Lam_beta_reduce]). Only [Lam_pass_sroa], which runs later, makes
-     [Lassign]s now, so this is usually empty; computing it here keeps the
-     inlining sound if that changes. *)
-  let meta = {meta with assignable = Lambda_traverse.assigned_variables lam} in
   let inline_depth = ref 0 in
+  (* The variables bound to a value of another module, as in [let f = M.f]
+     or [let {f} = module(M)]: a call of one is a call of [M.f], which the
+     case for other modules' functions below inlines *)
+  let module_values : Lambda.t Hash_ident.t = Hash_ident.create 17 in
   let rec simpl (lam : Lambda.t) : Lambda.t =
     match lam with
+    | Llet
+        ( _,
+          id,
+          (Lprim
+             {primitive = Pfield (_, Fld_module _); args = [Lglobal_module _]}
+           as value),
+          _ ) ->
+      Hash_ident.replace module_values id value;
+      Lambda_traverse.shallow_map_sharing simpl lam
+    (* [let id = Some(v) in body]: record [id] as [Some(v)] for the unwrap
+       case below. [collect_info] made a record before this pass, but with
+       the old [v]; simplifying [v] may make it a constant or a variable
+       (e.g. [f()] inlined to [41]). So the record is made here, after [v]
+       and before [body], also for a [Some] argument bound to the parameter
+       of a call inlined here. [kind] is never [Variable]: only
+       [Lam_pass_sroa], which runs later, makes those. *)
+    | Llet
+        ( kind,
+          id,
+          Lprim
+            {primitive = (Psome | Psome_not_nest) as primitive; args = [v]; loc},
+          body ) ->
+      let v' = simpl v in
+      Hash_ident.replace meta.ident_tbl id
+        (Normal_optional {payload = v'; not_nested = primitive = Psome_not_nest});
+      let body' = simpl body in
+      if v' == v && body' == body then lam
+      else Lambda.let_ kind id (Lambda.prim ~primitive ~args:[v'] loc) body'
+    | Lapply {ap_func = Lvar v; ap_args; ap_loc; ap_result_not_nested}
+      when Hash_ident.mem module_values v ->
+      simpl
+        (Lambda.apply ~result_not_nested:ap_result_not_nested
+           (Hash_ident.find module_values v)
+           ap_args ap_loc)
     (* In JSX preserve mode, keep a JSX tag like [M.make] as it is: flattening
        it may give a variable with a lowercase name, which JSX reads as an
        intrinsic element (#7432) *)
@@ -94,25 +130,39 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       | Some (OptionalBlock (l, _)) -> l
       (* [v] bound to [Some(l)]: unwrapping gives back [l], whether or not
          it was nested. Only substitute forms that are safe to repeat. *)
-      | Some (Normal_optional (Lvar _ as l)) -> l
-      | Some (Normal_optional (Lconst c as l))
+      | Some (Normal_optional {payload = Lvar _ as l}) -> l
+      | Some (Normal_optional {payload = Lconst c as l})
         when not (Lambda.const_is_allocating c) ->
         l
+      (* [v] bound to [some_not_nest(l)]: the option is [l] as it is, so
+         [v] itself is the payload *)
+      | Some (Normal_optional {not_nested = true}) -> lvar
+      (* The type at the unwrap says the option is its payload *)
       | _ -> if p = Pval_from_option_not_nest then lvar else x)
-    | Lifthenelse (Lprim {primitive = Pis_not_none; args = [Lvar id]}, l2, l3)
-      -> (
+    | Lifthenelse
+        ( Lprim {primitive = Pis_not_none; args = [Lvar id]; loc = prim_loc},
+          l2,
+          l3,
+          locs ) -> (
+      let if_loc, then_loc, else_loc =
+        match locs with
+        | No_if_locs ->
+          (Location.none, Lambda.no_branch_loc, Lambda.no_branch_loc)
+        | If_locs {if_loc; then_loc; else_loc} -> (if_loc, then_loc, else_loc)
+      in
+      let cond_loc = if Lambda.has_loc if_loc then if_loc else prim_loc in
       match Hash_ident.find_opt meta.ident_tbl id with
       | Some (Constant c) when is_const_some c -> simpl l2
       | Some (ImmutableBlock _ | Normal_optional _) -> simpl l2
       | Some (OptionalBlock (l, Null)) ->
-        Lambda.if_
-          (Lambda.not_ Location.none
-             (Lambda.prim ~primitive:Pis_null ~args:[l] Location.none))
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc
+          (Lambda.not_ cond_loc
+             (Lambda.prim ~primitive:Pis_null ~args:[l] cond_loc))
           (simpl l2) (simpl l3)
       | Some (OptionalBlock (l, Null_undefined)) ->
-        Lambda.if_
-          (Lambda.not_ Location.none
-             (Lambda.prim ~primitive:Pis_null_undefined ~args:[l] Location.none))
+        Lambda.if_ ~loc:if_loc ~then_loc ~else_loc
+          (Lambda.not_ cond_loc
+             (Lambda.prim ~primitive:Pis_null_undefined ~args:[l] cond_loc))
           (simpl l2) (simpl l3)
       | Some _ | None -> Lambda_traverse.shallow_map_sharing simpl lam)
     (* could be the code path
@@ -120,7 +170,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
          | h::hs ->
        ]}
     *)
-    | Lifthenelse (l1, l2, l3) -> (
+    | Lifthenelse (l1, l2, l3, _) -> (
       match l1 with
       | Lvar id -> (
         match id_is_for_sure_true_in_boolean meta.ident_tbl id with
@@ -147,41 +197,48 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
               } as l1;
           ap_args = args;
           ap_loc;
+          ap_result_not_nested;
         } -> (
       match Lam_compile_env.query_external_id_info ident fld_name with
       | {
        persistent_closed_lambda = Some (Lfunction ({params; body} as lfunction));
       }
-      (* be more cautious when do cross module inlining *)
+      (* A body stored in the other module's .cmj: only [@inline] functions
+         and functors store one, and every full call of it is inlined *)
         when List.compare_lengths params args = 0
-             && List.for_all
-                  (fun (arg : Lambda.t) ->
-                    match arg with
-                    | Lvar p -> (
-                      match Hash_ident.find_opt meta.ident_tbl p with
-                      | Some v -> v <> Parameter
-                      | None -> true)
-                    | _ -> true)
-                  args
              && Lambda.lfunction_can_be_inlined lfunction ->
-        simpl (Lam_beta_reduce.propagate_beta_reduce meta params body args)
+        (* An argument without side effects that the body reads once takes
+           the parameter's place, instead of a binding of its own *)
+        let _, param_map =
+          Lam_closure.is_closed_with_map Set_ident.empty params body
+        in
+        simpl
+          (Lam_beta_reduce.propagate_beta_reduce_with_map
+             ~result_not_nested:ap_result_not_nested meta param_map params body
+             args)
       | _ ->
         let fn = simpl l1 in
         let args' = Ext_list.map_sharing args simpl in
-        if fn == l1 && args' == args then lam else Lambda.apply fn args' ap_loc)
+        if fn == l1 && args' == args then lam
+        else
+          Lambda.apply ~result_not_nested:ap_result_not_nested fn args' ap_loc)
     (* Function inlining interact with other optimizations...
 
        - parameter attributes
        - scope issues
        - code bloat
     *)
-    | Lapply {ap_func = Lvar v as fn; ap_args = args; ap_loc} -> (
+    | Lapply
+        {ap_func = Lvar v as fn; ap_args = args; ap_loc; ap_result_not_nested}
+      -> (
       (* Check info for always inlining *)
       let ap_args = Ext_list.map_sharing args simpl in
       let[@local] normal () =
         let fn' = simpl fn in
         if fn' == fn && ap_args == args then lam
-        else Lambda.apply fn' ap_args ap_loc
+        else
+          Lambda.apply ~result_not_nested:ap_result_not_nested fn' ap_args
+            ap_loc
       in
       match Hash_ident.find_opt meta.ident_tbl v with
       | Some
@@ -203,7 +260,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
             (* Check: recursive applying may result in non-termination *)
             (* Ir_log.dwarn __LOC__ "beta .. %s/%d" v.name v.stamp ; *)
             simpl
-              (Lam_beta_reduce.propagate_beta_reduce meta params body ap_args)
+              (Lam_beta_reduce.propagate_beta_reduce
+                 ~result_not_nested:ap_result_not_nested meta params body
+                 ap_args)
           else if Lam_analysis.ok_to_inline_fun_when_app m ap_args then
             let param_map =
               Lam_closure.is_closed_with_map meta.export_idents params body
@@ -213,8 +272,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
             | false, (_, param_map) | true, (true, param_map) -> (
               match rec_flag with
               | Lam_rec ->
-                Lam_beta_reduce.propagate_beta_reduce_with_map meta param_map
-                  params body ap_args
+                Lam_beta_reduce.propagate_beta_reduce_with_map
+                  ~result_not_nested:ap_result_not_nested meta param_map params
+                  body ap_args
               | Lam_self_rec -> normal ()
               | Lam_non_rec ->
                 if
@@ -229,8 +289,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
                   incr inline_depth;
                   let inlined =
                     simpl
-                      (Lam_beta_reduce.propagate_beta_reduce_with_map meta
-                         param_map params body ap_args)
+                      (Lam_beta_reduce.propagate_beta_reduce_with_map
+                         ~result_not_nested:ap_result_not_nested meta param_map
+                         params body ap_args)
                   in
                   decr inline_depth;
                   inlined))
@@ -239,11 +300,21 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
         else normal ()
       | Some _ | None -> normal ())
     | Lapply
-        {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
+        {
+          ap_func = Lfunction ({params; body} as lfunction);
+          ap_args = args;
+          ap_result_not_nested;
+        }
       when List.compare_lengths params args = 0
            && Lambda.lfunction_can_be_inlined lfunction ->
-      simpl (Lam_beta_reduce.propagate_beta_reduce meta params body args)
-    | Lstringswitch (l, sw, d) -> (
+      let _, param_map =
+        Lam_closure.is_closed_with_map Set_ident.empty params body
+      in
+      simpl
+        (Lam_beta_reduce.propagate_beta_reduce_with_map
+           ~result_not_nested:ap_result_not_nested meta param_map params body
+           args)
+    | Lstringswitch (l, sw, d, loc) -> (
       let known_constant =
         match l with
         | Lvar s -> (
@@ -255,10 +326,21 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
       match known_constant with
       | Some c ->
         (* Switch on the constant the scrutinee is bound to. *)
-        Lambda.stringswitch (Lambda.const c)
-          (Ext_list.map_snd sw simpl)
-          (Option.map simpl d)
+        Lambda.stringswitch ~loc (Lambda.const c)
+          (List.map (fun (k, arm, arm_loc) -> (k, simpl arm, arm_loc)) sw)
+          (Option.map (fun (arm, arm_loc) -> (simpl arm, arm_loc)) d)
       | None -> Lambda_traverse.shallow_map_sharing simpl lam)
+    | Lswitch (Lvar s, sw) -> (
+      (* Take the case for the constant the scrutinee is bound to. When no
+         case is chosen, keep the variable: a block constant would be built
+         again. *)
+      match Hash_ident.find_opt meta.ident_tbl s with
+      | Some (Constant c) -> (
+        match Lambda.switch (Lambda.const c) sw with
+        | Lswitch (_, sw') when sw' == sw ->
+          Lambda_traverse.shallow_map_sharing simpl lam
+        | action -> simpl action)
+      | Some _ | None -> Lambda_traverse.shallow_map_sharing simpl lam)
     | _ -> Lambda_traverse.shallow_map_sharing simpl lam
   in
   simpl lam

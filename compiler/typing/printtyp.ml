@@ -895,22 +895,21 @@ and tree_of_type_decl id decl =
     let flag set attribute = if set then [attribute] else [] in
     (* A malformed annotation was reported when the declaration was typed *)
     let stated process =
-      try process decl.type_attributes
-      with Ast_untagged_variants.Error _ -> None
+      try process decl.type_attributes with Runtime_attributes.Error _ -> None
     in
     List.concat
       [
         flag (Builtin_attributes.immediate decl.type_attributes) "@immediate";
         flag unboxed "@unboxed";
-        (match stated Ast_untagged_variants.process_tag_name with
+        (match stated Runtime_attributes.process_tag_name with
         | Some name ->
           [Printf.sprintf "@tag(\"%s\")" (String_literal.encode_js_string name)]
         | None -> []);
         (match
-           stated (Ast_untagged_variants.process_runtime_annotation ?loc:None)
+           stated (Runtime_attributes.process_runtime_annotation ?loc:None)
          with
         | Some annotation ->
-          [Ast_untagged_variants.runtime_annotation_to_string annotation]
+          [Runtime_attributes.runtime_annotation_to_string annotation]
         | None -> []);
       ]
   in
@@ -932,7 +931,7 @@ and tree_of_constructor ~printing_context ~layout ~position cd =
   (* The [@as] of a nullary case or of a tagged case with a payload sets its
      runtime tag; an untagged case is its payload *)
   let tagged =
-    Ast_untagged_variants.is_nullary_variant cd.cd_args
+    Runtime_attributes.is_nullary_variant cd.cd_args
     ||
     match Variant_runtime.constructor_at layout position with
     | Block (Tagged _) -> true
@@ -1611,9 +1610,15 @@ let print_variant_runtime_representation_issue ppf variant_name
        @{<info>@as@} payload that has a runtime representation of \
        @{<info>%s@}, which is not compatible with the expected @{<info>%s@}."
       constructor_name (Path.name variant_name)
-      (Ast_untagged_variants.literal_tag_to_user_visible_string as_payload)
+      (Runtime_attributes.literal_tag_to_user_visible_string as_payload)
       (Path.name expected_typename)
-  | Mismatched_unboxed_payload _ -> ()
+  | Mismatched_unboxed_payload {constructor_name; expected_typename; payload} ->
+    fprintf ppf
+      "The constructor @{<info>%s@} of unboxed variant @{<info>%s@} has a \
+       payload of type @{<info>%a@}, which is not compatible with \
+       @{<info>%s@}."
+      constructor_name (Path.name variant_name) type_expr payload
+      (Path.name expected_typename)
   | Mismatched_as_payload {constructor_name; expected_typename; as_payload} ->
     fprintf ppf "The constructor @{<info>%s@} of variant @{<info>%s@} has "
       constructor_name (Path.name variant_name);
@@ -1626,16 +1631,10 @@ let print_variant_runtime_representation_issue ppf variant_name
       fprintf ppf
         "an @{<info>@as@} payload that gives it the runtime type of \
          @{<info>%s@}."
-        (Ast_untagged_variants.literal_tag_to_user_visible_string payload));
+        (Runtime_attributes.literal_tag_to_user_visible_string payload));
     fprintf ppf
       "@ That runtime representation is not compatible with the expected \
        runtime representation of @{<info>%s@}."
-      (Path.name expected_typename);
-    fprintf ppf
-      "@,\
-       @ Fix this by making sure all constructors in variant @{<info>%s@} has \
-       a runtime representation of @{<info>%s@}."
-      (Path.name variant_name)
       (Path.name expected_typename)
 
 let print_variant_configuration_issue ppf
@@ -1755,6 +1754,52 @@ let print_record_field_subtype_violation ppf
       (Path.name right_record_name)
       (Path.name left_record_name)
 
+(* Why a coercion between two class types ([@instanceOf]) is refused, for
+   the class contexts of [Ctype.subtype_context]: one line a fact, each
+   starting with a break, for a vertical box. Prints nothing for the other
+   contexts. *)
+let report_class_coercion ppf (ctx : Ctype.subtype_context) =
+  match ctx with
+  | Class_not_stated
+      {
+        source;
+        source_class;
+        source_ancestors;
+        target;
+        target_class;
+        target_ancestors;
+        missing;
+      } ->
+    let class_name = Variant_runtime.Instance.class_name_to_string in
+    let names classes =
+      match List.rev_map class_name classes with
+      | [] -> ""
+      | [c] -> c
+      | last :: rev_rest ->
+        String.concat ", " (List.rev rev_rest) ^ " and " ^ last
+    in
+    let describe path cls ancestors =
+      fprintf ppf "@ @{<info>%s@} is the class %s" (Path.name path)
+        (class_name cls);
+      match ancestors with
+      | [] -> fprintf ppf " and declares no superclass."
+      | _ -> fprintf ppf ", a subclass of %s." (names ancestors)
+    in
+    describe source source_class source_ancestors;
+    describe target target_class target_ancestors;
+    fprintf ppf
+      "@ A class type coerces to a class type when it states that type's class \
+       and all its superclasses. %s does not state %s."
+      (Path.name source) (names missing)
+  | Class_of_relative_module {target; class_name} ->
+    fprintf ppf
+      "@ @{<info>%s@} is the class %s. A relative module path names a file \
+       next to the one that declares the type, so another declaration with the \
+       same path is not known to be the same class, and does not coerce to it."
+      (Path.name target)
+      (Variant_runtime.Instance.class_name_to_string class_name)
+  | _ -> ()
+
 let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
   wrap_printing_env env (fun () ->
       reset ();
@@ -1774,29 +1819,94 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
         | Generic {error_code} -> fprintf ppf "Error: %s" error_code
         | Coercion_target_variant_not_unboxed {variant_name; primitive} ->
           fprintf ppf
-            "@ The variant @{<info>%s@} is not unboxed, so it cannot be \
-             coerced to a @{<info>%s@}. @ Fix this by adding the \
-             @{<info>@unboxed@} attribute to the variant @{<info>%s@}."
+            "@ The variant @{<info>%s@} has a catch-all case for @{<info>%s@}, \
+             but is not unboxed."
             (Path.name variant_name) (Path.name primitive)
-            (Path.name variant_name)
-        | Coercion_target_variant_does_not_cover_type {variant_name; primitive}
-          ->
+        | Coercion_target_variant_does_not_cover_type
+            {variant_name; primitive; unboxed} ->
+          let primitive = Path.name primitive in
           fprintf ppf
-            "@ The variant @{<info>%s@} is unboxed, but has no catch-all case \
-             for the primitive @{<info>%s@}, and therefore does not cover all \
-             values of type @{<info>%s@}. @ Fix this by adding a catch-all for \
-             @{<info>%s@} to @{<info>%s@}, like @{<info>%s(%s)@}."
-            (Path.name variant_name) (Path.name primitive) (Path.name primitive)
-            (Path.name variant_name) (Path.name primitive)
-            (String.capitalize_ascii (Path.name primitive))
-            (Path.name primitive)
+            "@ The variant @{<info>%s@} %shas no catch-all case for \
+             @{<info>%s@}, like @{<info>%s(%s)@}."
+            (Path.name variant_name)
+            (if unboxed then "" else "is not unboxed and ")
+            primitive
+            (String.capitalize_ascii primitive)
+            primitive
+        | Coercion_with_bool_or_unit {typename} ->
+          fprintf ppf
+            "@ @{<info>%s@} cannot be coerced to or from another type."
+            (Path.name typename)
+        | Coercion_from_unknown ->
+          fprintf ppf
+            "@ A value of type @{<info>unknown@} cannot be coerced to another \
+             type. Check its type at runtime first, for example with \
+             @{<info>Type.Classify.classify@}."
+        | Coercion_to_unknown ->
+          fprintf ppf "@ No other type can be coerced to @{<info>unknown@}."
         | Variant_constructor_runtime_representation_mismatch
             {variant_name; issues} ->
           List.iter
             (fun issue ->
               fprintf ppf "@ ";
               print_variant_runtime_representation_issue ppf variant_name issue)
+            issues;
+          (* Said once, however many constructors have the wrong literal *)
+          List.find_map
+            (function
+              | Variant_coercion.Mismatched_as_payload {expected_typename} ->
+                Some expected_typename
+              | _ -> None)
             issues
+          |> Option.iter (fun expected_typename ->
+              fprintf ppf
+                "@,\
+                 @ Fix this by making sure all constructors in variant \
+                 @{<info>%s@} have a runtime representation of @{<info>%s@}."
+                (Path.name variant_name)
+                (Path.name expected_typename))
+        | Variant_constructor_tag_mismatch
+            {
+              left_variant_name;
+              right_variant_name;
+              constructor_name;
+              left_tag;
+              right_tag;
+            } ->
+          fprintf ppf
+            "@ The constructor @{<info>%s@} is @{<info>%s@} at runtime in \
+             @{<info>%s@}, but @{<info>%s@} in @{<info>%s@}."
+            constructor_name
+            (Variant_runtime.literal_to_string left_tag)
+            (Path.name left_variant_name)
+            (Variant_runtime.literal_to_string right_tag)
+            (Path.name right_variant_name)
+        | Variant_constructor_payload_mismatch
+            {left_variant_name; right_variant_name; constructor_name; payloads}
+          -> (
+          match payloads with
+          | Some (tl1, tl2) ->
+            let constructor ppf tl =
+              fprintf ppf "%s(%a)" constructor_name
+                (Format.pp_print_list
+                   ~pp_sep:(fun ppf () -> fprintf ppf ", ")
+                   type_expr)
+                tl
+            in
+            fprintf ppf
+              "@ The constructor @{<info>%a@} of @{<info>%s@} cannot be \
+               coerced to @{<info>%a@} of @{<info>%s@}."
+              constructor tl1
+              (Path.name left_variant_name)
+              constructor tl2
+              (Path.name right_variant_name)
+          | None ->
+            fprintf ppf
+              "@ The payload of the constructor @{<info>%s@} in @{<info>%s@} \
+               cannot be coerced to its payload in @{<info>%s@}."
+              constructor_name
+              (Path.name left_variant_name)
+              (Path.name right_variant_name))
         | Variant_configurations_mismatch
             {left_variant_name; right_variant_name; issue} ->
           print_variant_configuration_issue ppf issue ~left_variant_name
@@ -1809,12 +1919,15 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
             | Type_variant _ -> "a variant"
             | Type_open -> "an open type"
           in
+          (* Named like types are printed, e.g. [Date.t] for [Stdlib_Date.t] *)
+          let left_typename = string_of_path left_typename in
+          let right_typename = string_of_path right_typename in
           fprintf ppf
             "@ The types of @{<info>%s@} and @{<info>%s@} are different:"
-            (Path.name left_typename) (Path.name right_typename);
-          fprintf ppf "@ - @{<info>%s@} is %s" (Path.name left_typename)
+            left_typename right_typename;
+          fprintf ppf "@ - @{<info>%s@} is %s" left_typename
             (type_kind_to_string left_type_kind);
-          fprintf ppf "@ - @{<info>%s@} is %s" (Path.name right_typename)
+          fprintf ppf "@ - @{<info>%s@} is %s" right_typename
             (type_kind_to_string right_type_kind)
         | Record_fields_mismatch {left_record_name; right_record_name; issues}
           ->
@@ -1834,6 +1947,8 @@ let report_subtyping_error ppf env tr1 txt1 tr2 ctx =
             "@ @{<info>%s@} is private: its values can only be built in the \
              module that defines it, so another type cannot be coerced to it."
             (Path.name typename)
+        | (Class_not_stated _ | Class_of_relative_module _) as ctx ->
+          report_class_coercion ppf ctx
         | Record_array_mismatch {array_record_name; object_record_name} ->
           fprintf ppf
             "@ The record @{<info>%s@} is represented as a JavaScript array \

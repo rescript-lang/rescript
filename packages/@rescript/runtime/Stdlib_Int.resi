@@ -26,7 +26,7 @@ on MDN.
   Console.log(Int.Constants.minValue)
   ```
   */
-  @inline
+  @inline(-2147483648)
   let minValue: int
 
   /**
@@ -40,7 +40,7 @@ on MDN.
   Console.log(Int.Constants.maxValue)
   ```
   */
-  @inline
+  @inline(2147483647)
   let maxValue: int
 }
 

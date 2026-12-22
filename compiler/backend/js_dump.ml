@@ -55,6 +55,10 @@ module E = Js_exp_make
 module S = Js_stmt_make
 module L = Js_dump_lit
 
+(* Variables that [Lassign] assigns in the program currently being printed;
+   used by [ForRange] to bind a mutable finish variable in the loop header. *)
+let assignable_key = Request_local.new_key (fun () -> ref Set_ident.empty)
+
 (* There modules are dynamically inserted in the last stage
    {Caml_option}
 
@@ -302,6 +306,31 @@ let debugger_nl f =
   semi f;
   P.newline f
 
+(* Whether [e] printed at the unary-minus level starts with [-]: a negative
+   literal, raw JavaScript or JSON that starts with [-], or [-0 - x] which is
+   itself printed as [- x]. An identity [Some] is printed as its payload. *)
+let rec prints_with_leading_minus (e : J.expression) =
+  match e.expression_desc with
+  | Number (Int {i; c = None}) -> i < 0l
+  | Number (Float {f}) ->
+    let s = Js_number.caml_float_literal_to_js_string f in
+    s <> "" && s.[0] = '-'
+  | Number (BigInt {positive}) -> not positive
+  | Bin (Minus, {expression_desc = Number (Float {f = "-0."})}, _) -> true
+  | Optional_block (e, true) -> prints_with_leading_minus e
+  | Raw_js_code {code; code_info = Exp (Js_literal _)} | Json_literal code ->
+    String.starts_with ~prefix:"-" code
+  | Raw_js_code {code_info = Exp (Js_function _ | Js_exp_unknown) | Stmt _}
+  | Number (Int {c = Some _})
+  | Optional_block (_, false)
+  | Length _ | Is_null_or_undefined _ | String_append _ | Bool _ | Typeof _
+  | In _ | Js_not _ | Js_bnot _ | Seq _ | Cond _ | Bin _ | Call _ | Jsx _
+  | Array_index _ | Tagged_template _ | Interpolated_template _ | Static_index _
+  | New _ | Var _ | Fun _ | Str _ | Template_literal _ | Array _ | Caml_block _
+  | Caml_block_tag _ | Object _ | Undefined _ | Null | Await _ | Spread _
+  | Record_rest _ ->
+    false
+
 let rec record_rest_field cxt f
     ({record_rest_label; record_rest_ident} : J.record_rest_field) =
   let key = Js_dump_property.property_key (Lit record_rest_label) in
@@ -394,11 +423,306 @@ type fn_exp_state =
 
 let default_fn_exp_state = No_name {single_arg = false}
 
+let rec stmt_first_arm_loc ?skip_loc (s : J.statement) : Location.t option =
+  match s.statement_desc with
+  | Block b -> block_first_arm_loc ?skip_loc b
+  | If (_, s1, s2) -> (
+    match s.source_loc with
+    | Some _ as loc when loc <> skip_loc -> loc
+    | fallback -> (
+      match block_first_arm_loc ?skip_loc s1 with
+      | Some _ as loc -> loc
+      | None -> (
+        match block_first_arm_loc ?skip_loc s2 with
+        | Some _ as loc -> loc
+        | None -> fallback)))
+  | Int_switch (_, cc, def) -> (
+    match first_case_loc ?skip_loc cc with
+    | Some _ as loc -> loc
+    | None -> (
+      match def with
+      | Some b -> block_first_arm_loc ?skip_loc b
+      | None -> s.source_loc))
+  | String_switch (_, cc, def) -> (
+    match first_case_loc ?skip_loc cc with
+    | Some _ as loc -> loc
+    | None -> (
+      match def with
+      | Some b -> block_first_arm_loc ?skip_loc b
+      | None -> s.source_loc))
+  | Return e | Exp e | Throw e -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | Variable {value = Some e} -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | _ -> s.source_loc
+
+and first_case_loc :
+    'a. ?skip_loc:Location.t -> ('a * J.case_clause) list -> Location.t option =
+ fun ?skip_loc -> function
+  | [] -> None
+  | (_, {source_loc; switch_body}) :: rest -> (
+    match source_loc with
+    | Some _ as loc -> loc
+    | None -> (
+      match block_first_arm_loc ?skip_loc switch_body with
+      | Some _ as loc -> loc
+      | None -> first_case_loc ?skip_loc rest))
+
+and block_first_arm_loc ?skip_loc (b : J.block) : Location.t option =
+  match b with
+  | [] -> None
+  | s :: rest -> (
+    match stmt_first_arm_loc ?skip_loc s with
+    | Some _ as loc -> loc
+    | None -> block_first_arm_loc ?skip_loc rest)
+
+let rec stmt_last_arm_loc (s : J.statement) : Location.t option =
+  match s.statement_desc with
+  | Block b -> block_last_arm_loc b
+  | If (_, s1, s2) -> (
+    match block_last_arm_loc s2 with
+    | Some _ as loc -> loc
+    | None -> (
+      match block_last_arm_loc s1 with
+      | Some _ as loc -> loc
+      | None -> s.source_loc))
+  | Int_switch (_, cc, def) -> (
+    match def with
+    | Some b -> (
+      match block_last_arm_loc b with
+      | Some _ as loc -> loc
+      | None -> last_case_loc cc s.source_loc)
+    | None -> last_case_loc cc s.source_loc)
+  | String_switch (_, cc, def) -> (
+    match def with
+    | Some b -> (
+      match block_last_arm_loc b with
+      | Some _ as loc -> loc
+      | None -> last_case_loc cc s.source_loc)
+    | None -> last_case_loc cc s.source_loc)
+  | Return e | Exp e | Throw e -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | Variable {value = Some e} -> (
+    match s.source_loc with
+    | Some _ as loc -> loc
+    | None -> e.source_loc)
+  | _ -> s.source_loc
+
+and last_case_loc :
+    'a. ('a * J.case_clause) list -> Location.t option -> Location.t option =
+ fun cc fallback ->
+  let rec find_last = function
+    | [] -> None
+    | (_, ({source_loc; switch_body} : J.case_clause)) :: rest -> (
+      match find_last rest with
+      | Some _ as loc -> loc
+      | None -> (
+        match block_last_arm_loc switch_body with
+        | Some _ as loc -> loc
+        | None -> source_loc))
+  in
+  match find_last cc with
+  | Some _ as loc -> loc
+  | None -> fallback
+
+and block_last_arm_loc (b : J.block) : Location.t option =
+  match b with
+  | [] -> None
+  | [s] -> stmt_last_arm_loc s
+  | s :: rest -> (
+    match block_last_arm_loc rest with
+    | Some _ as loc -> loc
+    | None -> stmt_last_arm_loc s)
+
+let ensure_ordered_locs start_loc end_loc =
+  match (start_loc, end_loc) with
+  | Some s, Some e
+    when s.Location.loc_start.pos_cnum > e.Location.loc_end.pos_cnum ->
+    (Some s, Some s)
+  | _ -> (start_loc, end_loc)
+
+let unwrap_else_if (b : J.block) =
+  match b with
+  | [({statement_desc = If _} as nest)]
+  | [{statement_desc = Block [({statement_desc = If _} as nest)]}] ->
+    Some nest
+  | _ -> None
+
+type else_if_chain = {
+  outer_loc: Location.t;
+  tail_start: Location.t option;
+  tail_end_cnum: int option;
+  max_earlier_end: int option;
+  has_earlier_dispatch: bool;
+}
+
+let is_same_dispatch_block (outer_loc : Location.t option) (b : J.block) =
+  match outer_loc with
+  | None -> false
+  | Some outer ->
+    let rec check (b : J.block) =
+      match b with
+      | {statement_desc = Block bs} :: rest -> check (bs @ rest)
+      | [
+       {
+         statement_desc = If _ | Int_switch _ | String_switch _;
+         source_loc = Some inner;
+       };
+      ] ->
+        outer = inner
+      | {statement_desc = Variable {value = None}; source_loc} :: rest -> (
+        match source_loc with
+        | None -> check rest
+        | Some loc when loc = outer -> check rest
+        | Some _ -> false)
+      | {statement_desc = Variable {value = Some e}; source_loc} :: rest -> (
+        let loc =
+          match source_loc with
+          | Some _ as loc -> loc
+          | None -> e.source_loc
+        in
+        match loc with
+        | None -> check rest
+        | Some loc when loc = outer -> check rest
+        | Some _ -> false)
+      | _ -> false
+    in
+    check b
+
+let same_switch_chain_tail (outer_loc : Location.t) (s2 : J.block) :
+    Location.t option * int option =
+  let outer_opt = Some outer_loc in
+  let block_tail b =
+    if is_same_dispatch_block outer_opt b then
+      (outer_opt, Some outer_loc.Location.loc_start.pos_cnum)
+    else
+      let tail_start, tail_end =
+        ensure_ordered_locs
+          (block_first_arm_loc ~skip_loc:outer_loc b)
+          (block_last_arm_loc b)
+      in
+      (tail_start, Option.map (fun l -> l.Location.loc_end.pos_cnum) tail_end)
+  in
+  let rec walk b =
+    match unwrap_else_if b with
+    | Some ({statement_desc = If (_, n1, n2); source_loc = nest_loc} as nest) ->
+      if nest_loc = outer_opt then
+        match n2 with
+        | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] ->
+          block_tail n1
+        | _ -> walk n2
+      else
+        let tail_start =
+          match nest_loc with
+          | Some _ -> nest_loc
+          | None -> stmt_first_arm_loc ~skip_loc:outer_loc nest
+        in
+        let tail_end = stmt_last_arm_loc nest in
+        (tail_start, Option.map (fun l -> l.Location.loc_end.pos_cnum) tail_end)
+    | Some _ -> assert false
+    | None -> block_tail b
+  in
+  walk s2
+
+let update_else_if_chain (chain : else_if_chain) ~s1_is_dispatch ~then_start
+    ~then_end : else_if_chain =
+  if chain.has_earlier_dispatch || s1_is_dispatch then
+    {chain with has_earlier_dispatch = true}
+  else
+    match (then_start, then_end, chain.tail_end_cnum) with
+    | Some ts, Some te, Some tail_end
+      when ts.Location.loc_start.pos_fname = chain.outer_loc.loc_start.pos_fname
+           && te.Location.loc_end.pos_fname
+              = chain.outer_loc.loc_start.pos_fname ->
+      if ts.Location.loc_start.pos_cnum <= tail_end then
+        let end_cnum = te.Location.loc_end.pos_cnum in
+        let max_earlier_end =
+          match chain.max_earlier_end with
+          | Some prev when prev >= end_cnum -> chain.max_earlier_end
+          | _ -> Some end_cnum
+        in
+        {chain with max_earlier_end}
+      else chain
+    | None, _, _ | _, None, _ | _, _, None -> chain
+    | _ -> {chain with has_earlier_dispatch = true}
+
+let pick_same_switch_else_loc (chain : else_if_chain)
+    (cand_start : Location.t option) : Location.t option =
+  let safe =
+    (not chain.has_earlier_dispatch)
+    &&
+    match (cand_start, chain.tail_end_cnum) with
+    | Some cs, Some te
+      when cs.Location.loc_start.pos_fname = chain.outer_loc.loc_start.pos_fname
+           && cs.Location.loc_start.pos_cnum <= te -> (
+      match chain.max_earlier_end with
+      | Some prev_end -> prev_end < cs.Location.loc_start.pos_cnum
+      | None -> true)
+    | _ -> false
+  in
+  if safe then cand_start
+  else
+    match chain.tail_start with
+    | Some _ as loc -> loc
+    | None -> Some chain.outer_loc
+
+let rec is_no_else_if (s : J.statement) =
+  match s.statement_desc with
+  | Block b -> (
+    let rec last = function
+      | [] -> None
+      | [x] -> Some x
+      | _ :: rest -> last rest
+    in
+    match last b with
+    | Some s -> is_no_else_if s
+    | None -> false)
+  | If
+      ( _,
+        _,
+        ([] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}]) )
+    ->
+    true
+  | _ -> false
+
+let mark_after_no_else_if f prev next =
+  if Js_source_map.is_active () && is_no_else_if prev then
+    Js_source_map.mark_source_loc f (stmt_first_arm_loc next)
+
+let brace_vgroup_mapped f ?start_loc ?end_loc ?(end_at_start = false) n action =
+  (match start_loc with
+  | None -> ()
+  | Some _ -> Js_source_map.mark_source_loc f start_loc);
+  P.string f "{";
+  let v =
+    P.vgroup f n (fun _ ->
+        P.newline f;
+        P.enclosed f action)
+  in
+  P.force_newline f;
+  (match end_loc with
+  | None -> ()
+  | Some _ ->
+    if end_at_start then Js_source_map.mark_source_loc f end_loc
+    else Js_source_map.mark_source_loc_end f end_loc);
+  P.string f "}";
+  v
+
 (* TODO: refactoring
    Note that {!pp_function} could print both statement and expression when [No_name] is given
+
+   [paren] puts a function printed for [No_name] in parentheses, but not the
+   name it is printed as when it only calls that name.
 *)
-let rec pp_function ~return_unit ~async ~is_method ?directive cxt (f : P.t)
-    ~fn_state (l : Ident.t list) (b : J.block) (env : Js_fun_env.t) : cxt =
+let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
+    ?source_loc cxt (f : P.t) ~fn_state (l : Ident.t list) (b : J.block)
+    (env : Js_fun_env.t) : cxt =
   match b with
   | [
    {
@@ -467,7 +791,7 @@ let rec pp_function ~return_unit ~async ~is_method ?directive cxt (f : P.t)
                 formal_parameter_list inner_cxt f arguments)
           in
           P.space f;
-          P.brace_vgroup f 1 (fun _ ->
+          brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
               (* A directive must be the first statement of the body, so it
                  comes before [let self = this] *)
               print_directive f directive;
@@ -510,13 +834,14 @@ let rec pp_function ~return_unit ~async ~is_method ?directive cxt (f : P.t)
         | [{statement_desc = Return {expression_desc = Undefined _}}] when arrow
           ->
           P.string f "{";
+          Js_source_map.mark_source_loc_end f source_loc;
           P.string f "}"
         | ([{statement_desc = Return e}] | [{statement_desc = Exp e}])
           when arrow && directive == None ->
           (if exp_need_paren ~arrow e then P.paren_group f 0 else P.group f 0)
             (fun _ -> ignore (expression ~level:0 cxt f e))
         | _ ->
-          P.brace_vgroup f 1 (fun _ ->
+          brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
               function_body ?directive ~return_unit cxt f b)
     in
     let enclose () =
@@ -527,8 +852,9 @@ let rec pp_function ~return_unit ~async ~is_method ?directive cxt (f : P.t)
           P.string f (L.function_ ~async ~arrow);
           param_body ()
         | No_name _ ->
-          P.string f (L.function_ ~async ~arrow);
-          param_body ()
+          P.cond_paren_group f paren (fun _ ->
+              P.string f (L.function_ ~async ~arrow);
+              param_body ())
         | Name_non_top x ->
           ignore (pp_var_assign inner_cxt f x : cxt);
           P.string f (L.function_ ~async ~arrow);
@@ -593,10 +919,10 @@ and pp_one_case_clause :
   let cxt =
     P.group f 1 (fun _ ->
         P.group f 0 (fun _ ->
+            Js_source_map.mark_source_loc f source_loc;
             P.string f L.case;
             P.space f;
             pp_comment_option f comment;
-            Js_source_map.mark_source_loc f source_loc;
             pp_cond f switch_case;
             (* could be integer or string *)
             P.space f;
@@ -611,6 +937,13 @@ and pp_one_case_clause :
             in
             if should_break then (
               P.newline f;
+              (if Js_source_map.is_active () then
+                 let break_loc =
+                   match block_last_arm_loc switch_body with
+                   | Some _ as loc -> loc
+                   | None -> source_loc
+                 in
+                 Js_source_map.mark_source_loc_end f break_loc);
               P.string f L.break;
               semi f);
             cxt))
@@ -642,9 +975,42 @@ and vident cxt f (v : J.vident) =
 and expression ~level:l cxt f (exp : J.expression) : cxt =
   pp_comment_option f exp.comment;
   Js_source_map.mark_source_loc f exp.source_loc;
-  expression_desc cxt ~level:l f exp.expression_desc
+  expression_desc ?source_loc:exp.source_loc cxt ~level:l f exp.expression_desc
 
-and expression_desc cxt ~(level : int) f x : cxt =
+(* The operand of a prefix operator. [**] has the same level as the prefix
+   operators, but JavaScript rejects [-a ** b], so it needs parentheses. An
+   identity [Some] is printed as its payload. *)
+and unary_operand cxt f (e : J.expression) : cxt =
+  let rec is_pow (e : J.expression) =
+    match e.expression_desc with
+    | Bin (Pow, _, _) -> true
+    | Optional_block (e, true) -> is_pow e
+    | Optional_block (_, false)
+    | Length _ | Is_null_or_undefined _ | String_append _ | Bool _ | Typeof _
+    | In _ | Js_not _ | Js_bnot _ | Seq _ | Cond _ | Bin _ | Call _ | Jsx _
+    | Array_index _ | Tagged_template _ | Interpolated_template _
+    | Static_index _ | New _ | Var _ | Fun _ | Str _ | Template_literal _
+    | Raw_js_code _ | Array _ | Json_literal _ | Caml_block _ | Caml_block_tag _
+    | Number _ | Object _ | Undefined _ | Null | Await _ | Spread _
+    | Record_rest _ ->
+      false
+  in
+  expression ~level:(if is_pow e then 14 else 13) cxt f e
+
+(* The operand of a bitwise operator, which converts it to an int32. This
+   loses the sign of a zero, so [0 - x] can be printed as [-x]. An [x] that
+   starts with a minus itself is kept apart, as [--] is a decrement. *)
+and int32_operand ~level cxt f (e : J.expression) : cxt =
+  match e.expression_desc with
+  | Bin (Minus, {expression_desc = Number (Int {i = 0l})}, operand) ->
+    pp_comment_option f e.comment;
+    Js_source_map.mark_source_loc f e.source_loc;
+    P.cond_paren_group f (level > 13) (fun _ ->
+        P.string f (if prints_with_leading_minus operand then "- " else "-");
+        unary_operand cxt f operand)
+  | _ -> expression ~level cxt f e
+
+and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
   match x with
   | Null ->
     P.string f L.null;
@@ -680,8 +1046,12 @@ and expression_desc cxt ~(level : int) f x : cxt =
         expression ~level:0 cxt f e2)
   | Fun {is_method; params; body; env; return_unit; async; directive} ->
     (* TODO: dump for comments *)
-    pp_function ?directive ~is_method ~return_unit ~async
-      ~fn_state:default_fn_exp_state cxt f params body env
+    (* An arrow function takes parentheses where a conditional does: as an
+       operand and as the object of a call or member access. A [function]
+       expression takes them there too, as it would otherwise start a
+       declaration at the start of a statement. *)
+    pp_function ?directive ?source_loc ~is_method ~return_unit ~async
+      ~paren:(level > 2) ~fn_state:default_fn_exp_state cxt f params body env
   | Jsx {callee; tag; spread; props; children; key; multi; fragment} ->
     if jsx_printable ~tag ~spread ~props ~children ~key ~multi ~fragment then
       print_jsx cxt f ~tag ~spread ~props ~children ~key ~fragment
@@ -709,13 +1079,7 @@ and expression_desc cxt ~(level : int) f x : cxt =
   | Call (e, el, _info) ->
     P.cond_paren_group f (level > 15) (fun _ ->
         P.group f 0 (fun _ ->
-            let cxt =
-              P.cond_paren_group f
-                (match e.expression_desc with
-                | Fun _ -> true
-                | _ -> false)
-                (fun () -> expression ~level:15 cxt f e)
-            in
+            let cxt = expression ~level:15 cxt f e in
             P.paren_group f 0 (fun _ ->
                 match el with
                 | [
@@ -731,9 +1095,14 @@ and expression_desc cxt ~(level : int) f x : cxt =
                          async;
                          directive;
                        };
+                   comment = fn_comment;
+                   source_loc = fn_loc;
                  };
                 ] ->
-                  pp_function ?directive ~is_method ~return_unit ~async
+                  pp_comment_option f fn_comment;
+                  Js_source_map.mark_source_loc f fn_loc;
+                  pp_function ?directive ?source_loc:fn_loc ~is_method
+                    ~return_unit ~async
                     ~fn_state:(No_name {single_arg = true})
                     cxt f params body env
                 | _ ->
@@ -746,7 +1115,7 @@ and expression_desc cxt ~(level : int) f x : cxt =
                   in
                   arguments cxt f el)))
   | Tagged_template (call_expr, string_args, value_args) ->
-    let cxt = expression cxt ~level f call_expr in
+    let cxt = expression ~level:15 cxt f call_expr in
     P.string f "`";
     let rec aux cxt xs ys =
       match (xs, ys) with
@@ -755,7 +1124,7 @@ and expression_desc cxt ~(level : int) f x : cxt =
       | source :: x_rest, y :: y_rest ->
         P.string f source;
         P.string f "${";
-        let cxt = expression cxt ~level f y in
+        let cxt = expression ~level:0 cxt f y in
         P.string f "}";
         aux cxt x_rest y_rest
       | _ -> assert false
@@ -790,7 +1159,7 @@ and expression_desc cxt ~(level : int) f x : cxt =
   | Json_literal source ->
     P.string f source;
     cxt
-  | Raw_js_code {code = s; code_info = info} -> (
+  | Raw_js_code {code = s; code_info = info; ends_in_line_comment} -> (
     match info with
     | Exp exp_info ->
       let raw_paren =
@@ -802,6 +1171,7 @@ and expression_desc cxt ~(level : int) f x : cxt =
       in
       if raw_paren then P.string f L.lparen;
       P.string f s;
+      if ends_in_line_comment then P.newline f;
       if raw_paren then P.string f L.rparen;
       cxt
     | Stmt stmt_info ->
@@ -848,44 +1218,31 @@ and expression_desc cxt ~(level : int) f x : cxt =
   | Js_not e ->
     P.cond_paren_group f (level > 13) (fun _ ->
         P.string f "!";
-        expression ~level:13 cxt f e)
+        unary_operand cxt f e)
   | Js_bnot e ->
     P.cond_paren_group f (level > 13) (fun _ ->
         P.string f "~";
-        expression ~level:13 cxt f e)
+        unary_operand cxt f e)
   | In (prop, obj) ->
-    P.cond_paren_group f (level > 12) (fun _ ->
-        let cxt = expression ~level:0 cxt f prop in
+    (* Binds like the other relational operators *)
+    let out, lft, rght = Js_op_util.op_prec InstanceOf in
+    P.cond_paren_group f
+      (level > out || P.in_operator_forbidden f)
+      (fun _ ->
+        let cxt = expression ~level:lft cxt f prop in
         P.string f " in ";
-        expression ~level:0 cxt f obj)
+        expression ~level:rght cxt f obj)
   | Typeof e ->
-    let is_fun =
-      match e.expression_desc with
-      | Fun _ -> true
-      | _ -> false
-    in
-    P.string f "typeof";
-    P.space f;
-    P.cond_paren_group f is_fun (fun _ -> expression ~level:13 cxt f e)
-  | Bin
-      ( Minus,
-        {
-          expression_desc = Number ((Int {i = 0l; _} | Float {f = "0."}) as desc);
-        },
-        e )
-  (* TODO:
-     Handle multiple cases like
-     {[ 0. - x ]}
-     {[ 0.00 - x ]}
-     {[ 0.000 - x ]}
-  *)
-    ->
     P.cond_paren_group f (level > 13) (fun _ ->
-        P.string f
-          (match desc with
-          | Float _ -> "- "
-          | _ -> "-");
-        expression ~level:13 cxt f e)
+        P.string f "typeof";
+        P.space f;
+        unary_operand cxt f e)
+  | Bin (Minus, {expression_desc = Number (Float {f = "-0."})}, e) ->
+    (* [-0 - x] is [-x] for every [x], while [0 - x] is [0] and not [-0] when
+       [x] is [0] *)
+    P.cond_paren_group f (level > 13) (fun _ ->
+        P.string f "- ";
+        unary_operand cxt f e)
   | Bin
       ( Or,
         {expression_desc = Bin (EqEqEq, e1, {expression_desc = Null})},
@@ -894,9 +1251,12 @@ and expression_desc cxt ~(level : int) f x : cxt =
       ( Or,
         {expression_desc = Bin (EqEqEq, e1, {expression_desc = Undefined _})},
         {expression_desc = Bin (EqEqEq, e2, {expression_desc = Null})} )
-    when e1 = e2 && Js_analyzer.no_side_effect_expression e1 ->
+    when Js_analyzer.eq_expression e1 e2
+         && Js_analyzer.no_side_effect_expression e1 ->
     (* [e == null] evaluates [e] once, where the two checks may evaluate it
-       twice, so they are merged only for an [e] without side effects *)
+       twice, so they are merged only for an [e] without side effects.
+       [eq_expression] ignores source locations, which differ between the two
+       operands when source maps are on. *)
     expression_desc cxt ~(level : int) f (Is_null_or_undefined e1)
   | Bin (op, e1, e2) ->
     let out, lft, rght = Js_op_util.op_prec op in
@@ -909,12 +1269,20 @@ and expression_desc cxt ~(level : int) f x : cxt =
     in
     (* We are more conservative here, to make the generated code more readable
           to the user *)
+    let operand =
+      match op with
+      | Bor | Bxor | Band | Lsl | Lsr | Asr -> int32_operand
+      | Eq | Or | And | EqEqEq | NotEqEq | Lt | Le | Gt | Ge | Float_lt
+      | Float_le | Float_gt | Float_ge | Plus | Minus | Mul | Div | Mod | Pow
+      | InstanceOf ->
+        expression
+    in
     P.cond_paren_group f need_paren (fun _ ->
-        let cxt = expression ~level:lft cxt f e1 in
+        let cxt = operand ~level:lft cxt f e1 in
         P.space f;
         P.string f (Js_op_util.op_str op);
         P.space f;
-        expression ~level:rght cxt f e2)
+        operand ~level:rght cxt f e2)
   | String_append (e1, e2) ->
     let op : Js_op.binop = Plus in
     let out, lft, rght = Js_op_util.op_prec op in
@@ -1073,14 +1441,24 @@ and expression_desc cxt ~(level : int) f x : cxt =
       P.space f;
       (*
             [level 1] is correct, however
-            to make nice indentation , force nested conditional to be parenthesized
+            to make nice indentation , force nested conditional to be parenthesized.
+            A function takes no parentheses here either, also as an option
+            known to be present, which is printed as the function.
           *)
-      let cxt = P.group f 1 (fun _ -> expression ~level:3 cxt f e1) in
+      let rec branch_level (e : J.expression) =
+        match e.expression_desc with
+        | Fun _ -> 1
+        | Optional_block (e, true) -> branch_level e
+        | _ -> 3
+      in
+      let cxt =
+        P.group f 1 (fun _ -> expression ~level:(branch_level e1) cxt f e1)
+      in
 
       P.space f;
       P.string f L.colon_space;
       (* idem *)
-      P.group f 1 (fun _ -> expression ~level:3 cxt f e2)
+      P.group f 1 (fun _ -> expression ~level:(branch_level e2) cxt f e2)
     in
     if level > 2 then P.paren_vgroup f 1 action else action ()
   | Object entries ->
@@ -1110,7 +1488,7 @@ and expression_desc cxt ~(level : int) f x : cxt =
   | Await e ->
     P.cond_paren_group f (level > 13) (fun _ ->
         P.string f "await ";
-        expression ~level:13 cxt f e)
+        unary_operand cxt f e)
   | Spread e ->
     P.cond_paren_group f (level > 13) (fun _ ->
         P.string f "...";
@@ -1267,7 +1645,8 @@ and variable_declaration top cxt f (variable : J.variable_declaration) : cxt =
       | Fun {is_method; params; body; env; return_unit; async; directive} ->
         pp_comment_option f e.comment;
         Js_source_map.mark_source_loc f e.source_loc;
-        pp_function ?directive ~is_method ~return_unit ~async
+        pp_function ?directive ?source_loc:e.source_loc ~is_method ~return_unit
+          ~async
           ~fn_state:(if top then Name_top name else Name_non_top name)
           cxt f params body env
       | Record_rest (fields, source) ->
@@ -1348,9 +1727,9 @@ and statement top cxt f
     ({statement_desc = s; comment; source_loc} : J.statement) : cxt =
   pp_comment_option f comment;
   Js_source_map.mark_source_loc f source_loc;
-  statement_desc top cxt f s
+  statement_desc ?source_loc top cxt f s
 
-and statement_desc top cxt f (s : J.statement_desc) : cxt =
+and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
   match s with
   | Block [] ->
     ipp_comment f L.empty_block;
@@ -1386,26 +1765,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
     ipp_comment f L.end_block;
     cxt
   | Variable l -> variable_declaration top cxt f l
-  | If (e, s1, s2) -> (
-    (* TODO: always brace those statements *)
-    P.string f L.if_;
-    P.space f;
-    let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
-    P.space f;
-    let cxt = brace_block cxt f s1 in
-    match s2 with
-    | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] -> cxt
-    | [({statement_desc = If _} as nest)]
-    | [{statement_desc = Block [({statement_desc = If _; _} as nest)]; _}] ->
-      P.space f;
-      P.string f L.else_;
-      P.space f;
-      statement false cxt f nest
-    | _ :: _ as s2 ->
-      P.space f;
-      P.string f L.else_;
-      P.space f;
-      brace_block cxt f s2)
+  | If (e, s1, s2) -> pp_if ?source_loc cxt f e s1 s2
   | While (label, e, s) ->
     (*  FIXME: print scope as well *)
     let cxt =
@@ -1457,34 +1817,36 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
                 let ctx =
                   P.paren_group f 1 (fun _ ->
                       let cxt, new_id =
-                        match
-                          (for_ident_expression, finish.expression_desc)
-                        with
-                        | Some ident_expression, (Number _ | Var _) ->
+                        P.for_init f @@ fun () ->
+                        match finish.expression_desc with
+                        | Number _ | Var (Qualified _) ->
                           let cxt = pp_var_assign cxt f id in
-                          (expression ~level:0 cxt f ident_expression, None)
-                        | Some ident_expression, _ ->
+                          (expression ~level:1 cxt f for_ident_expression, None)
+                        | Var (Id finish_id)
+                          when not
+                                 (Js_analyzer.var_may_change
+                                    ~assignable:!(Domain.DLS.get assignable_key)
+                                    finish_id) ->
+                          let cxt = pp_var_assign cxt f id in
+                          (expression ~level:1 cxt f for_ident_expression, None)
+                        | _ ->
                           let cxt = pp_var_assign cxt f id in
                           let cxt =
-                            expression ~level:1 cxt f ident_expression
+                            expression ~level:1 cxt f for_ident_expression
                           in
                           comma f;
                           P.space f;
                           let id =
-                            Ext_ident.create (Ident.name id ^ "_finish")
+                            Ext_ident.create_tmp
+                              ~name:
+                                (Ext_ident.derived_name id ~suffix:"_finish")
+                              ()
                           in
                           let cxt = Ext_pp_scope.ident cxt f id in
                           P.space f;
                           P.string f L.eq;
                           P.space f;
                           (expression ~level:1 cxt f finish, Some id)
-                        | None, (Number _ | Var _) -> (cxt, None)
-                        | None, _ ->
-                          let id =
-                            Ext_ident.create (Ident.name id ^ "_finish")
-                          in
-                          let cxt = pp_var_assign cxt f id in
-                          (expression ~level:15 cxt f finish, Some id)
                       in
                       semi f;
                       P.space f;
@@ -1545,7 +1907,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
                   P.space f;
                   P.string f L.of_;
                   P.space f;
-                  expression ~level:0 cxt f iterable))
+                  expression ~level:1 cxt f iterable))
         in
         P.space f;
         brace_block cxt f s)
@@ -1573,7 +1935,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
                   P.space f;
                   P.string f L.of_;
                   P.space f;
-                  expression ~level:0 cxt f iterable))
+                  expression ~level:1 cxt f iterable))
         in
         P.space f;
         brace_block cxt f s)
@@ -1602,13 +1964,15 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
   | Return e -> (
     match e.expression_desc with
     | Fun {is_method; params; body; env; return_unit; async; directive} ->
+      Js_source_map.mark_source_loc f e.source_loc;
       let cxt =
-        pp_function ?directive ~return_unit ~is_method ~async
-          ~fn_state:Is_return cxt f params body env
+        pp_function ?directive ?source_loc:e.source_loc ~return_unit ~is_method
+          ~async ~fn_state:Is_return cxt f params body env
       in
       semi f;
       cxt
     | Undefined _ ->
+      Js_source_map.mark_source_loc f e.source_loc;
       P.string f L.return;
       semi f;
       cxt
@@ -1627,7 +1991,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
     P.space f;
     let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
     P.space f;
-    P.brace_vgroup f 1 (fun _ ->
+    brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
         let cxt =
           loop_case_clauses cxt f (fun f i -> P.string f (string_of_int i)) cc
         in
@@ -1636,6 +2000,8 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
         | Some def ->
           P.newline f;
           P.group f 1 (fun _ ->
+              if Js_source_map.is_active () then
+                Js_source_map.mark_source_loc f (block_first_arm_loc def);
               P.string f L.default;
               P.string f L.colon;
               P.newline f;
@@ -1645,7 +2011,7 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
     P.space f;
     let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
     P.space f;
-    P.brace_vgroup f 1 (fun _ ->
+    brace_vgroup_mapped f ?end_loc:source_loc 1 (fun _ ->
         let pp_as_value f (tag_type : Variant_runtime.tag_type) =
           let e = E.tag_type tag_type in
           ignore @@ expression_desc cxt ~level:0 f e.expression_desc
@@ -1656,6 +2022,8 @@ and statement_desc top cxt f (s : J.statement_desc) : cxt =
         | Some def ->
           P.newline f;
           P.group f 1 (fun _ ->
+              if Js_source_map.is_active () then
+                Js_source_map.mark_source_loc f (block_first_arm_loc def);
               P.string f L.default;
               P.string f L.colon;
               P.newline f;
@@ -1731,20 +2099,149 @@ and function_body ?directive (cxt : cxt) f ~return_unit (b : J.block) : unit =
     | _ -> ignore (statement false cxt f s : cxt))
   | [s; {statement_desc = Return {expression_desc = Undefined _}}] ->
     ignore (statement false cxt f s : cxt)
-  | s :: r ->
+  | s :: (next :: _ as r) ->
     let cxt = statement false cxt f s in
+    mark_after_no_else_if f s next;
     P.newline f;
     function_body cxt f r ~return_unit
+
+and pp_if ?chain ?source_loc cxt f e s1 s2 =
+  (* TODO: always brace those statements *)
+  let source_map_active = Js_source_map.is_active () in
+  P.string f L.if_;
+  P.space f;
+  let cxt = P.paren_group f 1 (fun _ -> expression ~level:0 cxt f e) in
+  P.space f;
+  let s1_is_dispatch, then_start, then_end, cxt =
+    if not source_map_active then (false, None, None, brace_block cxt f s1)
+    else if is_same_dispatch_block source_loc s1 then
+      ( true,
+        source_loc,
+        source_loc,
+        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
+          ~end_at_start:true s1 )
+    else
+      let then_start, then_end =
+        ensure_ordered_locs
+          (block_first_arm_loc ?skip_loc:source_loc s1)
+          (block_last_arm_loc s1)
+      in
+      ( false,
+        then_start,
+        then_end,
+        brace_block_mapped cxt f ?start_loc:then_start ?end_loc:then_end s1 )
+  in
+  match s2 with
+  | [] | [{statement_desc = Block [] | Exp {expression_desc = Var _}}] -> cxt
+  | _ -> (
+    match unwrap_else_if s2 with
+    | Some
+        ({statement_desc = If (ne, n1, n2); comment; source_loc = nest_loc} as
+         nest) -> (
+      if not source_map_active then (
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        statement false cxt f nest)
+      else
+        match (source_loc, nest_loc) with
+        | Some outer_loc, Some nl when outer_loc = nl ->
+          let chain =
+            match chain with
+            | Some c when c.outer_loc = outer_loc -> c
+            | _ ->
+              let tail_start, tail_end_cnum =
+                same_switch_chain_tail outer_loc s2
+              in
+              {
+                outer_loc;
+                tail_start;
+                tail_end_cnum;
+                max_earlier_end = None;
+                has_earlier_dispatch = false;
+              }
+          in
+          let chain =
+            update_else_if_chain chain ~s1_is_dispatch ~then_start ~then_end
+          in
+          let cand_start = block_first_arm_loc ~skip_loc:outer_loc n1 in
+          let else_loc = pick_same_switch_else_loc chain cand_start in
+          Js_source_map.mark_source_loc f else_loc;
+          P.space f;
+          P.string f L.else_;
+          P.space f;
+          pp_comment_option f comment;
+          Js_source_map.mark_source_loc f nest_loc;
+          pp_if ~chain ?source_loc:nest_loc cxt f ne n1 n2
+        | _ ->
+          let else_loc =
+            match nest_loc with
+            | Some _ as loc when loc <> source_loc -> loc
+            | fallback -> (
+              match block_first_arm_loc ?skip_loc:source_loc n1 with
+              | Some _ as loc -> loc
+              | None -> fallback)
+          in
+          Js_source_map.mark_source_loc f else_loc;
+          P.space f;
+          P.string f L.else_;
+          P.space f;
+          statement false cxt f nest)
+    | Some _ -> assert false
+    | None ->
+      if not source_map_active then (
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block cxt f s2)
+      else if is_same_dispatch_block source_loc s2 then (
+        Js_source_map.mark_source_loc f source_loc;
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block_mapped cxt f ?start_loc:source_loc ?end_loc:source_loc
+          ~end_at_start:true s2)
+      else
+        let else_start, else_end =
+          ensure_ordered_locs
+            (block_first_arm_loc ?skip_loc:source_loc s2)
+            (block_last_arm_loc s2)
+        in
+        Js_source_map.mark_source_loc f else_start;
+        P.space f;
+        P.string f L.else_;
+        P.space f;
+        brace_block_mapped cxt f ?start_loc:else_start ?end_loc:else_end s2)
 
 and brace_block cxt f b =
   (* This one is for '{' *)
   P.brace_vgroup f 1 (fun _ -> statements false cxt f b)
 
+and brace_block_mapped cxt f ?start_loc ?end_loc ?end_at_start b =
+  brace_vgroup_mapped f ?start_loc ?end_loc ?end_at_start 1 (fun _ ->
+      statements false cxt f b)
+
 (* main entry point *)
 and statements top cxt f b =
-  iter_lst cxt f b
-    (fun cxt f s -> statement top cxt f s)
-    (if top then P.at_least_two_lines else P.newline)
+  let sep = if top then P.at_least_two_lines else P.newline in
+  let rec loop cxt = function
+    | [] -> cxt
+    | [s] -> statement top cxt f s
+    | s :: (next :: _ as rest) ->
+      let cxt = statement top cxt f s in
+      if not top then mark_after_no_else_if f s next;
+      sep f;
+      loop cxt rest
+  in
+  loop cxt b
+
+let statements ~assignable top cxt f b =
+  let cell = Domain.DLS.get assignable_key in
+  let saved = !cell in
+  cell := assignable;
+  Fun.protect
+    ~finally:(fun () -> cell := saved)
+    (fun () -> statements top cxt f b)
 
 let string_of_expression (e : J.expression) =
   let buffer = Buffer.create 50 in

@@ -44,14 +44,8 @@ let add_declaration ~config ~decls ~file ~(module_path : Module_path.t)
           | Cstr_tuple _ -> ()
         in
         let pos_adjustment =
-          (* In Res the variant loc can include the | and spaces after it *)
-          let is_res =
-            let fname = cd_loc.loc_start.pos_fname in
-            Filename.check_suffix fname ".res"
-            || Filename.check_suffix fname ".resi"
-          in
-          if is_res then if i = 0 then Decl.FirstVariant else OtherVariant
-          else Nothing
+          (* The variant loc can include the | and spaces after it *)
+          if i = 0 then Decl.FirstVariant else OtherVariant
         in
         Ident.name cd_id |> Name.create
         |> process_type_label ~decl_kind:VariantCase ~loc:cd_loc ~pos_adjustment)

@@ -1,0 +1,1 @@
+- Fix evaluation order for a JSX props spread `<Foo {...base} b={value} />`: the base is copied before the statements (such as a `try`) of a later prop or child, or of the key, which is evaluated after the props wherever it is written, so their mutations of the base no longer show up in the props. This also holds for a spread with a key and no other props.

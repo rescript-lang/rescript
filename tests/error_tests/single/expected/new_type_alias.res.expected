@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/new_type_alias.res[0m:[2m4:1-5:25[0m
+
+  2 [2m│[0m type make = (int, int) => instance
+  3 [2m│[0m 
+  [1;31m4[0m [2m│[0m [1;31m@new[0m
+  [1;31m5[0m [2m│[0m [1;31mexternal make: make = "N"[0m
+  6 [2m│[0m 
+  7 [2m│[0m let f = x => make(x, x)
+
+  @new needs an explicit function type, not a type alias

@@ -33,7 +33,7 @@ The Makefile’s targets build on each other in this order:
 
 Before changing a subsystem, read its local agent instructions and area guide.
 For compiler changes, read [compiler/AGENTS.md](compiler/AGENTS.md). For build
-system changes, read [rewatch-ocaml/AGENTS.md](rewatch-ocaml/AGENTS.md). These
+system changes, read [build_system/AGENTS.md](build_system/AGENTS.md). These
 apply even when the task starts at the repository root. Changes spanning areas
 need the relevant guidance from each.
 
@@ -46,8 +46,8 @@ need the relevant guidance from each.
 - [`compiler/backend/README.md`](compiler/backend/README.md) for Lambda
   optimization and JavaScript generation
 - [`analysis/README.md`](analysis/README.md) for editor analysis
-- [`rewatch-ocaml/README.md`](rewatch-ocaml/README.md) for the build system
-  and [`rewatch/README.md`](rewatch/README.md) for its integration suite
+- [`build_system/README.md`](build_system/README.md) for the build system
+  and [`tests/build_tests/README.md`](tests/build_tests/README.md) for its integration suite
 - [`tools/README.md`](tools/README.md) for `rescript-tools`
 
 ## Coding guidelines
@@ -108,7 +108,7 @@ on `master`. CI runs on every PR in the stack.
 For compiler or standard-library changes, run `make test`. For syntax changes,
 also run `make test-syntax`; use `make test-syntax-roundtrip` when parsing or
 printing changes. Other focused suites are `make test-gentype`,
-`make test-analysis`, `make test-tools`, and `make test-rewatch` (build
+`make test-analysis`, `make test-tools`, and `make test-build` (build
 system).
 
 ### Testing Requirements
@@ -123,11 +123,12 @@ system).
 #### Test Types to Include
 
 1. **Syntax tests** (`tests/syntax_tests/`) - Parser validation
-2. **Integration tests** (`tests/tests/`) - End-to-end behavior
+2. **Integration tests** (`tests/compiler_tests/`) - End-to-end behavior
 3. **Unit tests** (`tests/ounit_tests/`) - Compiler functions
-4. **Build tests** (`tests/build_tests/`) - Error cases and edge cases
-5. **Type tests** (`tests/build_tests/super_errors/`) - Single-file type checking errors
-6. **Multi-file error tests** (`tests/build_tests/super_errors_multi/`) - Cross-module errors that need separate `.res` / `.resi` files
+4. **Build tests** (`tests/build_tests/`) - Build system behavior
+5. **Project tests** (`tests/project_tests/`) - Compiler behavior that needs a whole project, such as JSX output or source maps
+6. **Type tests** (`tests/error_tests/single/`) - Single-file type checking errors
+7. **Multi-file error tests** (`tests/error_tests/multi/`) - Cross-module errors that need separate `.res` / `.resi` files
 
 ## Additional development commands
 

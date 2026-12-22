@@ -46,6 +46,7 @@ val path_result : Path.t
 val path_dict : Path.t
 
 val path_bigint : Path.t
+val path_unknown : Path.t
 val path_promise : Path.t
 val path_tagged_template : Path.t
 

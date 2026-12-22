@@ -29,8 +29,8 @@ let todo ~loc ~expr_loc (message : string option) =
   Loc_report.prerr_warning expr_loc (Bs_todo message);
   (* Like [__LOC__]: the file's base name, so the generated code does not
      depend on where it was built, and columns rather than offsets. *)
-  let file, line, start_col = Location.get_pos_info loc.Location.loc_start in
-  let end_col = loc.loc_end.pos_cnum - loc.loc_start.pos_cnum + start_col in
+  let file, line, start_col = Utf16_column.pos_info loc.Location.loc_start in
+  let end_col = start_col + Utf16_column.length loc.loc_start loc.loc_end in
   let pretext =
     Printf.sprintf "%s:%d:%d-%d" (Filename.basename file) line start_col end_col
   in

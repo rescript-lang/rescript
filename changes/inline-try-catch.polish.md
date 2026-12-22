@@ -1,0 +1,1 @@
+- When inlining functions from other modules, include `@inline` functions that contain `try … catch`. They used to be called, because the variable a `catch` binds counted as captured from outside.

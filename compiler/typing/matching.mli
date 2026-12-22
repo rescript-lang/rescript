@@ -22,9 +22,14 @@ open Typedtree
    to be recognized by shape later. *)
 type action
 
-val unguarded : Lambda.t -> action
+val unguarded : ?loc:Lambda.branch_loc -> Lambda.t -> action
 
-val guarded : guard:Lambda.t -> Lambda.t -> action
+val guarded :
+  ?loc:Lambda.branch_loc ->
+  guard:Lambda.t ->
+  ?guard_loc:Location.t ->
+  Lambda.t ->
+  action
 
 (* Entry points to match compiler *)
 val for_function :
@@ -34,7 +39,7 @@ val for_function :
   (pattern * action) list ->
   partial ->
   Lambda.t
-val for_trywith : Lambda.t -> (pattern * action) list -> Lambda.t
+val for_trywith : Location.t -> Lambda.t -> (pattern * action) list -> Lambda.t
 val for_let : Location.t -> Lambda.t -> pattern -> Lambda.t -> Lambda.t
 val for_multiple_match :
   Location.t -> Lambda.t list -> (pattern * action) list -> partial -> Lambda.t

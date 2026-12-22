@@ -63,18 +63,26 @@ let count_helper (lam : Lambda.t) : collection option =
   if not (has_static_exit lam) then None
   else
     let exits : collection = Hash_int.create 17 in
-    let rec count (lam : Lambda.t) =
+    let rec count_cases : 'a. ('a * Lambda.t * Lambda.branch_loc) list -> unit =
+      function
+      | [] -> ()
+      | (_, e, _) :: tl ->
+        count e;
+        count_cases tl
+    and count (lam : Lambda.t) =
       match lam with
       | Lstaticraise (i, ls) ->
         incr_exit exits i;
         List.iter count ls
-      | Lstaticcatch (l1, (i, _), l2) ->
+      | Lstaticcatch (l1, (i, _), l2, _) ->
         count l1;
         if count_exit exits i > 0 then count l2
-      | Lstringswitch (l, sw, d) ->
+      | Lstringswitch (l, sw, d, _) -> (
         count l;
-        Ext_list.iter_snd sw count;
-        Option.iter count d
+        count_cases sw;
+        match d with
+        | None -> ()
+        | Some (e, _) -> count e)
       | Lglobal_module _ | Lvar _ | Lconst _ -> ()
       | Lapply {ap_func; ap_args; _} ->
         count ap_func;
@@ -90,12 +98,12 @@ let count_helper (lam : Lambda.t) : collection option =
       | Lswitch (l, sw) ->
         count_default sw;
         count l;
-        Ext_list.iter_snd sw.sw_consts count;
-        Ext_list.iter_snd sw.sw_blocks count
+        count_cases sw.sw_consts;
+        count_cases sw.sw_blocks
       | Ltrywith (l1, _, l2) | Ltryfinally (l1, l2) ->
         count l1;
         count l2
-      | Lifthenelse (l1, l2, l3) ->
+      | Lifthenelse (l1, l2, l3, _) ->
         count l1;
         count l2;
         count l3
@@ -120,7 +128,7 @@ let count_helper (lam : Lambda.t) : collection option =
     and count_default sw =
       match sw.sw_failaction with
       | None -> ()
-      | Some al ->
+      | Some (al, _) ->
         if (not sw.sw_consts_full) && not sw.sw_blocks_full then (
           count al;
           count al)

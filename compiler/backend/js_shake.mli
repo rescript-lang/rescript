@@ -22,9 +22,8 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-(** A module to shake JS IR
-
-    Tree shaking is not going to change the closure 
-*)
+(** Removes the toplevel declarations without side effects that no export
+    needs. Runs [Js_pass_scope] first, so it comes after every pass that
+    changes a function. *)
 
 val shake_program : J.program -> J.program

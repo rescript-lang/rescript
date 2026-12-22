@@ -1,0 +1,12 @@
+
+  [1;33mWarning number 3[0m
+  [36m/.../fixtures/inline_const_annotation_deprecated_type.res[0m:[2m4:16[0m
+
+  2 [2m│[0m 
+  3 [2m│[0m // One deprecation warning: the annotation is read once.
+  [1;33m4[0m [2m│[0m @inline let x: [1;33mt[0m = 3
+  5 [2m│[0m 
+  6 [2m│[0m // None: the binding's own @warning applies to its annotation.
+
+  deprecated: t
+  Use int

@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/class_identity_relative_module.res[0m:[2m10:34-51[0m
+
+   8 [2m│[0m 
+   9 [2m│[0m // In two files of different directories, these would be two classes
+  [1;31m10[0m [2m│[0m let toB = (circle: A.circle) => ([1;31mcircle :> B.circle[0m)
+  11 [2m│[0m 
+
+  Type A.circle is not a subtype of B.circle 
+
+  [1;33mB.circle[0m is the class Circle from "./shapes.js". A relative module path names a file next to the one that declares the type, so another declaration with the same path is not known to be the same class, and does not coerce to it.

@@ -159,3 +159,8 @@ let attr2 = @a async (type a, ()) => (type b c, x) => 3
 let attr3 = @a (type a, ()) => async (type b c, x) => 3
 let attr4 = @a (type a, ()) => @b async (type b c, x) => 3
 let attr5: int => promise<int> = @a @b async (type a b c, ()) => (x: a) => x
+
+let asyncParamFromParens = async => async + 1
+let asyncParam = async => async + 1
+let asyncModifierAndParam = async async => async + 1
+let constrainedAsyncCall = (async(1): int)

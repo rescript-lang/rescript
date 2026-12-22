@@ -1,5 +1,6 @@
 type t = bool
 
+@inline
 let toString = b =>
   if b {
     "true"

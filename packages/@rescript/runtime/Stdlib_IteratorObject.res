@@ -7,8 +7,10 @@ external asIterator: t<'yield, 'return, 'next> => Stdlib_Iterator.t<'yield, 'ret
 
 external asIterable: t<'yield, 'return, 'next> => Stdlib_Iterable.t<'yield> = "%identity"
 
+@inline
 let next = iteratorObject => iteratorObject->asIterator->Stdlib_Iterator.next
 
+@inline
 let nextValue = (iteratorObject, value) =>
   iteratorObject->asIterator->Stdlib_Iterator.nextValue(value)
 

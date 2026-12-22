@@ -19,9 +19,23 @@
   6 │ 
   7 │ let x = "hi": string 
   8 │ 
+  9 │ let tuple = (1, 2): (int, int)
 
   Expressions with type constraints need to be wrapped in parens:
   ("hi": string)
 
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/unexpectedConstraint.res:9:13-30
+
+   7 │ let x = "hi": string 
+   8 │ 
+   9 │ let tuple = (1, 2): (int, int)
+  10 │ 
+
+  Expressions with type constraints need to be wrapped in parens:
+  ((1, 2): (int, int))
+
 let x = {let a = 1 in let b = 2 in (a + b : int)}
 let x = ({js|hi|js} : string)
+let tuple = ((1, 2) : (int * int))

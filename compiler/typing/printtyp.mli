@@ -75,6 +75,11 @@ val super_report_unification_error :
   (formatter -> unit) ->
   unit
 
+val report_class_coercion : formatter -> Ctype.subtype_context -> unit
+(** Why a coercion between two class types ([@instanceOf]) is refused, for
+    [Class_not_stated] and [Class_of_relative_module]: each line starts with a
+    break, for a vertical box. Prints nothing for the other contexts. *)
+
 val report_subtyping_error :
   formatter ->
   Env.t ->

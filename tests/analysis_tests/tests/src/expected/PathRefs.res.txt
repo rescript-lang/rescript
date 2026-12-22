@@ -1,0 +1,118 @@
+References src/PathRefs.res 8:6
+[
+  {
+    "range": {
+      "end": { "character": 13, "line": 1 },
+      "start": { "character": 10, "line": 1 }
+    },
+    "uri": "file:///PathRefsUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 19, "line": 4 },
+      "start": { "character": 16, "line": 4 }
+    },
+    "uri": "file:///PathRefsUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 25, "line": 0 },
+      "start": { "character": 22, "line": 0 }
+    },
+    "uri": "file:///PathRefsFar.res"
+  },
+  {
+    "range": {
+      "end": { "character": 25, "line": 8 },
+      "start": { "character": 22, "line": 8 }
+    },
+    "uri": "file:///PathRefsFar.res"
+  },
+  {
+    "range": {
+      "end": { "character": 9, "line": 8 },
+      "start": { "character": 6, "line": 8 }
+    },
+    "uri": "file:///PathRefs.res"
+  }
+]
+
+References src/PathRefs.res 12:6
+[
+  {
+    "range": {
+      "end": { "character": 16, "line": 6 },
+      "start": { "character": 12, "line": 6 }
+    },
+    "uri": "file:///PathRefsUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 12 },
+      "start": { "character": 6, "line": 12 }
+    },
+    "uri": "file:///PathRefs.res"
+  }
+]
+
+References src/PathRefs.res 20:7
+[
+  {
+    "range": {
+      "end": { "character": 23, "line": 14 },
+      "start": { "character": 22, "line": 14 }
+    },
+    "uri": "file:///PathRefsFar.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 20 },
+      "start": { "character": 7, "line": 20 }
+    },
+    "uri": "file:///PathRefs.res"
+  }
+]
+
+References src/PathRefs.res 22:6
+[
+  {
+    "range": {
+      "end": { "character": 32, "line": 14 },
+      "start": { "character": 27, "line": 14 }
+    },
+    "uri": "file:///PathRefsFar.res"
+  },
+  {
+    "range": {
+      "end": { "character": 16, "line": 15 },
+      "start": { "character": 11, "line": 15 }
+    },
+    "uri": "file:///PathRefsFar.res"
+  },
+  {
+    "range": {
+      "end": { "character": 9, "line": 22 },
+      "start": { "character": 4, "line": 22 }
+    },
+    "uri": "file:///PathRefs.res"
+  }
+]
+
+References src/PathRefs.res 25:6
+[
+  {
+    "range": {
+      "end": { "character": 28, "line": 13 },
+      "start": { "character": 23, "line": 13 }
+    },
+    "uri": "file:///PathRefsFar.res"
+  },
+  {
+    "range": {
+      "end": { "character": 11, "line": 25 },
+      "start": { "character": 6, "line": 25 }
+    },
+    "uri": "file:///PathRefs.res"
+  }
+]
+

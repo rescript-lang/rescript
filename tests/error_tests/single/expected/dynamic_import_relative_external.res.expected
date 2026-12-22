@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/dynamic_import_relative_external.res[0m:[2m4:16-20[0m
+
+  2 [2m│[0m external floor: float => float = "floor"
+  3 [2m│[0m 
+  [1;31m4[0m [2m│[0m let f = import([1;31mfloor[0m)
+  5 [2m│[0m 
+
+  Invalid argument: an external with a relative path cannot be imported dynamically in its own file, because the file already imports its module statically. Move the external to a file of its own and import its value from that file.

@@ -53,7 +53,7 @@ module Loc = struct
     | real_file -> Format.fprintf ppf "%s" (Loc_report.show_filename real_file)
 
   let print_loc ~normalized_range ppf (loc : Location.t) =
-    let file, _, _ = Location.get_pos_info loc.loc_start in
+    let file, _, _ = Utf16_column.pos_info loc.loc_start in
     if file = "//toplevel//" then
       Format.fprintf ppf "Characters %i-%i" loc.loc_start.pos_cnum
         loc.loc_end.pos_cnum
@@ -78,8 +78,8 @@ module Loc = struct
         normalized_range
 
   let print ppf (loc : Location.t) =
-    let _file, start_line, start_char = Location.get_pos_info loc.loc_start in
-    let _, end_line, end_char = Location.get_pos_info loc.loc_end in
+    let _file, start_line, start_char = Utf16_column.pos_info loc.loc_start in
+    let _, end_line, end_char = Utf16_column.pos_info loc.loc_end in
     let normalized_range =
       if start_char == -1 || end_char == -1 then None
       else if start_line = end_line && start_char >= end_char then

@@ -2,19 +2,12 @@ let document_syntax ~source ~kind_file =
   let get_diagnostics diagnostics =
     diagnostics
     |> List.map (fun diagnostic ->
-        let _, startline, startcol =
-          Location.get_pos_info (Res_diagnostics.get_start_pos diagnostic)
-        in
-        let _, endline, endcol =
-          Location.get_pos_info (Res_diagnostics.get_end_pos diagnostic)
-        in
+        let start_pos = Res_diagnostics.get_start_pos diagnostic in
+        Utf16_column.set_source ~file:start_pos.pos_fname source;
         let range =
           Lsp.Types.Range.create
-            ~start:
-              (Lsp.Types.Position.create ~line:(startline - 1)
-                 ~character:startcol)
-            ~end_:
-              (Lsp.Types.Position.create ~line:(endline - 1) ~character:endcol)
+            ~start:(Loc.lsp_position start_pos)
+            ~end_:(Loc.lsp_position (Res_diagnostics.get_end_pos diagnostic))
         in
         Lsp.Types.Diagnostic.create ~range ~source:"ReScript"
           ~message:(`String (Res_diagnostics.explain diagnostic))

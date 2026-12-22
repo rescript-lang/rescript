@@ -1,0 +1,7 @@
+{
+  "name": "inline_function_rebuild",
+  "sources": { "dir": "src" },
+  "package-specs": { "module": "esmodule", "in-source": true },
+  "suffix": ".mjs",
+  "warnings": { "error": true }
+}

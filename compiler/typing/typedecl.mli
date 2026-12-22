@@ -37,10 +37,14 @@ val transl_type_extension :
   Typedtree.type_extension * Env.t
 
 val transl_value_decl :
+  ?inline:Parsetree.attribute * External_ffi_types.inline_const ->
   Env.t ->
   Location.t ->
   Parsetree.value_description ->
   Typedtree.value_description * Env.t
+(** [inline] is the [@inline] attribute and constant of an [@inline] [let] in
+    a structure. An [@inline(constant)] declaration in a signature needs none:
+    the constant is the attribute's payload. *)
 
 val transl_with_constraint :
   Env.t ->

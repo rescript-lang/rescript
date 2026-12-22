@@ -14,8 +14,10 @@ external asAsyncIterator: t<'yield, 'return, 'next> => Stdlib_AsyncIterator.t<
   'next,
 > = "%identity"
 
+@inline
 let next = generator => generator->asAsyncIterator->Stdlib_AsyncIterator.next
 
+@inline
 let nextValue = (generator, value) =>
   generator->asAsyncIterator->Stdlib_AsyncIterator.nextValue(value)
 

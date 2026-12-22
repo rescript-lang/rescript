@@ -29,6 +29,9 @@ val transl_primitive :
   val_type:Types.type_expr ->
   Lambda.t
 
+val lambda_of_inline_const :
+  External_ffi_types.inline_const -> Lambda.structured_constant
+
 val transl_extension_constructor :
   Env.t -> Path.t option -> Typedtree.extension_constructor -> Lambda.t
 

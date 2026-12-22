@@ -7,8 +7,11 @@ import {
   commonjsTestDir,
   compilerTestDir,
   docstringTestDir,
+  errorTestDir,
   ounitTestBin,
   projectDir,
+  projectTestDir,
+  testDir,
 } from "#dev/paths";
 
 import {
@@ -23,7 +26,7 @@ import {
 
 let ounitTest = false;
 let mochaTest = false;
-let buildTest = false;
+let projectTest = false;
 let formatTest = false;
 let runtimeDocstrings = false;
 
@@ -35,8 +38,8 @@ if (process.argv.includes("-mocha")) {
   mochaTest = true;
 }
 
-if (process.argv.includes("-build")) {
-  buildTest = true;
+if (process.argv.includes("-projects")) {
+  projectTest = true;
 }
 
 if (process.argv.includes("-format")) {
@@ -50,7 +53,7 @@ if (process.argv.includes("-docstrings")) {
 if (process.argv.includes("-all")) {
   ounitTest = true;
   mochaTest = true;
-  buildTest = true;
+  projectTest = true;
   formatTest = true;
   runtimeDocstrings = true;
 }
@@ -70,9 +73,9 @@ if (ounitTest) {
 
 if (mochaTest) {
   const beltPackageDir = path.join(projectDir, "packages/@rescript/belt");
-  const beltTestDir = path.join(projectDir, "tests/belt_tests");
+  const beltTestDir = path.join(projectDir, "tests/runtime_tests/belt");
 
-  // No need to clean beforehand, rewatch detects changes to the compiler binary
+  // No need to clean beforehand, the build system detects changes to the compiler binary
   // and rebuilds automatically in that case.
   await execBuild([], {
     cwd: compilerTestDir,
@@ -97,13 +100,13 @@ if (mochaTest) {
     [
       "-t",
       "10000",
-      "tests/tests/src/**/*_test.mjs",
-      "tests/belt_tests/src/**/*_test.mjs",
-      "tests/cli_tests/*_test.mjs",
+      "tests/compiler_tests/src/**/*_test.mjs",
+      "tests/runtime_tests/belt/src/**/*_test.mjs",
+      "tests/package_tests/*_test.mjs",
       // jsx_preserve_test.mjs contains JSX, which Node cannot load; the
       // file exists to pin the preserved-JSX output.
       "--ignore",
-      "tests/tests/src/jsx_preserve_test.mjs",
+      "tests/compiler_tests/src/jsx_preserve_test.mjs",
     ],
     {
       cwd: projectDir,
@@ -111,12 +114,12 @@ if (mochaTest) {
     },
   );
 
-  await node("tests/tests/src/stdlib/Stdlib_TestSuite.mjs", [], {
+  await node("tests/compiler_tests/src/stdlib/Stdlib_TestSuite.mjs", [], {
     cwd: projectDir,
     stdio: "inherit",
   });
 
-  await node("tests/tests/src/stdlib/Stdlib_TempTests.mjs", [], {
+  await node("tests/compiler_tests/src/stdlib/Stdlib_TempTests.mjs", [], {
     cwd: projectDir,
     stdio: "inherit",
   });
@@ -124,7 +127,7 @@ if (mochaTest) {
   // Not part of Stdlib_TestSuite, which the installation tests also run on
   // Node.js 22.
   if ("Temporal" in globalThis) {
-    await node("tests/tests/src/stdlib/Stdlib_TemporalTests.mjs", [], {
+    await node("tests/compiler_tests/src/stdlib/Stdlib_TemporalTests.mjs", [], {
       cwd: projectDir,
       stdio: "inherit",
     });
@@ -144,35 +147,40 @@ if (mochaTest) {
     stdio: "inherit",
   });
 
-  await node("tests/commonjs_tests/src/belt_import.js", [], {
+  await node("tests/runtime_tests/commonjs/src/belt_import.js", [], {
     cwd: projectDir,
     stdio: "inherit",
   });
 }
 
-if (buildTest) {
-  console.log("Doing build_tests");
-  const files = fs.readdirSync(buildTestDir);
-
+if (projectTest) {
+  // Each directory below these suites with an input.js is one test.
+  const suites = [buildTestDir, projectTestDir, errorTestDir];
   let hasError = false;
 
-  for (const file of files) {
-    const testDir = path.join(buildTestDir, file);
-    if (file === "node_modules" || !fs.lstatSync(testDir).isDirectory()) {
-      continue;
-    }
-    if (!fs.existsSync(path.join(testDir, "input.js"))) {
-      console.warn(`input.js does not exist in ${testDir}`);
-    } else {
-      // note existsSync test already ensure that it is a directory
-      const out = await node("input.js", [], { cwd: testDir });
-      process.stdout.write(out.stdout);
+  for (const suiteDir of suites) {
+    const suite = path.relative(testDir, suiteDir).replaceAll("\\", "/");
+    console.log(`Doing ${suite}`);
 
-      if (out.status === 0) {
-        console.log(`✅ success in ${file}`);
+    for (const file of fs.readdirSync(suiteDir)) {
+      const testDir = path.join(suiteDir, file);
+      if (file === "node_modules" || !fs.lstatSync(testDir).isDirectory()) {
+        continue;
+      }
+      if (!fs.existsSync(path.join(testDir, "input.js"))) {
+        console.warn(`input.js does not exist in ${testDir}`);
       } else {
-        console.log(`❌ error in ${file} with stderr:\n${out.stderr}`);
-        hasError = true;
+        const out = await node("input.js", [], { cwd: testDir });
+        process.stdout.write(out.stdout);
+
+        if (out.status === 0) {
+          console.log(`✅ success in ${suite}/${file}`);
+        } else {
+          console.log(
+            `❌ error in ${suite}/${file} with stderr:\n${out.stderr}`,
+          );
+          hasError = true;
+        }
       }
     }
   }

@@ -63,7 +63,7 @@ let suites =
                (Location.mknoloc "A")
            in
            assert_invalid_escape_error (fun () ->
-               Ast_untagged_variants.process_constructor_tag constructor) );
+               Runtime_attributes.process_constructor_tag constructor) );
          ( "the compiler reports an invalid @as escape on a field" >:: fun _ ->
            let field =
              Ast_helper.Type.field

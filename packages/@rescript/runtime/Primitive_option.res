@@ -9,6 +9,7 @@ module Obj = Primitive_object_extern
 type nested = {@as("BS_PRIVATE_NESTED_SOME_NONE") depth: int}
 
 /* INPUT: [x] should not be nullable */
+@inline
 let isNested = (x: Obj.t): bool => {
   Obj.repr((Obj.magic(x): nested).depth) !== Obj.repr(Primitive_js_extern.undefined)
 }

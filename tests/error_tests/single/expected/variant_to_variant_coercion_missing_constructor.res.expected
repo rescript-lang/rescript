@@ -1,0 +1,13 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_to_variant_coercion_missing_constructor.res[0m:[2m3:20-25[0m
+
+  1 [2m│[0m type t = A | B
+  2 [2m│[0m type u = B | C
+  [1;31m3[0m [2m│[0m let f = (v: u) => ([1;31mv :> t[0m)
+  4 [2m│[0m 
+
+  Type u is not a subtype of t 
+
+  [1;33mu[0m has 1 constructor that [1;33mt[0m does not have: [1;33mC[0m
+  Therefore, it is not possible for [1;33mt[0m to represent [1;33mu[0m.

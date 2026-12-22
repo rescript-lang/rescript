@@ -190,16 +190,27 @@ module Vars : Map.S with type key = string
 
 (* Value descriptions *)
 
+(* An exception that a [@throws] names, as the type checker resolved it:
+   a name for messages, and the exception's identity (see [ext_identity]). *)
+type throws = {throws_name: string; throws_identity: string}
+
 type value_description = {
   val_type: type_expr; (* Type of the value *)
   val_kind: value_kind;
   val_loc: Location.t;
   val_attributes: Parsetree.attributes;
+  val_throws: throws list; (* The exceptions its [@throws] names *)
 }
 
 and value_kind =
   | Val_reg (* Regular value *)
   | Val_prim of Primitive.description (* Primitive *)
+
+val is_module_field : value_kind -> bool
+(** Is the value a field of its module at runtime? Regular values and
+    [@inline] constants are; other primitives are not, every use of them is
+    compiled in place. A constant is both: uses get the literal, and the
+    module exports it like a [let]. *)
 
 (* Variance *)
 
@@ -315,6 +326,10 @@ type extension_constructor = {
   ext_loc: Location.t;
   ext_attributes: Parsetree.attributes;
   ext_is_exception: bool;
+  ext_identity: string option;
+      (* For an exception, the unit and module path that define it, as
+         [Lib.Inner.E]; for a rebinding, the identity of the exception it
+         rebinds. Exception analysis compares these. *)
 }
 
 module Concr : Set.S with type elt = string
@@ -375,6 +390,7 @@ type constructor_description = {
   cstr_loc: Location.t;
   cstr_attributes: Parsetree.attributes;
   cstr_inlined: type_declaration option;
+  cstr_identity: string option; (* The [ext_identity] of an exception *)
 }
 
 and constructor_kind =

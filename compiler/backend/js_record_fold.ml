@@ -229,7 +229,7 @@ let statement_desc : 'a. ('a, statement_desc) fn =
     let st = _self.block _self st _x1 in
     st
   | ForRange (_label, _x0, _x1, _x2, _x3, _x4) ->
-    let st = option for_ident_expression _self st _x0 in
+    let st = for_ident_expression _self st _x0 in
     let st = finish_ident_expression _self st _x1 in
     let st = _self.for_ident _self st _x2 in
     let st = for_direction _self st _x3 in
@@ -297,7 +297,8 @@ let block : 'a. ('a, block) fn =
  fun _self st arg -> list _self.statement _self st arg
 
 let program : 'a. ('a, program) fn =
- fun _self st {block = _x0; exports = _x1; export_set = _x2} ->
+ fun _self st
+     {block = _x0; exports = _x1; export_set = _x2; assignable = _x3} ->
   let st = _self.block _self st _x0 in
   st
 

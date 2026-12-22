@@ -41,7 +41,7 @@
 // inputs, the data files and the largest runtime and Belt files run under
 // cachegrind. The generated inputs and the data files come from the checkout
 // of this script, so both measurements use the same ones. With `--project`,
-// it also builds tests/tests of the given checkout with the build system,
+// it also builds tests/compiler_tests of the given checkout with the build system,
 // clean, with nothing to do and after two edits (see measureProjectBuild),
 // and a few generated projects, clean and after an edit, for costs that grow
 // with the number of modules of a build (see generatedProjects), counting
@@ -131,7 +131,7 @@ export function parseAllocatedWords(stderr) {
   if (!match) return undefined;
   // The build system compiles on worker domains, whose allocations the
   // runtime leaves out; it reports them itself when asked to
-  // (REWATCH_REPORT_WORKER_ALLOCATIONS).
+  // (RESCRIPT_REPORT_WORKER_ALLOCATIONS).
   const workers = /^worker_allocated_words: (\d+)$/m.exec(stderr);
   return Number(match[1]) + (workers ? Number(workers[1]) : 0);
 }
@@ -336,6 +336,26 @@ export const stressInputs = {
       lines.push(`${"  ".repeat(i)}g${i}(${i})`);
     }
     lines.push("}", "");
+    return lines.join("\n");
+  },
+  // Switches on options, each in the arm that binds the value of the one
+  // around it, like a decoder that reads one field after another.
+  NestedOptionSwitch: () => {
+    const depth = 80;
+    const lines = ["let parse = (d: dict<string>) =>"];
+    for (let i = 0; i < depth; i++) {
+      const indent = "  ".repeat(i + 1);
+      lines.push(`${indent}switch d->Dict.get("f${i}") {`);
+      lines.push(`${indent}| Some(v${i}) =>`);
+    }
+    const values = Array.from({ length: depth }, (_, i) => `v${i}`);
+    lines.push(`${"  ".repeat(depth + 1)}Ok([${values.join(", ")}])`);
+    for (let i = depth - 1; i >= 0; i--) {
+      const indent = "  ".repeat(i + 1);
+      lines.push(`${indent}| None => Error("missing f${i}")`);
+      lines.push(`${indent}}`);
+    }
+    lines.push("");
     return lines.join("\n");
   },
 };
@@ -583,7 +603,7 @@ function copySources(from, to) {
 }
 
 /** The project the build benchmarks build, relative to a checkout. */
-const benchmarkProject = path.join("tests", "tests");
+const benchmarkProject = path.join("tests", "compiler_tests");
 
 /**
  * The module of the project that about 200 others use, and that has no
@@ -592,7 +612,7 @@ const benchmarkProject = path.join("tests", "tests");
 const sharedModule = path.join("src", "test_utils.res");
 
 /**
- * Builds tests/tests of `projectCheckout` with the build system of
+ * Builds tests/compiler_tests of `projectCheckout` with the build system of
  * `checkout`, on one worker domain so that the counts don't depend on how
  * the work is shared: a clean build, a build with nothing to do, and the
  * builds after an edit of a module that nothing uses and of one that many
@@ -631,12 +651,7 @@ function measureProjectBuild(checkout, projectCheckout, results) {
       `${JSON.stringify(config, null, 2)}\n`,
     );
     const scope = path.join(workDir, "node_modules", "@rescript");
-    const react = path.join(
-      projectCheckout,
-      "tests",
-      "dependencies",
-      "rescript-react",
-    );
+    const react = path.join(projectCheckout, "packages", "rescript-react");
     copySources(path.join(react, "src"), path.join(scope, "react", "src"));
     fs.copyFileSync(
       path.join(react, "rescript.json"),
@@ -693,8 +708,8 @@ function countBuild(rescript, dir, inputs) {
   return {
     ...measureRun(rescript, ["build"], dir, false, {
       env: {
-        REWATCH_COMPILER_DOMAINS: "1",
-        REWATCH_REPORT_WORKER_ALLOCATIONS: "1",
+        RESCRIPT_COMPILER_DOMAINS: "1",
+        RESCRIPT_REPORT_WORKER_ALLOCATIONS: "1",
       },
     }),
     inputs,
@@ -765,7 +780,7 @@ function measureGeneratedProjects(checkout, results) {
 /**
  * @param {string} checkout
  * @param {{ instructions: boolean, project?: string, playground?: boolean }} options
- *   `project` is the checkout whose tests/tests the build benchmarks build;
+ *   `project` is the checkout whose tests/compiler_tests the build benchmarks build;
  *   without it, there are none. `playground` adds the size of the
  *   playground's compiler, which must be built.
  * @returns {Results}

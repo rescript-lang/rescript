@@ -100,7 +100,7 @@ No scanner mode or additional persistent recovery state is needed.
 ## Validation
 
 Cursor unit tests cover lazy consumption, cached lookahead, trivia, diagnostics,
-EOF, nested rollback, exceptions, raw readers, and UTF-16/CRLF positions. Syntax
+EOF, nested rollback, exceptions, raw readers, and non-ASCII/CRLF positions. Syntax
 and runtime fixtures exercise nested generic closers, shifts, regex prefixes, and
 template interpolation. Runtime compilation also runs the Lambda invariant check.
 

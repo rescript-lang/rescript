@@ -1,0 +1,25 @@
+References src/PathRefsIntf.res 4:6
+[
+  {
+    "range": {
+      "end": { "character": 24, "line": 0 },
+      "start": { "character": 23, "line": 0 }
+    },
+    "uri": "file:///PathRefsIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///PathRefsIntf.resi"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 4 },
+      "start": { "character": 6, "line": 4 }
+    },
+    "uri": "file:///PathRefsIntf.res"
+  }
+]
+

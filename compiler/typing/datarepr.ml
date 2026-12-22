@@ -187,6 +187,7 @@ let constructor_descrs ty_path decl cstrs =
           cstr_loc = cd_loc;
           cstr_attributes = cd_attributes;
           cstr_inlined;
+          cstr_identity = None;
         }
       in
       (cd_id, cstr) :: descr_rem
@@ -237,6 +238,7 @@ let extension_descr path_ext ext =
     cstr_loc = ext.ext_loc;
     cstr_attributes = ext.ext_attributes;
     cstr_inlined;
+    cstr_identity = ext.ext_identity;
   }
 
 let none = {desc = Ttuple []; level = -1; id = -1}

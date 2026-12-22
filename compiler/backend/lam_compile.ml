@@ -27,10 +27,50 @@ module S = Js_stmt_make
 
 let source_map_loc = Js_source_map.source_loc_of_loc
 
-let with_source_loc loc (exp : J.expression) =
-  match (source_map_loc loc, exp.source_loc) with
-  | Some source_loc, None -> {exp with source_loc = Some source_loc}
+let loc_strictly_encloses (outer : Location.t) (inner : Location.t) =
+  inner.loc_start.pos_cnum < inner.loc_end.pos_cnum
+  && outer.loc_start.pos_fname = inner.loc_start.pos_fname
+  && outer.loc_start.pos_cnum <= inner.loc_start.pos_cnum
+  && inner.loc_end.pos_cnum <= outer.loc_end.pos_cnum
+  && (outer.loc_start.pos_cnum < inner.loc_start.pos_cnum
+     || inner.loc_end.pos_cnum < outer.loc_end.pos_cnum)
+
+let source_map_loc_start (loc : Location.t) =
+  match source_map_loc loc with
+  | Some l -> Some {l with Location.loc_end = l.loc_start}
+  | None -> None
+
+let with_exp_source_loc_opt source_loc (exp : J.expression) =
+  match (source_loc, exp.source_loc) with
+  | Some _, None -> {exp with source_loc}
+  | Some fb, Some ex when loc_strictly_encloses ex fb -> {exp with source_loc}
   | _ -> exp
+
+let with_source_loc loc (exp : J.expression) =
+  with_exp_source_loc_opt (source_map_loc loc) exp
+
+let loc_if_valid (loc : Location.t) =
+  if Lambda.has_loc loc then Some loc else None
+
+let source_map_body_loc (arm_loc : Lambda.branch_loc) =
+  if not (Js_source_map.enabled ()) then None
+  else
+    match arm_loc with
+    | No_branch_loc -> None
+    | Branch_loc {pat_loc; body_loc} -> (
+      match loc_if_valid body_loc with
+      | Some _ as loc -> loc
+      | None -> loc_if_valid pat_loc)
+
+let source_map_case_loc (arm_loc : Lambda.branch_loc) =
+  if not (Js_source_map.enabled ()) then None
+  else
+    match arm_loc with
+    | No_branch_loc -> None
+    | Branch_loc {pat_loc; body_loc} -> (
+      match loc_if_valid pat_loc with
+      | Some _ as loc -> loc
+      | None -> loc_if_valid body_loc)
 
 let rec source_loc_of_lam (lam : Lambda.t) =
   match lam with
@@ -41,21 +81,13 @@ let rec source_loc_of_lam (lam : Lambda.t) =
     | Some _ as loc -> loc
     | None -> source_loc_of_lam body)
   | Lletrec (_, body) | Lsequence (_, body) -> source_loc_of_lam body
-  | Lifthenelse (_, then_, _) -> source_loc_of_lam then_
-  | Lstaticcatch (body, _, _) | Ltrywith (body, _, _) | Ltryfinally (body, _) ->
+  | Lifthenelse (_, _, _, No_if_locs) -> None
+  | Lifthenelse (_, _, _, If_locs {if_loc}) -> loc_if_valid if_loc
+  | Lstaticcatch (body, _, _, _) | Ltrywith (body, _, _) | Ltryfinally (body, _)
+    ->
     source_loc_of_lam body
-  | Lstringswitch (_, cases, default) -> (
-    match cases with
-    | (_, body) :: _ -> source_loc_of_lam body
-    | [] -> (
-      match default with
-      | Some body -> source_loc_of_lam body
-      | None -> None))
-  | Lswitch (_, sw) -> (
-    match (sw.sw_consts, sw.sw_blocks, sw.sw_failaction) with
-    | (_, body) :: _, _, _ | _, (_, body) :: _, _ -> source_loc_of_lam body
-    | [], [], Some body -> source_loc_of_lam body
-    | [], [], None -> None)
+  | Lstringswitch (_, _, _, loc) -> loc_if_valid loc
+  | Lswitch (_, {sw_loc}) -> loc_if_valid sw_loc
   | Lstaticraise (_, args) -> (
     match args with
     | arg :: _ -> source_loc_of_lam arg
@@ -68,21 +100,102 @@ let rec source_loc_of_lam (lam : Lambda.t) =
   | Lassign (_, body) -> source_loc_of_lam body
   | Lvar _ | Lglobal_module _ | Lconst _ | Lbreak | Lcontinue -> None
 
-let source_map_loc_of_lam lam =
-  match source_loc_of_lam lam with
-  | Some loc -> source_map_loc loc
-  | None -> None
-
 let with_statement_source_loc source_loc (stmt : J.statement) =
-  match (source_loc, stmt.source_loc) with
-  | Some source_loc, None -> {stmt with source_loc = Some source_loc}
-  | _ -> stmt
+  match source_loc with
+  | None -> stmt
+  | Some _ ->
+    let inner_loc, statement_desc =
+      match stmt.statement_desc with
+      | Return e ->
+        let e' = with_exp_source_loc_opt source_loc e in
+        (e'.source_loc, if e' == e then stmt.statement_desc else Return e')
+      | Exp ({expression_desc = Bin (Eq, lhs, rhs)} as exp) ->
+        let rhs' = with_exp_source_loc_opt source_loc rhs in
+        ( rhs'.source_loc,
+          if rhs' == rhs then stmt.statement_desc
+          else Exp {exp with expression_desc = Bin (Eq, lhs, rhs')} )
+      | Exp e ->
+        let e' = with_exp_source_loc_opt source_loc e in
+        (e'.source_loc, if e' == e then stmt.statement_desc else Exp e')
+      | Variable ({value = Some e} as vd) ->
+        let e' = with_exp_source_loc_opt source_loc e in
+        ( e'.source_loc,
+          if e' == e then stmt.statement_desc
+          else Variable {vd with value = Some e'} )
+      | _ -> (source_loc, stmt.statement_desc)
+    in
+    let stmt_loc =
+      match stmt.source_loc with
+      | Some _ -> stmt.source_loc
+      | None -> inner_loc
+    in
+    if statement_desc == stmt.statement_desc && stmt_loc == stmt.source_loc then
+      stmt
+    else {stmt with statement_desc; source_loc = stmt_loc}
 
-let with_block_source_loc lam block =
-  match block with
-  | [] -> []
-  | stmt :: rest ->
-    with_statement_source_loc (source_map_loc_of_lam lam) stmt :: rest
+let source_map_loc_of_lam lam =
+  if not (Js_source_map.enabled ()) then None
+  else
+    match source_loc_of_lam lam with
+    | Some loc -> loc_if_valid loc
+    | None -> None
+
+let with_branch_block_source_loc (arm_loc : Lambda.branch_loc) lam block =
+  if not (Js_source_map.enabled ()) then block
+  else
+    match block with
+    | [] -> []
+    | stmt :: rest -> (
+      let loc =
+        match source_map_body_loc arm_loc with
+        | Some _ as loc -> loc
+        | None -> source_map_loc_of_lam lam
+      in
+      match loc with
+      | None -> block
+      | Some _ ->
+        let stmt' = with_statement_source_loc loc stmt in
+        if stmt' == stmt then block else stmt' :: rest)
+
+let with_branch_output_source_loc (arm_loc : Lambda.branch_loc) lam
+    (out : Js_output.t) =
+  if not (Js_source_map.enabled ()) then out
+  else
+    match out.block with
+    | _ :: _ ->
+      let block = with_branch_block_source_loc arm_loc lam out.block in
+      if block == out.block then out else {out with block}
+    | [] -> (
+      match out.value with
+      | None -> out
+      | Some exp ->
+        let loc =
+          match source_map_body_loc arm_loc with
+          | Some _ as loc -> loc
+          | None -> source_map_loc_of_lam lam
+        in
+        let exp' = with_exp_source_loc_opt loc exp in
+        if exp' == exp then out else {out with value = Some exp'})
+
+let branch_block arm_loc lam out =
+  Js_output.output_as_block out |> with_branch_block_source_loc arm_loc lam
+
+let case_source_loc arm_loc lam =
+  if not (Js_source_map.enabled ()) then None
+  else
+    match source_map_case_loc arm_loc with
+    | Some _ as loc -> loc
+    | None -> source_map_loc_of_lam lam
+
+let plan_case_source_loc (lam, arm_loc) = case_source_loc arm_loc lam
+
+let econd_with_locs if_source_loc then_source_loc else_source_loc e out1 out2 =
+  match (if_source_loc, then_source_loc, else_source_loc) with
+  | None, None, None -> E.econd e out1 out2
+  | _ ->
+    E.econd ?source_loc:if_source_loc e
+      (with_exp_source_loc_opt then_source_loc out1)
+      (with_exp_source_loc_opt else_source_loc out2)
 
 let args_either_function_or_const (args : Lambda.t list) =
   List.for_all
@@ -136,7 +249,7 @@ let in_staticcatch (x : Lam_compile_context.tail_type) :
 let rec flat_catches (acc : Lam_compile_context.handler list) (x : Lambda.t) :
     Lam_compile_context.handler list * Lambda.t =
   match x with
-  | Lstaticcatch (l, (label, bindings), handler)
+  | Lstaticcatch (l, (label, bindings), handler, handler_loc)
     when acc = []
          || not
               (Lam_exit_code.has_exit_code handler (fun exit ->
@@ -144,7 +257,7 @@ let rec flat_catches (acc : Lam_compile_context.handler list) (x : Lambda.t) :
                      (fun (x : Lam_compile_context.handler) -> x.label = exit)
                      acc)) ->
     (* #1698 should not crush exit code here without checking *)
-    flat_catches ({label; handler; bindings} :: acc) l
+    flat_catches ({label; handler; handler_loc; bindings} :: acc) l
   | _ -> (acc, x)
 
 let flatten_nested_caches (x : Lambda.t) :
@@ -160,7 +273,7 @@ let morph_declare_to_assign (cxt : Lam_compile_context.t) k =
 let group_apply cases callback =
   List.concat_map
     (fun group -> Ext_list.map_last group callback)
-    (Ext_list.stable_group cases (fun (_, lam) (_, lam1) ->
+    (Ext_list.stable_group cases (fun (_, lam, _) (_, lam1, _) ->
          Lambda.eq_approx lam lam1))
 (* TODO:
     for expression generation,
@@ -168,12 +281,15 @@ let group_apply cases callback =
     only jmp_table and env needed
 *)
 
-type default_case = Default of Lambda.t | Complete | NonComplete
+type default_case =
+  | Default of Lambda.t * Lambda.branch_loc
+  | Complete
+  | NonComplete
 
 let default_action ~saturated failaction =
   match failaction with
   | None -> Complete
-  | Some x -> if saturated then Complete else Default x
+  | Some (x, loc) -> if saturated then Complete else Default (x, loc)
 
 let tag_of_switch_key : _ -> Variant_runtime.tag_type option = function
   | Lambda.Switch_int _ -> None
@@ -282,6 +398,16 @@ let rec delay_safe ~assignable (e : J.expression) =
       entries
   | _ -> false
 
+(* Whether evaluating [a] and [b] in the other order can change a value or the
+   order of effects: neither is [delay_safe], and one has side effects. A read
+   of a property, such as [o.x] or [o[k]], counts as free of side effects, as
+   it does in [Js_analyzer], although a getter or a Proxy can see the order. *)
+let order_matters ~assignable (a : J.expression) (b : J.expression) =
+  not
+    (delay_safe ~assignable a || delay_safe ~assignable b
+    || Js_analyzer.no_side_effect_expression a
+       && Js_analyzer.no_side_effect_expression b)
+
 (* Statements that evaluate [e] now, and the expression that stands for its
    value afterwards. A sequence's leading expressions become statements of
    their own, and the last one gets a temporary unless it is [delay_safe].
@@ -290,18 +416,29 @@ let rec delay_safe ~assignable (e : J.expression) =
    literal visible to translations that look into their arguments, such as
    the rows of a dict literal or a [@variadic] array. So does an
    [Optional_block], which keeps an optional argument known to be present. *)
-let rec evaluate_now ~assignable (e : J.expression) : J.block * J.expression =
+let rec evaluate_now ?name ~assignable (e : J.expression) :
+    J.block * J.expression =
   match e.expression_desc with
   | _ when delay_safe ~assignable e -> ([], e)
   | Seq (a, b) ->
-    let rest, b = evaluate_now ~assignable b in
+    let rest, b = evaluate_now ?name ~assignable b in
     if Js_analyzer.no_side_effect_expression a then (rest, b)
     else
       ({J.statement_desc = Exp a; comment = None; source_loc = None} :: rest, b)
   | Optional_block (a, identity) ->
     let held, a = evaluate_now ~assignable a in
     (held, {e with expression_desc = Optional_block (a, identity)})
-  | Array xs ->
+  (* An array literal with spreads, such as the copy [[...xs]] of
+     [copy_array_spread], is held whole below: a spread is no value that can be
+     held on its own *)
+  | Array xs
+    when not
+           (List.exists
+              (fun (x : J.expression) ->
+                match x.expression_desc with
+                | Spread _ -> true
+                | _ -> false)
+              xs) ->
     let held, xs = evaluate_all_now ~assignable xs in
     (held, {e with expression_desc = Array xs})
   | Caml_block (xs, mutable_flag, tag) ->
@@ -331,7 +468,7 @@ let rec evaluate_now ~assignable (e : J.expression) : J.block * J.expression =
     in
     (held, {e with expression_desc = Object entries})
   | _ ->
-    let tmp = Ext_ident.create_tmp () in
+    let tmp = Ext_ident.create_tmp ?name () in
     ([S.define_variable ~kind:Strict tmp e], E.var tmp)
 
 (* [evaluate_now] on each of [xs], left to right. The elements left in place
@@ -367,11 +504,16 @@ let defines_pure_values (block : J.block) =
    only define values that run none either, since then neither can change
    the other.
 
+   A value that statements after it can change, such as a spread of a
+   literal, is turned into a copy with [copy], given its index among [args],
+   before it is held, so the literal still reads it where it stands.
+
    With [~method_callee:true], the first argument is a JS method read
    [obj.m] being called: the object is held and the property read stays in
    the call, so the call still passes the object as [this]. *)
-let sequence_arguments ?(method_callee = false) ~assignable
-    (args : (J.block * J.expression) list) : J.block * J.expression list =
+let sequence_arguments ?(method_callee = false) ?(copy = fun _ value -> value)
+    ~assignable (args : (J.block * J.expression) list) :
+    J.block * J.expression list =
   let later_statements =
     match args with
     | [] -> false
@@ -387,6 +529,9 @@ let sequence_arguments ?(method_callee = false) ~assignable
             if code = [] || (runs_no_code value && defines_pure_values code)
             then ([], value)
             else
+              let value =
+                if defines_pure_values code then value else copy i value
+              in
               match value.expression_desc with
               | Static_index (obj, name, pos) when method_callee && i = 0 ->
                 let held, obj = evaluate_now ~assignable obj in
@@ -399,6 +544,117 @@ let sequence_arguments ?(method_callee = false) ~assignable
         args (last, [], [])
     in
     (code, values)
+
+let set_field_name (fld_info : Lambda.set_field_dbg_info) =
+  match fld_info with
+  | Fld_record_set name
+  | Fld_record_inline_set name
+  | Fld_record_extension_set name ->
+    name
+
+(* Like [runs_no_code], but also looks into pure operations, literals and reads
+   of record fields, whose values other code may change. An index read
+   [a[i]] can run code: [Dict.getUnsafe] and other [@get_index] externals
+   compile to one on any JS object, where it may run a getter. *)
+let rec can_run_code (e : J.expression) =
+  match e.expression_desc with
+  | Undefined _ | Null | Json_literal _ | Fun _ -> false
+  | Array_index _ -> true
+  | Static_index (a, _, Some _)
+  | Length a
+  | Caml_block_tag (a, _)
+  | Typeof a
+  | Is_null_or_undefined a
+  | Js_not a
+  | Js_bnot a
+  | Optional_block (a, _) ->
+    can_run_code a
+  | Seq (a, b) | String_append (a, b) -> can_run_code a || can_run_code b
+  | Bin (_, a, b) ->
+    (not (Js_analyzer.no_side_effect_expression e))
+    || can_run_code a || can_run_code b
+  | Cond (a, b, c) -> can_run_code a || can_run_code b || can_run_code c
+  | Interpolated_template {values} -> List.exists can_run_code values
+  | Array xs | Caml_block (xs, _, _) -> List.exists can_run_code xs
+  | Object entries ->
+    List.exists
+      (function
+        | J.Object_property (_, v) | Record_spread v -> can_run_code v
+        | Object_spread _ -> true)
+      entries
+  | _ -> not (runs_no_code e)
+
+(* The copy [{...e}] of an object, as [sequence_arguments] makes it of the
+   spread of a [Pdict_spread] or a [Pjsx] before later statements that can
+   change it. An object or record literal is fresh and needs none. *)
+let copy_object (e : J.expression) =
+  match e.expression_desc with
+  | Object _ | Caml_block _ -> e
+  | _ -> E.obj_entries [Object_spread e]
+
+(* The compiled arguments of a [Pdict_has], the dict and the key, prepared for
+   [k in d], which evaluates the key first. The dict is evaluated now, with
+   [evaluate_now], when the order matters. A key with statements makes
+   [sequence_arguments] evaluate the dict before them anyway. Index reads
+   count as pure in [order_matters], so [Dict.has(o["x"], o["y"])] keeps
+   [o["y"] in o["x"]], where a getter or a Proxy sees the key read first. *)
+let hold_dict_has ~assignable (args : (J.block * J.expression) list) =
+  match args with
+  | [(block, dict); ((_, key) as compiled_key)]
+    when order_matters ~assignable dict key ->
+    let held, dict = evaluate_now ~assignable dict in
+    [(block @ held, dict); compiled_key]
+  | _ -> args
+
+(* The copy of the argument at [index] of a [Pjsx] with a props spread. The
+   spread comes right after the tag; the later arguments, the props, children
+   and key, are no spreads and are not copied. *)
+let copy_jsx_spread index (e : J.expression) =
+  if index = 1 then copy_object e else e
+
+(* The elements a part of a [Parray_spread] stands for. A part that is an array
+   literal is a group of elements, or a spread that needs no copy; any other
+   part is a spread. *)
+let array_spread_elements (part : J.expression) =
+  match part.expression_desc with
+  | Array elements -> elements
+  | _ -> [{part with expression_desc = Spread part}]
+
+(* A part of a [Parray_spread], as [sequence_arguments] copies it before later
+   statements that can change it: a spread becomes the array literal [[...xs]] *)
+let copy_array_spread (e : J.expression) =
+  match e.expression_desc with
+  | Array _ -> e
+  | _ -> E.array (array_spread_elements e)
+
+(* Whether the parts of a [Parray_spread] have to become an array literal with
+   the spreads in it, [[...xs, f(x)]], rather than a [Primitive_array.spread]
+   call, which reads the spreads only after all parts are evaluated: a later
+   part's value can run code that changes a spread before it. [parts] are the
+   values [sequence_arguments] leaves in the literal, after the statements it
+   puts in front of it. *)
+let spreads_in_place (parts : J.expression list) =
+  let _, in_place =
+    List.fold_right
+      (fun (value : J.expression) (later_value, in_place) ->
+        let spread =
+          match value.expression_desc with
+          | Array _ -> false
+          | _ -> true
+        in
+        (later_value || can_run_code value, in_place || (spread && later_value)))
+      parts (false, false)
+  in
+  in_place
+
+(* A binding compiles to a declaration statement, so a branch that starts with
+   one is never a plain value. The exception is a record spread, which
+   [try_compile_record_spread] can turn into an object literal. *)
+let starts_with_binding (lam : Lambda.t) =
+  match lam with
+  | Llet (_, _, Lprim {primitive = Pduprecord}, _) -> false
+  | Llet _ | Lletrec (_ :: _, _) -> true
+  | _ -> false
 
 let compile output_prefix =
   (* When compiling a read from another module, a nested source path like
@@ -470,43 +726,15 @@ let compile output_prefix =
   and compile_external_field_apply (appinfo : Lambda.lambda_apply)
       (module_id : Ident.t) (field_name : string)
       (lambda_cxt : Lam_compile_context.t) : Js_output.t =
-    let ident_info =
-      Lam_compile_env.query_external_id_info module_id field_name
+    (* A call that the alias pass did not inline is compiled as a call *)
+    let args_code, args = compile_arguments lambda_cxt appinfo.ap_args in
+    let fn = E.ml_var_dot module_id field_name in
+    let expression =
+      E.call ~info:(call_info_of_apply lambda_cxt.meta appinfo) fn args
     in
-    let ap_args = appinfo.ap_args in
-    match ident_info.persistent_closed_lambda with
-    | Some (Lfunction ({params; body; _} as lfunction))
-      when List.compare_lengths params ap_args = 0
-           && Lambda.lfunction_can_be_inlined lfunction ->
-      (* TODO: serialize it when exporting to save compile time *)
-      let _, param_map =
-        Lam_closure.is_closed_with_map Set_ident.empty params body
-      in
-      let inlined =
-        Lam_beta_reduce.propagate_beta_reduce_with_map lambda_cxt.meta param_map
-          params body ap_args
-      in
-      (* The inlined body comes from another module, so the variables it
-         assigns are not in [meta.assignable] yet. *)
-      let meta =
-        {
-          lambda_cxt.meta with
-          assignable =
-            Set_ident.union lambda_cxt.meta.assignable
-              (Lambda_traverse.assigned_variables inlined);
-        }
-      in
-      compile_lambda {lambda_cxt with meta} inlined
-    | _ ->
-      let args_code, args = compile_arguments lambda_cxt ap_args in
-
-      let fn = E.ml_var_dot module_id ident_info.name in
-      let expression =
-        E.call ~info:(call_info_of_apply lambda_cxt.meta appinfo) fn args
-      in
-      let expression = with_source_loc appinfo.ap_loc expression in
-      Js_output.output_of_block_and_expression lambda_cxt.continuation args_code
-        expression
+    let expression = with_source_loc appinfo.ap_loc expression in
+    Js_output.output_of_block_and_expression lambda_cxt.continuation args_code
+      expression
   (*
     The second return value holds declarations, such as [dummy_obj]
    placeholders, that are emitted before the bindings
@@ -716,67 +944,61 @@ let compile output_prefix =
         ('a option -> J.expression -> 'a option -> J.expression -> J.expression) ->
       cxt:Lam_compile_context.t ->
       switch:
-        (?default:J.block ->
+        (?source_loc:Location.t ->
+        ?default:J.block ->
         ?declaration:Lambda.let_kind * Ident.t ->
         _ ->
         ('a * J.case_clause) list ->
         J.statement) ->
       switch_exp:J.expression ->
+      sw_loc:Location.t ->
       default:default_case ->
-      ('a * Lambda.t) list ->
+      ('a * Lambda.t * Lambda.branch_loc) list ->
       J.block =
    fun (type a) ~(make_exp : a -> J.expression)
        ~(eq_exp :
           a option -> J.expression -> a option -> J.expression -> J.expression)
        ~(cxt : Lam_compile_context.t)
        ~(switch :
+          ?source_loc:Location.t ->
           ?default:J.block ->
           ?declaration:Lambda.let_kind * Ident.t ->
           _ ->
           (a * J.case_clause) list ->
-          J.statement) ~(switch_exp : J.expression) ~(default : default_case)
-       (cases : (a * Lambda.t) list) ->
-    let output_block_with_source_loc cxt lam =
-      compile_lambda cxt lam |> Js_output.output_as_block
-      |> with_block_source_loc lam
-    in
+          J.statement) ~(switch_exp : J.expression) ~(sw_loc : Location.t)
+       ~(default : default_case)
+       (cases : (a * Lambda.t * Lambda.branch_loc) list) ->
+    let sw_source_loc = source_map_loc sw_loc in
     let output_default cxt = function
-      | Default lam -> output_block_with_source_loc cxt lam
+      | Default (lam, arm_loc) ->
+        branch_block arm_loc lam (compile_lambda cxt lam)
       | Complete | NonComplete -> []
     in
     match (cases, default) with
     | [], Default _ -> output_default cxt default
     | [], (Complete | NonComplete) -> []
-    | [(_, lam)], Complete ->
+    | [(_, lam, arm_loc)], Complete ->
       (* To take advantage of such optimizations,
           when we generate code using switch,
           we should always have a default,
           otherwise the compiler engine would think that
           it's also complete
       *)
-      output_block_with_source_loc cxt lam
-    | [(id, lam)], NonComplete ->
+      branch_block arm_loc lam (compile_lambda cxt lam)
+    | [(id, lam, arm_loc)], NonComplete ->
       morph_declare_to_assign cxt (fun cxt define ->
           [
-            S.if_ ?declaration:define
+            S.if_ ?source_loc:sw_source_loc ?declaration:define
               (eq_exp None switch_exp (Some id) (make_exp id))
-              (output_block_with_source_loc cxt lam);
+              (branch_block arm_loc lam (compile_lambda cxt lam));
           ])
-    | [(id, lam)], Default _ ->
+    | [(id, lam, arm_loc)], Default (x, x_loc)
+    | [(id, lam, arm_loc); (_, x, x_loc)], Complete ->
       morph_declare_to_assign cxt (fun cxt define ->
-          let else_block = output_default cxt default in
-          let then_block = output_block_with_source_loc cxt lam in
+          let else_block = branch_block x_loc x (compile_lambda cxt x) in
+          let then_block = branch_block arm_loc lam (compile_lambda cxt lam) in
           [
-            S.if_ ?declaration:define
-              (eq_exp None switch_exp (Some id) (make_exp id))
-              then_block ~else_:else_block;
-          ])
-    | [(id, lam); (_, x)], Complete ->
-      morph_declare_to_assign cxt (fun cxt define ->
-          let else_block = output_block_with_source_loc cxt x in
-          let then_block = output_block_with_source_loc cxt lam in
-          [
-            S.if_ ?declaration:define
+            S.if_ ?source_loc:sw_source_loc ?declaration:define
               (eq_exp None switch_exp (Some id) (make_exp id))
               then_block ~else_:else_block;
           ])
@@ -803,9 +1025,9 @@ let compile output_prefix =
           (* Exclude cases that are the same as the default if the default is defined *)
           let cases =
             match default with
-            | Default lam ->
+            | Default (lam, _) ->
               List.filter
-                (fun (_, lam1) -> not (Lambda.eq_approx lam lam1))
+                (fun (_, lam1, _) -> not (Lambda.eq_approx lam lam1))
                 cases
             | _ -> cases
           in
@@ -816,13 +1038,15 @@ let compile output_prefix =
             | statements -> Some statements
           in
           let body =
-            group_apply cases (fun last (switch_case, lam) ->
+            group_apply cases (fun last (switch_case, lam, arm_loc) ->
                 if last then
                   (* merge and shared *)
                   let switch_body, should_break =
                     Js_output.to_break_block (compile_lambda switch_cxt lam)
                   in
-                  let switch_body = with_block_source_loc lam switch_body in
+                  let switch_body =
+                    with_branch_block_source_loc arm_loc lam switch_body
+                  in
                   let should_break =
                     if
                       not
@@ -837,7 +1061,7 @@ let compile output_prefix =
                         switch_body;
                         should_break;
                         comment = None;
-                        source_loc = source_map_loc_of_lam lam;
+                        source_loc = case_source_loc arm_loc lam;
                       } )
                 else
                   ( switch_case,
@@ -845,27 +1069,30 @@ let compile output_prefix =
                       switch_body = [];
                       should_break = false;
                       comment = None;
-                      source_loc = source_map_loc_of_lam lam;
+                      source_loc = case_source_loc arm_loc lam;
                     } ))
             (* TODO: we should also group default *)
             (* The last clause does not need [break]
                 common break through, *)
           in
 
-          [switch ?default ?declaration switch_exp body])
+          [
+            switch ?source_loc:sw_source_loc ?default ?declaration switch_exp
+              body;
+          ])
   and use_compile_literal_cases table =
     List.fold_right
-      (fun (key, lam) acc ->
+      (fun (key, lam, arm_loc) acc ->
         match (tag_of_switch_key key, acc) with
         | Some tag_type, Some string_table ->
-          Some ((tag_type, lam) :: string_table)
+          Some ((tag_type, lam, arm_loc) :: string_table)
         | _, _ -> None)
       table (Some [])
-  and compile_cases ~cxt ~(switch_exp : E.t) ?(default = NonComplete) cases :
-      initialization =
+  and compile_cases ~cxt ~(switch_exp : E.t) ?(sw_loc = Location.none)
+      ?(default = NonComplete) cases : initialization =
     match use_compile_literal_cases cases with
     | Some string_cases ->
-      compile_string_cases ~cxt ~switch_exp ~default string_cases
+      compile_string_cases ~cxt ~switch_exp ~sw_loc ~default string_cases
     | None ->
       cases
       |> compile_general_cases
@@ -874,15 +1101,15 @@ let compile output_prefix =
              | Switch_constructor _ -> assert false)
            ~eq_exp:(fun _ x _ y -> E.int_equal x y)
            ~cxt
-           ~switch:(fun ?default ?declaration e clauses ->
-             S.int_switch ?default ?declaration e
+           ~switch:(fun ?source_loc ?default ?declaration e clauses ->
+             S.int_switch ?source_loc ?default ?declaration e
                (List.map
                   (fun (key, clause) ->
                     match key with
                     | Lambda.Switch_int i -> (i, clause)
                     | Switch_constructor _ -> assert false)
                   clauses))
-           ~switch_exp ~default
+           ~switch_exp ~sw_loc ~default
   and compile_switch (switch_arg : Lambda.t) (sw : Lambda.lambda_switch)
       (lambda_cxt : Lam_compile_context.t) =
     (* TODO: if default is None, we can do some optimizations
@@ -899,10 +1126,12 @@ let compile output_prefix =
            sw_blocks;
            sw_failaction;
            sw_dispatch;
+           sw_loc;
          }
           : Lambda.lambda_switch) =
       sw
     in
+    let sw_source_loc = source_map_loc sw_loc in
     let sw_num_default =
       default_action ~saturated:sw_consts_full sw_failaction
     in
@@ -930,26 +1159,27 @@ let compile output_prefix =
         match Lambda.untagged_plan sw with
         | Some plan ->
           let compile e =
-            compile_untagged_plan ~cxt ~switch_exp:e ~fallback:sw_failaction
-              plan
+            compile_untagged_plan ~cxt ~switch_exp:e ~sw_loc
+              ~fallback:sw_failaction plan
           in
           if payload_only then compile e else with_variable compile
         | None ->
           if payload_only then
-            compile_cases ~cxt ~switch_exp:(E.tag ~name:tag_name e)
+            compile_cases ~cxt ~switch_exp:(E.tag ~name:tag_name e) ~sw_loc
               ~default:sw_blocks_default sw_blocks
           else if sw_blocks_full && sw_blocks = [] then
-            compile_cases ~cxt ~switch_exp:e ~default:sw_num_default sw_consts
+            compile_cases ~cxt ~switch_exp:e ~sw_loc ~default:sw_num_default
+              sw_consts
           else
             with_variable (fun e ->
                 [
-                  S.if_
+                  S.if_ ?source_loc:sw_source_loc
                     (E.is_int_tag ~literal_tags:literal_cases e)
-                    (compile_cases ~cxt ~switch_exp:e ~default:sw_num_default
-                       sw_consts)
+                    (compile_cases ~cxt ~switch_exp:e ~sw_loc
+                       ~default:sw_num_default sw_consts)
                     ~else_:
                       (compile_cases ~cxt ~switch_exp:(E.tag ~name:tag_name e)
-                         ~default:sw_blocks_default sw_blocks);
+                         ~sw_loc ~default:sw_blocks_default sw_blocks);
                 ]))
     in
     match lambda_cxt.continuation with
@@ -969,19 +1199,22 @@ let compile output_prefix =
         (S.declare_variable ~kind id
         :: compile_whole {lambda_cxt with continuation = Assign id})
     | EffectCall _ | Assign _ -> Js_output.make (compile_whole lambda_cxt)
-  and compile_string_cases ~cxt ~switch_exp ~default cases : initialization =
+  and compile_string_cases ~cxt ~switch_exp ~sw_loc ~default cases :
+      initialization =
     cases
     |> compile_general_cases ~make_exp:E.tag_type
          ~eq_exp:(fun _ x _ y -> E.string_equal x y)
          ~cxt
-         ~switch:(fun ?default ?declaration e clauses ->
-           S.string_switch ?default ?declaration e clauses)
-         ~switch_exp ~default
-  and compile_untagged_plan ~(cxt : Lam_compile_context.t) ~switch_exp ~fallback
-      (plan : Lambda.t Untagged_dispatch.tree) : J.block =
+         ~switch:(fun ?source_loc ?default ?declaration e clauses ->
+           S.string_switch ?source_loc ?default ?declaration e clauses)
+         ~switch_exp ~sw_loc ~default
+  and compile_untagged_plan ~(cxt : Lam_compile_context.t) ~switch_exp ~sw_loc
+      ~fallback (plan : (Lambda.t * Lambda.branch_loc) Untagged_dispatch.tree) :
+      J.block =
     (* Prints the plan: each node is one statement. A body in a [switch]
        statement is compiled in a [switch] context, a body of an [if] is
        not *)
+    let sw_source_loc = source_map_loc sw_loc in
     let e = switch_exp in
     let rec test_exp : Untagged_dispatch.test -> J.expression = function
       | Equals literal -> E.string_equal e (E.tag_type (Literal literal))
@@ -991,15 +1224,15 @@ let compile output_prefix =
         | None -> assert false)
       | Instance Array -> E.is_array e
       | Instance (Class {name}) ->
-        E.instanceof e (Lam_compile_external_call.class_constructor name)
+        E.instanceof e
+          (Lam_compile_external_call.class_constructor ~loc:sw_loc name)
       | Not_null -> E.not (E.is_null e)
       | Not test -> E.not (test_exp test)
       | And (test1, test2) -> E.and_ (test_exp test1) (test_exp test2)
       | Or (test1, test2) -> E.or_ (test_exp test1) (test_exp test2)
     in
-    let output_block cxt lam =
-      compile_lambda cxt lam |> Js_output.output_as_block
-      |> with_block_source_loc lam
+    let output_block cxt (lam, arm_loc) =
+      branch_block arm_loc lam (compile_lambda cxt lam)
     in
     (* The default action is compiled once and shared by every path to it *)
     let fallback_blocks = ref [] in
@@ -1010,15 +1243,17 @@ let compile output_prefix =
       | None ->
         let block =
           match fallback with
-          | Some lam -> output_block cxt lam
+          | Some arm -> output_block cxt arm
           | None -> assert false
         in
         fallback_blocks := (in_switch, block) :: !fallback_blocks;
         block
     in
-    let rec emit ~cxt (tree : Lambda.t Untagged_dispatch.tree) : J.block =
+    let rec emit ~cxt
+        (tree : (Lambda.t * Lambda.branch_loc) Untagged_dispatch.tree) : J.block
+        =
       match tree with
-      | Run lam -> output_block cxt lam
+      | Run arm -> output_block cxt arm
       | Fallback -> fallback_block cxt
       | Skip -> []
       | If (test, then_, else_) ->
@@ -1026,7 +1261,7 @@ let compile output_prefix =
            loop labels top to bottom *)
         let then_ = emit ~cxt then_ in
         let else_ = emit ~cxt else_ in
-        [S.if_ (test_exp test) then_ ~else_]
+        [S.if_ ?source_loc:sw_source_loc (test_exp test) then_ ~else_]
       | Block tree -> [S.block (emit ~cxt tree)]
       | Switch_value (clauses, default) ->
         let cxt = Lam_compile_context.enter_switch cxt in
@@ -1041,12 +1276,16 @@ let compile output_prefix =
               (Variant_runtime.Literal literal, emit_clause ~cxt clause))
             clauses
         in
-        [S.string_switch ?default e clauses]
+        [S.string_switch ?source_loc:sw_source_loc ?default e clauses]
       | Switch_typeof ([(block_type, (Body _ as clause))], default) ->
         (* One kind is an [if], so its bodies are not in a [switch] *)
         let clause = emit_clause ~cxt clause in
         let default = emit ~cxt default in
-        [S.if_ (test_exp (Typeof block_type)) clause.switch_body ~else_:default]
+        [
+          S.if_ ?source_loc:sw_source_loc
+            (test_exp (Typeof block_type))
+            clause.switch_body ~else_:default;
+        ]
       | Switch_typeof (clauses, default) ->
         let cxt = Lam_compile_context.enter_switch cxt in
         let default = emit ~cxt default in
@@ -1056,18 +1295,21 @@ let compile output_prefix =
               (Variant_runtime.Payload_shape block_type, emit_clause ~cxt clause))
             clauses
         in
-        [S.string_switch ~default (E.typeof e) clauses]
-    and emit_clause ~cxt (clause : Lambda.t Untagged_dispatch.clause) :
+        [
+          S.string_switch ?source_loc:sw_source_loc ~default (E.typeof e) clauses;
+        ]
+    and emit_clause ~cxt
+        (clause : (Lambda.t * Lambda.branch_loc) Untagged_dispatch.clause) :
         J.case_clause =
       match clause with
-      | Falls_through lam ->
+      | Falls_through arm ->
         {
           switch_body = [];
           should_break = false;
           comment = None;
-          source_loc = Option.bind lam source_map_loc_of_lam;
+          source_loc = Option.bind arm plan_case_source_loc;
         }
-      | Body (Run lam) ->
+      | Body (Run (lam, arm_loc)) ->
         let switch_body, should_break =
           Js_output.to_break_block (compile_lambda cxt lam)
         in
@@ -1077,10 +1319,10 @@ let compile output_prefix =
           else should_break && Lam_exit_code.has_exit lam
         in
         {
-          switch_body = with_block_source_loc lam switch_body;
+          switch_body = with_branch_block_source_loc arm_loc lam switch_body;
           should_break;
           comment = None;
-          source_loc = source_map_loc_of_lam lam;
+          source_loc = case_source_loc arm_loc lam;
         }
       | Body Fallback ->
         let block = fallback_block cxt in
@@ -1088,20 +1330,22 @@ let compile output_prefix =
           switch_body = block;
           should_break = not (S.block_last_is_return_throw_or_continue block);
           comment = None;
-          source_loc = None;
+          source_loc = Option.bind fallback plan_case_source_loc;
         }
       | Body (Skip | If _ | Block _ | Switch_value _ | Switch_typeof _) ->
         assert false
     in
     emit ~cxt plan
-  and compile_stringswitch l cases default (lambda_cxt : Lam_compile_context.t)
-      =
+  and compile_stringswitch l cases default sw_loc
+      (lambda_cxt : Lam_compile_context.t) =
     (* TODO might better optimization according to the number of cases
         Be careful: we should avoid multiple evaluation of l,
         The [gen] can be elimiated when number of [cases] is less than 3
     *)
     let cases =
-      cases |> List.map (fun (s, l) -> (Variant_runtime.Literal (String s), l))
+      cases
+      |> List.map (fun (s, l, arm_loc) ->
+          (Variant_runtime.Literal (String s), l, arm_loc))
     in
     match
       compile_lambda {lambda_cxt with continuation = NeedValue Not_tail} l
@@ -1112,7 +1356,7 @@ let compile output_prefix =
          otherwise it's ok *)
       let default =
         match default with
-        | Some x -> Default x
+        | Some (x, arm_loc) -> Default (x, arm_loc)
         | None -> Complete
       in
       match lambda_cxt.continuation with
@@ -1123,13 +1367,13 @@ let compile output_prefix =
           (List.append block
              (compile_string_cases
                 ~cxt:{lambda_cxt with continuation = Declare (Variable, v)}
-                ~switch_exp:e ~default cases))
+                ~switch_exp:e ~sw_loc ~default cases))
           ~value:(E.var v)
       | _ ->
         Js_output.make
           (List.append block
-             (compile_string_cases ~cxt:lambda_cxt ~switch_exp:e ~default cases))
-      )
+             (compile_string_cases ~cxt:lambda_cxt ~switch_exp:e ~sw_loc
+                ~default cases)))
   (*
          This should be optimized in lambda layer
          (let (match/1038 = (apply g/1027 x/1028))
@@ -1199,7 +1443,7 @@ let compile output_prefix =
         [code_table] )
     (* tail position and only one exit code *)
       when Lam_compile_context.no_static_raise_in_handler code_table ->
-      let jmp_table, handler =
+      let jmp_table, (handler, handler_loc) =
         Lam_compile_context.add_pseudo_jmp lambda_cxt.jmp_table exit_id
           code_table
       in
@@ -1217,15 +1461,26 @@ let compile output_prefix =
           (fun x -> S.declare_variable ~kind:Variable x)
           code_table.bindings
       in
+      let handler_output =
+        let out = compile_lambda lambda_cxt handler in
+        let block =
+          with_branch_block_source_loc handler_loc handler
+            (Js_output.output_as_block out)
+        in
+        Js_output.make block ~output_finished:out.output_finished
+      in
       Js_output.append_output (Js_output.make declares)
-        (Js_output.append_output lbody (compile_lambda lambda_cxt handler))
+        (Js_output.append_output lbody handler_output)
     | _ -> (
       let exit_expr = E.var exit_id in
       let jmp_table, handlers =
         Lam_compile_context.add_jmps lambda_cxt.jmp_table exit_id code_table
       in
       let handlers =
-        List.map (fun (i, handler) -> (Lambda.Switch_int i, handler)) handlers
+        List.map
+          (fun (i, handler, handler_loc) ->
+            (Lambda.Switch_int i, handler, handler_loc))
+          handlers
       in
 
       (* Declaration First, body and handler have the same value *)
@@ -1278,11 +1533,12 @@ let compile output_prefix =
           (Js_output.append_output lbody
              (Js_output.make
                 (compile_cases ~cxt:new_cxt ~switch_exp:exit_expr handlers))))
-  and compile_sequand (l : Lambda.t) (r : Lambda.t)
+  and compile_sequand (loc : Location.t) (l : Lambda.t) (r : Lambda.t)
       (lambda_cxt : Lam_compile_context.t) =
     if Lam_compile_context.continuation_is_return lambda_cxt.continuation then
-      compile_lambda lambda_cxt (Lambda.sequand l r)
+      compile_lambda lambda_cxt (Lambda.sequand ~loc l r)
     else
+      let source_loc = source_map_loc loc in
       let new_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
       match compile_lambda new_cxt l with
       | {value = None} -> assert false
@@ -1291,7 +1547,8 @@ let compile output_prefix =
         | {value = None} -> assert false
         | {block = []; value = Some r_expr} ->
           Js_output.output_of_block_and_expression lambda_cxt.continuation
-            l_block (E.and_ l_expr r_expr)
+            l_block
+            (with_exp_source_loc_opt source_loc (E.and_ l_expr r_expr))
         | {block = r_block; value = Some r_expr} -> (
           match lambda_cxt.continuation with
           | Assign v ->
@@ -1299,9 +1556,13 @@ let compile output_prefix =
             Js_output.make
               (l_block
               @ [
-                  S.if_ l_expr
+                  S.if_ ?source_loc l_expr
                     (r_block @ [S.assign v r_expr])
-                    ~else_:[S.assign v E.false_];
+                    ~else_:
+                      [
+                        with_statement_source_loc (source_map_loc_start loc)
+                          (S.assign v E.false_);
+                      ];
                 ])
           | Declare (_kind, v) ->
             (* Refernece Js_output.output_of_block_and_expression *)
@@ -1309,19 +1570,20 @@ let compile output_prefix =
               (l_block
               @ [
                   S.define_variable ~kind:Variable v E.false_;
-                  S.if_ l_expr (r_block @ [S.assign v r_expr]);
+                  S.if_ ?source_loc l_expr (r_block @ [S.assign v r_expr]);
                 ])
           | EffectCall _ | NeedValue _ ->
             let v = Ext_ident.create_tmp () in
             Js_output.make
               ((S.define_variable ~kind:Variable v E.false_ :: l_block)
-              @ [S.if_ l_expr (r_block @ [S.assign v r_expr])])
+              @ [S.if_ ?source_loc l_expr (r_block @ [S.assign v r_expr])])
               ~value:(E.var v)))
-  and compile_sequor (l : Lambda.t) (r : Lambda.t)
+  and compile_sequor (loc : Location.t) (l : Lambda.t) (r : Lambda.t)
       (lambda_cxt : Lam_compile_context.t) =
     if Lam_compile_context.continuation_is_return lambda_cxt.continuation then
-      compile_lambda lambda_cxt (Lambda.sequor l r)
+      compile_lambda lambda_cxt (Lambda.sequor ~loc l r)
     else
+      let source_loc = source_map_loc loc in
       let new_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
       match compile_lambda new_cxt l with
       | {value = None} -> assert false
@@ -1329,7 +1591,7 @@ let compile output_prefix =
         match compile_lambda new_cxt r with
         | {value = None} -> assert false
         | {block = []; value = Some r_expr} ->
-          let exp = E.or_ l_expr r_expr in
+          let exp = with_exp_source_loc_opt source_loc (E.or_ l_expr r_expr) in
           Js_output.output_of_block_and_expression lambda_cxt.continuation
             l_block exp
         | {block = r_block; value = Some r_expr} -> (
@@ -1339,16 +1601,21 @@ let compile output_prefix =
             Js_output.make
               (l_block
               @ [
-                  S.if_ (E.not l_expr)
+                  S.if_ ?source_loc (E.not l_expr)
                     (r_block @ [S.assign v r_expr])
-                    ~else_:[S.assign v E.true_];
+                    ~else_:
+                      [
+                        with_statement_source_loc (source_map_loc_start loc)
+                          (S.assign v E.true_);
+                      ];
                 ])
           | Declare (_kind, v) ->
             Js_output.make
               (l_block
               @ [
                   S.define_variable ~kind:Variable v E.true_;
-                  S.if_ (E.not l_expr) (r_block @ [S.assign v r_expr]);
+                  S.if_ ?source_loc (E.not l_expr)
+                    (r_block @ [S.assign v r_expr]);
                 ])
           | EffectCall _ | NeedValue _ ->
             let v = Ext_ident.create_tmp () in
@@ -1356,7 +1623,8 @@ let compile output_prefix =
               (l_block
               @ [
                   S.define_variable ~kind:Variable v E.true_;
-                  S.if_ (E.not l_expr) (r_block @ [S.assign v r_expr]);
+                  S.if_ ?source_loc (E.not l_expr)
+                    (r_block @ [S.assign v r_expr]);
                 ])
               ~value:(E.var v)))
   (* Note that ``J.While(expression * statement )``
@@ -1403,17 +1671,11 @@ let compile output_prefix =
       let block = [S.while_ ?label:loop_frame.label e body_block] in
       Js_output.output_of_block_and_expression lambda_cxt.continuation block
         E.unit
-  (* all non-tail
-      TODO: check semantics should start, finish be executed each time in both
-       ocaml and js?, also check evaluation order..
-       in ocaml id is not in the scope of finish, so it should be safe here
-
-       for i  = 0 to (print_int 3; 10) do print_int i done;;
-       3012345678910- : unit = ()
-
-      for(var i =  0 ; i < (console.log(i),10); ++i){console.log('hi')}
-      print i each time, so they are different semantics...
-  *)
+  (* Neither start nor finish is in tail position, and [id] is not in scope in
+     either. Start is evaluated before finish, and each only once:
+     [for i in 0 to {Console.log("x"); 10}] must not print on each iteration. A
+     JS loop test runs on each iteration, so [Js_dump] binds the end in the loop
+     header unless it is a number or a variable that cannot change. *)
   and compile_for (id : J.for_ident) (start : Lambda.t) (finish : Lambda.t)
       (direction : Js_op.direction_flag) (body : Lambda.t)
       (lambda_cxt : Lam_compile_context.t) =
@@ -1422,14 +1684,9 @@ let compile output_prefix =
       match (compile_lambda new_cxt start, compile_lambda new_cxt finish) with
       | {value = None}, _ | _, {value = None} -> assert false
       | {block = b1; value = Some e1}, {block = b2; value = Some e2} -> (
-        (* order b1 -- (e1 -- b2 -- e2)
-            in most cases we can shift it into such scenarios
-            b1, b2, [e1, e2]
-           - b2 is Empty
-           - e1 is pure
-             we can guarantee e1 is pure, if it literally contains a side effect call,
-             put it in the beginning
-        *)
+        (* The evaluation order is b1, e1, b2, e2. The loop header evaluates e1
+           and then e2, so e1 goes there if b2 is empty or cannot affect its
+           value, and into a temporary before b2 otherwise. *)
         let loop_cxt, loop_frame = Lam_compile_context.push_loop lambda_cxt in
         let block_body =
           Js_output.output_as_block
@@ -1437,26 +1694,24 @@ let compile output_prefix =
                {loop_cxt with continuation = EffectCall Not_tail}
                body)
         in
-        let make_for for_ident_expression =
+        let make_for start =
           (* See compile_while above: only loops that need labeled control flow
              end up with a concrete JS label. *)
-          S.for_ ?label:loop_frame.label for_ident_expression e2 id direction
-            block_body
+          S.for_ ?label:loop_frame.label start e2 id direction block_body
         in
-        match (b1, b2) with
-        | _, [] -> b1 @ [make_for (Some e1)]
-        | _, _
-          when delay_safe ~assignable:lambda_cxt.meta.assignable e1
-               (*
-                     e1 > b2 > e2
-                     re-order
-                     b2 > e1 > e2
-                   *)
-          ->
-          List.append b1 (b2 @ [make_for (Some e1)])
-        | _, _ ->
-          List.append b1
-            (S.define_variable ~kind:Variable id e1 :: (b2 @ [make_for None])))
+        match b2 with
+        | [] -> b1 @ [make_for e1]
+        | _ ->
+          (* e1 must be evaluated before b2. Unless it is safe to delay, hold
+             it in a temporary rather than declaring [id] before the loop:
+             that would make [id] one variable shared by every iteration, so
+             closures in the body would all see its final value. *)
+          let held, e1 =
+            evaluate_now
+              ~name:(Ext_ident.derived_name id ~suffix:"_start")
+              ~assignable:lambda_cxt.meta.assignable e1
+          in
+          b1 @ held @ b2 @ [make_for e1])
     in
     Js_output.output_of_block_and_expression lambda_cxt.continuation block
       E.unit
@@ -1586,8 +1841,55 @@ let compile output_prefix =
         Js_output.make
           (aux lambda_cxt
              {lambda_cxt with continuation = EffectCall new_return_type})
+  (* [branch] compiled to try [c ? a : b], which needs a value without
+     statements. A branch that starts with a binding never is one, and gets
+     [Js_output.dummy] instead: it is compiled again in another context, so
+     compiling it here would repeat that for each enclosing [if]. *)
+  and compile_branch_as_value (cxt : Lam_compile_context.t) (branch : Lambda.t)
+      =
+    if starts_with_binding branch then Js_output.dummy
+    else compile_lambda cxt branch
   and compile_ifthenelse (predicate : Lambda.t) (t_branch : Lambda.t)
-      (f_branch : Lambda.t) (lambda_cxt : Lam_compile_context.t) =
+      (f_branch : Lambda.t) (locs : Lambda.if_locs)
+      (lambda_cxt : Lam_compile_context.t) =
+    let if_loc, then_loc, else_loc =
+      match locs with
+      | No_if_locs -> (Location.none, Lambda.no_branch_loc, Lambda.no_branch_loc)
+      | If_locs {if_loc; then_loc; else_loc} -> (if_loc, then_loc, else_loc)
+    in
+    match (t_branch, f_branch) with
+    | Lprim {primitive = Praise}, Lconst _ ->
+      (* A constant alternative is already as flat as it gets. *)
+      compile_ifthenelse_branches predicate t_branch f_branch if_loc then_loc
+        else_loc lambda_cxt
+    | Lprim {primitive = Praise}, _ ->
+      (* Lower [if a then raise e else c] as [(if a then raise e else ()); c]
+         here rather than in a Lambda pass so [else_loc] stays attached to
+         [c]. *)
+      let output_l1 =
+        compile_ifthenelse_branches predicate t_branch Lambda.lambda_unit if_loc
+          then_loc Lambda.no_branch_loc
+          {lambda_cxt with continuation = EffectCall Not_tail}
+      in
+      let output_l2 =
+        with_branch_output_source_loc else_loc f_branch
+          (compile_lambda lambda_cxt f_branch)
+      in
+      Js_output.append_output output_l1 output_l2
+    | _ ->
+      compile_ifthenelse_branches predicate t_branch f_branch if_loc then_loc
+        else_loc lambda_cxt
+  and compile_ifthenelse_branches (predicate : Lambda.t) (t_branch : Lambda.t)
+      (f_branch : Lambda.t) (if_loc : Location.t) (then_loc : Lambda.branch_loc)
+      (else_loc : Lambda.branch_loc) (lambda_cxt : Lam_compile_context.t) =
+    let has_source_map = Js_source_map.enabled () in
+    let if_source_loc = if has_source_map then loc_if_valid if_loc else None in
+    let then_source_loc =
+      if has_source_map then source_map_body_loc then_loc else None
+    in
+    let else_source_loc =
+      if has_source_map then source_map_body_loc else_loc else None
+    in
     match
       compile_lambda
         {lambda_cxt with continuation = NeedValue Not_tail}
@@ -1598,12 +1900,15 @@ let compile output_prefix =
       match lambda_cxt.continuation with
       | NeedValue _ -> (
         match
-          ( compile_lambda lambda_cxt t_branch,
-            compile_lambda lambda_cxt f_branch )
+          ( compile_branch_as_value lambda_cxt t_branch,
+            compile_branch_as_value lambda_cxt f_branch )
         with
         | {block = []; value = Some out1}, {block = []; value = Some out2} ->
           (* speical optimization *)
-          Js_output.make b ~value:(E.econd e out1 out2)
+          Js_output.make b
+            ~value:
+              (econd_with_locs if_source_loc then_source_loc else_source_loc e
+                 out1 out2)
         | _, _ -> (
           (* we can not reuse -- here we need they have the same name,
                  TODO: could be optimized by inspecting assigment statement *)
@@ -1618,51 +1923,67 @@ let compile output_prefix =
               (List.append
                  (S.declare_variable ~kind:Variable id :: b)
                  [
-                   S.if_ e
-                     (Js_output.output_as_block out1)
-                     ~else_:(Js_output.output_as_block out2);
+                   S.if_ ?source_loc:if_source_loc e
+                     (branch_block then_loc t_branch out1)
+                     ~else_:(branch_block else_loc f_branch out2);
                  ])
               ~value:(E.var id)))
       | Declare (kind, id) -> (
         let declare_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
         match
-          ( compile_lambda declare_cxt t_branch,
-            compile_lambda declare_cxt f_branch )
+          ( compile_branch_as_value declare_cxt t_branch,
+            compile_branch_as_value declare_cxt f_branch )
         with
         | {block = []; value = Some out1}, {block = []; value = Some out2} ->
           (* Invariant: should_return is false*)
-          Js_output.make (b @ [S.define_variable ~kind id (E.econd e out1 out2)])
+          let cond =
+            econd_with_locs if_source_loc then_source_loc else_source_loc e out1
+              out2
+          in
+          let stmt_loc =
+            match cond.source_loc with
+            | Some _ as loc -> loc
+            | None -> if_source_loc
+          in
+          Js_output.make
+            (b
+            @ [
+                with_statement_source_loc stmt_loc
+                  (S.define_variable ~kind id cond);
+              ])
         | _, _ ->
           Js_output.make
             (b
             @ [
-                S.if_ ~declaration:(kind, id) e
-                  (Js_output.output_as_block
-                  @@ compile_lambda
-                       {lambda_cxt with continuation = Assign id}
-                       t_branch)
+                S.if_ ?source_loc:if_source_loc ~declaration:(kind, id) e
+                  (branch_block then_loc t_branch
+                     (compile_lambda
+                        {lambda_cxt with continuation = Assign id}
+                        t_branch))
                   ~else_:
-                    (Js_output.output_as_block
-                    @@ compile_lambda
-                         {lambda_cxt with continuation = Assign id}
-                         f_branch);
+                    (branch_block else_loc f_branch
+                       (compile_lambda
+                          {lambda_cxt with continuation = Assign id}
+                          f_branch));
               ]))
       | Assign _ ->
         let then_output =
-          Js_output.output_as_block (compile_lambda lambda_cxt t_branch)
+          branch_block then_loc t_branch (compile_lambda lambda_cxt t_branch)
         in
         let else_output =
-          Js_output.output_as_block (compile_lambda lambda_cxt f_branch)
+          branch_block else_loc f_branch (compile_lambda lambda_cxt f_branch)
         in
-        Js_output.make (b @ [S.if_ e then_output ~else_:else_output])
+        Js_output.make
+          (b
+          @ [S.if_ ?source_loc:if_source_loc e then_output ~else_:else_output])
       | EffectCall should_return -> (
         let context1 =
           {lambda_cxt with continuation = NeedValue should_return}
         in
         match
           ( should_return,
-            compile_lambda context1 t_branch,
-            compile_lambda context1 f_branch )
+            compile_branch_as_value context1 t_branch,
+            compile_branch_as_value context1 f_branch )
         with
         (* see PR#83 *)
         | ( Not_tail,
@@ -1672,13 +1993,28 @@ let compile output_prefix =
             ( Js_exp_make.remove_pure_sub_exp out1,
               Js_exp_make.remove_pure_sub_exp out2 )
           with
-          | None, None -> Js_output.make (b @ [S.if_ e []])
+          | None, None ->
+            Js_output.make (b @ [S.if_ ?source_loc:if_source_loc e []])
           (* FIX #1762 *)
           | Some out1, Some out2 ->
-            Js_output.make b ~value:(E.econd e out1 out2)
-          | Some out1, None -> Js_output.make (b @ [S.if_ e [S.exp out1]])
+            Js_output.make b
+              ~value:
+                (econd_with_locs if_source_loc then_source_loc else_source_loc e
+                   out1 out2)
+          | Some out1, None ->
+            Js_output.make
+              (b
+              @ [
+                  S.if_ ?source_loc:if_source_loc e
+                    [with_statement_source_loc then_source_loc (S.exp out1)];
+                ])
           | None, Some out2 ->
-            Js_output.make (b @ [S.if_ (E.not e) [S.exp out2]]))
+            Js_output.make
+              (b
+              @ [
+                  S.if_ ?source_loc:if_source_loc (E.not e)
+                    [with_statement_source_loc else_source_loc (S.exp out2)];
+                ]))
         | Not_tail, {block = []; value = Some out1}, _ ->
           (* assert branch
               TODO: here we re-compile two branches since
@@ -1688,50 +2024,67 @@ let compile output_prefix =
             Js_output.make
               (List.append b
                  [
-                   S.if_ (E.not e)
-                     (Js_output.output_as_block
-                     @@ compile_lambda lambda_cxt f_branch);
+                   S.if_ ?source_loc:if_source_loc (E.not e)
+                     (branch_block else_loc f_branch
+                        (compile_lambda lambda_cxt f_branch));
                  ])
           else
             Js_output.make
               (List.append b
                  [
-                   S.if_ e
-                     (Js_output.output_as_block
-                     @@ compile_lambda lambda_cxt t_branch)
+                   S.if_ ?source_loc:if_source_loc e
+                     (branch_block then_loc t_branch
+                        (compile_lambda lambda_cxt t_branch))
                      ~else_:
-                       (Js_output.output_as_block
-                       @@ compile_lambda lambda_cxt f_branch);
+                       (branch_block else_loc f_branch
+                          (compile_lambda lambda_cxt f_branch));
                  ])
         | Not_tail, _, {block = []; value = Some out2} ->
           let else_ =
             if Js_analyzer.no_side_effect_expression out2 then None
             else
               Some
-                (Js_output.output_as_block (compile_lambda lambda_cxt f_branch))
+                (branch_block else_loc f_branch
+                   (compile_lambda lambda_cxt f_branch))
           in
           Js_output.make
             (b
             @ [
-                S.if_ e
-                  (Js_output.output_as_block
+                S.if_ ?source_loc:if_source_loc e
+                  (branch_block then_loc t_branch
                      (compile_lambda lambda_cxt t_branch))
                   ?else_;
               ])
         | ( Maybe_tail_is_return _,
             {block = []; value = Some out1},
             {block = []; value = Some out2} ) ->
-          Js_output.make
-            (b @ [S.return_stmt (E.econd e out1 out2)])
-            ~output_finished:True
+          let cond =
+            econd_with_locs if_source_loc then_source_loc else_source_loc e out1
+              out2
+          in
+          let stmt_loc =
+            match cond.source_loc with
+            | Some _ as loc -> loc
+            | None -> if_source_loc
+          in
+          let stmt = S.return_stmt cond in
+          let stmt =
+            match stmt_loc with
+            | None -> stmt
+            | Some _ -> {stmt with source_loc = stmt_loc}
+          in
+          Js_output.make (b @ [stmt]) ~output_finished:True
         | _, _, _ ->
           let then_output =
-            Js_output.output_as_block (compile_lambda lambda_cxt t_branch)
+            branch_block then_loc t_branch (compile_lambda lambda_cxt t_branch)
           in
           let else_output =
-            Js_output.output_as_block (compile_lambda lambda_cxt f_branch)
+            branch_block else_loc f_branch (compile_lambda lambda_cxt f_branch)
           in
-          Js_output.make (b @ [S.if_ e then_output ~else_:else_output])))
+          Js_output.make
+            (b
+            @ [S.if_ ?source_loc:if_source_loc e then_output ~else_:else_output]
+            )))
   and compile_apply (appinfo : Lambda.lambda_apply)
       (lambda_cxt : Lam_compile_context.t) =
     match appinfo with
@@ -1768,7 +2121,12 @@ let compile output_prefix =
           ( EffectCall (Maybe_tail_is_return (Tail_with_name {label = Some ret}))
           | NeedValue (Maybe_tail_is_return (Tail_with_name {label = Some ret}))
             ) )
-        when Ident.same ret.id fn_id ->
+        when Ident.same ret.id fn_id
+             && (ret.params = [] || List.compare_lengths ret.params args = 0) ->
+        (* A cast such as [Obj.magic] can make the argument count differ from
+           the parameter count; such a call is compiled as an ordinary call.
+           A function that takes a unit has no JS parameters, so a call to it
+           loops whatever it passes. *)
         ret.triggered <- true;
         (* Here we mark [finished] true, since the continuation
             does not make sense any more (due to that we have [continue])
@@ -1783,9 +2141,20 @@ let compile output_prefix =
                 http://caml.inria.fr/pub/ml-archives/caml-list/2005/02/fe9bc4e23e6dc8c932c8ab34240ff195.en.html
 
             *)
+        (* No parameter holds the argument of a unit function, but its side
+           effects still run. *)
+        let effects, args =
+          if ret.params = [] then
+            ( List.filter_map
+                (fun arg ->
+                  if Js_analyzer.no_side_effect_expression arg then None
+                  else Some (S.exp arg))
+                args,
+              [] )
+          else ([], args)
+        in
         (* TODO: use [fold]*)
         let _, assigned_params, new_params =
-          let args = if ret.params = [] then [] else args in
           List.fold_left2
             (fun (i, assigns, new_params) param (arg : J.expression) ->
               match arg with
@@ -1806,13 +2175,16 @@ let compile output_prefix =
         in
         ret.new_params <-
           Map_ident.union (fun _ _ _ -> assert false) new_params ret.new_params;
+        (* [assigned_params] was accumulated in reverse; assign in argument
+           order so the arguments are evaluated left to right. *)
         let block =
-          Ext_list.map_append assigned_params
+          Ext_list.rev_map_append assigned_params
             [S.continue_ ()]
             (fun (param, arg) -> S.assign param arg)
         in
         (* Note true and continue needed to be handled together*)
-        Js_output.make ~output_finished:True (List.append args_code block)
+        Js_output.make ~output_finished:True
+          (List.concat [args_code; effects; block])
       | _ ->
         Js_output.output_of_block_and_expression lambda_cxt.continuation
           args_code
@@ -1824,24 +2196,30 @@ let compile output_prefix =
      right; see [sequence_arguments]. [hold] may add statements to the
      compiled arguments, such as the bindings of
      [Lam_compile_external_call.hold_args]. *)
-  and compile_arguments ?method_callee ?(hold = Fun.id)
+  and compile_arguments ?method_callee ?(hold = Fun.id) ?copy
       (lambda_cxt : Lam_compile_context.t) (args : Lambda.t list) :
       J.block * J.expression list =
     if args = [] then ([], [])
     else
-      let arg_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
-      sequence_arguments ?method_callee ~assignable:lambda_cxt.meta.assignable
-        (hold
-           (List.map
-              (fun arg ->
-                match compile_lambda arg_cxt arg with
-                | {block; value = Some value} -> (block, value)
-                | {value = None} -> assert false)
-              args))
+      sequence_arguments ?method_callee ?copy
+        ~assignable:lambda_cxt.meta.assignable
+        (hold (compile_argument_values lambda_cxt args))
+  (* Each argument compiled to its value and the statements to run before it *)
+  and compile_argument_values (lambda_cxt : Lam_compile_context.t)
+      (args : Lambda.t list) : (J.block * J.expression) list =
+    let arg_cxt = {lambda_cxt with continuation = NeedValue Not_tail} in
+    List.map
+      (fun arg ->
+        match compile_lambda arg_cxt arg with
+        | {block; value = Some value} -> (block, value)
+        | {value = None} -> assert false)
+      args
   and compile_prim (prim_info : Lambda.prim_info)
       (lambda_cxt : Lam_compile_context.t) =
-    let compile_primitive_default ?hold primitive args loc =
-      let args_code, args_expr = compile_arguments ?hold lambda_cxt args in
+    let compile_primitive_default ?hold ?copy primitive args loc =
+      let args_code, args_expr =
+        compile_arguments ?hold ?copy lambda_cxt args
+      in
       let exp =
         (* TODO: all can be done in [Lam_compile_primitive.translate] *)
         Lam_compile_primitive.translate output_prefix loc lambda_cxt primitive
@@ -1880,8 +2258,10 @@ let compile output_prefix =
          while ocaml it's an expression, we should remove such things in lambda optimizations
       *)
       | {value = None} -> assert false)
-    | {primitive = Psequand; args = [l; r]; _} -> compile_sequand l r lambda_cxt
-    | {primitive = Psequor; args = [l; r]} -> compile_sequor l r lambda_cxt
+    | {primitive = Psequand; args = [l; r]; loc} ->
+      compile_sequand loc l r lambda_cxt
+    | {primitive = Psequor; args = [l; r]; loc} ->
+      compile_sequor loc l r lambda_cxt
     | {primitive = Pdebugger; args; loc} ->
       (* [debugger(arg)]: the argument is unit, but may have effects, such as
          [debugger(Console.log("x"))], so it runs before the statement. A
@@ -1957,7 +2337,8 @@ let compile output_prefix =
         compile_arguments
           ~hold:
             (Lam_compile_external_obj.hold_obj_args
-               ~delay_safe:(delay_safe ~assignable:lambda_cxt.meta.assignable)
+               ~order_matters:
+                 (order_matters ~assignable:lambda_cxt.meta.assignable)
                labels)
           lambda_cxt args
       in
@@ -1967,63 +2348,189 @@ let compile output_prefix =
       Js_output.output_of_block_and_expression lambda_cxt.continuation
         (List.append args_code block)
         exp
-    | {primitive = Pjs_call {arg_types} as primitive; args; loc} ->
+    | {primitive = Pjs_call {arg_types; ffi} as primitive; args; loc} ->
       compile_primitive_default
-        ~hold:(Lam_compile_external_call.hold_args arg_types)
+        ~hold:(Lam_compile_external_call.hold_args ffi arg_types)
         primitive args loc
+    | {
+     primitive = Parray_spread;
+     args = [Lprim {primitive = Pmakearray; args = parts; loc = parts_loc}];
+     loc;
+    } ->
+      let parts_code, parts =
+        sequence_arguments
+          ~copy:(fun _ -> copy_array_spread)
+          ~assignable:lambda_cxt.meta.assignable
+          (compile_argument_values lambda_cxt parts)
+      in
+      let in_place = spreads_in_place parts in
+      let translate loc primitive args =
+        with_source_loc loc
+          (Lam_compile_primitive.translate output_prefix loc lambda_cxt
+             primitive args)
+      in
+      let exp =
+        if in_place then
+          (* JS evaluates the elements of an array literal, spreads included,
+             left to right *)
+          with_source_loc loc
+            (E.array (List.concat_map array_spread_elements parts))
+        else translate loc Parray_spread [translate parts_loc Pmakearray parts]
+      in
+      Js_output.output_of_block_and_expression lambda_cxt.continuation
+        parts_code exp
+    | {primitive = Pdict_has as primitive; args; loc} ->
+      compile_primitive_default
+        ~hold:(hold_dict_has ~assignable:lambda_cxt.meta.assignable)
+        primitive args loc
+    | {primitive = Pdict_spread as primitive; args; loc} ->
+      compile_primitive_default ~copy:(fun _ -> copy_object) primitive args loc
+    | {primitive = Pjsx {jsx_spread = true} as primitive; args; loc} ->
+      compile_primitive_default ~copy:copy_jsx_spread primitive args loc
     | {primitive; args; loc} -> compile_primitive_default primitive args loc
+  (* The fields set on the copy [copy_id] of a record right after it is made, in
+     the order they are set: the overrides of a spread, and then the fields
+     assigned to it by later code. Returns them with the code that follows. *)
   and collect_dup_overrides (copy_id : Ident.t) (lam : Lambda.t)
-      (acc : (Lambda.set_field_dbg_info * Lambda.t) list) :
-      (Lambda.set_field_dbg_info * Lambda.t) list option =
+      (acc : (int * Lambda.set_field_dbg_info * Location.t * Lambda.t) list) :
+      (int * Lambda.set_field_dbg_info * Location.t * Lambda.t) list * Lambda.t
+      =
     match lam with
     | Lsequence
         ( Lprim
-            {primitive = Psetfield (_, fld_info); args = [Lvar id'; value]; _},
+            {primitive = Psetfield (i, fld_info); args = [Lvar id'; value]; loc},
           rest )
       when Ident.same id' copy_id ->
-      collect_dup_overrides copy_id rest ((fld_info, value) :: acc)
-    | Lvar id' when Ident.same id' copy_id -> Some acc
-    | _ -> None
+      collect_dup_overrides copy_id rest ((i, fld_info, loc, value) :: acc)
+    | _ -> (List.rev acc, lam)
   and try_compile_record_spread (lambda_cxt : Lam_compile_context.t)
-      (id : Ident.t) (arg : Lambda.t) (body : Lambda.t) : Js_output.t option =
+      (let_kind : Lambda.let_kind) (id : Ident.t) (arg : Lambda.t)
+      (body : Lambda.t) : Js_output.t option =
     match arg with
     | Lprim {primitive = Pduprecord; args = [init]; loc} -> (
       match collect_dup_overrides id body [] with
-      | None -> None
-      | Some overrides ->
-        let need_value_cxt =
-          {lambda_cxt with continuation = NeedValue Not_tail}
+      | [], _ -> None
+      | overrides, rest ->
+        (* The copy is returned right after the fields are set *)
+        let returns_copy =
+          match rest with
+          | Lvar id' -> Ident.same id' id
+          | _ -> false
         in
-        let init_output = compile_lambda need_value_cxt init in
-        let init_val =
-          match init_output.value with
-          | Some v -> v
+        (* A value that reads the copy, or code after the fields are set, needs
+           the copy to exist, and a field set twice would be one property of
+           the literal: these are compiled as a copy and assignments. *)
+        let reads_copy =
+          (not returns_copy)
+          || List.exists
+               (fun (_, _, _, value) -> Lam_hit.hit_variable id value)
+               overrides
+        in
+        let rec sets_a_field_twice = function
+          | [] -> false
+          | (i, _, _, _) :: rest ->
+            List.exists (fun (j, _, _, _) -> i = j) rest
+            || sets_a_field_twice rest
+        in
+        let needs_copy = reads_copy || sets_a_field_twice overrides in
+        let compile_value lam : Js_output.t * J.expression =
+          let output =
+            compile_lambda
+              {lambda_cxt with continuation = NeedValue Not_tail}
+              lam
+          in
+          match output.value with
+          | Some value -> (output, value)
           | None -> assert false
         in
-        let blocks, props =
-          List.fold_left
-            (fun (blocks, props)
-                 ((fld_info : Lambda.set_field_dbg_info), value_lam) ->
-              let val_output = compile_lambda need_value_cxt value_lam in
-              let val_val =
-                match val_output.value with
-                | Some v -> v
-                | None -> assert false
-              in
-              let name =
-                match fld_info with
-                | Fld_record_set name
-                | Fld_record_inline_set name
-                | Fld_record_extension_set name ->
-                  name
-              in
-              (blocks @ val_output.block, (Js_op.Lit name, val_val) :: props))
-            (init_output.block, []) (List.rev overrides)
+        let init_output, init_val = compile_value init in
+        let overrides =
+          List.map
+            (fun (i, fld_info, set_loc, value_lam) ->
+              let output, value = compile_value value_lam in
+              (i, fld_info, set_loc, output, value))
+            overrides
         in
-        Some
-          (Js_output.output_of_block_and_expression lambda_cxt.continuation
-             blocks
-             (with_source_loc loc (E.obj ~dup:init_val props))))
+        (* Whether the statements of the overrides can run before [init] is
+           copied and the values of the overrides are evaluated, as
+           [sequence_arguments] decides for the arguments of a call *)
+        let rec fits_literal ~earlier_run_no_code = function
+          | [] -> true
+          | (_, _, _, (output : Js_output.t), value) :: rest ->
+            (output.block = []
+            || (earlier_run_no_code && defines_pure_values output.block))
+            && fits_literal
+                 ~earlier_run_no_code:(earlier_run_no_code && runs_no_code value)
+                 rest
+        in
+        if
+          (not needs_copy)
+          && fits_literal ~earlier_run_no_code:(runs_no_code init_val) overrides
+        then
+          let props =
+            List.map
+              (fun (_, fld_info, _, _, value) ->
+                (Js_op.Lit (set_field_name fld_info), value))
+              overrides
+          in
+          let blocks =
+            List.concat_map
+              (fun (_, _, _, (output : Js_output.t), _) -> output.block)
+              overrides
+          in
+          Some
+            (Js_output.output_of_block_and_expression lambda_cxt.continuation
+               (init_output.block @ blocks)
+               (with_source_loc loc (E.obj ~dup:init_val props)))
+        else
+          let outputs =
+            init_output
+            :: List.map (fun (_, _, _, output, _) -> output) overrides
+          in
+          (* The copy is still made when a value reads it *)
+          let copy_is_unused =
+            (not reads_copy)
+            && ((match lambda_cxt.continuation with
+                  | EffectCall Not_tail -> true
+                  | EffectCall (Maybe_tail_is_return _)
+                  | Declare _ | Assign _ | NeedValue _ ->
+                    false)
+               || List.exists
+                    (fun (output : Js_output.t) ->
+                      output.output_finished = True)
+                    outputs)
+          in
+          if copy_is_unused then Some (Js_output.concat outputs)
+          else
+            (* The object literal [{...init, f: v}] would copy [init] only after
+               the statements of every override have run, so they could mutate
+               the base before the copy. Copy first, then set each field. *)
+            let copy = E.var id in
+            let assignments =
+              List.concat_map
+                (fun (i, fld_info, set_loc, (output : Js_output.t), value) ->
+                  output.block
+                  @ [
+                      S.exp
+                        (with_source_loc set_loc
+                           (Js_of_lam_block.set_field fld_info copy
+                              (Int32.of_int i) value));
+                    ])
+                overrides
+            in
+            let block =
+              init_output.block
+              @ S.define_variable ~kind:let_kind id
+                  (with_source_loc loc (E.obj ~dup:init_val []))
+                :: assignments
+            in
+            Some
+              (if returns_copy then
+                 Js_output.output_of_block_and_expression
+                   lambda_cxt.continuation block copy
+               else
+                 Js_output.append_output (Js_output.make block)
+                   (compile_lambda lambda_cxt rest)))
     | _ -> None
   and compile_lambda (lambda_cxt : Lam_compile_context.t) (cur_lam : Lambda.t) :
       Js_output.t =
@@ -2058,7 +2565,7 @@ let compile output_prefix =
                     body))))
     | Lapply appinfo -> compile_apply appinfo lambda_cxt
     | Llet (let_kind, id, arg, body) -> (
-      match try_compile_record_spread lambda_cxt id arg body with
+      match try_compile_record_spread lambda_cxt let_kind id arg body with
       | Some output -> output
       | None ->
         (* Order matters..  see comment below in [Lletrec] *)
@@ -2101,10 +2608,10 @@ let compile output_prefix =
       in
       let output_l2 = compile_lambda lambda_cxt l2 in
       Js_output.append_output output_l1 output_l2
-    | Lifthenelse (predicate, t_branch, f_branch) ->
-      compile_ifthenelse predicate t_branch f_branch lambda_cxt
-    | Lstringswitch (l, cases, default) ->
-      compile_stringswitch l cases default lambda_cxt
+    | Lifthenelse (predicate, t_branch, f_branch, locs) ->
+      compile_ifthenelse predicate t_branch f_branch locs lambda_cxt
+    | Lstringswitch (l, cases, default, loc) ->
+      compile_stringswitch l cases default loc lambda_cxt
     | Lswitch (switch_arg, sw) -> compile_switch switch_arg sw lambda_cxt
     | Lstaticraise (i, largs) -> compile_staticraise i largs lambda_cxt
     | Lstaticcatch _ -> compile_staticcatch cur_lam lambda_cxt

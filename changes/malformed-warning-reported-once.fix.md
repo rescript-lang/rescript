@@ -1,0 +1,2 @@
+- Report a malformed `@warning` or `@warnerror` payload and `@@ppwarning` only once.
+- Apply `@warning` and `@@warning` to warnings reported during translation, such as warning 102, also on modules, includes, type constraints, expression statements and floating `@@warning` items.

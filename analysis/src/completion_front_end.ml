@@ -393,7 +393,11 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
       Some text.[offset_no_white]
     else None
   in
-  let pos_of_dot = Pos.pos_of_dot text ~pos:pos_cursor ~offset in
+  (* Only used for a text edit, so in the editor's columns. *)
+  let pos_of_dot =
+    Pos.pos_of_dot text ~pos:pos_cursor ~offset
+    |> Option.map (Pos.to_editor ~text)
+  in
   let char_at_cursor =
     if offset >= 0 && offset < String.length text then text.[offset] else '\n'
   in

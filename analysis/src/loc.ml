@@ -13,11 +13,12 @@ let has_pos ~pos loc = start loc <= pos && pos < end_ loc
     end of the word, like `someIdentifier<cursor>`. Useful in some scenarios. *)
 let has_pos_inclusive_end ~pos loc = start loc <= pos && pos <= end_ loc
 
-let mk_position (pos : Pos.t) =
-  let line, character = pos in
-  Lsp.Types.Position.create ~line ~character
+(* Positions count bytes, the editor UTF-16 code units. *)
+let lsp_position (pos : Lexing.position) =
+  Lsp.Types.Position.create ~line:(pos.pos_lnum - 1)
+    ~character:(Utf16_column.of_position pos)
 
 let range_of_loc (loc : t) =
-  let start = loc |> start |> mk_position in
-  let end_ = loc |> end_ |> mk_position in
-  Lsp.Types.Range.create ~start ~end_
+  Lsp.Types.Range.create
+    ~start:(lsp_position loc.loc_start)
+    ~end_:(lsp_position loc.loc_end)

@@ -22,26 +22,12 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-(* [Typedecl] resolves each external declaration here: an [@inline] constant,
-   an FFI external with its
-   specification, or an intrinsic. An FFI external's errors and warnings are
-   reported here, including unused attributes on its resolved form. *)
+(* [Typedecl] resolves each external declaration here: an FFI external with
+   its specification, or an intrinsic. An FFI external's errors and warnings
+   are reported here, including unused attributes on its resolved form. *)
 let resolve (value_desc : Parsetree.value_description) (prim_name : string) :
     Primitive.resolved_external =
-  if prim_name = Ast_external_mk.inline_const_prim then
-    match Ast_external_mk.inline_const_of_declaration value_desc with
-    | Some c ->
-      {
-        resolved_type = value_desc.pval_type;
-        resolved_attributes = [];
-        resolved_name = "";
-        resolved_kind = Kind_inline_const c;
-      }
-    | None ->
-      Loc_report.raise_errorf ~loc:value_desc.pval_loc
-        "\"%s\" is reserved for %@inline constants" prim_name
-  else if Ast_attributes.is_ffi_external value_desc.pval_attributes prim_name
-  then (
+  if Ast_attributes.is_ffi_external value_desc.pval_attributes prim_name then (
     let {Ast_external_process.pval_type; spec; pval_attributes} =
       Ast_external_process.resolve value_desc.pval_loc value_desc.pval_type
         value_desc.pval_attributes prim_name

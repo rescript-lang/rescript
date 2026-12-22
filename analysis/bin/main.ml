@@ -194,10 +194,11 @@ let main () =
       | "add-missing-cases" -> Codemod.AddMissingCases
       | _ -> raise (Failure "unsupported type")
     in
-    let source = Files.read_file path |> Option.value ~default:"" in
+    let source = Cli.read_buffer path |> Option.value ~default:"" in
     `String
       (Codemod.transform ~source
-         ~pos:(int_of_string line, int_of_string col)
+         ~pos:
+           (Pos.of_editor ~text:source (int_of_string line, int_of_string col))
          ~debug ~typ ~hint)
     |> Yojson.Safe.pretty_to_string ~std:true
     |> print_endline

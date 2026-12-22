@@ -65,10 +65,27 @@ type subtype_context =
   | Coercion_target_variant_does_not_cover_type of {
       variant_name: Path.t;
       primitive: Path.t;
+      unboxed: bool;
     }
+  | Coercion_with_bool_or_unit of {typename: Path.t}
+  | Coercion_from_unknown
+  | Coercion_to_unknown
   | Variant_constructor_runtime_representation_mismatch of {
       variant_name: Path.t;
       issues: Variant_coercion.variant_runtime_representation_issue list;
+    }
+  | Variant_constructor_tag_mismatch of {
+      left_variant_name: Path.t;
+      right_variant_name: Path.t;
+      constructor_name: string;
+      left_tag: Variant_runtime.literal_tag;
+      right_tag: Variant_runtime.literal_tag;
+    }
+  | Variant_constructor_payload_mismatch of {
+      left_variant_name: Path.t;
+      right_variant_name: Path.t;
+      constructor_name: string;
+      payloads: (type_expr list * type_expr list) option;
     }
   | Variant_configurations_mismatch of {
       left_variant_name: Path.t;
@@ -87,6 +104,19 @@ type subtype_context =
       issues: Record_coercion.record_field_subtype_violation list;
     }
   | Coercion_into_private_type of {typename: Path.t}
+  | Class_not_stated of {
+      source: Path.t;
+      source_class: Variant_runtime.Instance.class_name;
+      source_ancestors: Variant_runtime.Instance.class_name list;
+      target: Path.t;
+      target_class: Variant_runtime.Instance.class_name;
+      target_ancestors: Variant_runtime.Instance.class_name list;
+      missing: Variant_runtime.Instance.class_name list;
+    }
+  | Class_of_relative_module of {
+      target: Path.t;
+      class_name: Variant_runtime.Instance.class_name;
+    }
   | Record_array_mismatch of {
       array_record_name: Path.t;
       object_record_name: Path.t;
@@ -874,17 +904,32 @@ let simple_copy t = copy t
 
 let gadt_env env = if Env.has_local_constraints env then Some env else None
 
-let instance ?partial env sch =
-  with_copy_session (fun () ->
-      let env = gadt_env env in
-      let partial =
-        match partial with
-        | None -> None
-        | Some keep -> Some (compute_univars sch, keep)
-      in
-      copy ?env ?partial sch)
+(* Whether [copy] returns the representative [ty] as it is: it is neither
+   generic nor marked by an enclosing copy session. Instantiating such a node
+   needs no copy session of its own. *)
+let is_own_instance ty =
+  ty.level <> generic_level
+  &&
+  match ty.desc with
+  | Tsubst _ -> false
+  | _ -> true
 
-let instance_def sch = with_copy_session (fun () -> copy sch)
+let instance ?partial env sch =
+  let root = repr sch in
+  if Option.is_none partial && is_own_instance root then root
+  else
+    with_copy_session (fun () ->
+        let env = gadt_env env in
+        let partial =
+          match partial with
+          | None -> None
+          | Some keep -> Some (compute_univars sch, keep)
+        in
+        copy ?env ?partial sch)
+
+let instance_def sch =
+  let root = repr sch in
+  if is_own_instance root then root else with_copy_session (fun () -> copy sch)
 
 let instance_list env schl =
   with_copy_session (fun () ->
@@ -3631,6 +3676,44 @@ let coerces_into_private_type env t1 t2 =
     | None -> true)
   | Some _ | None -> false
 
+(* The explanation when [bool] or [unit] is coerced to or from another type,
+   or a variant and an abstract type are coerced to each other, like
+   [Date.t :> t] *)
+let other_type_coercion_context env t1 t2 =
+  let kind t =
+    match extract_concrete_typedecl_opt env t with
+    | Some (_, p, _) when Variant_coercion.is_bool_or_unit p -> `Bool_or_unit p
+    | Some (p, _, {type_kind = Type_variant _ as kind}) -> `Variant (p, kind)
+    | Some _ -> `Other
+    | None -> (
+      match (repr (expand_head env t)).desc with
+      | Tconstr (p, _, _) -> `Abstract p
+      | _ -> `Other)
+  in
+  match (kind t1, kind t2) with
+  | `Bool_or_unit typename, _ | _, `Bool_or_unit typename ->
+    Some (Coercion_with_bool_or_unit {typename})
+  | `Abstract left_typename, `Variant (right_typename, right_type_kind) ->
+    Some
+      (Different_type_kinds
+         {
+           left_typename;
+           right_typename;
+           left_type_kind = Type_abstract;
+           right_type_kind;
+         })
+  | `Variant (left_typename, left_type_kind), `Abstract right_typename ->
+    Some
+      (Different_type_kinds
+         {
+           left_typename;
+           right_typename;
+           left_type_kind;
+           right_type_kind = Type_abstract;
+         })
+  | (`Abstract _ | `Variant _ | `Other), (`Abstract _ | `Variant _ | `Other) ->
+    None
+
 (* Whether a variant constructor coerces to the same-named constructor of the
    target variant, and if not, whether the error can say why *)
 type constructor_coercion =
@@ -3713,6 +3796,114 @@ let variant_is_subtype env (row_desc : row_desc) (ty : type_expr) =
       && is_base_type Predef.path_string
   | _ -> false
 
+(* The class of the values of [t] and its declared superclasses, nearest
+   first: what the first declaration on its expansion chain that states a
+   shape says, as [Variant_layout.recognized_as] reads it. *)
+let class_of env t =
+  let rec walk fuel t =
+    match (repr t).desc with
+    | Tconstr (path, _, _) when fuel > 0 -> (
+      match Env.find_type path env with
+      | {type_shape = Recognized_as (InstanceType (Class {name; ancestors}))} ->
+        Some (name, ancestors)
+      | {type_shape = Recognized_as _ | Never_undefined} -> None
+      | {type_shape = Unstated} | (exception Not_found) -> (
+        match try_expand_once_opt env t with
+        | expanded -> walk (fuel - 1) expanded
+        | exception Cannot_expand -> None))
+    | _ -> None
+  in
+  walk 100 t
+
+(* Whether [t] is nothing but a class: its declaration carries [@instanceOf]
+   itself, and is abstract or a private abbreviation of a type that names
+   another class, of which it declares a subclass. Every instance of the class
+   is then a value of [t]. A declaration with a record, an object or another
+   abstract type behind it, one that has its class only from the type it
+   abbreviates, as [@notUndefined type t = private element] does, or one that
+   restates that class, as [@instanceOf("Element") type t = private element]
+   does, has values that only its own module makes. *)
+let rec names_class ?(fuel = 100) env t =
+  match (repr t).desc with
+  | Tconstr (path, [], _) when fuel > 0 -> (
+    match Env.find_type path env with
+    | {
+     type_kind = Type_abstract;
+     type_attributes;
+     type_manifest;
+     type_private;
+     type_shape;
+    } -> (
+      match
+        ( Runtime_attributes.process_runtime_annotation type_attributes,
+          type_shape )
+      with
+      | Some (Instance_of _), Recognized_as (InstanceType (Class {name})) -> (
+        (* [name] as the shape has it: the attribute writes a relative module
+           as the path from the declaring file *)
+        match type_manifest with
+        | None -> true
+        | Some body -> (
+          let body = expand_head env body in
+          type_private = Private
+          && names_class ~fuel:(fuel - 1) env body
+          &&
+          match class_of env body with
+          | Some (superclass, _) -> superclass <> name
+          | None -> false))
+      | Some (Instance_of _ | Not_undefined | Type_of _), _ | None, _ -> false)
+    | _ -> false
+    | exception Not_found -> false)
+  | _ -> false
+
+(* K(t) in UntaggedVariants.md, from [class_of env t]: the class of a class
+   type and the superclasses its declaration states *)
+let stated_classes (name, ancestors) = name :: ancestors
+
+(* A class of a relative module, as in [@module("./shapes.js")], is found
+   from the file that declares the type. In a package the class names that
+   file ([File]); without one it keeps the path as written, which does not say
+   which file that is, so two declarations with the same path may name two
+   classes. *)
+let class_of_relative_module (name : Variant_runtime.Instance.class_name) =
+  match name.module_ with
+  | Module module_ -> External_ffi_types.is_package_relative_path module_
+  | Global | File _ -> false
+
+(* What the class rule says of [(t1 :> t2)] *)
+type class_coercion =
+  | Stated  (** [t1] states every class [t2] states: the coercion holds *)
+  | Not_stated of {
+      source:
+        Variant_runtime.Instance.class_name
+        * Variant_runtime.Instance.class_name list;
+      target:
+        Variant_runtime.Instance.class_name
+        * Variant_runtime.Instance.class_name list;
+      missing: Variant_runtime.Instance.class_name list;
+    }  (** [missing], nonempty: the classes [t2] states and [t1] does not *)
+  | Relative_module of Variant_runtime.Instance.class_name
+      (** [t1] states the classes of [t2] as written, but this one is of a
+          relative module, which no other declaration is known to state *)
+
+(* The class rule for [t1] a class type and [t2] that names a class, see
+   [names_class]; [None] where it does not apply. *)
+let class_coercion env t1 t2 =
+  match (class_of env t1, class_of env t2) with
+  | Some source, Some target when names_class env t2 -> (
+    let source_classes = stated_classes source in
+    match
+      List.filter
+        (fun c -> not (List.mem c source_classes))
+        (stated_classes target)
+    with
+    | _ :: _ as missing -> Some (Not_stated {source; target; missing})
+    | [] -> (
+      match List.find_opt class_of_relative_module (stated_classes target) with
+      | Some relative -> Some (Relative_module relative)
+      | None -> Some Stated))
+  | _ -> None
+
 let rec subtype_rec env trace t1 t2 cstrs =
   let t1 = repr t1 in
   let t2 = repr t2 in
@@ -3775,8 +3966,51 @@ let rec subtype_rec env trace t1 t2 cstrs =
             cstrs decl.type_variance (List.combine tl1 tl2)
         with Not_found ->
           (trace, t1, t2, !(current_univar_pairs ()), None) :: cstrs)
+      | Tconstr (p1, [], _), Tconstr (p2, [], _)
+        when match class_coercion env t1 t2 with
+             | Some (Stated | Not_stated _) -> true
+             (* The declaration of the class itself is reached through the
+                abbreviations below *)
+             | Some (Relative_module _) -> not (generic_private_abbrev env p1)
+             | None -> false -> (
+        (* A class type coerces to another when it states every class the
+           other states. Where the two types must be equal (an invariant
+           parameter, a mutable field) the check runs both ways, which two
+           declarations stating the same classes pass. *)
+        let refused context =
+          (trace, t1, t2, !(current_univar_pairs ()), Some context) :: cstrs
+        in
+        match class_coercion env t1 t2 with
+        | Some Stated | None -> cstrs
+        | Some
+            (Not_stated
+               {
+                 source = source_class, source_ancestors;
+                 target = target_class, target_ancestors;
+                 missing;
+               }) ->
+          refused
+            (Class_not_stated
+               {
+                 source = p1;
+                 source_class;
+                 source_ancestors;
+                 target = p2;
+                 target_class;
+                 target_ancestors;
+                 missing;
+               })
+        | Some (Relative_module class_name) ->
+          refused (Class_of_relative_module {target = p2; class_name}))
       | Tconstr (p1, _, _), _ when generic_private_abbrev env p1 ->
         subtype_rec env trace (expand_abbrev_opt env t1) t2 cstrs
+      | Tconstr (p, [], _), _ when Path.same p Predef.path_unknown ->
+        (* Only [unknown] itself coerces to and from [unknown] *)
+        (trace, t1, t2, !(current_univar_pairs ()), Some Coercion_from_unknown)
+        :: cstrs
+      | _, Tconstr (p, [], _) when Path.same p Predef.path_unknown ->
+        (trace, t1, t2, !(current_univar_pairs ()), Some Coercion_to_unknown)
+        :: cstrs
       | _, Tconstr _ when coerces_into_private_type env t1 t2 ->
         (* Only the module defining a private record or variant builds its
            values; a coercion from another type would build one anywhere *)
@@ -3807,30 +4041,33 @@ let rec subtype_rec env trace t1 t2 cstrs =
           Variant_coercion.can_try_coerce_variant_to_primitive_opt
             (extract_concrete_typedecl_opt env t2)
         with
-        | Some (p, _, false) ->
-          (* Not @unboxed *)
-          ( trace,
-            t1,
-            t2,
-            !(current_univar_pairs ()),
-            Some
-              (Coercion_target_variant_not_unboxed
-                 {variant_name = p; primitive = path}) )
-          :: cstrs
-        | Some (p, constructors, true) ->
-          if
+        | Some (p, constructors, unboxed) -> (
+          (* A catch-all case like [String(string)] holds the primitive, and
+             only an unboxed variant represents it as the primitive itself *)
+          let covered =
             Variant_coercion.variant_has_case_covering_type constructors
               ~path_is_same_fn:(fun p -> Path.same p path)
-          then cstrs
-          else
+          in
+          match (covered, unboxed) with
+          | true, true -> cstrs
+          | true, false ->
+            ( trace,
+              t1,
+              t2,
+              !(current_univar_pairs ()),
+              Some
+                (Coercion_target_variant_not_unboxed
+                   {variant_name = p; primitive = path}) )
+            :: cstrs
+          | false, _ ->
             ( trace,
               t1,
               t2,
               !(current_univar_pairs ()),
               Some
                 (Coercion_target_variant_does_not_cover_type
-                   {variant_name = p; primitive = path}) )
-            :: cstrs
+                   {variant_name = p; primitive = path; unboxed}) )
+            :: cstrs)
         | None ->
           (* Unclear when this case actually happens. *)
           ( trace,
@@ -3878,7 +4115,17 @@ let rec subtype_rec env trace t1 t2 cstrs =
                || Variant_coercion.is_bool_or_unit p2 ->
           (* No other type coerces to or from [bool] or [unit], and the
              variant errors below would describe them as variants *)
-          (trace, t1, t2, !(current_univar_pairs ()), None) :: cstrs
+          ( trace,
+            t1,
+            t2,
+            !(current_univar_pairs ()),
+            Some
+              (Coercion_with_bool_or_unit
+                 {
+                   typename =
+                     (if Variant_coercion.is_bool_or_unit p1 then p1 else p2);
+                 }) )
+          :: cstrs
         | ( ( p1,
               _,
               {
@@ -3915,19 +4162,14 @@ let rec subtype_rec env trace t1 t2 cstrs =
                    {left_variant_name = p1; right_variant_name = p2; issue}) )
             :: cstrs
           | Ok () ->
-            let c1_len = List.length c1 in
-            if c1_len > List.length c2 then
-              let c1_constructor_names =
-                c1 |> List.map (fun c -> c.cd_id.name)
-              in
-              let c2_constructor_names =
-                c2 |> List.map (fun c -> c.cd_id.name)
-              in
-              let incompatible_constructor_names =
-                c1_constructor_names
-                |> List.filter (fun name ->
-                    not (List.mem name c2_constructor_names))
-              in
+            let c2_constructor_names = c2 |> List.map (fun c -> c.cd_id.name) in
+            let incompatible_constructor_names =
+              c1
+              |> List.filter_map (fun c ->
+                  if List.mem c.cd_id.name c2_constructor_names then None
+                  else Some c.cd_id.name)
+            in
+            if incompatible_constructor_names <> [] then
               ( trace,
                 t1,
                 t2,
@@ -3943,7 +4185,7 @@ let rec subtype_rec env trace t1 t2 cstrs =
                      }) )
               :: cstrs
             else
-              let constructor_map = Hashtbl.create c1_len in
+              let constructor_map = Hashtbl.create (List.length c2) in
               c2
               |> List.iteri (fun position (c : Types.constructor_declaration) ->
                   Hashtbl.add constructor_map (Ident.name c.cd_id) (c, position));
@@ -3951,71 +4193,88 @@ let rec subtype_rec env trace t1 t2 cstrs =
                 c1
                 |> List.mapi
                      (fun position1 (c : Types.constructor_declaration) ->
+                       let constructor_name = Ident.name c.cd_id in
+                       let payload_mismatch payloads =
+                         Fails_with
+                           (Variant_constructor_payload_mismatch
+                              {
+                                left_variant_name = p1;
+                                right_variant_name = p2;
+                                constructor_name;
+                                payloads;
+                              })
+                       in
+                       (* The tags agree, or the error names both *)
+                       let check_tags position2 coerce_payloads =
+                         let left_tag =
+                           Variant_runtime.constructor_tag layout1 position1
+                         in
+                         let right_tag =
+                           Variant_runtime.constructor_tag layout2 position2
+                         in
+                         if
+                           Variant_coercion.variant_representation_matches
+                             left_tag right_tag
+                         then coerce_payloads ()
+                         else
+                           Fails_with
+                             (Variant_constructor_tag_mismatch
+                                {
+                                  left_variant_name = p1;
+                                  right_variant_name = p2;
+                                  constructor_name;
+                                  left_tag;
+                                  right_tag;
+                                })
+                       in
+                       (* Whether payload types [tl1] coerce to [tl2] *)
+                       let payloads_coerce tl1 tl2 =
+                         match subtype_list env trace tl1 tl2 cstrs with
+                         | lst -> List.length lst = List.length cstrs
+                         | exception _ -> false
+                       in
                        match
-                         ( c,
-                           Hashtbl.find_opt constructor_map (Ident.name c.cd_id)
-                         )
+                         (c, Hashtbl.find_opt constructor_map constructor_name)
                        with
                        | ( {Types.cd_args = Cstr_record fields1},
                            Some
                              ({Types.cd_args = Cstr_record fields2}, position2)
                          ) ->
-                         if
-                           Variant_coercion.variant_representation_matches
-                             (Variant_runtime.constructor_tag layout1 position1)
-                             (Variant_runtime.constructor_tag layout2 position2)
-                         then
-                           let violations, tl1, tl2 =
-                             Record_coercion.check_record_fields fields1 fields2
-                           in
-                           match violations with
-                           | [] -> (
-                             try
-                               let lst = subtype_list env trace tl1 tl2 cstrs in
-                               if List.length lst = List.length cstrs then
-                                 Coerces
-                               else Fails_unexplained
-                               (* TODO(subtype-errors) Variant constructor inline record field type mismatch *)
-                             with _ ->
-                               Fails_unexplained
-                               (* TODO(subtype-errors) Variant constructor inline record field type mismatch *)
-                             )
-                           | violations ->
-                             (* The inline record types are named like the
-                                compiler prints them, e.g. [v1.A]. *)
-                             let inline_record_name p =
-                               Path.Pdot (p, Ident.name c.cd_id, Path.nopos)
+                         check_tags position2 (fun () ->
+                             let violations, tl1, tl2 =
+                               Record_coercion.check_record_fields fields1
+                                 fields2
                              in
-                             Fails_with
-                               (Record_fields_mismatch
-                                  {
-                                    left_record_name = inline_record_name p1;
-                                    right_record_name = inline_record_name p2;
-                                    issues = violations;
-                                  })
-                         else
-                           Fails_unexplained
-                           (* TODO(subtype-errors) Variant constructor representation mismatch*)
+                             match violations with
+                             | [] ->
+                               if payloads_coerce tl1 tl2 then Coerces
+                               else payload_mismatch None
+                             | violations ->
+                               (* The inline record types are named like the
+                                  compiler prints them, e.g. [v1.A]. *)
+                               let inline_record_name p =
+                                 Path.Pdot (p, constructor_name, Path.nopos)
+                               in
+                               Fails_with
+                                 (Record_fields_mismatch
+                                    {
+                                      left_record_name = inline_record_name p1;
+                                      right_record_name = inline_record_name p2;
+                                      issues = violations;
+                                    }))
                        | ( {Types.cd_args = Cstr_tuple tl1},
                            Some ({Types.cd_args = Cstr_tuple tl2}, position2) )
                          ->
-                         if
-                           Variant_coercion.variant_representation_matches
-                             (Variant_runtime.constructor_tag layout1 position1)
-                             (Variant_runtime.constructor_tag layout2 position2)
-                         then
-                           try
-                             let lst = subtype_list env trace tl1 tl2 cstrs in
-                             if List.length lst = List.length cstrs then Coerces
-                             else Fails_unexplained
-                             (* TODO(subtype-errors) Variant constructor tuple mismatch *)
-                           with _ -> Fails_unexplained
-                           (* TODO(subtype-errors) Variant constructor tuple mismatch *)
-                         else
-                           Fails_unexplained
-                           (* TODO(subtype-errors) Variant constructor tuple mismatch *)
-                       | _ -> Fails_unexplained
-                       (* TODO(subtype-errors) Variant other issue *))
+                         check_tags position2 (fun () ->
+                             if payloads_coerce tl1 tl2 then Coerces
+                             else payload_mismatch (Some (tl1, tl2)))
+                       | _, Some _ ->
+                         (* An inline record on one side, a tuple on the
+                            other *)
+                         payload_mismatch None
+                       | _, None ->
+                         (* Reported above as a missing constructor *)
+                         Fails_unexplained)
               in
               if
                 List.for_all
@@ -4097,7 +4356,12 @@ let rec subtype_rec env trace t1 t2 cstrs =
                  }) )
           :: cstrs
         | exception Not_found ->
-          (trace, t1, t2, !(current_univar_pairs ()), None) :: cstrs)
+          ( trace,
+            t1,
+            t2,
+            !(current_univar_pairs ()),
+            other_type_coercion_context env t1 t2 )
+          :: cstrs)
       (* | (_, Tconstr(p2, _, _)) when generic_private_abbrev false env p2 ->
          subtype_rec env trace t1 (expand_abbrev_opt env t2) cstrs *)
       | Tobject f1, Tobject f2
@@ -4618,6 +4882,7 @@ let nondep_extension_constructor env mid ext =
         ext_attributes = ext.ext_attributes;
         ext_loc = ext.ext_loc;
         ext_is_exception = ext.ext_is_exception;
+        ext_identity = ext.ext_identity;
       })
 
 let same_constr env t1 t2 =

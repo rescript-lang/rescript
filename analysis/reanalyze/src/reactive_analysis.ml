@@ -48,7 +48,7 @@ let process_cmt_infos ~config ~cmt_file_path cmt_infos : cmt_file_result option
     let is_interface_ =
       match cmt_infos.cmt_annots with
       | Interface _ -> true
-      | _ -> Filename.check_suffix source_file "i"
+      | _ -> false
     in
     let module_name = source_file |> Paths.get_module_name in
     let dce_file_context : Dce_file_processing.file_context =

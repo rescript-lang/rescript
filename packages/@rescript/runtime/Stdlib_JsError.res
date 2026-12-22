@@ -45,6 +45,7 @@ module URIError = {
   let throwWithMessage = s => make(s)->throw
 }
 
+@inline
 let panic = msg => make(`Panic! ${msg}`)->throw
 
 external toJsExn: t => Stdlib_JsExn.t = "%identity"

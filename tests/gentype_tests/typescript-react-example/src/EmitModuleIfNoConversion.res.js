@@ -6,7 +6,8 @@ function foo(t) {
     console.log("A");
     return;
   }
-  console.log("B" + t.name);
+  let name = t.name;
+  console.log("B" + name);
 }
 
 let X = {

@@ -1,0 +1,166 @@
+References src/IncludeDeclarationsIntfUse.res 0:32
+[
+  {
+    "range": {
+      "end": { "character": 33, "line": 0 },
+      "start": { "character": 32, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 33, "line": 6 },
+      "start": { "character": 32, "line": 6 }
+    },
+    "uri": "file:///IncludeDeclarationsIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 7 },
+      "start": { "character": 9, "line": 7 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 12, "line": 1 },
+      "start": { "character": 11, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 14, "line": 6 },
+      "start": { "character": 13, "line": 6 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 0 },
+      "start": { "character": 9, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.resi"
+  }
+]
+
+References src/IncludeDeclarationsIntfUse.res 2:32
+[
+  {
+    "range": {
+      "end": { "character": 34, "line": 2 },
+      "start": { "character": 32, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 3 },
+      "start": { "character": 6, "line": 3 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 6, "line": 2 },
+      "start": { "character": 4, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.resi"
+  }
+]
+
+References src/IncludeDeclarationsIntfUse.res 4:44
+[
+  {
+    "range": {
+      "end": { "character": 45, "line": 4 },
+      "start": { "character": 44, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 13, "line": 2 },
+      "start": { "character": 12, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.res"
+  },
+  {
+    "range": {
+      "end": { "character": 11, "line": 1 },
+      "start": { "character": 10, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsIntf.resi"
+  }
+]
+
+Rename src/IncludeDeclarationsIntfUse.res 6:32 Q
+[
+  {
+    "edits": [
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 33, "line": 0 },
+          "start": { "character": 32, "line": 0 }
+        }
+      },
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 33, "line": 6 },
+          "start": { "character": 32, "line": 6 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsIntfUse.res",
+      "version": 0
+    }
+  },
+  {
+    "edits": [
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 10, "line": 0 },
+          "start": { "character": 9, "line": 0 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsIntf.resi",
+      "version": 0
+    }
+  },
+  {
+    "edits": [
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 10, "line": 7 },
+          "start": { "character": 9, "line": 7 }
+        }
+      },
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 12, "line": 1 },
+          "start": { "character": 11, "line": 1 }
+        }
+      },
+      {
+        "newText": "Q",
+        "range": {
+          "end": { "character": 14, "line": 6 },
+          "start": { "character": 13, "line": 6 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsIntf.res",
+      "version": 0
+    }
+  }
+]
+

@@ -10,7 +10,7 @@ exception Error of Location.t * error
 (* Utilities for compiling "module rec" definitions *)
 
 let undefined_location loc =
-  let fname, line, char = Location.get_pos_info loc.Location.loc_start in
+  let fname, line, char = Utf16_column.pos_info loc.Location.loc_start in
   let fname = Filename.basename fname in
   const
     (Const_block
@@ -25,15 +25,15 @@ let init_shape modl =
       {
         name = "Module";
         num_nonconst = 2;
-        runtime = Ast_untagged_variants.generated_block_runtime ~name:"Module";
+        runtime = Runtime_attributes.generated_block_runtime ~name:"Module";
       }
   in
   let value_tag_info : Lambda.tag_info =
     Blk_constructor
       {
-        name = "value";
+        name = "Value";
         num_nonconst = 2;
-        runtime = Ast_untagged_variants.generated_block_runtime ~name:"value";
+        runtime = Runtime_attributes.generated_block_runtime ~name:"Value";
       }
   in
   let rec init_shape_mod env mty =
@@ -57,12 +57,21 @@ let init_shape modl =
       let init_v =
         match Ctype.expand_head env ty with
         | t when is_function t ->
-          const_constructor
-            (Ast_untagged_variants.generated_tag ~name:"Function")
+          const_constructor (Runtime_attributes.generated_tag ~name:"Function")
         | _ -> raise Not_found
       in
       add_name init_v id :: init_shape_struct env rem
-    | Sig_value (_, {val_kind = Val_prim _}) :: rem -> init_shape_struct env rem
+    | Sig_value (id, {val_kind = Val_prim {prim_kind = Kind_inline_const c}})
+      :: rem ->
+      (* The field of a constant is known before the module is defined *)
+      let init_v =
+        Const_block (value_tag_info, [Translcore.lambda_of_inline_const c])
+      in
+      add_name init_v id :: init_shape_struct env rem
+    | Sig_value
+        (_, {val_kind = Val_prim {prim_kind = Kind_intrinsic | Kind_external _}})
+      :: rem ->
+      init_shape_struct env rem
     | Sig_type (id, tdecl, _) :: rem ->
       init_shape_struct (Env.add_type ~check:false id tdecl env) rem
     | Sig_typext _ :: _ -> raise Not_found

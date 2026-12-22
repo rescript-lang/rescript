@@ -49,9 +49,16 @@ let flatten_map =
           S.block (List.map (fun arg -> self.statement self (S.exp arg)) args)
         | Exp {expression_desc = Cond (a, b, c); comment; source_loc} ->
           (* A branch whose value is pure leaves nothing to run *)
-          let branch e =
+          let branch (e : J.expression) =
             if Js_analyzer.no_side_effect_expression e then []
-            else [self.statement self (S.exp e)]
+            else
+              let stmt = S.exp e in
+              let stmt =
+                match e.source_loc with
+                | None -> stmt
+                | Some _ -> {stmt with source_loc = e.source_loc}
+              in
+              [self.statement self stmt]
           in
           let statement_desc : J.statement_desc =
             match (branch b, branch c) with
@@ -60,6 +67,11 @@ let flatten_map =
               else Exp a
             | [], ifnot -> If (E.not a, ifnot, [])
             | ifso, ifnot -> If (a, ifso, ifnot)
+          in
+          let source_loc =
+            match source_loc with
+            | Some _ -> source_loc
+            | None -> x.source_loc
           in
           {statement_desc; comment; source_loc}
         | Exp
@@ -79,12 +91,22 @@ let flatten_map =
           (*   (S.block (List.rev_append rest_rev [S.exp (E.assign a  last_one)])) *)
           | _ -> assert false)
         | Return {expression_desc = Cond (a, b, c); comment; source_loc} ->
+          let return_with_loc (e : J.expression) =
+            let stmt = S.return_stmt e in
+            let stmt =
+              match e.source_loc with
+              | None -> stmt
+              | Some _ -> {stmt with source_loc = e.source_loc}
+            in
+            self.statement self stmt
+          in
+          let source_loc =
+            match source_loc with
+            | Some _ -> source_loc
+            | None -> x.source_loc
+          in
           {
-            statement_desc =
-              If
-                ( a,
-                  [self.statement self (S.return_stmt b)],
-                  [self.statement self (S.return_stmt c)] );
+            statement_desc = If (a, [return_with_loc b], [return_with_loc c]);
             comment;
             source_loc;
           }

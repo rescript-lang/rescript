@@ -23,6 +23,11 @@ val get_input_name : unit -> string
 val set_input_name : string -> unit
 val print_loc : formatter -> Location.t -> unit
 
+val print_columns :
+  formatter -> file:string -> (int * int) * (int * int) -> unit
+(** Print a file and a range like [print_loc], from the start's and the end's
+    line and column. The columns are in UTF-16 code units, counted from 0. *)
+
 val prerr_warning : Location.t -> Warnings.t -> unit
 
 val warning_printer : (Location.t -> formatter -> Warnings.t -> unit) ref

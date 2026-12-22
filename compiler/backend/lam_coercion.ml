@@ -103,7 +103,7 @@ let handle_exports (meta : Lam_stats.t) (lambda_exports : Lambda.t list)
             let newid = Ident.rename original_export_id in
             Js_ts_annot.rename ~from:original_export_id ~to_:newid;
             let kind : Lambda.let_kind = Alias in
-            Lam_util.alias_ident_or_global meta newid id NA;
+            Lam_util.alias_ident meta newid id;
             {
               acc with
               export_list = newid :: acc.export_list;
@@ -187,6 +187,21 @@ let rec flatten (acc : Lam_group.t list) (lam : Lambda.t) :
   | Lsequence (l, r) ->
     let res, l = flatten acc l in
     flatten (Lam_group.nop_cons res l) r
+  | Lifthenelse (a, (Lprim {primitive = Praise} as b), c, locs)
+    when match c with
+         | Lconst _ -> false
+         | _ -> true ->
+    (* Match [Lam_compile.compile_ifthenelse] for top-level bindings so a
+       guarded export like [let x = if c { throw(E) } else { @inline ... }]
+       still splits into a guard [Nop] and [Single (_, x, c)]. *)
+    let if_loc, then_loc =
+      match locs with
+      | No_if_locs -> (Location.none, Lambda.no_branch_loc)
+      | If_locs {if_loc; then_loc} -> (if_loc, then_loc)
+    in
+    let guard = Lambda.if_ ~loc:if_loc ~then_loc a b Lambda.lambda_unit in
+    let res, l = flatten acc guard in
+    flatten (Lam_group.nop_cons res l) c
   | x -> (x, acc)
 
 (** Invarinat to hold:
@@ -210,13 +225,3 @@ let coerce_and_group_big_lambda (meta : Lam_stats.t) lam : t * Lam_stats.t =
        TODO: FIXME later
     *)
     assert false
-(* {
-   export_list = meta.exports;
-   export_set = meta.export_idents;
-   export_map = Map_ident.empty ;
-   (** not used in code generation, mostly used
-      for store some information in cmj files *)
-   groups = [Nop lam] ;
-   (* all code to be compiled later = original code + rebound coercions *)
-   }
-   , meta *)

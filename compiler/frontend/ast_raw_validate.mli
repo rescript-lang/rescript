@@ -31,10 +31,13 @@ val validate_raw_source :
   ?is_function:int option ref ->
   loc:Location.t ->
   offset:int ->
+  ?written:string ->
+  ?written_offset:(int -> int) ->
   string ->
   unit
-(** Validate JavaScript source using the same rules as raw extensions.
-    [offset] accounts for delimiters preceding the source in its location. *)
+(** Validate JavaScript source using the same rules as raw extensions. The
+    source is written [offset] bytes after the start of [loc]; see
+    [Bs_flow_ast_utils.check_flow_errors] for [written] and [written_offset]. *)
 
 val raw_as_string_exp_exn :
   kind:Js_raw_info.raw_kind ->

@@ -145,6 +145,12 @@ type primitive =
   | Psome_not_nest
       (** [Some x] where [x] cannot itself be [undefined], so no wrapping is
           needed. *)
+  | Pnot_nested_option
+      (** The identity on an option whose payload cannot be [undefined], so
+          it is never the block that represents [Some] of undefined. The
+          translation of a call marks such arguments, so that the body of an
+          inlined function unwraps them without
+          [Primitive_option.valFromOption]. *)
   (* Operations on heap blocks *)
   | Pmakeblock of tag_info
   | Pfield of int * field_dbg_info
@@ -373,16 +379,17 @@ type t = private
   | Lswitch of t * lambda_switch
   (* switch on strings, clauses are sorted by string order,
      strings are pairwise distinct *)
-  | Lstringswitch of t * (string * t) list * t option
+  | Lstringswitch of
+      t * (string * t * branch_loc) list * (t * branch_loc) option * Location.t
   | Lstaticraise of int * t list
-  | Lstaticcatch of t * (int * Ident.t list) * t
+  | Lstaticcatch of t * (int * Ident.t list) * t * branch_loc
   | Ltrywith of t * Ident.t * t
   | Ltryfinally of t * t
       (** [Ltryfinally (body, finally)] evaluates [body], then [finally] however
           [body] is left (normally, by an exception, or by break/continue/return),
           and has the value of [body]. A try with both catch and finally is an
           [Ltryfinally] around an [Ltrywith]. *)
-  | Lifthenelse of t * t * t
+  | Lifthenelse of t * t * t * if_locs
   | Lsequence of t * t
   | Lbreak
   | Lcontinue
@@ -401,7 +408,24 @@ and lfunction = {
 
 and prim_info = private {primitive: primitive; args: t list; loc: Location.t}
 
-and lambda_apply = private {ap_func: t; ap_args: t list; ap_loc: Location.t}
+and lambda_apply = private {
+  ap_func: t;
+  ap_args: t list;
+  ap_loc: Location.t;
+  ap_result_not_nested: bool;
+      (** The call's own type is [option<t>], where [t] cannot be [undefined]:
+          a body inlined here returns a [Some(v)] as [v], without
+          [Primitive_option.some]. Set by the translation of a call and by
+          [Lam_beta_reduce.propagate_beta_reduce]. *)
+}
+
+and branch_loc =
+  | No_branch_loc
+  | Branch_loc of {pat_loc: Location.t; body_loc: Location.t}
+
+and if_locs =
+  | No_if_locs
+  | If_locs of {if_loc: Location.t; then_loc: branch_loc; else_loc: branch_loc}
 
 and switch_key =
   | Switch_int of int
@@ -413,14 +437,20 @@ and switch_dispatch =
 
 and 'a switch = {
   sw_consts_full: bool;
-  sw_consts: (switch_key * 'a) list;
+  sw_consts: (switch_key * 'a * branch_loc) list;
   sw_blocks_full: bool;
-  sw_blocks: (switch_key * 'a) list;
-  sw_failaction: 'a option; (* Action to take if failure *)
+  sw_blocks: (switch_key * 'a * branch_loc) list;
+  sw_failaction: ('a * branch_loc) option; (* Action to take if failure *)
   sw_dispatch: switch_dispatch;
+  sw_loc: Location.t;
 }
 
 and lambda_switch = t switch
+
+val has_loc : Location.t -> bool
+val no_branch_loc : branch_loc
+val branch_loc : ?pat_loc:Location.t -> Location.t -> branch_loc
+val has_branch_loc : branch_loc -> bool
 
 (* Sharing key *)
 
@@ -445,6 +475,8 @@ val is_immutable_block : tag_info -> bool
 val const_some_none_depth : structured_constant -> int
 
 val const_is_allocating : structured_constant -> bool
+
+val const_has_identity : structured_constant -> bool
 
 val lfunction_can_be_inlined : lfunction -> bool
 (** Whether the function may give way to the code it runs: its body replacing
@@ -486,7 +518,7 @@ val may_skip_operands : primitive -> bool
     depending on its value, as [&&] and [||] do. Others evaluate all of them,
     left to right. *)
 
-val apply : t -> t list -> Location.t -> t
+val apply : ?result_not_nested:bool -> t -> t list -> Location.t -> t
 
 val function_ :
   loc:Location.t ->
@@ -501,23 +533,36 @@ val letrec : (Ident.t * t) list -> t -> t
 
 val prim : primitive:primitive -> args:t list -> Location.t -> t
 
-val untagged_plan : lambda_switch -> t Untagged_dispatch.tree option
+val untagged_plan :
+  lambda_switch -> (t * branch_loc) Untagged_dispatch.tree option
 (** The dispatch of a switch on an untagged variant, which the code generator
     prints and constant folding evaluates *)
 
 val switch : t -> lambda_switch -> t
 
-val stringswitch : t -> (string * t) list -> t option -> t
+val stringswitch :
+  ?loc:Location.t ->
+  t ->
+  (string * t * branch_loc) list ->
+  (t * branch_loc) option ->
+  t
 
 val staticraise : int -> t list -> t
 
-val staticcatch : t -> int * Ident.t list -> t -> t
+val staticcatch : ?loc:branch_loc -> t -> int * Ident.t list -> t -> t
 
 val try_ : t -> Ident.t -> t -> t
 
 val try_finally : t -> t -> t
 
-val if_ : t -> t -> t -> t
+val if_ :
+  ?loc:Location.t ->
+  ?then_loc:branch_loc ->
+  ?else_loc:branch_loc ->
+  t ->
+  t ->
+  t ->
+  t
 
 val seq : t -> t -> t
 
@@ -537,9 +582,9 @@ val assign : Ident.t -> t -> t
 
 val not_ : Location.t -> t -> t
 
-val sequor : t -> t -> t
+val sequor : loc:Location.t -> t -> t -> t
 
-val sequand : t -> t -> t
+val sequand : loc:Location.t -> t -> t -> t
 
 val eq_approx : t -> t -> bool
 

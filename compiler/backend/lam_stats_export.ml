@@ -26,6 +26,19 @@
 
 let single_na = Js_cmj_format.single_na
 
+(* An external with a package-relative path, such as [@module("./x.js")], is
+   imported relative to its own file, so a body that calls one breaks when
+   inlined in a module in another directory. The type checker keeps such an
+   external itself out of other modules (Primitive.no_cross_module_inline);
+   this keeps out the functions that call it, including the wrapper it
+   exports the external through. *)
+let rec calls_relative_external (lam : Lambda.t) =
+  (match lam with
+    | Lprim {primitive = Pjs_call {prim_name; ffi}} ->
+      External_ffi_types.is_relative ffi ~prim_name
+    | _ -> false)
+  || Lambda_traverse.shallow_exists calls_relative_external lam
+
 let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
     Js_cmj_format.cmj_value Map_string.t =
   List.fold_left
@@ -59,52 +72,69 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
                | Const_js_false ))
         | None ->
           optlam
-        | Some lambda ->
-          if not !((Js_config.current ()).cross_module_inline) then None
-          else if
-            Lam_analysis.safe_to_inline lambda
-            (* when inlning a non function, we have to be very careful,
-               only truly immutable values can be inlined
-            *)
-          then
-            match lambda with
-            | Lfunction {attr = {inline = Always_inline}}
-            (* FIXME: is_closed lambda is too restrictive
-               It precludes ues cases
-               - inline forEach but not forEachU
-            *)
-            | Lfunction {attr = {is_a_functor = true}} ->
-              if Lam_closure.is_closed lambda (* TODO: seriealize more*) then
-                optlam
-              else None
-            | _ ->
-              let lam_size =
-                Lam_analysis.size_upto ~limit:Lam_analysis.small_inline_size
-                  lambda
-              in
-              (* TODO:
-                 1. global need re-assocate when do the beta reduction
-                 2. [lambda_exports] is not precise
-              *)
-              let free_variables =
-                Lam_closure.free_variables Set_ident.empty Map_ident.empty
-                  lambda
-              in
-              if
-                lam_size < Lam_analysis.small_inline_size
-                && Map_ident.is_empty free_variables
-              then (
-                Ir_log.dwarn ~__POS__ "%s recorded for inlining @." x.name;
-                optlam)
-              else None
-          else None
+        | Some lambda -> (
+          match lambda with
+          | Lfunction
+              {
+                attr = {inline = Always_inline; async; directive; is_a_functor};
+                loc;
+              } -> (
+            (* An [@inline] function or functor: other modules inline its
+               body too, when they can. It must be closed, since the body is
+               copied without its environment. Other values keep only the
+               constants above. *)
+            let not_stored =
+              if async then Some "it is async"
+              else if Option.is_some directive then Some "it has a directive"
+              else if calls_relative_external lambda then
+                Some "it calls an external with a path relative to this file"
+              else if
+                (* [Lam_pass_sroa] has turned a local ref or mutable record
+                   into a variable that [Lassign] updates. Other modules
+                   inline the body before their own sroa, in passes that
+                   assume no variable is assigned yet. *)
+                not
+                  (Set_ident.is_empty
+                     (Lambda_traverse.assigned_variables lambda))
+              then Some "it updates a local ref or mutable record"
+              else if Lam_closure.is_closed lambda then None
+              else
+                (* The first variable that [Lam_closure.is_closed] objects
+                   to: other modules are global and fine to name. *)
+                match
+                  Map_ident.fold
+                    (fun id _ found ->
+                      match found with
+                      | None when not (Ident.global id) -> Some id
+                      | _ -> found)
+                    (Lam_closure.free_variables Set_ident.empty Map_ident.empty
+                       lambda)
+                    None
+                with
+                | Some id ->
+                  Some ("it uses " ^ Ident.name id ^ ", a value of this module")
+                | None -> None
+            in
+            match not_stored with
+            | None -> optlam
+            | Some reason ->
+              Inline_not_stored.report x (fun () ->
+                  Loc_report.prerr_warning loc
+                    (Warnings.Inline_not_stored
+                       ((if is_a_functor then "functor" else "function"), reason)));
+              None)
+          | _ -> None)
       in
       match (arity, persistent_closed_lambda) with
       | Single Arity_na, (None | Some (Lconst Const_module_alias)) -> acc
       | Submodule [||], None -> acc
       | _ ->
         let cmj_value : Js_cmj_format.cmj_value =
-          {arity; persistent_closed_lambda}
+          {
+            arity;
+            persistent_closed_lambda =
+              Option.map Lambda_traverse.drop_locations persistent_closed_lambda;
+          }
         in
         Map_string.add x.name cmj_value acc)
     Map_string.empty meta.exports

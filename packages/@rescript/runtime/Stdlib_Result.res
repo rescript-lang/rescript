@@ -17,42 +17,49 @@ let getOrThrow = (x, ~message=?) =>
     )
   }
 
+@inline
 let mapOr = (opt, default, f) =>
   switch opt {
   | Ok(x) => f(x)
   | Error(_) => default
   }
 
+@inline
 let map = (opt, f) =>
   switch opt {
   | Ok(x) => Ok(f(x))
   | Error(_) as result => result
   }
 
+@inline
 let flatMap = (opt, f) =>
   switch opt {
   | Ok(x) => f(x)
   | Error(_) as result => result
   }
 
+@inline
 let getOr = (opt, default) =>
   switch opt {
   | Ok(x) => x
   | Error(_) => default
   }
 
+@inline
 let isOk = x =>
   switch x {
   | Ok(_) => true
   | Error(_) => false
   }
 
+@inline
 let isError = x =>
   switch x {
   | Ok(_) => false
   | Error(_) => true
   }
 
+@inline
 let equal = (a, b, eqOk, eqError) =>
   switch (a, b) {
   | (Ok(a), Ok(b)) => eqOk(a, b)
@@ -61,6 +68,7 @@ let equal = (a, b, eqOk, eqError) =>
   | (Error(a), Error(b)) => eqError(a, b)
   }
 
+@inline
 let compare = (a, b, cmpOk, cmpError) =>
   switch (a, b) {
   | (Ok(a), Ok(b)) => cmpOk(a, b)
@@ -69,12 +77,14 @@ let compare = (a, b, cmpOk, cmpError) =>
   | (Error(a), Error(b)) => cmpError(a, b)
   }
 
+@inline
 let forEach = (r, f) =>
   switch r {
   | Ok(ok) => f(ok)
   | Error(_) => ()
   }
 
+@inline
 let mapError = (r, f) =>
   switch r {
   | Ok(_) as result => result

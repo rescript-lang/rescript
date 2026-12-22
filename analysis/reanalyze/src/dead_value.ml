@@ -399,11 +399,7 @@ let rec process_signature_item ~config ~decls ~file ~do_types ~do_values
   | Sig_value (id, {Types.val_loc = loc; val_kind = kind; val_type})
     when do_values ->
     if not loc.Location.loc_ghost then
-      let is_primitive =
-        match kind with
-        | Val_prim _ -> true
-        | _ -> false
-      in
+      let is_primitive = not (Types.is_module_field kind) in
       if (not is_primitive) || !Config.analyze_externals then
         let optional_args =
           val_type |> Dead_optional_args.from_type_expr

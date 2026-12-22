@@ -1,0 +1,4 @@
+Create Interface src/CreateInterfaceBom.res
+type rec t = {name: string, age: int}
+and u = A | B
+

@@ -1,0 +1,1 @@
+- Inline `@inline` functions of other modules when they are called through a variable, as in `let f = M.f` or `let {f} = module(M)`.

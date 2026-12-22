@@ -24,8 +24,14 @@
 
 let unsafe_mapper = Bs_builtin_ppx.mapper
 
+(* The built-in PPX runs in the scope of the leading [@@warning] items. The
+   type checker applies and reports them, so here they are only applied, and
+   the scope ends before type checking. [replay_warning_scope] applies its
+   list from the end. *)
 let rewrite_signature (ast : Parsetree.signature) : Parsetree.signature =
-  Bs_ast_invariant.iter_warnings_on_sigi ast;
+  Builtin_attributes.replay_warning_scope
+    (List.rev (Bs_ast_invariant.leading_attributes_of_signature ast))
+  @@ fun () ->
   Ast_config.process_sig ast;
   let ast =
     match !((Js_config.current ()).jsx_version) with
@@ -44,7 +50,9 @@ let rewrite_signature (ast : Parsetree.signature) : Parsetree.signature =
     result
 
 let rewrite_implementation (ast : Parsetree.structure) : Parsetree.structure =
-  Bs_ast_invariant.iter_warnings_on_stru ast;
+  Builtin_attributes.replay_warning_scope
+    (List.rev (Bs_ast_invariant.leading_attributes_of_structure ast))
+  @@ fun () ->
   Ast_config.process_str ast;
   let ast =
     match !((Js_config.current ()).jsx_version) with

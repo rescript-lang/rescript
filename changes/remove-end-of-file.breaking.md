@@ -1,0 +1,1 @@
+- `End_of_file` is no longer a predefined exception. Nothing in ReScript raises it; declare `exception End_of_file` if code still uses it.

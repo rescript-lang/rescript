@@ -37,18 +37,13 @@ let get_source_directories ~include_dev ~base_dir config =
   | None -> []
   | Some item -> handle_item "" item
 
+let is_compiled_implementation = String.ends_with ~suffix:".cmt"
+let is_compiled_interface = String.ends_with ~suffix:".cmti"
 let is_compiled_file name =
-  Filename.check_suffix name ".cmt" || Filename.check_suffix name ".cmti"
+  is_compiled_implementation name || is_compiled_interface name
 
-let is_implementation name =
-  Filename.check_suffix name ".re"
-  || Filename.check_suffix name ".res"
-  || Filename.check_suffix name ".ml"
-
-let is_interface name =
-  Filename.check_suffix name ".rei"
-  || Filename.check_suffix name ".resi"
-  || Filename.check_suffix name ".mli"
+let is_implementation = String.ends_with ~suffix:Literals.suffix_res
+let is_interface = String.ends_with ~suffix:Literals.suffix_resi
 
 let is_source_file name = is_implementation name || is_interface name
 
@@ -70,23 +65,15 @@ let compiled_base_name ~namespace name =
 let get_name x =
   Filename.basename x |> Filename.chop_extension |> String.capitalize_ascii
 
-let filter_duplicates cmts =
+let filter_duplicates paths =
   (* Remove .cmt's that have .cmti's *)
   let intfs = Hashtbl.create 100 in
-  cmts
+  paths
   |> List.iter (fun path ->
-      if
-        Filename.check_suffix path ".rei"
-        || Filename.check_suffix path ".mli"
-        || Filename.check_suffix path ".cmti"
-      then Hashtbl.add intfs (get_name path) true);
-  cmts
+      if is_compiled_interface path then Hashtbl.add intfs (get_name path) true);
+  paths
   |> List.filter (fun path ->
-      not
-        ((Filename.check_suffix path ".re"
-         || Filename.check_suffix path ".ml"
-         || Filename.check_suffix path ".cmt")
-        && Hashtbl.mem intfs (get_name path)))
+      not (is_compiled_implementation path && Hashtbl.mem intfs (get_name path)))
 
 let name_space_to_name n =
   n
@@ -133,30 +120,22 @@ let get_public config =
 
 (* Pairs the compiled files in [compiled_directory] with the sources of the same
    name in [source_directory], as the runtime ships them. *)
+(* A .cmti pairs with the .resi of the same name, a .cmt with the .res *)
 let collect_files ~compiled_directory ~source_directory =
-  let compileds =
-    Files.read_directory compiled_directory
-    |> List.filter is_compiled_file
-    |> filter_duplicates
-  in
-  let sources =
-    Files.read_directory source_directory
-    |> List.filter is_source_file |> filter_duplicates
-  in
-  compileds
+  Files.read_directory compiled_directory
+  |> List.filter is_compiled_file
+  |> filter_duplicates
   |> List.filter_map (fun path ->
-      let mod_name = get_name path in
-      let cmt = compiled_directory /+ path in
-      let res_opt =
-        List.find_map
-          (fun name ->
-            if get_name name = mod_name then Some (source_directory /+ name)
-            else None)
-          sources
+      let suffix =
+        if is_compiled_interface path then Literals.suffix_resi
+        else Literals.suffix_res
       in
-      match res_opt with
-      | None -> None
-      | Some res -> Some (mod_name, Shared_types.Impl {cmt; res}))
+      let res = source_directory /+ (Filename.chop_extension path ^ suffix) in
+      if Files.exists res then
+        Some
+          ( get_name path,
+            Shared_types.Impl {cmt = compiled_directory /+ path; res} )
+      else None)
 
 (* Dependency resolution uses the package graph recorded by the build system in
    .sourcedirs.json when available. If a package is not listed there, analysis

@@ -47,7 +47,7 @@ let rec as_simple_exit = function
 (* Introduce a catch around [handler], if worth it. Returns the exit number to
    raise to, and a function wrapping a body in the catch - a body that turns
    out to be exactly that raise gets the handler itself instead. *)
-let make_catch_delayed handler =
+let make_catch_delayed ?(loc = no_branch_loc) handler =
   match as_simple_exit handler with
   | Some i -> (i, fun act -> act)
   | None -> (
@@ -56,4 +56,4 @@ let make_catch_delayed handler =
       fun body ->
         match body with
         | Lstaticraise (j, _) -> if i = j then handler else body
-        | _ -> staticcatch body (i, []) handler ))
+        | _ -> staticcatch ~loc body (i, []) handler ))

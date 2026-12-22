@@ -17,10 +17,9 @@
       either emitted next to the generated JavaScript or embedded into it,
       depending on the configured source map mode.
 
-   Original locations come from OCaml Location.t values, whose columns are byte
-   offsets. When source contents are available, original columns are converted
-   from UTF-8 byte offsets to UTF-16 code unit offsets before being stored in the
-   map.
+   Original locations come from Location.t values, whose columns are byte
+   offsets. Utf16_column converts them to UTF-16 code unit offsets before they
+   are stored in the map.
 
    A compiled JS program can be printed more than once for multiple package
    targets, such as CommonJS and ESM. Source locations live on the JS IR itself,
@@ -52,11 +51,17 @@ type t = {
    before reading this state. *)
 let current = Request_local.new_key (fun () -> ref None)
 
-let source_loc_of_loc (loc : Location.t) =
+let enabled () =
   match !((Js_config.current ()).source_map) with
-  | No_source_map -> None
-  | Linked | Inline | Hidden ->
-    if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then None else Some loc
+  | No_source_map -> false
+  | Linked | Inline | Hidden -> true
+
+let is_active () = !(Domain.DLS.get current) <> None
+
+let source_loc_of_loc (loc : Location.t) =
+  if not (enabled ()) then None
+  else if Lambda.has_loc loc then Some loc
+  else None
 
 let with_builder builder f =
   let current = Domain.DLS.get current in
@@ -134,60 +139,35 @@ let add_source builder filename =
   in
   let filename = absolute_path filename in
   match Hashtbl.find_opt builder.sources filename with
-  | Some index -> (index, List.nth builder.source_list index)
+  | Some index -> (index, filename)
   | None ->
     let source =
       {
         relative_path =
           relative_path ~from_dir:builder.generated_dir ~to_file:filename;
-        content = load_content filename;
+        content =
+          (if builder.sources_content then load_content filename else None);
       }
     in
     let index = List.length builder.source_list in
     builder.source_list <- builder.source_list @ [source];
     Hashtbl.add builder.sources filename index;
-    (index, source)
+    (index, filename)
 
-let utf16_units_in_utf8_slice s start stop =
-  let len = String.length s in
-  let stop = min stop len in
-  let rec loop i count =
-    if i >= stop then count
-    else
-      match String.unsafe_get s i with
-      | '\n' -> loop (i + 1) 0
-      | _ ->
-        let decoded = String.get_utf_8_uchar s i in
-        let width = Uchar.utf_decode_length decoded in
-        if i + width > stop then loop (i + 1) (count + 1)
-        else
-          let utf16_units =
-            if
-              Uchar.utf_decode_is_valid decoded
-              && Uchar.to_int (Uchar.utf_decode_uchar decoded) > 0xffff
-            then 2
-            else 1
-          in
-          loop (i + width) (count + utf16_units)
-  in
-  loop (max 0 start) 0
-
-let original_column source (pos : Lexing.position) =
-  match source.content with
-  | None -> max 0 (pos.pos_cnum - pos.pos_bol)
-  | Some content -> utf16_units_in_utf8_slice content pos.pos_bol pos.pos_cnum
-
-let add_mapping builder ~generated_line ~generated_column (loc : Location.t) =
-  if loc.loc_ghost || loc.loc_start.pos_cnum < 0 then ()
+let add_pos_mapping builder ~generated_line ~generated_column
+    (pos : Lexing.position) =
+  if pos.pos_cnum < 0 then ()
   else
     match builder.last_generated with
     | Some (line, column)
       when line = generated_line && column = generated_column ->
       ()
     | _ ->
-      let source_index, source = add_source builder loc.loc_start.pos_fname in
-      let original_line = max 0 (loc.loc_start.pos_lnum - 1) in
-      let original_column = original_column source loc.loc_start in
+      let source_index, filename = add_source builder pos.pos_fname in
+      let original_line = max 0 (pos.pos_lnum - 1) in
+      let original_column =
+        max 0 (Utf16_column.of_position {pos with pos_fname = filename})
+      in
       builder.mappings <-
         {
           generated_line;
@@ -199,14 +179,22 @@ let add_mapping builder ~generated_line ~generated_column (loc : Location.t) =
         :: builder.mappings;
       builder.last_generated <- Some (generated_line, generated_column)
 
+let mark_source_pos fmt (pos : Lexing.position) =
+  match !(Domain.DLS.get current) with
+  | None -> ()
+  | Some builder ->
+    let generated_line, generated_column = Ext_pp.position fmt in
+    add_pos_mapping builder ~generated_line ~generated_column pos
+
 let mark_source_loc fmt = function
   | None -> ()
-  | Some loc -> (
-    match !(Domain.DLS.get current) with
-    | None -> ()
-    | Some builder ->
-      let generated_line, generated_column = Ext_pp.position fmt in
-      add_mapping builder ~generated_line ~generated_column loc)
+  | Some loc ->
+    if not loc.Location.loc_ghost then mark_source_pos fmt loc.loc_start
+
+let mark_source_loc_end fmt = function
+  | None -> ()
+  | Some loc ->
+    if not loc.Location.loc_ghost then mark_source_pos fmt loc.loc_end
 
 let base64_vlq_chars =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

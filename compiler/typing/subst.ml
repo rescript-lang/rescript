@@ -293,6 +293,7 @@ let value_description s descr =
     val_kind = descr.val_kind;
     val_loc = loc s descr.val_loc;
     val_attributes = attrs s descr.val_attributes;
+    val_throws = descr.val_throws;
   }
 
 let extension_constructor s ext =
@@ -306,6 +307,7 @@ let extension_constructor s ext =
         ext_attributes = attrs s ext.ext_attributes;
         ext_loc = loc s ext.ext_loc;
         ext_is_exception = ext.ext_is_exception;
+        ext_identity = ext.ext_identity;
       })
 
 let rec rename_bound_idents s idents = function

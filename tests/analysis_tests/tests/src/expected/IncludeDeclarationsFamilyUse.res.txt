@@ -1,0 +1,80 @@
+References src/IncludeDeclarationsFamilyUse.res 0:34
+[
+  {
+    "range": {
+      "end": { "character": 35, "line": 0 },
+      "start": { "character": 34, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsFamilyUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 35, "line": 2 },
+      "start": { "character": 34, "line": 2 }
+    },
+    "uri": "file:///IncludeDeclarationsFamilyUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 9, "line": 4 },
+      "start": { "character": 8, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsFamilyLib.res"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsFamilyLib.res"
+  }
+]
+
+Rename src/IncludeDeclarationsFamilyUse.res 2:34 z
+[
+  {
+    "edits": [
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 35, "line": 0 },
+          "start": { "character": 34, "line": 0 }
+        }
+      },
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 35, "line": 2 },
+          "start": { "character": 34, "line": 2 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsFamilyUse.res",
+      "version": 0
+    }
+  },
+  {
+    "edits": [
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 9, "line": 4 },
+          "start": { "character": 8, "line": 4 }
+        }
+      },
+      {
+        "newText": "z",
+        "range": {
+          "end": { "character": 7, "line": 1 },
+          "start": { "character": 6, "line": 1 }
+        }
+      }
+    ],
+    "textDocument": {
+      "uri": "file:///IncludeDeclarationsFamilyLib.res",
+      "version": 0
+    }
+  }
+]
+

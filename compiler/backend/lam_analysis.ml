@@ -22,160 +22,47 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-(**used in effect analysis, it is sound but not-complete *)
-let not_zero_constant (x : Lambda.structured_constant) =
-  match x with
-  | Const_int i -> i <> 0l
-  | Const_assertfalse -> false
-  | Const_bigint (_, i) -> i <> "0"
-  | _ -> false
-
-let rec no_side_effects (lam : Lambda.t) : bool =
-  match lam with
-  | Lvar _ | Lconst _ | Lfunction _ -> true
-  | Lglobal_module _ -> true
-  (* we record side effect in the global level,
-     this expression itself is side effect free
-  *)
-  | Lprim {primitive; args; _} -> (
-    List.for_all no_side_effects args
-    &&
-    match primitive with
-    | Pmodint | Pdivint | Pdivbigint | Pmodbigint -> (
-      match args with
-      | [_; Lconst cst] -> not_zero_constant cst
-      | _ -> false)
-    | Ppowbigint -> (
-      (* Raises on a negative exponent, so pure only when the exponent is a
-         nonnegative constant. *)
-      match args with
-      | [_; Lconst (Const_bigint (true, _))] -> true
-      | _ -> false)
-    | Pcreate_extension _ | Ptypeof | Pis_null | Pis_not_none | Psome
-    | Psome_not_nest | Pis_null_undefined | Pnull_to_opt
-    | Pnull_undefined_to_opt | Pjs_object_create _ | Pimport _
-    (* TODO: check *)
-    | Pmakeblock _
-    (* whether it's mutable or not *)
-    | Pfield _ | Pval_from_option | Pval_from_option_not_nest
-    (* NOP The compiler already [t option] is the same as t *)
-    | Pduprecord | Precord_rest _
-    (* generic primitives *)
-    | Pobjcomp _ | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize
-    (* bool primitives *)
-    | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
-    (* int primitives *)
-    | Pnegint | Paddint | Psubint | Pmulint | Ppowint | Pnotint | Pandint
-    | Porint | Pxorint | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder
-    | Pintmin | Pintmax
-    (* float primitives *)
-    | Pintoffloat | Pfloatofint | Pnegfloat | Paddfloat | Psubfloat | Pmulfloat
-    | Ppowfloat | Pdivfloat | Pmodfloat | Pfloatcomp _ | Pjscomp _ | Pfloatorder
-    | Pfloatmin | Pfloatmax
-    (* bigint primitives *)
-    | Pnegbigint | Paddbigint | Psubbigint | Pmulbigint | Pnotbigint
-    | Pandbigint | Porbigint | Pxorbigint | Plslbigint | Pasrbigint
-    | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax
-    (* string primitives *)
-    | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax
-    (* array primitives *)
-    | Pmakearray | Parraylength | Parrayrefu
-    (* list primitives *)
-    | Pmakelist
-    (* dict primitives *)
-    | Pmakedict | Pdict_has
-    (* Test if the argument is a block or an immediate integer *)
-    | Pis_poly_var_block
-    (* Test if the (integer) argument is outside an interval *)
-    (* Operations on big arrays: (unsafe, #dimensions, kind, layout) *)
-    (* Compile time constants *)
-    | Pstringadd | Ptemplate _ | Phash | Phash_mixstring | Phash_mixint
-    | Phash_finalmix
-    | Praw_js_code
-        {code_info = Exp (Js_function _ | Js_literal _) | Stmt Js_stmt_comment}
-      ->
-      true
-    (* A tagged template invokes its tag at runtime, so it always has side
-       effects. *)
-    | Ptagged_template _ | Pjs_call _ | Pjsx _ | Pinit_mod | Pupdate_mod
-    (* A spread reads the source's properties, which may run getters or
-       proxy traps *)
-    | Pdict_spread | Pjs_object_get _ | Pjs_object_set _ | Pdebugger
-    (* Runtime calls, like the [Lapply] they were parsed into *)
-    | Parray_spread | Plist_spread | Pjs_fn_method
-    (* Await promise *)
-    | Pawait
-    (* TODO *)
-    | Praw_js_code _
-    (* byte swap *)
-    | Parraysetu | Praise | Psetfield _
-    (* bounds-checked reads throw when the index is out of range *)
-    | Parrayrefs | Pstringrefs | Pstringrefu ->
-      false)
-  | Llet (_, _, arg, body) -> no_side_effects arg && no_side_effects body
-  | Lswitch (_, _) -> false
-  | Lstringswitch (_, _, _) -> false
-  | Lstaticraise _ -> false
-  | Lstaticcatch _ -> false
-  (* It would be nice that we can also analysis some small functions
-      for example [String.contains]
-  *)
-  | Ltrywith (body, _exn, handler) ->
-    no_side_effects body && no_side_effects handler
-  | Ltryfinally (body, finally) ->
-    no_side_effects body && no_side_effects finally
-  | Lifthenelse (a, b, c) ->
-    no_side_effects a && no_side_effects b && no_side_effects c
-  | Lsequence (a, b) -> no_side_effects a && no_side_effects b
-  | Lbreak | Lcontinue -> false
-  | Lletrec (bindings, body) ->
-    Ext_list.for_all_snd bindings no_side_effects && no_side_effects body
-  | Lwhile _ ->
-    false (* conservative here, non-terminating loop does have side effect *)
-  | Lfor _ -> false
-  | Lfor_of _ | Lfor_await_of _ -> false
-  | Lassign _ -> false (* actually it depends ... *)
-  | Lapply _ -> false
-(* we need purity analysis .. *)
+let no_side_effects = Lambda_effects.no_side_effects
 
 (* The Lambda counterpart of [Lam_compile.delay_safe]: [lam] has no side
    effects and reads nothing that other code can change, so evaluating it
    later gives the same value. Fields of records, which may be mutable,
-   arrays, dictionaries and the variables in [assignable] can change. *)
-let rec delay_safe ~assignable (lam : Lambda.t) : bool =
+   arrays and dictionaries can change. A variable can't: only
+   [Lam_pass_sroa] makes [Lassign]s (checked by [Lam_check.check]), and the code
+   it moves can't reach the variables it assigns (see [Lam_pass_sroa.replace]). *)
+let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
   match lam with
+  | Lvar id -> var id
   | Lconst _ | Lfunction _ | Lglobal_module _ -> true
-  | Lvar id -> not (Set_ident.mem id assignable)
-  | Lifthenelse (a, b, c) ->
-    delay_safe ~assignable a && delay_safe ~assignable b
-    && delay_safe ~assignable c
+  | Lifthenelse (a, b, c, _) ->
+    delay_safe ~var a && delay_safe ~var b && delay_safe ~var c
   | Lprim {primitive; args} -> (
-    List.for_all (delay_safe ~assignable) args
+    List.for_all (delay_safe ~var) args
     &&
     match primitive with
     | Pdivint | Pmodint | Pdivbigint | Pmodbigint | Ppowbigint ->
       (* they raise unless an operand is a suitable constant *)
-      no_side_effects lam
+      Lambda_effects.prim_no_side_effects primitive args
     | Pfield
         ( _,
           ( Fld_module _ | Fld_tuple | Fld_poly_var_tag | Fld_poly_var_content
           | Fld_extension | Fld_variant | Fld_cons ) )
     (* values and fresh blocks *)
-    | Ptypeof | Psome | Psome_not_nest | Pmakeblock _ | Pjs_object_create _
-    | Pmakearray | Pmakelist | Pmakedict | Ptemplate _ | Pstringadd
-    | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax
-    | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder | Pboolmin | Pboolmax
-    | Pnegint | Paddint | Psubint | Pmulint | Ppowint | Pandint | Porint
-    | Pxorint | Pnotint | Plslint | Plsrint | Pasrint | Pintcomp _ | Pintorder
-    | Pintmin | Pintmax | Pintoffloat | Pfloatofint | Pnegfloat | Pmodfloat
-    | Paddfloat | Psubfloat | Pmulfloat | Pdivfloat | Ppowfloat | Pfloatcomp _
-    | Pfloatorder | Pfloatmin | Pfloatmax | Pnegbigint | Paddbigint | Psubbigint
-    | Pmulbigint | Pandbigint | Porbigint | Pxorbigint | Pnotbigint | Plslbigint
-    | Pasrbigint | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax
-    | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
-    | Pjscomp _ | Pnull_to_opt | Pnull_undefined_to_opt | Pis_null
-    | Pis_not_none | Pval_from_option | Pval_from_option_not_nest
-    | Pis_poly_var_block ->
+    | Ptypeof | Psome | Psome_not_nest | Pnot_nested_option | Pmakeblock _
+    | Pjs_object_create _ | Pmakearray | Pmakelist | Pmakedict | Ptemplate _
+    | Pstringadd | Pstringlength | Pstringcomp _ | Pstringorder | Pstringmin
+    | Pstringmax | Psequand | Psequor | Pnot | Pboolcomp _ | Pboolorder
+    | Pboolmin | Pboolmax | Pnegint | Paddint | Psubint | Pmulint | Ppowint
+    | Pandint | Porint | Pxorint | Pnotint | Plslint | Plsrint | Pasrint
+    | Pintcomp _ | Pintorder | Pintmin | Pintmax | Pintoffloat | Pfloatofint
+    | Pnegfloat | Pmodfloat | Paddfloat | Psubfloat | Pmulfloat | Pdivfloat
+    | Ppowfloat | Pfloatcomp _ | Pfloatorder | Pfloatmin | Pfloatmax
+    | Pnegbigint | Paddbigint | Psubbigint | Pmulbigint | Pandbigint | Porbigint
+    | Pxorbigint | Pnotbigint | Plslbigint | Pasrbigint | Pbigintcomp _
+    | Pbigintorder | Pbigintmin | Pbigintmax | Phash_mixint | Phash_mixstring
+    | Phash_finalmix | Pis_null_undefined | Pjscomp _ | Pnull_to_opt
+    | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Pval_from_option
+    | Pval_from_option_not_nest | Pis_poly_var_block ->
       true
     (* reads of the heap, and primitives with side effects *)
     | Pfield (_, (Fld_record _ | Fld_record_inline _ | Fld_record_extension _))
@@ -192,15 +79,34 @@ let rec delay_safe ~assignable (lam : Lambda.t) : bool =
   | Lfor _ | Lfor_of _ | Lfor_await_of _ | Lassign _ | Lbreak | Lcontinue ->
     false
 
-let reads_callee (primitive : Lambda.primitive) =
-  match primitive with
-  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> true
-  | _ -> false
+(* A live record copy can run getters as it enumerates its source. Treat it
+   as a barrier to moving other reads without changing dead-copy removal. *)
+let prim_barrier primitive args =
+  match (primitive : Lambda.primitive) with
+  | Precord_rest _ | Pduprecord -> true
+  | _ -> not (Lambda_effects.prim_no_side_effects primitive args)
 
 type motion = Anywhere | Reads | Effects
 
-let motion ~assignable lam : motion =
-  if delay_safe ~assignable lam then Anywhere
+(* Direct imports read module bindings. Other JavaScript lookups may run
+   getters before the operands that follow them. *)
+let callee_read (primitive : Lambda.primitive) =
+  match primitive with
+  | Pjs_call
+      {ffi = {kind = Decl_val _ | Decl_new _; module_ = Some _; scopes = []}} ->
+    Some (0, Reads)
+  | Pjs_call {ffi = {kind = Decl_val _ | Decl_new _}} -> Some (0, Effects)
+  | Pjs_call {ffi = {kind = Decl_send _}} -> Some (1, Effects)
+  | Pjs_call
+      {
+        ffi =
+          {kind = Decl_set _ | Decl_get_index | Decl_set_index; scopes = _ :: _};
+      } ->
+    Some (1, Effects)
+  | _ -> None
+
+let motion lam : motion =
+  if delay_safe lam then Anywhere
   else if no_side_effects lam then Reads
   else Effects
 
@@ -254,7 +160,9 @@ let size_upto ~limit (lam : Lambda.t) =
           _;
         } ->
       add 1
-    | Lprim {primitive = Praise | Pis_not_none; args = [l]; _} -> size l
+    | Lprim {primitive = Praise | Pis_not_none | Pnot_nested_option; args = [l]}
+      ->
+      size l
     | Lglobal_module _ -> add 1
     | Lprim {primitive = Praw_js_code _} -> add too_big
     | Lprim {args = ll; _} ->
@@ -273,13 +181,13 @@ let size_upto ~limit (lam : Lambda.t) =
       List.iter size ap_args
     | Lfunction {body} -> size body
     | Lswitch _ -> add too_big
-    | Lstringswitch (_, _, _) -> add too_big
+    | Lstringswitch (_, _, _, _) -> add too_big
     | Lstaticraise (_i, ls) ->
       add 1;
       List.iter size ls
     | Lstaticcatch _ -> add too_big
     | Ltrywith _ | Ltryfinally _ -> add too_big
-    | Lifthenelse (l1, l2, l3) ->
+    | Lifthenelse (l1, l2, l3, _) ->
       add 1;
       size l1;
       size l2;
@@ -335,7 +243,7 @@ let destruct_pattern (body : Lambda.t) params args =
       size_upto ~limit:small_inline_size (Lambda.switch lam switch)
       < small_inline_size
     | Some _ | None -> false)
-  | Lifthenelse (Lvar v, then_, else_) -> (
+  | Lifthenelse (Lvar v, then_, else_, _) -> (
     (* -FIXME *)
     match aux v params args with
     | Some (Lconst _ as lam) ->
@@ -356,15 +264,3 @@ let ok_to_inline_fun_when_app (m : Lambda.lfunction) (args : Lambda.t list) =
       s < small_inline_size
       || destruct_pattern body params args
       || (args_all_const args && s < 10 && no_side_effects body))
-
-(* TODO:  We can relax this a bit later,
-    but decide whether to inline it later in the call site
-*)
-let safe_to_inline (lam : Lambda.t) =
-  match lam with
-  | Lfunction _ -> true
-  | Lconst
-      ( Const_polyvar _ | Const_constructor _ | Const_js_true | Const_js_false
-      | Const_js_undefined _ ) ->
-    true
-  | _ -> false

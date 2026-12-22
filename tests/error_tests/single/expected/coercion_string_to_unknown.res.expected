@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/coercion_string_to_unknown.res[0m:[2m1:25-36[0m
+
+  [1;31m1[0m [2m│[0m let f = (s: string) => ([1;31ms :> unknown[0m)
+  2 [2m│[0m 
+
+  Type string is not a subtype of unknown 
+
+  No other type can be coerced to [1;33munknown[0m.

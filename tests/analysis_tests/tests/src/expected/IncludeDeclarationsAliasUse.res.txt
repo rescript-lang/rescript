@@ -1,0 +1,18 @@
+References src/IncludeDeclarationsAliasUse.res 0:39
+[
+  {
+    "range": {
+      "end": { "character": 41, "line": 0 },
+      "start": { "character": 39, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsAliasUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 8, "line": 1 },
+      "start": { "character": 6, "line": 1 }
+    },
+    "uri": "file:///IncludeDeclarationsAlias.resi"
+  }
+]
+

@@ -1970,6 +1970,7 @@ let add_pattern_variables ?check ?check_as env =
             val_kind = Val_reg;
             Types.val_loc = loc;
             val_attributes = [];
+            val_throws = [];
           }
           env)
       pv env,
@@ -1983,8 +1984,7 @@ let type_pattern ~lev env spat expected_ty =
      the pattern's warning scope: enter it again so that [@warning] on the
      pattern covers its variables. *)
   let new_env, unpacks =
-    Builtin_attributes.warning_scope ~ppwarning:false spat.ppat_attributes
-      (fun () ->
+    Builtin_attributes.replay_warning_scope spat.ppat_attributes (fun () ->
         add_pattern_variables !new_env
           ~check:(fun s -> Warnings.Unused_var_strict s)
           ~check_as:(fun s -> Warnings.Unused_var s))
@@ -1995,7 +1995,7 @@ let type_pattern_list env spatl expected_tys allow =
   reset_pattern allow;
   let new_env = ref env in
   let type_pat (attrs, pat) ty =
-    Builtin_attributes.warning_scope ~ppwarning:false attrs (fun () ->
+    Builtin_attributes.replay_warning_scope attrs (fun () ->
         type_pat new_env pat ty)
   in
   let patl = List.map2 type_pat spatl expected_tys in
@@ -3422,6 +3422,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
           {
             val_type = instance_def (Predef.type_int ());
             val_attributes = [];
+            val_throws = [];
             val_kind = Val_reg;
             Types.val_loc = loc;
           }
@@ -3480,6 +3481,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
           {
             val_type = ty_elem;
             val_attributes = [];
+            val_throws = [];
             val_kind = Val_reg;
             Types.val_loc = loc;
           } env ~check:(fun s -> Warnings.Unused_for_index s)
@@ -3520,6 +3522,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
           {
             val_type = ty_elem;
             val_attributes = [];
+            val_throws = [];
             val_kind = Val_reg;
             Types.val_loc = loc;
           } env ~check:(fun s -> Warnings.Unused_for_index s)
@@ -4416,78 +4419,68 @@ and translate_unified_ops (env : Env.t) (funct : Typedtree.expression)
       let lhs_type = expand_head env lhs.exp_type in
       let rhs = type_exp ~context:None env rhs_expr in
       let rhs_type = expand_head env rhs.exp_type in
+      (* Gives the operand [typed], typed from [sexp], the type [ty]. Typing it
+         again would type nested operands once more at each level, and report
+         their diagnostics again. Only when [ty] does not fit is it typed
+         again, against [ty], for the error message that gives. *)
+      let expect typed sexp ty =
+        let snapshot = Btype.snapshot () in
+        try
+          (* An instance: [ty] is the shared predefined type *)
+          unify env typed.exp_type (instance_def ty);
+          typed
+        with Ctype.Unify _ ->
+          Btype.backtrack snapshot;
+          type_expect ~context:None env sexp ty
+      in
       let lhs, rhs, result_type =
         (* Rule 1. Try unifying to lhs *)
         match (lhs_type.desc, specialization) with
         | Tconstr (path, _, _), _ when Path.same path Predef.path_int ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_int ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_int ()) in
           (lhs, rhs, instance_def (Predef.type_int ()))
         | Tconstr (path, _, _), {bool = Some _}
           when Path.same path Predef.path_bool ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_bool ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_bool ()) in
           (lhs, rhs, instance_def (Predef.type_bool ()))
         | Tconstr (path, _, _), {float = Some _}
           when Path.same path Predef.path_float ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_float ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_float ()) in
           (lhs, rhs, instance_def (Predef.type_float ()))
         | Tconstr (path, _, _), {bigint = Some _}
           when Path.same path Predef.path_bigint ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_bigint ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_bigint ()) in
           (lhs, rhs, instance_def (Predef.type_bigint ()))
         | Tconstr (path, _, _), {string = Some _}
           when Path.same path Predef.path_string ->
-          let rhs =
-            type_expect ~context:None env rhs_expr (Predef.type_string ())
-          in
+          let rhs = expect rhs rhs_expr (Predef.type_string ()) in
           (lhs, rhs, instance_def (Predef.type_string ()))
         | _ -> (
           (* Rule 2. Try unifying to rhs *)
           match (rhs_type.desc, specialization) with
           | Tconstr (path, _, _), _ when Path.same path Predef.path_int ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_int ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_int ()) in
             (lhs, rhs, instance_def (Predef.type_int ()))
           | Tconstr (path, _, _), {bool = Some _}
             when Path.same path Predef.path_bool ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_bool ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_bool ()) in
             (lhs, rhs, instance_def (Predef.type_bool ()))
           | Tconstr (path, _, _), {float = Some _}
             when Path.same path Predef.path_float ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_float ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_float ()) in
             (lhs, rhs, instance_def (Predef.type_float ()))
           | Tconstr (path, _, _), {bigint = Some _}
             when Path.same path Predef.path_bigint ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_bigint ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_bigint ()) in
             (lhs, rhs, instance_def (Predef.type_bigint ()))
           | Tconstr (path, _, _), {string = Some _}
             when Path.same path Predef.path_string ->
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_string ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_string ()) in
             (lhs, rhs, instance_def (Predef.type_string ()))
           | _ ->
             (* Rule 3. Fallback to int *)
-            let lhs =
-              type_expect ~context:None env lhs_expr (Predef.type_int ())
-            in
-            let rhs =
-              type_expect ~context:None env rhs_expr (Predef.type_int ())
-            in
+            let lhs = expect lhs lhs_expr (Predef.type_int ()) in
+            let rhs = expect rhs rhs_expr (Predef.type_int ()) in
             (lhs, rhs, instance_def (Predef.type_int ())))
       in
       let targs = [(lhs_label, Some lhs); (rhs_label, Some rhs)] in
@@ -5013,7 +5006,7 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
   let warn_about_unused_bindings =
     List.exists
       (fun attrs ->
-        Builtin_attributes.warning_scope ~ppwarning:false attrs (fun () ->
+        Builtin_attributes.replay_warning_scope attrs (fun () ->
             Warnings.is_active (check "")
             || Warnings.is_active (check_strict "")
             || (is_recursive && Warnings.is_active Warnings.Unused_rec_flag)))
@@ -5038,7 +5031,7 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
     *)
     List.map2
       (fun attrs pat ->
-        Builtin_attributes.warning_scope ~ppwarning:false attrs (fun () ->
+        Builtin_attributes.replay_warning_scope attrs (fun () ->
             if not warn_about_unused_bindings then (pat, None)
             else
               let some_used = ref false in
@@ -5118,11 +5111,11 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
    then
      let {pvb_pat; pvb_attributes} = List.hd spat_sexp_list in
      (* See PR#6677 *)
-     Builtin_attributes.warning_scope ~ppwarning:false pvb_attributes (fun () ->
+     Builtin_attributes.replay_warning_scope pvb_attributes (fun () ->
          Loc_report.prerr_warning pvb_pat.ppat_loc Warnings.Unused_rec_flag));
   List.iter2
     (fun pat (attrs, exp) ->
-      Builtin_attributes.warning_scope ~ppwarning:false attrs (fun () ->
+      Builtin_attributes.replay_warning_scope attrs (fun () ->
           let partial_match_warning_hint =
             if Experimental_features.is_enabled Experimental_features.LetUnwrap
             then
@@ -5161,6 +5154,11 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
           vb_expr = e;
           (* As written, like a value description's in [Typedecl]. *)
           vb_attributes = Ast_helper.Vb.binding_attributes pvb;
+          vb_throws =
+            Builtin_attributes.replay_warning_scope pvb.pvb_attributes
+              (fun () ->
+                Throws_attribute.resolve env
+                  (Ast_helper.Vb.binding_attributes pvb));
           vb_loc = pvb.pvb_loc;
         })
       l spat_sexp_list

@@ -143,7 +143,7 @@ let single_as ~decode (attrs : t) =
           let value = decode ~loc payload in
           Used_attributes.mark_used_attribute attr;
           st := Some value)
-        else raise (Ast_untagged_variants.Error (loc, Duplicated_bs_as)))
+        else raise (Runtime_attributes.Error (loc, Duplicated_bs_as)))
     attrs;
   !st
 
@@ -196,13 +196,9 @@ let as_const (attrs : t) =
                         _ );
                 };
               ] -> (
-            (* Check that it is a valid object literal. *)
-            match
-              Classify_function.classify
-                ~check:
-                  (pexp_loc, Bs_flow_ast_utils.flow_deli_offset (Some "json"))
-                s
-            with
+            (* Check that it is a valid object literal. The template
+               segment's location starts after the backquote. *)
+            match Classify_function.classify ~check:(pexp_loc, 0) s with
             | Js_literal _ -> Json s
             | _ ->
               Loc_report.raise_errorf ~loc:pexp_loc "an object literal expected"

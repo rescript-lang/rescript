@@ -3,9 +3,12 @@
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
 
 function convert(p) {
-  return p.then(param => Promise.resolve({
-    result: param.s
-  }));
+  return p.then(param => {
+    let s = param.s;
+    return Promise.resolve({
+      result: s
+    });
+  });
 }
 
 function barx(xOpt, param) {

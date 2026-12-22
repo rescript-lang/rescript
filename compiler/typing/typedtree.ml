@@ -216,7 +216,7 @@ and structure_item = {
 }
 
 and structure_item_desc =
-  | Tstr_eval of expression * attributes
+  | Tstr_eval of expression * attributes * Types.throws list
   | Tstr_value of rec_flag * value_binding list
   | Tstr_primitive of value_description
   | Tstr_type of rec_flag * type_declaration list
@@ -241,6 +241,7 @@ and value_binding = {
   vb_pat: pattern;
   vb_expr: expression;
   vb_attributes: attributes;
+  vb_throws: Types.throws list;  (** The exceptions its [@throws] names *)
   vb_loc: Location.t;
 }
 
@@ -509,6 +510,15 @@ let rec bound_idents pat =
     idents () := (rest.rest_ident, rest.rest_name) :: !(idents ());
     iter_pattern_desc bound_idents pat.pat_desc
   | d -> iter_pattern_desc bound_idents d
+
+let exp_warning_attributes e =
+  match e.exp_extra with
+  | [] -> e.exp_attributes
+  | extra ->
+    (* [warning_scope] applies a list from its end, so the innermost
+       attributes go first *)
+    e.exp_attributes
+    @ List.concat_map (fun (_, _, attrs) -> attrs) (List.rev extra)
 
 let pat_bound_idents pat =
   idents () := [];

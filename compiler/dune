@@ -7,9 +7,9 @@
  frontend
  gentype
  playground
- sync
  syntax_cli
- typing)
+ typing
+ version)
 
 (env
  (release

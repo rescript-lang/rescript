@@ -536,6 +536,15 @@ let import_source_of_arg (arg : Typedtree.expression) : Lambda.import_source =
           }
       | None -> unsupported arg.exp_loc)
     | _ -> unsupported arg.exp_loc)
+  | Texp_ident (_, _, {val_attributes})
+    when Primitive.has_relative_external_attr val_attributes ->
+    (* Its own file exports the external as a value, which imports the
+       module statically, so a dynamic import would load nothing lazily. *)
+    Loc_report.raise_errorf ~loc:arg.exp_loc
+      "Invalid argument: an external with a relative path cannot be imported \
+       dynamically in its own file, because the file already imports its \
+       module statically. Move the external to a file of its own and import \
+       its value from that file."
   | Texp_ident (path, _, _) -> of_global_path arg.exp_loc arg.exp_env path
   | _ -> unsupported arg.exp_loc
 
@@ -722,11 +731,9 @@ let loc_kind_of_prim_name = function
 
 let lam_of_loc kind loc =
   let loc_start = loc.Location.loc_start in
-  let file, lnum, cnum = Location.get_pos_info loc_start in
+  let file, lnum, cnum = Utf16_column.pos_info loc_start in
   let file = Filename.basename file in
-  let enum =
-    loc.Location.loc_end.Lexing.pos_cnum - loc_start.Lexing.pos_cnum + cnum
-  in
+  let enum = cnum + Utf16_column.length loc_start loc.Location.loc_end in
   match kind with
   | Loc_POS ->
     const
@@ -874,7 +881,7 @@ let extract_constant = function
 
 let assert_failed exp =
   let fname, line, char =
-    Location.get_pos_info exp.exp_loc.Location.loc_start
+    Utf16_column.pos_info exp.exp_loc.Location.loc_start
   in
   let fname = Filename.basename fname in
   prim ~primitive:Praise
@@ -917,11 +924,15 @@ let wrap_exn loc arg =
        loc)
     [arg] loc
 let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
-  let rec hit_opt = function
-    | None -> false
-    | Some a -> hit a
-  and hit_list_snd : 'a. ('a * _) list -> bool =
+  let rec hit_list_snd : 'a. ('a * _) list -> bool =
    fun x -> Ext_list.exists_snd x hit
+  and hit_cases : 'a. ('a * Lambda.t * Lambda.branch_loc) list -> bool =
+    function
+    | [] -> false
+    | (_, e, _) :: tl -> hit e || hit_cases tl
+  and hit_opt = function
+    | None -> false
+    | Some (e, _) -> hit e
   and hit_list xs = List.exists hit xs
   and hit (l : Lambda.t) =
     match l with
@@ -929,7 +940,7 @@ let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
     | Lprim {primitive = _; args; loc = _} -> hit_list args
     | Lvar id -> Ident.same id fv
     | Lassign (id, e) -> Ident.same id fv || hit e
-    | Lstaticcatch (e1, _, e2) -> hit e1 || hit e2
+    | Lstaticcatch (e1, _, e2, _) -> hit e1 || hit e2
     | Ltrywith (e1, _, e2) -> hit e1 || hit e2
     | Ltryfinally (e1, e2) -> hit e1 || hit e2
     | Lfunction {body} -> hit body
@@ -940,12 +951,12 @@ let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
     | Lglobal_module _ | Lconst _ -> false
     | Lapply {ap_func; ap_args} -> hit ap_func || hit_list ap_args
     | Lswitch (arg, sw) ->
-      hit arg || hit_list_snd sw.sw_consts || hit_list_snd sw.sw_blocks
+      hit arg || hit_cases sw.sw_consts || hit_cases sw.sw_blocks
       || hit_opt sw.sw_failaction
-    | Lstringswitch (arg, cases, default) ->
-      hit arg || hit_list_snd cases || hit_opt default
+    | Lstringswitch (arg, cases, default, _) ->
+      hit arg || hit_cases cases || hit_opt default
     | Lstaticraise (_, args) -> hit_list args
-    | Lifthenelse (e1, e2, e3) -> hit e1 || hit e2 || hit e3
+    | Lifthenelse (e1, e2, e3, _) -> hit e1 || hit e2 || hit e3
     | Lsequence (e1, e2) -> hit e1 || hit e2
     | Lbreak | Lcontinue -> false
     | Lwhile (e1, e2) -> hit e1 || hit e2
@@ -1051,6 +1062,52 @@ let fields_by_position fields =
   let written = Array.make (Array.length lbl_all) None in
   Array.iter (fun (lbl, _, exp) -> written.(lbl.lbl_pos) <- Some exp) fields;
   List.init (Array.length lbl_all) (fun i -> (lbl_all.(i), written.(i)))
+
+(* The values of the fields of a record built by copying those of [init] one by
+   one, in position order, and the bindings to evaluate before them, last one
+   first. [transl] translates the value the literal writes for a label, or is
+   [None] to leave the field out, and [read] reads a label of [init]. The
+   values are evaluated in position order, so a mutable field after an override
+   that can assign it is bound first. *)
+let copied_fields fields ~transl ~read =
+  let fields = fields_by_position fields in
+  (* Only a mutable field the literal leaves out needs the overrides checked *)
+  let copies_mutable =
+    List.exists
+      (fun ((lbl : label_description), written) ->
+        lbl.lbl_mut = Mutable && Option.is_none written)
+      fields
+  in
+  let may_assign = ref false in
+  let defs = ref [] in
+  let values =
+    List.filter_map
+      (fun ((lbl : label_description), written) ->
+        match written with
+        | Some expr -> (
+          match transl lbl expr with
+          | None -> None
+          | Some lam ->
+            if
+              copies_mutable && (not !may_assign)
+              && not (Lambda_effects.no_side_effects lam)
+            then may_assign := true;
+            Some (lbl, lam))
+        | None -> (
+          let lam = read lbl in
+          match lbl.lbl_mut with
+          | Mutable when !may_assign ->
+            let id = Ident.create lbl.lbl_name in
+            defs := (id, lam) :: !defs;
+            Some (lbl, var id)
+          | Mutable | Immutable -> Some (lbl, lam)))
+      fields
+  in
+  (values, !defs)
+
+(* Bindings listed last one first *)
+let bind_strict defs body =
+  List.fold_left (fun body (id, lam) -> let_ Strict id lam body) body defs
 
 (* How [transl_record] builds a record: by copying the fields of [init] one
    by one (or with no [init] at all), or by taking a shallow copy of [init]
@@ -1183,12 +1240,69 @@ let jsx_call env (funct : expression) (p : Primitive.description)
 (* A primitive applied in place is not translated with [transl_exp], so check
    its attributes here, in the warning scope [transl_exp] would use *)
 let check_callee_attributes (funct : expression) =
-  Builtin_attributes.warning_scope ~ppwarning:false funct.exp_attributes
-    (fun () ->
+  Builtin_attributes.replay_warning_scope funct.exp_attributes (fun () ->
       List.iter (Translattribute.check_attribute funct) funct.exp_attributes)
 
+(* Whether [ty] is [option<t>] where [t] cannot be [undefined]. Most
+   arguments have no option type, so only abbreviations are expanded, and
+   first without instantiating them: when the declared payload cannot be
+   [undefined], no instance's can, since a type variable counts as maybe
+   [undefined]. Only when that check fails, or the declaration ends in a
+   bare parameter, is the type expanded. *)
+let option_cannot_be_nested env ty =
+  (* Most calls return one of these, which no lookup turns into an option *)
+  let builtin_not_option path =
+    Path.same path Predef.path_unit
+    || Predef.type_is_builtin_path_but_option path = For_sure_yes
+  in
+  let payload_cannot_be_undefined (ty : Types.type_expr) =
+    match ty.desc with
+    | Tconstr (path, [payload], _) when Path.same path Predef.path_option ->
+      Typeopt.type_cannot_contain_undefined payload env
+    | _ -> false
+  in
+  let rec declared fuel (ty : Types.type_expr) =
+    let ty = Btype.repr ty in
+    match ty.desc with
+    | Tconstr (path, _, _)
+      when fuel > 0
+           && (not (Path.same path Predef.path_option))
+           && not (builtin_not_option path) -> (
+      match Env.find_type path env with
+      | {type_manifest = Some manifest; type_private = Public} ->
+        declared (fuel - 1) manifest
+      | _ -> ty
+      | exception Not_found -> ty)
+    | _ -> ty
+  in
+  let ty = Btype.repr ty in
+  match ty.desc with
+  | Tconstr (path, _, _) -> (
+    match declared 8 ty with
+    | {desc = Tconstr (option, [_], _)} as declared
+      when Path.same option Predef.path_option ->
+      payload_cannot_be_undefined declared
+      || (not (Path.same path Predef.path_option))
+         && payload_cannot_be_undefined (Ctype.expand_head env ty)
+    | {desc = Tvar _} -> payload_cannot_be_undefined (Ctype.expand_head env ty)
+    | _ -> false)
+  | _ -> false
+
+(* A full application [e] whose own type is [option<t>], where [t] cannot be
+   [undefined], is marked as such, so that the body of a function inlined
+   here returns a [Some(v)] as [v], without [Primitive_option.some], as a
+   [Some(v)] written here would be. Only the call's own type counts: an
+   argument mark, from the type the argument is used at, may come from a
+   cast. *)
+let transl_marked_result (e : expression) (lam : Lambda.t) =
+  match lam with
+  | Lapply {ap_func; ap_args; ap_loc; ap_result_not_nested = false}
+    when option_cannot_be_nested e.exp_env e.exp_type ->
+    Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
+  | _ -> lam
+
 let rec transl_exp e =
-  Builtin_attributes.warning_scope ~ppwarning:false e.exp_attributes (fun () ->
+  Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
       transl_exp0 e)
 
@@ -1292,16 +1406,21 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
          its snippet *)
           match (p.prim_name, argl) with
           | "#raw_expr", [Lconst (Const_string code)] ->
-            let kind = Classify_function.classify code in
             wrap
               (prim
-                 ~primitive:(Praw_js_code {code; code_info = Exp kind})
+                 ~primitive:(Praw_js_code (Classify_function.classify_raw code))
                  ~args:[] e.exp_loc)
           | "#raw_stmt", [Lconst (Const_string code)] ->
             let kind = Classify_function.classify_stmt code in
             wrap
               (prim
-                 ~primitive:(Praw_js_code {code; code_info = Stmt kind})
+                 ~primitive:
+                   (Praw_js_code
+                      {
+                        code;
+                        code_info = Stmt kind;
+                        ends_in_line_comment = false;
+                      })
                  ~args:[] e.exp_loc)
           | ("#raw_expr" | "#raw_stmt"), _ -> assert false
           | _ ->
@@ -1324,8 +1443,11 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         | None -> None
       else None
     in
-    transl_apply ~uncurried_partial_application (transl_exp funct) oargs
-      e.exp_loc
+    let lam =
+      transl_apply ~uncurried_partial_application (transl_exp funct) oargs
+        e.exp_loc
+    in
+    if partial then lam else transl_marked_result e lam
   | Texp_match (arg, pat_expr_list, exn_pat_expr_list, partial) ->
     transl_match e arg pat_expr_list exn_pat_expr_list partial
   | Texp_try (body, pat_expr_list, finally) -> (
@@ -1336,7 +1458,7 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
       | _ :: _ ->
         let id = Typecore.name_pattern "exn" pat_expr_list in
         let handler =
-          Matching.for_trywith (var id) (transl_cases pat_expr_list)
+          Matching.for_trywith e.exp_loc (var id) (transl_cases pat_expr_list)
         in
         let id, handler = pack_trywith_exn id handler in
         try_ body id handler
@@ -1512,9 +1634,12 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
                sources)
         e.exp_loc)
   | Texp_ifthenelse (cond, ifso, Some ifnot) ->
-    if_ (transl_exp cond) (transl_exp ifso) (transl_exp ifnot)
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc)
+      ~else_loc:(branch_loc ifnot.exp_loc) (transl_exp cond) (transl_exp ifso)
+      (transl_exp ifnot)
   | Texp_ifthenelse (cond, ifso, None) ->
-    if_ (transl_exp cond) (transl_exp ifso) lambda_unit
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) (transl_exp cond)
+      (transl_exp ifso) lambda_unit
   | Texp_sequence (expr1, expr2) -> seq (transl_exp expr1) (transl_exp expr2)
   | Texp_break -> break
   | Texp_continue -> continue
@@ -1557,17 +1682,23 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     else assert_failed e
   | Texp_assert cond ->
     if !((Clflags.current ()).noassert) then lambda_unit
-    else if_ (transl_exp cond) lambda_unit (assert_failed e)
+    else
+      let loc = branch_loc e.exp_loc in
+      if_ ~loc:e.exp_loc ~then_loc:loc ~else_loc:loc (transl_exp cond)
+        lambda_unit (assert_failed e)
 
 and transl_list expr_list = List.map transl_exp expr_list
 
-and transl_guard guard rhs =
+and transl_guard ~pat_loc guard rhs =
+  let loc = branch_loc ~pat_loc rhs.exp_loc in
   let body = transl_exp rhs in
   match guard with
-  | None -> Matching.unguarded body
-  | Some cond -> Matching.guarded ~guard:(transl_exp cond) body
+  | None -> Matching.unguarded ~loc body
+  | Some cond ->
+    Matching.guarded ~loc ~guard:(transl_exp cond) ~guard_loc:cond.exp_loc body
 
-and transl_case {c_lhs; c_guard; c_rhs} = (c_lhs, transl_guard c_guard c_rhs)
+and transl_case {c_lhs; c_guard; c_rhs} =
+  (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)
 
 and transl_cases cases = List.map transl_case cases
 
@@ -1597,9 +1728,6 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
       defs := (id, lam) :: !defs;
       var id
   in
-  let bind_protected defs body =
-    List.fold_left (fun body (id, lam) -> let_ Strict id lam body) body !defs
-  in
   let rec build_apply lam args = function
     | (None, optional) :: l ->
       let defs = ref [] in
@@ -1621,7 +1749,7 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
           function_ ~loc ~attr:default_function_attribute ~params:[id_arg]
             ~body:lam
       in
-      bind_protected defs body
+      bind_strict !defs body
     | (Some arg, optional) :: l -> build_apply lam ((arg, optional) :: args) l
     | [] -> lapply lam (List.rev_map fst args)
   in
@@ -1647,16 +1775,42 @@ and transl_apply ?(uncurried_partial_application = None) lam sargs loc =
     let extra_args = List.map (fun id -> var id) extra_ids in
     let ap_args = args @ extra_args in
     let l0 = apply lam ap_args loc in
-    bind_protected defs
+    bind_strict !defs
       (function_ ~loc ~attr:default_function_attribute
          ~params:(List.rev_append !none_ids extra_ids)
          ~body:l0)
   | _ ->
     (build_apply lam []
        (List.map
-          (fun (l, x) -> (Option.map transl_exp x, Btype.is_optional l))
+          (fun (l, x) ->
+            let optional = Btype.is_optional l in
+            ( Option.map
+                (fun e ->
+                  if optional then transl_exp e else transl_marked_argument e)
+                x,
+              optional ))
           sargs)
       : Lambda.t)
+
+(* An argument of type [option<t>], where [t] cannot be [undefined], is
+   marked as such, so that the body of a function inlined here unwraps it
+   without [Primitive_option.valFromOption], as a [switch] written here
+   would. [Some(x)], constants and conversions from [null] are known
+   already, and marking them would hide what they are. *)
+and transl_marked_argument (e : expression) =
+  let lam = transl_exp e in
+  match lam with
+  | Lconst _
+  | Lprim
+      {
+        primitive =
+          Psome | Psome_not_nest | Pnull_to_opt | Pnull_undefined_to_opt;
+      } ->
+    lam
+  | _ ->
+    if option_cannot_be_nested e.exp_env e.exp_type then
+      Lambda.prim ~primitive:Pnot_nested_option ~args:[lam] e.exp_loc
+    else lam
 
 and transl_function loc (params : function_param list) body =
   match params with
@@ -1682,10 +1836,9 @@ and transl_let rec_flag pat_expr_list body =
       | [] -> body
       | {vb_pat = pat; vb_expr = expr; vb_attributes = attr; vb_loc} :: rem ->
         let lam =
-          Builtin_attributes.warning_scope ~ppwarning:false attr (fun () ->
-              transl_exp expr)
+          Builtin_attributes.replay_warning_scope attr (fun () ->
+              Translattribute.add_inline_attribute (transl_exp expr) vb_loc attr)
         in
-        let lam = Translattribute.add_inline_attribute lam vb_loc attr in
         Matching.for_let pat.pat_loc lam pat (transl rem)
     in
     transl pat_expr_list
@@ -1701,10 +1854,10 @@ and transl_let rec_flag pat_expr_list body =
         *)
       in
       let lam =
-        Builtin_attributes.warning_scope ~ppwarning:false vb_attributes
-          (fun () -> transl_exp expr)
+        Builtin_attributes.replay_warning_scope vb_attributes (fun () ->
+            Translattribute.add_inline_attribute (transl_exp expr) vb_loc
+              vb_attributes)
       in
-      let lam = Translattribute.add_inline_attribute lam vb_loc vb_attributes in
       (id, lam)
     in
     Lambda_scc.bind_rec (List.map transl_case pat_expr_list) body
@@ -1716,39 +1869,38 @@ and transl_jsx_element loc
     ({jsx_name; jsx_ffi; jsx_multi; jsx_fragment; jsx_tag; jsx_props; jsx_key} :
       jsx_call) =
   let init_id = Ident.create "init" in
-  let init, spread, fields, children =
+  let init, spread, defs, fields, children =
     match jsx_props with
-    | Jsx_props_spread props -> (None, Some (transl_exp props), [], None)
+    | Jsx_props_spread props -> (None, Some (transl_exp props), [], [], None)
     | Jsx_props_record {fields; init; copy_fields; children} ->
       (* An optional prop that is statically [undefined] can be left out,
          unless it overrides a prop of the spread *)
       let has_spread = Option.is_some init && not copy_fields in
       let field (lbl : label_description) value =
-        Some (lbl.lbl_runtime_name, lbl.lbl_optional && not has_spread, value)
+        (lbl.lbl_runtime_name, lbl.lbl_optional && not has_spread, value)
       in
       let written (lbl : label_description) value =
         if lbl.lbl_name = "children" && Option.is_some children then None
-        else field lbl (transl_exp value)
+        else Some (transl_exp value)
       in
-      let fields =
+      let defs, fields =
         match init with
         | Some _ when copy_fields ->
           (* the props the literal leaves out are copied from [init] *)
-          fields_by_position fields
-          |> List.filter_map (fun ((lbl : label_description), value) ->
-              match value with
-              | Some value -> written lbl value
-              | None ->
-                field lbl
-                  (prim
-                     ~primitive:
-                       (Pfield
-                          (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name))
-                     ~args:[var init_id]
-                     loc))
+          let read (lbl : label_description) =
+            prim
+              ~primitive:
+                (Pfield (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name))
+              ~args:[var init_id]
+              loc
+          in
+          let values, defs = copied_fields fields ~transl:written ~read in
+          (defs, List.map (fun (lbl, value) -> field lbl value) values)
         | _ ->
-          Array.to_list fields
-          |> List.filter_map (fun (lbl, _, value) -> written lbl value)
+          ( [],
+            Array.to_list fields
+            |> List.filter_map (fun (lbl, _, value) ->
+                Option.map (field lbl) (written lbl value)) )
       in
       let children = Option.map transl_list children in
       let init, spread =
@@ -1757,7 +1909,7 @@ and transl_jsx_element loc
         | Some init when copy_fields -> (Some (transl_exp init), None)
         | Some init -> (None, Some (transl_exp init))
       in
-      (init, spread, fields, children)
+      (init, spread, defs, fields, children)
   in
   let lam =
     prim
@@ -1783,7 +1935,7 @@ and transl_jsx_element loc
   in
   match init with
   | None -> lam
-  | Some init -> let_ Strict init_id init lam
+  | Some init -> let_ Strict init_id init (bind_strict defs lam)
 
 and transl_record loc env fields repres opt_init_expr =
   (* The runtime shape of the record: each field's runtime name, and whether
@@ -1809,27 +1961,40 @@ and transl_record loc env fields repres opt_init_expr =
       (* Allocate new record with given fields (and remaining fields
          taken from init_expr if any *)
       let init_id = Ident.create "init" in
-      let ll =
-        List.mapi
-          (fun i (lbl, value) ->
-            match (value, opt_init_expr) with
-            | Some expr, _ -> transl_exp expr
-            (* an optional field the literal leaves out *)
-            | None, None -> const const_shape_none
-            | None, Some _ ->
-              let access =
-                match repres with
-                | Record_regular | Record_array ->
-                  Pfield (i, Lambda.fld_record lbl.lbl_runtime_name)
-                | Record_inlined _ ->
-                  Pfield (i, Lambda.fld_record_inline lbl.lbl_runtime_name)
-                | Record_unboxed _ -> assert false
-                | Record_extension ->
-                  Pfield
-                    (i + 1, Lambda.fld_record_extension lbl.lbl_runtime_name)
-              in
-              prim ~primitive:access ~args:[var init_id] loc)
-          (fields_by_position fields)
+      let ll, defs =
+        match opt_init_expr with
+        | None ->
+          ( List.map
+              (fun (_, value) ->
+                match value with
+                | Some expr -> transl_exp expr
+                (* an optional field the literal leaves out *)
+                | None -> const const_shape_none)
+              (fields_by_position fields),
+            [] )
+        | Some _ ->
+          let read lbl =
+            let access =
+              match repres with
+              | Record_regular | Record_array ->
+                Pfield (lbl.lbl_pos, Lambda.fld_record lbl.lbl_runtime_name)
+              | Record_inlined _ ->
+                Pfield
+                  (lbl.lbl_pos, Lambda.fld_record_inline lbl.lbl_runtime_name)
+              | Record_unboxed _ -> assert false
+              | Record_extension ->
+                Pfield
+                  ( lbl.lbl_pos + 1,
+                    Lambda.fld_record_extension lbl.lbl_runtime_name )
+            in
+            prim ~primitive:access ~args:[var init_id] loc
+          in
+          let values, defs =
+            copied_fields fields
+              ~transl:(fun _ expr -> Some (transl_exp expr))
+              ~read
+          in
+          (List.map snd values, defs)
       in
       let mut =
         if Array.exists (fun lbl -> lbl.lbl_mut = Mutable) lbl_all then Mutable
@@ -1911,12 +2076,13 @@ and transl_record loc env fields repres opt_init_expr =
       in
       match opt_init_expr with
       | None -> lam
-      | Some init_expr -> let_ Strict init_id (transl_exp init_expr) lam
+      | Some init_expr ->
+        let_ Strict init_id (transl_exp init_expr) (bind_strict defs lam)
     else
       (* Take a shallow copy of the init record, then mutate the fields
          of the copy *)
       let copy_id = Ident.create "newrecord" in
-      let update_field cont (lbl, _lid, expr) =
+      let set_field (lbl, _lid, expr) =
         let upd =
           match repres with
           | Record_regular ->
@@ -1932,14 +2098,14 @@ and transl_record loc env fields repres opt_init_expr =
               ( lbl.lbl_pos + 1,
                 Lambda.fld_record_extension_set lbl.lbl_runtime_name )
         in
-        seq (prim ~primitive:upd ~args:[var copy_id; transl_exp expr] loc) cont
+        prim ~primitive:upd ~args:[var copy_id; transl_exp expr] loc
       in
       match opt_init_expr with
       | None -> assert false
       | Some init_expr ->
         let_ Strict copy_id
           (prim ~primitive:Pduprecord ~args:[transl_exp init_expr] loc)
-          (Array.fold_left update_field (var copy_id) fields))
+          (Array.fold_right seq (Array.map set_field fields) (var copy_id)))
 
 and transl_match e arg pat_expr_list exn_pat_expr_list partial =
   let id = Typecore.name_pattern "exn" exn_pat_expr_list
@@ -1947,7 +2113,7 @@ and transl_match e arg pat_expr_list exn_pat_expr_list partial =
   and exn_cases = transl_cases exn_pat_expr_list in
   let static_catch body val_ids handler =
     let static_exception_id = Lambda_exits.next_negative_raise_count () in
-    let exn_handler = Matching.for_trywith (var id) exn_cases in
+    let exn_handler = Matching.for_trywith e.exp_loc (var id) exn_cases in
     let id, exn_handler = pack_trywith_exn id exn_handler in
     staticcatch
       (try_ (staticraise static_exception_id body) id exn_handler)

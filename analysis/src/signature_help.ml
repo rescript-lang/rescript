@@ -103,6 +103,13 @@ let find_function_type ~debug ~source ~kind_file ~pos ~full ~state =
         Some (args, docstring, type_expr, package, env, file)
       | _ -> None))
 
+(* A parameter's place in a signature's label: found in bytes, sent in the
+   editor's UTF-16 code units. *)
+let label_offsets label (start, end_) =
+  `Offset
+    ( String_literal.utf16_length_between label 0 start,
+      String_literal.utf16_length_between label 0 end_ )
+
 (* Extracts all parameters from a parsed function signature. The result type
    is not entered: a returned function's parameters cannot be passed at this
    call site. *)
@@ -522,7 +529,7 @@ let signature_help ~debug ~source ~kind_file ~pos
                            ~package label_typ_expr)
                 in
                 Lsp.Types.ParameterInformation.create
-                  ~label:(`Offset (start, end_))
+                  ~label:(label_offsets fn_type_str (start, end_))
                   ~documentation:(`MarkupContent documentation) ())
           in
           let signatures =
@@ -739,7 +746,7 @@ let signature_help ~debug ~source ~kind_file ~pos
                 [
                   Lsp.Types.ParameterInformation.create
                     ~label:
-                      (`Offset
+                      (label_offsets label
                          (constructor_name_length + 1, String.length label - 1))
                     ~documentation:
                       (`MarkupContent
@@ -761,7 +768,8 @@ let signature_help ~debug ~source ~kind_file ~pos
                    |> List.map (fun (_, (field : field), (start, end_)) ->
                        Lsp.Types.ParameterInformation.create
                          ~label:
-                           (`Offset (base_offset + start, base_offset + end_))
+                           (label_offsets label
+                              (base_offset + start, base_offset + end_))
                          ~documentation:
                            (`MarkupContent
                               (Lsp.Types.MarkupContent.create
@@ -774,7 +782,9 @@ let signature_help ~debug ~source ~kind_file ~pos
                 items
                 |> List.map (fun (_, docstring, (start, end_)) ->
                     Lsp.Types.ParameterInformation.create
-                      ~label:(`Offset (base_offset + start, base_offset + end_))
+                      ~label:
+                        (label_offsets label
+                           (base_offset + start, base_offset + end_))
                       ~documentation:
                         (`MarkupContent
                            (Lsp.Types.MarkupContent.create

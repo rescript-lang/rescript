@@ -22,28 +22,70 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-let offset_pos ({pos_lnum; pos_bol; pos_cnum} as loc : Lexing.position)
-    ({line; column} : Loc.position) first_line_offset : Lexing.position =
-  if line = 1 then {loc with pos_cnum = pos_cnum + column + first_line_offset}
-  else {loc with pos_lnum = pos_lnum + line - 1; pos_cnum = pos_bol + column}
+(* Flow counts a column in code points of [source], the code it parsed. The
+   code is written in the file from [offset] bytes after [loc], and
+   [written_offset] turns an offset in [source] into one in [written]. *)
+let offset_pos ~source ~written ~written_offset (loc : Lexing.position) offset
+    ({line; column} : Loc.position) : Lexing.position =
+  let length = String.length source in
+  (* Flow ends a line at LF, CR, CRLF, U+2028 and U+2029. *)
+  let rec line_start i line =
+    if line <= 1 || i >= length then i
+    else
+      match source.[i] with
+      | '\r' when i + 1 < length && source.[i + 1] = '\n' ->
+        line_start (i + 2) (line - 1)
+      | '\n' | '\r' -> line_start (i + 1) (line - 1)
+      | '\xE2'
+        when i + 2 < length
+             && source.[i + 1] = '\x80'
+             && (source.[i + 2] = '\xA8' || source.[i + 2] = '\xA9') ->
+        line_start (i + 3) (line - 1)
+      | _ -> line_start (i + 1) line
+  in
+  let rec skip_code_points i n =
+    if n <= 0 || i >= length then i
+    else
+      let rec next i =
+        if i < length && Char.code source.[i] land 0xC0 = 0x80 then next (i + 1)
+        else i
+      in
+      skip_code_points (next (i + 1)) (n - 1)
+  in
+  let target =
+    min (String.length written)
+      (written_offset (skip_code_points (line_start 0 line) column))
+  in
+  (* The file's lines end where the scanner ends them. [bol] is only read
+     when the error is on a later line than the code's start. *)
+  let starts = Utf16_column.line_starts written in
+  let rec line_of i =
+    if i + 1 < Array.length starts && starts.(i + 1) <= target then
+      line_of (i + 1)
+    else i
+  in
+  let lines = line_of 0 in
+  let bol = starts.(lines) in
+  let start = loc.pos_cnum + offset in
+  if lines = 0 then {loc with pos_cnum = start + target}
+  else
+    {
+      loc with
+      pos_lnum = loc.pos_lnum + lines;
+      pos_bol = start + bol;
+      pos_cnum = start + target;
+    }
 
-let flow_deli_offset deli =
-  match deli with
-  | None -> 1 (* length of '"'*)
-  | Some deli -> String.length deli + 2
-(* length of "{|"*)
-
-(* Here the loc is  the payload loc *)
-let check_flow_errors ~(loc : Location.t) ~offset
-    (errors : (Loc.t * Parse_error.t) list) : unit =
+(* [loc] is the payload's location, and the code starts [offset] bytes after
+   it. *)
+let check_flow_errors ~(loc : Location.t) ~offset ~source ?(written = source)
+    ?(written_offset = Fun.id) (errors : (Loc.t * Parse_error.t) list) : unit =
   match errors with
   | [] -> ()
   | ({start; _end}, first_error) :: _ ->
-    let loc_start = loc.loc_start in
+    let pos =
+      offset_pos ~source ~written ~written_offset loc.loc_start offset
+    in
     Loc_report.prerr_warning
-      {
-        loc with
-        loc_start = offset_pos loc_start start offset;
-        loc_end = offset_pos loc_start _end offset;
-      }
+      {loc with loc_start = pos start; loc_end = pos _end}
       (Bs_ffi_warning (Parse_error.PP.error first_error))

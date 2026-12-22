@@ -121,6 +121,10 @@
   throwsInFinally might throw Not_found (ExnFinally.res:11:4) and is not annotated with @throws(Not_found)
 
   Exception Analysis
+  ExnNonAscii.res:1:25-40
+  throwsAfterEmoji might throw Not_found (ExnNonAscii.res:1:49) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
   ExnOldSpellings.res:5:5-23
   oldRaisesAnnotation might throw Not_found (ExnOldSpellings.res:5:32) and is not annotated with @throws(Not_found)
 
@@ -151,5 +155,93 @@
   Exception Analysis
   ExternalTest.res:7:5-24
   bigIntFromStringExn2 might throw JsExn (ExternalTest.res:7:35) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  StdlibTest.res:67:5-34
+  plainDateFromStringUnannotated might throw JsExn (StdlibTest.res:67:42) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:1:5-16
+  callExternal might throw JsExn (ThrowsDeclCalls.res:1:24) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:3:5-20
+  callExternalPipe might throw JsExn (ThrowsDeclCalls.res:3:31) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:5:5-14
+  callNested might throw Not_found (ThrowsDeclCalls.res:5:22) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:7:5-16
+  callIfaceLet might throw Not_found (ThrowsDeclCalls.res:7:24) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:9:5-21
+  callIfaceExternal might throw JsExn (ThrowsDeclCalls.res:9:29) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:12:5-13
+  callAlias might throw JsExn (ThrowsDeclCalls.res:12:21) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:14:5-12
+  callOpen might throw JsExn (ThrowsDeclCalls.res:16:2) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:23:5-15
+  callInclude might throw JsExn (ThrowsDeclCalls.res:23:23) and is not annotated with @throws(JsExn)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:26:5-15
+  callFunctor might throw Not_found (ThrowsDeclCalls.res:26:23) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:28:5-18
+  callFirstClass might throw Not_found (ThrowsDeclCalls.res:30:2) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:36:5-14
+  callViaLet might throw Not_found (ThrowsDeclCalls.res:36:22) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
+  ThrowsDeclCalls.res:37:5-22
+  callViaLetIncluded might throw Not_found (ThrowsDeclCalls.res:37:30) and is not annotated with @throws(Not_found)
+
+  Exception Analysis
+  ThrowsLibExnCalls.res:42:5-23
+  catchUnrelatedLocal might throw ThrowsLibExn.E (ThrowsLibExnCalls.res:43:6) and is not annotated with @throws(ThrowsLibExn.E)
+
+  Exception Analysis
+  ThrowsLibExnCalls.res:48:5-12
+  uncaught might throw ThrowsLibExn.E (ThrowsLibExnCalls.res:48:20) and is not annotated with @throws(ThrowsLibExn.E)
+
+  Exception Analysis
+  ThrowsLibExnCalls.res:110:5-18
+  uncaughtNested might throw ThrowsLibExn.Inner.F (ThrowsLibExnCalls.res:110:26) and is not annotated with @throws(ThrowsLibExn.Inner.F)
+
+  Exception Analysis
+  ThrowsLibExnCalls.res:112:5-17
+  uncaughtLocal might throw Local.G (ThrowsLibExnCalls.res:112:25) and is not annotated with @throws(Local.G)
+
+  Exception Analysis
+  ThrowsScopes.res:66:5-19
+  catchOnlyOuterE might throw RecA.E (ThrowsScopes.res:67:6) and is not annotated with @throws(RecA.E)
+
+  Exception Analysis
+  ThrowsScopes.res:106:5-20
+  catchSealedPlain might throw SealedPlain.E (ThrowsScopes.res:107:6) and is not annotated with @throws(SealedPlain.E)
+
+  Exception Analysis
+  ThrowsScopes.res:126:7-14
+  uncaught might throw NestE (ThrowsScopes.res:126:23) and is not annotated with @throws(NestE)
+
+  Exception Analysis
+  ThrowsScopes.res:141:3-5
+  Toplevel expression might throw TopE (ThrowsScopes.res:141:2) and is not annotated with @throws(TopE)
+
+  Exception Analysis
+  ThrowsScopes.res:158:9-12
+  both might throw [Shadowing.E (ThrowsScopes.res:160:6), Shadowing.Inner.E (ThrowsScopes.res:159:6)] and is not annotated with @throws([Shadowing.E, Shadowing.Inner.E])
   
-  Analysis reported 38 issues (Exception Analysis:38)
+  Analysis reported 61 issues (Exception Analysis:61)

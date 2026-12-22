@@ -32,18 +32,10 @@ val make : ?immutable_mask:bool array -> int -> t
 
 val no_tailcall : t -> bool list
 
-(* val is_empty : t -> bool  *)
-
 val set_unbounded : t -> Set_ident.t -> unit
-
-(* val to_string : t -> string *)
 
 val mark_unused : t -> int -> unit
 
 val get_unused : t -> int -> bool
 
-val get_mutable_params : Ident.t list -> t -> Ident.t list
-
 val get_unbounded : t -> Set_ident.t
-
-(* val get_length : t -> int *)

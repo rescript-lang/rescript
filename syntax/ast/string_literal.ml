@@ -218,16 +218,22 @@ let decode_js_escapes =
 let decode_js_template_escapes =
   decode_js_escapes_with ~normalize_template_line_endings:true
 
-let decode_raw_template_source source =
+let decode_raw_template_source_with_offsets source =
   let length = String.length source in
   let buffer = Buffer.create length in
+  (* [written.(i)] is where the decoded byte [i] is written in [source]. *)
+  let written = Array.make (length + 1) length in
+  let add character index =
+    written.(Buffer.length buffer) <- index;
+    Buffer.add_char buffer character
+  in
   let rec loop index =
     if index < length then
       match String.unsafe_get source index with
       | '\\' when index + 1 < length -> (
         match String.unsafe_get source (index + 1) with
         | ('\\' | '$' | '`') as escaped ->
-          Buffer.add_char buffer escaped;
+          add escaped index;
           loop (index + 2)
         | '\n' -> loop (index + 2)
         | '\r' ->
@@ -241,15 +247,20 @@ let decode_raw_template_source source =
                   || String.unsafe_get source (index + 3) = '\169') ->
           loop (index + 4)
         | escaped ->
-          Buffer.add_char buffer '\\';
-          Buffer.add_char buffer escaped;
+          add '\\' index;
+          add escaped (index + 1);
           loop (index + 2))
       | character ->
-        Buffer.add_char buffer character;
+        add character index;
         loop (index + 1)
   in
   loop 0;
-  Buffer.contents buffer
+  let decoded = Buffer.contents buffer in
+  written.(String.length decoded) <- length;
+  (decoded, fun offset -> written.(max 0 (min offset (String.length decoded))))
+
+let decode_raw_template_source source =
+  fst (decode_raw_template_source_with_offsets source)
 
 (* The inverse of [decode_raw_template_source]: escape backquotes, [${] and
    the backslashes that decoding would otherwise consume. *)
@@ -365,18 +376,45 @@ let decode_utf8_uchar_exn s index =
   if Uchar.utf_decode_is_valid decoded then decoded
   else raise (Invalid_utf8 "Invalid UTF-8 sequence")
 
+let utf16_units decoded =
+  Uchar.utf_16_byte_length (Uchar.utf_decode_uchar decoded) / 2
+
 let utf16_length s =
   let len = String.length s in
   let rec loop length index =
     if index = len then length
     else
       let decoded = decode_utf8_uchar_exn s index in
-      let codepoint = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
       loop
-        (length + if codepoint > 0xffff then 2 else 1)
+        (length + utf16_units decoded)
         (index + Uchar.utf_decode_length decoded)
   in
   loop 0 0
+
+let utf8_offset_of_utf16_index s index =
+  let len = String.length s in
+  let rec loop byte_index utf16_index =
+    if byte_index >= len then len
+    else if Char.code (String.unsafe_get s byte_index) land 0xc0 = 0x80 then
+      loop (byte_index + 1) utf16_index
+    else if utf16_index >= index then byte_index
+    else
+      loop (byte_index + 1)
+        (utf16_index + utf16_units (String.get_utf_8_uchar s byte_index))
+  in
+  loop 0 0
+
+let utf16_length_between s start stop =
+  let stop = min stop (String.length s) in
+  let rec loop byte_index utf16_index =
+    if byte_index >= stop then utf16_index
+    else if Char.code (String.unsafe_get s byte_index) land 0xc0 = 0x80 then
+      loop (byte_index + 1) utf16_index
+    else
+      loop (byte_index + 1)
+        (utf16_index + utf16_units (String.get_utf_8_uchar s byte_index))
+  in
+  loop (max 0 start) 0
 
 let code_point_at_utf16_index s index =
   if index < 0 then None
@@ -392,7 +430,7 @@ let code_point_at_utf16_index s index =
           Some (0xdc00 + ((codepoint - 0x10000) land 0x3ff))
         else
           loop
-            (utf16_index + if codepoint > 0xffff then 2 else 1)
+            (utf16_index + utf16_units decoded)
             (byte_index + Uchar.utf_decode_length decoded)
     in
     loop 0 0

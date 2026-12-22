@@ -20,6 +20,16 @@ let translate_signature_value ~config ~output_file_relative ~resolver ~type_env
          ~add_annotations_to_function
   | _ -> Translation.empty
 
+(* A value that is a field of its module: a [let], or an [@inline] constant *)
+let translate_value_field ~config ~output_file_relative ~resolver ~type_env
+    (value_description : Typedtree.value_description) : Translation.t =
+  let module_item =
+    Runtime.new_module_item ~name:(value_description.val_id |> Ident.name)
+  in
+  type_env |> Type_env.update_module_item ~module_item;
+  value_description
+  |> translate_signature_value ~config ~output_file_relative ~resolver ~type_env
+
 let rec translate_module_declaration ~config ~output_file_relative ~resolver
     ~type_env ({md_id; md_type} : Typedtree.module_declaration) =
   let name = md_id |> Ident.name in
@@ -115,23 +125,16 @@ and translate_signature_item ~config ~output_file_relative ~resolver ~type_env
       value_description.val_attributes
       |> Annotation.has_attribute Annotation.tag_is_gentype_import
     in
-    let is_primitive =
-      match value_description.val_val.val_kind with
-      | Val_prim _ -> true
-      | Val_reg -> false
-    in
-    if is_primitive || is_import then
+    if
+      is_import
+      || not (Types.is_module_field value_description.val_val.val_kind)
+    then
       value_description
       |> Translation.translate_primitive ~config ~output_file_relative ~resolver
            ~type_env
     else
-      let module_item =
-        Runtime.new_module_item ~name:(value_description.val_id |> Ident.name)
-      in
-      type_env |> Type_env.update_module_item ~module_item;
       value_description
-      |> translate_signature_value ~config ~output_file_relative ~resolver
-           ~type_env
+      |> translate_value_field ~config ~output_file_relative ~resolver ~type_env
   | {Typedtree.sig_desc = Typedtree.Tsig_module module_declaration} ->
     module_declaration
     |> translate_module_declaration ~config ~output_file_relative ~resolver

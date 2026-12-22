@@ -24,6 +24,6 @@
 
 val resolve :
   Parsetree.value_description -> string -> Primitive.resolved_external
-(** Resolve an external declaration during type checking: an [@inline]
-    constant, an FFI external with its specification, or an intrinsic.
+(** Resolve an external declaration during type checking: an FFI external
+    with its specification, or an intrinsic.
     Reports an FFI external's errors and warnings. *)

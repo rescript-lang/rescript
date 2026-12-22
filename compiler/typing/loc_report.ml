@@ -42,12 +42,10 @@ let setup_colors () =
    when being handled programmatically (or humanly for that matter. If you're
    an ocaml contributor reading this: who the heck reads the character count
    starting from the first erroring character?) *)
-let normalize_range loc =
+let normalize_range ((start_line, start_char), (end_line, end_char)) =
   (* TODO: lots of the handlings here aren't needed anymore because the new
      rescript syntax has much stronger invariants regarding positions, e.g.
      no -1 *)
-  let _, start_line, start_char = get_pos_info loc.loc_start in
-  let _, end_line, end_char = get_pos_info loc.loc_end in
   (* line is 1-indexed, column is 0-indexed. We convert all of them to 1-indexed to avoid confusion *)
   (* start_char is inclusive, end_char is exclusive *)
   if start_char == -1 || end_char == -1 then
@@ -64,9 +62,9 @@ let normalize_range loc =
     (* again: end_char is exclusive, so +1-1=0 *)
     Some ((start_line, start_char + 1), (end_line, end_char))
 
-let print_loc ppf (loc : t) =
+let print_columns ppf ~file range =
   setup_colors ();
-  let normalized_range = normalize_range loc in
+  let normalized_range = normalize_range range in
   let dim_loc ppf = function
     | None -> ()
     | Some ((start_line, start_line_start_char), (end_line, end_line_end_char))
@@ -81,8 +79,12 @@ let print_loc ppf (loc : t) =
         fprintf ppf ":@{<dim>%i:%i-%i:%i@}" start_line start_line_start_char
           end_line end_line_end_char
   in
-  fprintf ppf "@{<filename>%a@}%a" print_filename loc.loc_start.pos_fname
-    dim_loc normalized_range
+  fprintf ppf "@{<filename>%a@}%a" print_filename file dim_loc normalized_range
+
+let print_loc ppf (loc : t) =
+  let file, start_line, start_char = Utf16_column.pos_info loc.loc_start in
+  let _, end_line, end_char = Utf16_column.pos_info loc.loc_end in
+  print_columns ppf ~file ((start_line, start_char), (end_line, end_char))
 
 let print ?(src = None) ~message_kind intro ppf (loc : t) =
   (match message_kind with
@@ -94,8 +96,11 @@ let print ?(src = None) ~message_kind intro ppf (loc : t) =
      when being handled programmatically (or humanly for that matter. If you're
      an ocaml contributor reading this: who the heck reads the character count
      starting from the first erroring character?) *)
-  let file, start_line, start_char = get_pos_info loc.loc_start in
-  let _, end_line, end_char = get_pos_info loc.loc_end in
+  (match src with
+  | Some src -> Utf16_column.set_source ~file:loc.loc_start.pos_fname src
+  | None -> ());
+  let file, start_line, start_char = Utf16_column.pos_info loc.loc_start in
+  let _, end_line, end_char = Utf16_column.pos_info loc.loc_end in
   (* line is 1-indexed, column is 0-indexed. We convert all of them to 1-indexed to avoid confusion *)
   (* start_char is inclusive, end_char is exclusive *)
   let normalized_range =

@@ -82,7 +82,12 @@ val enter_switch : t -> t
 val push_loop : t -> t * loop_frame
 val ensure_loop_label : t -> loop_frame -> J.label
 
-type handler = {label: jbl_label; handler: Lambda.t; bindings: Ident.t list}
+type handler = {
+  label: jbl_label;
+  handler: Lambda.t;
+  handler_loc: Lambda.branch_loc;
+  bindings: Ident.t list;
+}
 
 val no_static_raise_in_handler : handler -> bool
 
@@ -90,8 +95,9 @@ val add_jmps :
   jmp_table ->
   Ident.t ->
   handler list ->
-  jmp_table * (jbl_label * Lambda.t) list
+  jmp_table * (jbl_label * Lambda.t * Lambda.branch_loc) list
 
-val add_pseudo_jmp : jmp_table -> Ident.t -> handler -> jmp_table * Lambda.t
+val add_pseudo_jmp :
+  jmp_table -> Ident.t -> handler -> jmp_table * (Lambda.t * Lambda.branch_loc)
 
 val find_exn : t -> jbl_label -> value

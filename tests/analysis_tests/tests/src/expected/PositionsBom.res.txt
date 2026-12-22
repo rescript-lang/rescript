@@ -1,0 +1,11 @@
+Definition src/PositionsBom.res 0:25
+{
+  "range": {
+    "end": { "character": 7, "line": 0 },
+    "start": { "character": 4, "line": 0 }
+  },
+  "uri": "file:///PositionsBom.res"
+}
+
+{ "data": [ 0, 4, 3, 1, 0, 0, 13, 3, 1, 0, 0, 6, 3, 1, 0 ] }
+

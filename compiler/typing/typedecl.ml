@@ -187,9 +187,13 @@ let transl_labels ?record_name env closed lbls =
     (match Record_runtime.extra_as_attribute lbl with
     | Some loc ->
       raise
-        (Ast_untagged_variants.Error
-           (loc, Ast_untagged_variants.Duplicated_bs_as))
+        (Runtime_attributes.Error (loc, Runtime_attributes.Duplicated_bs_as))
     | None -> ());
+    (match runtime_name with
+    | Some {txt; loc} ->
+      Runtime_attributes.check_runtime_field_name ~loc
+        (String_literal.string_semantic txt)
+    | None -> Runtime_attributes.check_runtime_field_name ~loc:name.loc name.txt);
     Builtin_attributes.warning_scope attrs (fun () ->
         let arg = Ast_helper.Typ.force_poly arg in
         let cty = transl_simple_type env closed arg in
@@ -349,7 +353,7 @@ let make_constructor env type_path type_params sargs sret_type =
    [Some(None)] of a type that can be undefined indistinguishable from
    [None]. *)
 let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
-  let open Ast_untagged_variants in
+  let open Runtime_attributes in
   let open Variant_runtime in
   match
     (process_runtime_annotation decl.type_attributes, decl.type_manifest)
@@ -382,10 +386,11 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
       | Stands_for_another -> stands_for_another ()
       | Not_abstract -> unrelated ())
     | Type_of block_type, Some inner when block_type = inner -> ()
-    | Instance_of name, Some (InstanceType (Class {name = inner}))
-      when name = inner ->
+    | Instance_of _, Some inner when decl.type_shape = Recognized_as inner ->
+      (* The annotation names the class of the abbreviated type *)
       ()
     | Instance_of name, Some ((InstanceType (Class _) | ObjectType) as inner) ->
+      let name = declared_class ~loc name in
       (* A public abbreviation would make every value of the superclass type
          a value of the subclass, without a coercion *)
       let superclass, ancestors =
@@ -416,7 +421,7 @@ let check_manifest_annotation ~loc ~env (decl : Types.type_declaration) =
            (runtime_annotation_to_string outer, recognized_by)))
 
 let transl_declaration ~type_record_as_object env sdecl id =
-  Ast_untagged_variants.check_runtime_annotation ~loc:sdecl.ptype_loc
+  Runtime_attributes.check_runtime_annotation ~loc:sdecl.ptype_loc
     ~is_abstract_or_abbreviation:(sdecl.ptype_kind = Ptype_abstract)
     sdecl.ptype_attributes;
 
@@ -500,12 +505,12 @@ let transl_declaration ~type_record_as_object env sdecl id =
         (fun {pcd_name = {txt = constructor}; pcd_args; pcd_attributes} ->
           match
             List.find_opt
-              (fun ({txt}, _) -> txt = Ast_untagged_variants.untagged)
+              (fun ({txt}, _) -> txt = Runtime_attributes.untagged)
               pcd_attributes
           with
           | Some ({loc}, _) ->
             raise
-              (Ast_untagged_variants.Error
+              (Runtime_attributes.Error
                  ( loc,
                    UnboxedOnConstructor
                      {
@@ -526,7 +531,7 @@ let transl_declaration ~type_record_as_object env sdecl id =
       let constructors_from_variant_spreads = Hashtbl.create 10 in
       let make_cstr scstr =
         let name = Ident.create scstr.pcd_name.txt in
-        let runtime_tag = Ast_untagged_variants.process_constructor_tag scstr in
+        let runtime_tag = Runtime_attributes.process_constructor_tag scstr in
         let targs, tret_type, args, ret_type, _cstr_params =
           make_constructor env (Path.Pident id) params scstr.pcd_args
             scstr.pcd_res
@@ -1642,12 +1647,12 @@ let transl_type_decl env rec_flag sdecl_list =
       (fun (id, decl) ->
         match decl.type_kind with
         | Type_variant (cstrs, pending_layout) ->
-          Ast_untagged_variants.check_tag_field_conflicts cstrs;
+          Runtime_attributes.check_tag_field_conflicts cstrs;
           let configuration : Variant_runtime.configuration =
             {
-              unboxed = Ast_untagged_variants.has_untagged decl.type_attributes;
+              unboxed = Runtime_attributes.has_untagged decl.type_attributes;
               tag_name =
-                Ast_untagged_variants.process_tag_name decl.type_attributes;
+                Runtime_attributes.process_tag_name decl.type_attributes;
             }
           in
           let layout =
@@ -1698,14 +1703,17 @@ let transl_type_decl env rec_flag sdecl_list =
 let transl_extension_constructor env type_path type_params typext_params priv
     sext =
   let id = Ident.create sext.pext_name.txt in
-  let args, ret_type, kind =
+  let args, ret_type, kind, identity =
     match sext.pext_kind with
     | Pext_decl (sargs, sret_type) ->
       let sargs = rewrite_optional_inline_record_fields sargs in
       let targs, tret_type, args, ret_type, _ =
         make_constructor env type_path typext_params sargs sret_type
       in
-      (args, ret_type, Text_decl (targs, tret_type))
+      ( args,
+        ret_type,
+        Text_decl (targs, tret_type),
+        Some (Throws_attribute.definition_identity sext.pext_name.txt) )
     | Pext_rebind lid ->
       let cdescr = Typetexp.find_constructor env lid.loc lid.txt in
       let usage =
@@ -1781,7 +1789,7 @@ let transl_extension_constructor env type_path type_params typext_params priv
           in
           Types.Cstr_record lbls
       in
-      (args, ret_type, Text_rebind (path, lid))
+      (args, ret_type, Text_rebind (path, lid), Throws_attribute.identity cdescr)
   in
   let is_exception = Path.same type_path Predef.path_exn in
   let ext =
@@ -1794,6 +1802,9 @@ let transl_extension_constructor env type_path type_params typext_params priv
       ext_loc = sext.pext_loc;
       ext_attributes = sext.pext_attributes;
       ext_is_exception = is_exception;
+      (* For exception analysis; a rebound exception carries the identity of
+         the exception it rebinds. *)
+      ext_identity = (if is_exception then identity else None);
     }
   in
   {
@@ -1936,12 +1947,77 @@ let parse_arity env _core_type ty =
     (arity, from_constructor)
   | None -> (0, false)
 
-(* Translate a value declaration *)
-let transl_value_decl env loc valdecl =
+(* An [@inline] constant is a primitive: each use is replaced with the
+   constant. The [@inline] attribute is consumed; the declaration keeps its
+   other attributes. *)
+let inline_const_prim valdecl attr const =
+  Used_attributes.mark_used_attribute attr;
+  ( valdecl.pval_type,
+    List.filter (fun a -> a != attr) valdecl.pval_attributes,
+    Some ("", Primitive.Kind_inline_const const) )
+
+let inline_const_path (const : External_ffi_types.inline_const) =
+  match const with
+  | Const_string _ -> Predef.path_string
+  | Const_int _ -> Predef.path_int
+  | Const_float _ -> Predef.path_float
+  | Const_bool _ -> Predef.path_bool
+  | Const_bigint _ -> Predef.path_bigint
+
+(* A signature's [@inline(constant)] declaration may give the constant its own
+   type, possibly through an alias, private or not, or an abstract type that the
+   implementation defines. Another built-in type, a type variable or a
+   concrete type cannot hold the constant. *)
+let check_signature_inline_const env (pval_type : Parsetree.core_type) ty const
+    =
+  let literal_path = inline_const_path const in
+  let is_builtin = function
+    | Path.Pident id ->
+      List.exists (fun (_, id') -> Ident.same id id') Predef.builtin_idents
+    | _ -> false
+  in
+  let fits =
+    match (Ctype.expand_head_opt env ty).desc with
+    | Tconstr (path, _, _) when Path.same path literal_path -> true
+    | Tconstr (path, _, _) when is_builtin path -> false
+    | Tconstr (path, _, _) -> (
+      match Env.find_type path env with
+      | {type_kind = Type_abstract; type_manifest = None} -> true
+      | _ -> false
+      | exception Not_found -> false)
+    | _ -> false
+  in
+  if not fits then
+    Loc_report.raise_errorf ~loc:pval_type.ptyp_loc
+      "This @inline constant has type %a, but it is declared with type %a."
+      Printtyp.type_expr
+      (Ctype.newconstr literal_path [])
+      Printtyp.type_expr ty
+
+(* Translate a value declaration. [inline] is the constant of an [@inline]
+   [let] in a structure; a signature gives the constant as the attribute's
+   payload. *)
+let transl_value_decl ?inline env loc valdecl =
   let pval_type, pval_attributes, prim =
-    match valdecl.pval_prim with
-    | None -> (valdecl.pval_type, valdecl.pval_attributes, None)
-    | Some txt ->
+    match (inline, valdecl.pval_prim) with
+    | Some (attr, const), _ -> inline_const_prim valdecl attr const
+    | None, None -> (
+      match
+        Ast_external_mk.inline_const_of_attributes valdecl.pval_attributes
+      with
+      | Some (attr, const) -> inline_const_prim valdecl attr const
+      | None ->
+        (match Ast_attributes.has_inline_payload valdecl.pval_attributes with
+        | Some ({loc}, _) ->
+          (* In a signature, [@inline] only declares a constant. *)
+          Loc_report.prerr_warning loc
+            (Warnings.Attribute_payload
+               ( "inline",
+                 "In a signature, it must be a string, int, float, bool or \
+                  bigint literal, such as @inline(3)" ))
+        | None -> ());
+        (valdecl.pval_type, valdecl.pval_attributes, None))
+    | None, Some txt ->
       let {
         Primitive.resolved_type;
         resolved_attributes;
@@ -1952,14 +2028,43 @@ let transl_value_decl env loc valdecl =
       in
       (resolved_type, resolved_attributes, Some (resolved_name, resolved_kind))
   in
-  let cty = Typetexp.transl_type_scheme env pval_type in
+  let cty =
+    match inline with
+    | None -> Typetexp.transl_type_scheme env pval_type
+    | Some (_, const) ->
+      (* An [@inline let] in a structure. Its type, written or not, is
+         checked as for an ordinary [let]: [_] and type variables take the
+         literal's type, and an alias is kept. The literal's type is a fresh
+         node: unifying [Predef]'s shared one would change it for the rest of
+         the unit. *)
+      let literal_type = Ctype.newconstr (inline_const_path const) [] in
+      Typetexp.reset_type_variables ();
+      Ctype.begin_def ();
+      let cty = Typetexp.transl_simple_type env false pval_type in
+      let snapshot = Btype.snapshot () in
+      (try Ctype.unify env cty.ctyp_type literal_type
+       with Ctype.Unify _ ->
+         Btype.backtrack snapshot;
+         Loc_report.raise_errorf ~loc:pval_type.ptyp_loc
+           "This @inline constant has type %a, but it is annotated with type \
+            %a."
+           Printtyp.type_expr literal_type Printtyp.type_expr cty.ctyp_type);
+      Ctype.end_def ();
+      Ctype.generalize cty.ctyp_type;
+      cty
+  in
   let ty = cty.ctyp_type in
+  (match (inline, prim) with
+  | None, Some (_, Primitive.Kind_inline_const const) ->
+    check_signature_inline_const env pval_type ty const
+  | _ -> ());
   (* The typed tree keeps the attributes as written: only the JSX transform
      reads the component annotation, and a declaration it leaves alone keeps
      the attribute, as it always has. *)
   let attributes =
     Ast_helper.Val.description_attributes {valdecl with pval_attributes}
   in
+  let throws = Throws_attribute.resolve env attributes in
   let v =
     match prim with
     | None when Env.is_in_signature env ->
@@ -1968,6 +2073,7 @@ let transl_value_decl env loc valdecl =
         val_kind = Val_reg;
         Types.val_loc = loc;
         val_attributes = attributes;
+        val_throws = throws;
       }
     | None ->
       (* unreachable: `pval_prim = None` outside a signature can only arise
@@ -1978,6 +2084,18 @@ let transl_value_decl env loc valdecl =
       assert false
     | Some (name, kind) ->
       let arity, from_constructor = parse_arity env pval_type ty in
+      (* A [@new] external without declared argument specs is compiled as a
+         zero-argument [new X()] value. That is valid for a non-function type
+         (arity 0), but for a function type alias (arity > 0) direct calls
+         would crash and partial application or first-class uses would call
+         the constructed instance as a function. *)
+      (match kind with
+      | Primitive.Kind_external
+          (External_ffi_types.Ffi_bs ([], _, {kind = Decl_new _}))
+        when arity > 0 ->
+        Loc_report.raise_errorf ~loc
+          "%@new needs an explicit function type, not a type alias"
+      | _ -> ());
       let prim = Primitive.make ~name ~kind ~arity ~from_constructor in
       if
         prim.prim_arity = 0
@@ -1996,6 +2114,7 @@ let transl_value_decl env loc valdecl =
            else Val_prim prim);
         Types.val_loc = loc;
         val_attributes = attributes;
+        val_throws = throws;
       }
   in
   let id, newenv =
@@ -2014,9 +2133,9 @@ let transl_value_decl env loc valdecl =
   in
   (desc, newenv)
 
-let transl_value_decl env loc valdecl =
+let transl_value_decl ?inline env loc valdecl =
   Builtin_attributes.warning_scope valdecl.pval_attributes (fun () ->
-      transl_value_decl env loc valdecl)
+      transl_value_decl ?inline env loc valdecl)
 
 (* Translate a "with" constraint -- much simplified version of
     transl_type_decl. *)

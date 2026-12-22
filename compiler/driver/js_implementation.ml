@@ -134,6 +134,7 @@ let after_parsing_impl ppf outputprefix (ast : Parsetree.structure) =
           (Loc_report.get_input_name ())
           outputprefix modulename env ast
       in
+      Compile_phase_hook.typing_finished ();
       let typedtree_coercion = (typedtree, coercion) in
       print_if ppf (Clflags.current ()).dump_typedtree
         Printtyped.implementation_with_coercion typedtree_coercion;
@@ -179,7 +180,7 @@ let make_structure_item ~ns cunit : Parsetree.structure_item =
        (Mod.ident {txt = Lident (Ext_namespace_encode.make ~ns cunit); loc}))
 
 (** decoding [.mlmap]
-    keep in sync with [namespace_task] in rewatch-ocaml/compiler_process.ml
+    keep in sync with [namespace_task] in build_system/compiler_process.ml
 *)
 let implementation_map ppf sourcefile =
   let () = (Js_config.current ()).cmj_only := true in

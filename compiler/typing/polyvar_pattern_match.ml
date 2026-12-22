@@ -24,11 +24,13 @@
 
 type lam = Lambda.t
 
+type located_lam = Lambda.t * Lambda.branch_loc
+
 type names = string list
 
-type input = (int * (string * lam)) list
+type input = (int * (string * located_lam)) list
 
-type output = (names * lam) list
+type output = (names * located_lam) list
 
 module Coll = Hashtbl.Make (struct
   type t = lam
@@ -38,32 +40,32 @@ module Coll = Hashtbl.Make (struct
   let hash = Hashtbl.hash
 end)
 
-type value = {stamp: int; names_act: names * lam}
+type value = {stamp: int; names_act: names * located_lam}
 
 let convert (xs : input) : output =
   let coll = Coll.create 63 in
   let os : value list ref = ref [] in
   xs
-  |> List.iteri (fun i (_hash, (name, act)) ->
+  |> List.iteri (fun i (_hash, (name, ((act, _) as located))) ->
       match Lambda_traverse.make_key act with
-      | None -> os := {stamp = i; names_act = ([name], act)} :: !os
+      | None -> os := {stamp = i; names_act = ([name], located)} :: !os
       | Some key -> (
         match Coll.find_opt coll key with
-        | Some ({names_act = names, act} as acc) ->
-          Coll.replace coll key {acc with names_act = (name :: names, act)}
-        | None -> Coll.add coll key {names_act = ([name], act); stamp = i}));
+        | Some ({names_act = names, located} as acc) ->
+          Coll.replace coll key {acc with names_act = (name :: names, located)}
+        | None -> Coll.add coll key {names_act = ([name], located); stamp = i}));
   let result = Coll.fold (fun _ value acc -> value :: acc) coll !os in
   Ext_list.sort_via_arrayf result
     (fun x y -> compare x.stamp y.stamp)
     (fun x -> x.names_act)
 
-let or_list (arg : lam) (names : names) =
+let or_list ~loc (arg : lam) (names : names) =
   match names with
   | name :: rest ->
     let init : lam =
       Lambda.prim ~primitive:(Pintcomp Ceq)
         ~args:[arg; Lambda.const (Lambda.const_polyvar name)]
-        Location.none
+        loc
     in
     List.fold_left
       (fun acc name ->
@@ -73,21 +75,23 @@ let or_list (arg : lam) (names : names) =
               acc;
               Lambda.prim ~primitive:(Pintcomp Ceq)
                 ~args:[arg; Lambda.const (Lambda.const_polyvar name)]
-                Location.none;
+                loc;
             ]
-          Location.none)
+          loc)
       init rest
   | _ -> assert false
 
-let make_test_sequence_variant_constant (fail : lam option) (arg : lam)
-    (int_lambda_list : (int * (string * lam)) list) : lam =
+let make_test_sequence_variant_constant (loc : Location.t)
+    (fail : located_lam option) (arg : lam) (int_lambda_list : input) :
+    located_lam =
   let names_lambda_list : output = convert int_lambda_list in
   match (names_lambda_list, fail) with
   | (_, act) :: rest, None | rest, Some act ->
     List.fold_right
-      (fun (names, act1) acc ->
-        let predicate : lam = or_list arg names in
-        Lambda.if_ predicate act1 acc)
+      (fun (names, (act1, then_loc)) (acc, else_loc) ->
+        let predicate : lam = or_list ~loc arg names in
+        ( Lambda.if_ ~loc ~then_loc ~else_loc predicate act1 acc,
+          Lambda.no_branch_loc ))
       rest act
   | [], None -> assert false
 
@@ -95,9 +99,13 @@ let make_test_sequence_variant_constant (fail : lam option) (arg : lam)
    same chain of tag tests. *)
 let call_switcher_variant_constant = make_test_sequence_variant_constant
 
-let call_switcher_variant_constr (loc : Location.t) (fail : lam option)
-    (arg : lam) int_lambda_list : lam =
+let call_switcher_variant_constr (loc : Location.t) (fail : located_lam option)
+    (arg : lam) (int_lambda_list : input) : located_lam =
   let v = Ident.create "variant" in
-  Lambda.let_ Alias v
-    (Lambda.prim ~primitive:(Pfield (0, Fld_poly_var_tag)) ~args:[arg] loc)
-    (call_switcher_variant_constant fail (Lambda.var v) int_lambda_list)
+  let sw, arm_loc =
+    call_switcher_variant_constant loc fail (Lambda.var v) int_lambda_list
+  in
+  ( Lambda.let_ Alias v
+      (Lambda.prim ~primitive:(Pfield (0, Fld_poly_var_tag)) ~args:[arg] loc)
+      sw,
+    arm_loc )

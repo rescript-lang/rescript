@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/js_name_clash_inline_const.res[0m:[2m3:5-7[0m
+
+  1 [2m│[0m // An @inline constant is exported too, so its JavaScript name is taken
+  2 [2m│[0m @inline let \"a-b" = 1
+  [1;31m3[0m [2m│[0m let [1;31ma$b[0m = 2
+  4 [2m│[0m 
+
+  This value has the same JavaScript name a$b
+  as the value at [1m[36m/.../fixtures/js_name_clash_inline_const.res[0m:[2m2:1-22[0m[0m.
+  Rename one of them.

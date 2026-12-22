@@ -81,9 +81,9 @@ val single_na : arity
 
 val from_file : string -> t
 
-(*
-   Note writing the file if its content is not changed
-*)
+(* Write the .cmj. Unchanged files are not rewritten when [check_exists] is
+   true, so the build system can tell from a rewrite that dependents need to
+   be compiled again. *)
 val to_file : string -> check_exists:bool -> t -> unit
 
 type cmj_load_info = {cmj_table: t}

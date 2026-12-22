@@ -33,6 +33,11 @@ type t = J.expression
   (modulo return value)
   It will return None if  [x] is pure
  *)
+let preserve_source_loc (parent : t) (child : t) =
+  match (parent.source_loc, child.source_loc) with
+  | Some _, None -> {child with source_loc = parent.source_loc}
+  | _ -> child
+
 let rec remove_pure_sub_exp (x : t) : t option =
   match x.expression_desc with
   | Var _ | Str _ | Template_literal _ | Json_literal _ | Number _ ->
@@ -45,8 +50,8 @@ let rec remove_pure_sub_exp (x : t) : t option =
     | None, None -> None
     | Some u, Some v -> Some {x with expression_desc = Seq (u, v)}
     (* may still have some simplification*)
-    | None, (Some _ as v) -> v
-    | (Some _ as u), None -> u)
+    | None, Some v -> Some (preserve_source_loc x v)
+    | Some u, None -> Some (preserve_source_loc x u))
   | _ -> Some x
 
 and is_pure_sub_exp (x : t) = remove_pure_sub_exp x = None
@@ -151,15 +156,15 @@ let ml_var_dot (id : Ident.t) e : J.expression =
      var http = require("http")
    ]}
 *)
-let external_var_field ?import_attributes ~external_name:name (id : Ident.t)
-    ~field ~default : t =
+let external_var_field ?import_attributes ?file ~external_name:name
+    (id : Ident.t) ~field ~default : t =
   {
     expression_desc =
       Var
         (Qualified
            ( {
                id;
-               kind = External {name; default; import_attributes};
+               kind = External {name; default; import_attributes; file};
                dynamic_import = false;
              },
              Some field ));
@@ -176,7 +181,12 @@ let external_var ?import_attributes ~external_name (id : Ident.t) : t =
                id;
                kind =
                  External
-                   {name = external_name; default = false; import_attributes};
+                   {
+                     name = external_name;
+                     default = false;
+                     import_attributes;
+                     file = None;
+                   };
                dynamic_import = false;
              },
              None ));
@@ -215,9 +225,9 @@ let template_literal segment : t =
 let json_literal source : t =
   {expression_desc = Json_literal source; comment = None; source_loc = None}
 
-let raw_js_code info s : t =
+let raw_js_code (raw : Js_raw_info.t) : t =
   {
-    expression_desc = Raw_js_code {code = String.trim s; code_info = info};
+    expression_desc = Raw_js_code {raw with code = String.trim raw.code};
     comment = None;
     source_loc = None;
   }
@@ -290,9 +300,11 @@ module L = Literals
 (* ATTENTION: this is relevant to how we encode string, boolean *)
 let typeof (e : t) : t =
   match e.expression_desc with
-  | Number _ | Length _ -> str L.js_type_number
+  (* Folding to a constant drops [e], so it must not run code, such as a call
+     in an array element or the operand of [.length] *)
+  | (Number _ | Length _) when no_side_effect e -> str L.js_type_number
   | Str _ | Template_literal _ -> str L.js_type_string
-  | Array _ -> str L.js_type_object
+  | Array _ when no_side_effect e -> str L.js_type_object
   | Bool _ -> str L.js_type_boolean
   | _ -> {expression_desc = Typeof e; comment = None; source_loc = None}
 
@@ -406,8 +418,6 @@ let rec seq ?comment (e0 : t) (e1 : t) : t =
   | (Number _ | Var _ | Undefined _), _ -> e1
   | _ -> {expression_desc = Seq (e0, e1); comment; source_loc = None}
 
-let fuse_to_seq x xs = if xs = [] then x else List.fold_left seq x xs
-
 let zero_int_literal : t =
   {
     expression_desc = Number (Int {i = 0l; c = None});
@@ -517,9 +527,9 @@ let bool v = if v then true_ else false_
 let float f : t =
   {expression_desc = Number (Float {f}); comment = None; source_loc = None}
 
-let zero_float_lit : t =
+let negative_zero_float_lit : t =
   {
-    expression_desc = Number (Float {f = "0."});
+    expression_desc = Number (Float {f = "-0."});
     comment = None;
     source_loc = None;
   }
@@ -1326,12 +1336,11 @@ let not_empty_branch (x : t) =
   | Number (Int {i = 0l}) | Undefined _ -> false
   | _ -> true
 
-let rec econd ?comment (pred : t) (ifso : t) (ifnot : t) : t =
+let rec econd ?comment ?source_loc (pred : t) (ifso : t) (ifnot : t) : t =
   let default () =
     if Js_analyzer.eq_expression ifso ifnot then
       if no_side_effect pred then ifso else seq ?comment pred ifso
-    else
-      {expression_desc = Cond (pred, ifso, ifnot); comment; source_loc = None}
+    else {expression_desc = Cond (pred, ifso, ifnot); comment; source_loc}
   in
   match (pred.expression_desc, ifso.expression_desc, ifnot.expression_desc) with
   | Bool false, _, _ -> ifnot
@@ -1351,21 +1360,26 @@ let rec econd ?comment (pred : t) (ifso : t) (ifnot : t) : t =
          if b && p1 then branch_code0 else branch_code1
        ]}
     *)
-    econd (and_ pred pred1) ifso1 ifnot
+    econd ?source_loc (and_ pred pred1) ifso1 ifnot
   | _, Cond (pred1, ifso1, ifnot1), _ when Js_analyzer.eq_expression ifso1 ifnot
     ->
-    econd (and_ pred (not pred1)) ifnot1 ifnot
+    econd ?source_loc (and_ pred (not pred1)) ifnot1 ifnot
   | _, _, Cond (pred1, ifso1, ifnot1) when Js_analyzer.eq_expression ifso ifso1
     ->
-    econd (or_ pred pred1) ifso ifnot1
+    econd ?source_loc (or_ pred pred1) ifso ifnot1
   | _, _, Cond (pred1, ifso1, ifnot1) when Js_analyzer.eq_expression ifso ifnot1
     ->
-    econd (or_ pred (not pred1)) ifso ifso1
-  | Js_not e, _, _ when not_empty_branch ifnot -> econd ?comment e ifnot ifso
+    econd ?source_loc (or_ pred (not pred1)) ifso ifso1
+  | Js_not e, _, _ when not_empty_branch ifnot ->
+    econd ?comment ?source_loc e ifnot ifso
   | ( _,
       Seq (a, {expression_desc = Undefined _}),
       Seq (b, {expression_desc = Undefined _}) ) ->
-    seq (econd ?comment pred a b) undefined
+    seq
+      (econd ?comment ?source_loc pred
+         (preserve_source_loc ifso a)
+         (preserve_source_loc ifnot b))
+      undefined
   | _, _, Bool false -> (
     match simplify_and pred ifso with
     | Some e -> e
@@ -1480,8 +1494,9 @@ let rec int32_bor (e1 : J.expression) (e2 : J.expression) : J.expression =
   | Bin (Lsr, e1, {expression_desc = Number (Int {i = 0l}); _}), _ ->
     int32_bor e1 e2
   | Bin (Lsr, _, {expression_desc = Number (Int {i}); _}), Number (Int {i = 0l})
-    when i > 0l ->
-    (* a >>> 3 | 0 -> a >>> 3 *)
+    when Int32.logand i 31l <> 0l ->
+    (* a >>> 3 | 0 -> a >>> 3. JS uses only the low 5 bits of the count, so
+       a >>> 32 is a >>> 0, which is unsigned and still needs the | 0 *)
     e1
   | ( Bin (Bor, e1, {expression_desc = Number (Int {i = 0l}); _}),
       Number (Int {i = 0l}) ) ->
@@ -1518,21 +1533,32 @@ let compare_int_aux (cmp : Lambda.comparison) (l : int) r =
   | Cle -> l <= r
   | Cge -> l >= r
 
+(* [compare] of these runtime modules agrees with the JS operators on
+   well-typed values, so [compare a b <op> 0] is [a <op> b]. Not so for
+   [Primitive_float] (NaN) nor [Primitive_object] (structural). Constant
+   variants use the int [compare] too, and fold wrongly where a value is
+   neither [<] nor [===] the other, for which the runtime [compare] returns 1:
+   an [@as(undefined)] constructor, a NaN typed as an int, or [@as] tags of
+   different JS types, such as a string against a number or [null] against
+   [0]. [null] against other numbers is safe, as JS orders it as [0]. *)
+let compare_agrees_with_js_operators (module_ident : Ident.t) =
+  List.mem (Ident.name module_ident)
+    Primitive_modules.[int; bool; string; bigint]
+
 let rec int_comp (cmp : Lambda.comparison) (e0 : t) (e1 : t) =
   match (cmp, e0.expression_desc, e1.expression_desc) with
   | _, Number (Int {i = l}), Number (Int {i = r}) ->
-    let l = Ext_int.int32_unsigned_to_int l in
-    let r = Int32.to_int r in
-    bool (compare_int_aux cmp l r)
+    bool (compare_int_aux cmp (Int32.to_int l) (Int32.to_int r))
   | ( _,
       Call
         ( {
-            expression_desc = Var (Qualified ({kind = Runtime}, Some "compare"));
-            _;
+            expression_desc =
+              Var (Qualified ({kind = Runtime; id}, Some "compare"));
           },
           [l; r],
           _ ),
-      Number (Int {i = 0l}) ) ->
+      Number (Int {i = 0l}) )
+    when compare_agrees_with_js_operators id ->
     int_comp cmp l r (* = 0 > 0 < 0 *)
   | (Ceq, Optional_block _, Undefined _ | Ceq, Undefined _, Optional_block _)
     when no_side_effect e0 && no_side_effect e1 ->
@@ -1581,7 +1607,8 @@ let js_comp cmp e0 e1 = bin (Lam_compile_util.jsop_of_float_comp cmp) e0 e1
 
 let rec int32_lsr ?comment (e1 : J.expression) (e2 : J.expression) :
     J.expression =
-  let aux i1 i = int (Int32.shift_right_logical i1 i) in
+  (* JS shifts use only the low 5 bits of the count *)
+  let aux i1 i = int (Int32.shift_right_logical i1 (i land 31)) in
   match (e1.expression_desc, e2.expression_desc) with
   | Number (Int {i = i1}), Number (Int {i = i2}) -> aux i1 (Int32.to_int i2)
   | Bin (Lsr, _, _), Number (Int {i = 0l}) ->
@@ -1591,35 +1618,56 @@ let rec int32_lsr ?comment (e1 : J.expression) (e2 : J.expression) :
     int32_lsr ?comment e1 e2
   | _, _ -> {comment; source_loc = None; expression_desc = Bin (Lsr, e1, e2)}
 
+(* [op i j] of two int literals, or [None] when [e1] and [e2] aren't int
+   literals or the exact result does not fit in an int32. A float operation
+   must not wrap, so it only folds when the exact result is representable as
+   an int literal. *)
+let exact_int32 (op : int64 -> int64 -> int64) (e1 : t) (e2 : t) : int32 option
+    =
+  match (e1.expression_desc, e2.expression_desc) with
+  | Number (Int {i}), Number (Int {i = j}) ->
+    let exact = op (Int64.of_int32 i) (Int64.of_int32 j) in
+    let wrapped = Int64.to_int32 exact in
+    if Int64.equal (Int64.of_int32 wrapped) exact then Some wrapped else None
+  | _ -> None
+
 (* TODO:
    we can apply a more general optimization here,
    do some algebraic rewerite rules to rewrite [triple_equal]
 *)
 let rec float_add (e1 : t) (e2 : t) =
-  match (e1.expression_desc, e2.expression_desc) with
-  | Number (Int {i; _}), Number (Int {i = j; _}) -> int (Int32.add i j)
-  | _, Number (Int {i = j; c}) when j < 0l ->
-    float_minus e1 {e2 with expression_desc = Number (Int {i = Int32.neg j; c})}
-  | ( Bin (Plus, a1, {expression_desc = Number (Int {i = k; _})}),
-      Number (Int {i = j; _}) ) ->
-    {
-      comment = None;
-      source_loc = None;
-      expression_desc = Bin (Plus, a1, int (Int32.add k j));
-    }
-  | _ ->
-    {comment = None; source_loc = None; expression_desc = Bin (Plus, e1, e2)}
+  match exact_int32 Int64.add e1 e2 with
+  | Some r -> int r
+  | None -> (
+    match e2.expression_desc with
+    | Number (Int {i = j; c}) when j < 0l && j <> Int32.min_int ->
+      float_minus e1
+        {e2 with expression_desc = Number (Int {i = Int32.neg j; c})}
+    | _ ->
+      {comment = None; source_loc = None; expression_desc = Bin (Plus, e1, e2)})
 
 (* associative is error prone due to overflow *)
 and float_minus (e1 : t) (e2 : t) : t =
-  match (e1.expression_desc, e2.expression_desc) with
-  | Number (Int {i; _}), Number (Int {i = j; _}) -> int (Int32.sub i j)
-  | _ ->
+  match exact_int32 Int64.sub e1 e2 with
+  | Some r -> int r
+  | None ->
     {comment = None; source_loc = None; expression_desc = Bin (Minus, e1, e2)}
 
-let int32_add e1 e2 = to_int32 (float_add e1 e2)
+(* Int addition wraps, so literals always fold here, and adding [min_int] is
+   the same as subtracting it. *)
+let int32_add (e1 : t) (e2 : t) =
+  match (e1.expression_desc, e2.expression_desc) with
+  | Number (Int {i}), Number (Int {i = j}) -> int (Int32.add i j)
+  | _, Number (Int {i}) when i = Int32.min_int -> to_int32 (float_minus e1 e2)
+  | _ -> to_int32 (float_add e1 e2)
 
-let int32_minus e1 e2 : J.expression = to_int32 (float_minus e1 e2)
+let int32_minus (e1 : t) (e2 : t) : J.expression =
+  match (e1.expression_desc, e2.expression_desc) with
+  | Number (Int {i}), Number (Int {i = j}) -> int (Int32.sub i j)
+  | _ -> to_int32 (float_minus e1 e2)
+
+(* Not [0. - e], which is [0] and not [-0] when [e] is [0] *)
+let float_neg e = float_minus negative_zero_float_lit e
 
 let float_div e1 e2 = bin Div e1 e2
 let float_pow e1 e2 = bin Pow e1 e2
@@ -1654,7 +1702,8 @@ let int32_lsl (e1 : J.expression) (e2 : J.expression) : J.expression =
   match (e1, e2) with
   | ( {expression_desc = Number (Int {i = i0})},
       {expression_desc = Number (Int {i = i1})} ) ->
-    int (Int32.shift_left i0 (Int32.to_int i1))
+    (* JS shifts use only the low 5 bits of the count *)
+    int (Int32.shift_left i0 (Int32.to_int i1 land 31))
   | _ ->
     {comment = None; source_loc = None; expression_desc = Bin (Lsl, e1, e2)}
 
@@ -1752,30 +1801,6 @@ let bigint_mod ~checked (e0 : t) (e1 : t) =
   if checked then runtime_call Primitive_modules.bigint "mod_" [e0; e1]
   else bigint_op Mod e0 e1
 
-(* TODO -- alpha conversion
-    remember to add parens..
-*)
-let of_block block : t =
-  let return_unit = false in
-  (* This case is not hit that much*)
-  call ~info:Js_call_info.ml_full_call
-    {
-      comment = None;
-      source_loc = None;
-      expression_desc =
-        Fun
-          {
-            is_method = false;
-            params = [];
-            body = block;
-            env = Js_fun_env.make 0;
-            return_unit;
-            async = false;
-            directive = None;
-          };
-    }
-    []
-
 let is_null (x : t) = triple_equal x nil
 
 let is_null_undefined_constant (x : t) =
@@ -1786,7 +1811,8 @@ let is_null_undefined_constant (x : t) =
 let is_null_undefined (x : t) : t =
   match x.expression_desc with
   | Null | Undefined _ -> true_
-  | Number _ | Array _ | Caml_block _ -> false_
+  (* Folding to [false] drops [x], so a literal whose elements run code is kept *)
+  | (Number _ | Array _ | Caml_block _) when no_side_effect x -> false_
   | _ ->
     {
       comment = None;

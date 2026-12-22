@@ -386,7 +386,7 @@ and structure : Env.env -> Typedtree.structure -> Use.t =
 and structure_item : Env.env -> Typedtree.structure_item -> Env.env * Use.t =
  fun env s ->
   match s.str_desc with
-  | Tstr_eval (e, _) -> (Env.empty, expression env e)
+  | Tstr_eval (e, _, _) -> (Env.empty, expression env e)
   | Tstr_value (rec_flag, valbinds) -> value_bindings rec_flag env valbinds
   | Tstr_module {mb_id; mb_expr} ->
     let ty = modexp env mb_expr in

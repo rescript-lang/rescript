@@ -71,8 +71,10 @@ $(YARN_INSTALL_STAMP): $(YARN_INSTALL_SOURCES)
 
 # Compiler
 
-COMPILER_SOURCE_DIRS := compiler syntax tests analysis tools rewatch-ocaml
-COMPILER_SOURCES = $(shell find $(COMPILER_SOURCE_DIRS) -type f \( -name '*.ml' -o -name '*.mli' -o -name '*.c' -o -name '*.h' -o -name '*.dune' -o -name dune -o -name dune-project \))
+COMPILER_SOURCE_DIRS := compiler syntax tests analysis tools build_system
+# Besides the sources, the dune files outside those directories: the root ones
+# and the rules in packages/dune that copy the binaries into the packages.
+COMPILER_SOURCES = $(shell find $(COMPILER_SOURCE_DIRS) -type f \( -name '*.ml' -o -name '*.mli' -o -name '*.c' -o -name '*.h' -o -name '*.dune' -o -name dune -o -name dune-project \)) dune dune-project packages/dune
 COMPILER_BIN_NAMES := bsc rescript-editor-analysis rescript-tools rescript
 COMPILER_EXES := $(addsuffix .exe,$(addprefix $(BIN_DIR)/,$(COMPILER_BIN_NAMES)))
 RESCRIPT_EXE := $(BIN_DIR)/rescript.exe
@@ -80,7 +82,7 @@ RESCRIPT_EXE := $(BIN_DIR)/rescript.exe
 compiler: $(COMPILER_EXES)
 
 # The compiler binaries in $(BIN_DIR) are produced by dune itself: the
-# promotion rules in compiler/sync/dune copy (and strip) them into the
+# promotion rules in packages/dune copy (and strip) them into the
 # platform npm package on every `dune build`, comparing content so unchanged
 # binaries are not rewritten. Make only needs to know that running dune
 # produces them.
@@ -88,12 +90,12 @@ $(COMPILER_BUILD_STAMP): $(COMPILER_SOURCES)
 	dune build
 
 $(COMPILER_EXES): $(COMPILER_BUILD_STAMP)
-	@cmp -s $@ _build/default/compiler/sync/$(@F) || { \
-	  rm -f _build/default/compiler/sync/$(@F); dune build; }
-	@cmp -s $@ _build/default/compiler/sync/$(@F) || { \
+	@cmp -s $@ _build/default/packages/$(@F) || { \
+	  rm -f _build/default/packages/$(@F); dune build; }
+	@cmp -s $@ _build/default/packages/$(@F) || { \
 	  echo "Error: $@ is missing or does not match the dune build output."; \
 	  echo "Dune promotion did not produce it; check that this platform is"; \
-	  echo "covered by a rule in compiler/sync/dune."; \
+	  echo "covered by a rule in packages/dune."; \
 	  exit 1; }
 	@test -x $@ || chmod 755 $@
 
@@ -156,10 +158,10 @@ test-gentype: lib
 	make -C tests/gentype_tests/typescript-react-example clean test
 	make -C tests/gentype_tests/stdlib-no-shims clean test
 
-test-rewatch: lib
-	./rewatch/tests/suite.sh $(RESCRIPT_EXE)
+test-build: lib
+	$(MAKE) -C tests/build_tests test RESCRIPT=$(abspath $(RESCRIPT_EXE))
 
-test-all: test test-gentype test-analysis test-tools test-rewatch
+test-all: test test-gentype test-analysis test-tools test-build
 
 # Playground
 
@@ -230,7 +232,7 @@ semantic-diff:
 #   make coverage         # run full test suite, generate report
 #   make clean-coverage   # remove coverage artifacts
 #
-# Suites covered: the `scripts/test.js -all` suites (mocha/build/ounit/
+# Suites covered: the `scripts/test.js -all` suites (mocha/projects/ounit/
 # docstrings), the syntax tests (syntax/, via the instrumented
 # res_parser), the gentype tests (compiler/gentype, via the instrumented
 # bsc) and the analysis + tools tests, including reanalyze (analysis/, via
@@ -267,7 +269,7 @@ coverage-build: | $(YARN_INSTALL_STAMP)
 		cp $(DUNE_BIN_DIR)/$(bin)$(PLATFORM_EXE_EXT) $(BIN_DIR)/$(bin).exe && \
 		chmod 755 $(BIN_DIR)/$(bin).exe;)
 ifneq ($(OS),Windows_NT)
-	cp _build/default/rewatch-ocaml/rescript_ocaml.exe $(RESCRIPT_EXE)
+	cp _build/default/build_system/rescript.exe $(RESCRIPT_EXE)
 	chmod 755 $(RESCRIPT_EXE)
 endif
 
@@ -286,7 +288,7 @@ coverage-lib: coverage-prepare
 
 # Run the test suites that exercise the instrumented toolchain. Each suite
 # shells out to a binary that `coverage-build` instrumented:
-#   - `node scripts/test.js -all` drives bsc (mocha/build/ounit/docstrings).
+#   - `node scripts/test.js -all` drives bsc (mocha/projects/ounit/docstrings).
 #   - the syntax tests drive the instrumented `res_parser` from
 #     _build/install/default/bin, adding coverage for syntax/.
 #     ROUNDTRIP_TEST=1 matches Linux CI and also exercises the printer paths.
@@ -353,4 +355,4 @@ clean: clean-lib clean-compiler clean-coverage
 
 .DEFAULT_GOAL := build
 
-.PHONY: yarn-install build compiler lib artifacts test test-analysis test-reanalyze benchmark-reanalyze test-tools test-syntax test-syntax-roundtrip test-gentype test-rewatch test-all playground playground-compiler playground-test playground-cmijs playground-release format checkformat semantic-diff clean-compiler clean-lib clean-gentype clean-tests clean
+.PHONY: yarn-install build compiler lib artifacts test test-analysis test-reanalyze benchmark-reanalyze test-tools test-syntax test-syntax-roundtrip test-gentype test-build test-all playground playground-compiler playground-test playground-cmijs playground-release format checkformat semantic-diff clean-compiler clean-lib clean-gentype clean-tests clean

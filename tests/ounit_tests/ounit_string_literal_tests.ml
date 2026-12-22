@@ -447,6 +447,18 @@ let suites =
                 {e|\`\${"hello"}\` with \n and \t|e});
            OUnit.assert_equal ~printer:(Printf.sprintf "%S") "continued"
              (String_literal.decode_raw_template_source "con\\\r\ntinued") );
+         ( "raw templates map decoded offsets to written ones" >:: fun _ ->
+           let decoded, written_offset =
+             String_literal.decode_raw_template_source_with_offsets
+               {|\`a\\n\
+b|}
+           in
+           OUnit.assert_equal ~printer:(Printf.sprintf "%S") "`a\\nb" decoded;
+           OUnit.assert_equal
+             ~printer:(fun offsets ->
+               String.concat "," (List.map string_of_int offsets))
+             [0; 2; 3; 5; 8; 9]
+             (List.init (String.length decoded + 1) written_offset) );
          ( "ordinary literals become semantic strings" >:: fun _ ->
            assert_parsed_string ~source:{|\x61\n\uD83D\uDE00|}
              ~expected_semantic:"a\n😀" );
@@ -775,7 +787,7 @@ let suites =
              OUnit.assert_failure
                "expected Array.isArray simplification to remain active");
            let date =
-             Lam_compile_external_call.class_constructor
+             Lam_compile_external_call.class_constructor ~loc:Location.none
                (Variant_runtime.Instance.global "Date")
            in
            (match Js_exp_make.instanceof value date with
@@ -785,7 +797,7 @@ let suites =
              assert_js_global ~expected:"Date" constructor
            | _ -> OUnit.assert_failure "expected an instanceof expression");
            match
-             (Lam_compile_external_call.class_constructor
+             (Lam_compile_external_call.class_constructor ~loc:Location.none
                 (Variant_runtime.Instance.global "Intl.Locale"))
                .expression_desc
            with
@@ -817,6 +829,28 @@ let suites =
            assert_code_point_at "a😀b" 2 (Some 0xde00);
            assert_code_point_at "a😀b" 3 (Some 0x62);
            assert_code_point_at "a😀b" 4 None );
+         ( "byte offsets of UTF-16 indices" >:: fun _ ->
+           let offset = String_literal.utf8_offset_of_utf16_index "aé😀b" in
+           assert_int_equal 0 (offset 0);
+           assert_int_equal 1 (offset 1);
+           assert_int_equal 3 (offset 2);
+           assert_int_equal 7 (offset 3);
+           assert_int_equal 7 (offset 4);
+           assert_int_equal 8 (offset 5);
+           assert_int_equal 8 (offset 9);
+           assert_int_equal 1
+             (String_literal.utf8_offset_of_utf16_index "\xffa" 1) );
+         ( "UTF-16 lengths between byte offsets" >:: fun _ ->
+           let length = String_literal.utf16_length_between "aé😀b" in
+           assert_int_equal 0 (length 0 0);
+           assert_int_equal 1 (length 0 1);
+           assert_int_equal 2 (length 0 3);
+           assert_int_equal 4 (length 0 7);
+           assert_int_equal 5 (length 0 8);
+           assert_int_equal 5 (length 0 99);
+           assert_int_equal 3 (length 1 7);
+           assert_int_equal 1 (String_literal.utf16_length_between "\xffa" 0 1)
+         );
          ( "Lambda string length uses UTF-16 units" >:: fun _ ->
            Lambda.prim ~primitive:Lambda.Pstringlength
              ~args:[semantic_string "a😀b"]
