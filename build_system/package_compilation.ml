@@ -8,9 +8,17 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
   let compile_assets = prepared.compile_assets in
   let artifact_dir = package.artifact_dir in
   let modules = package.modules in
-  let module_is_dirty module_ (state : Build_state.module_) =
-    let global_key = Source.compiler_basename config module_.Source.name in
-    let module_name = Source.module_name module_.Source.implementation in
+  let all_tasks =
+    List.concat_map
+      (fun module_ ->
+        let logical_key = Source.compiler_basename config module_.Source.name in
+        Module_graph.tasks module_
+        |> List.map (fun (task : Module_graph.task) ->
+            let key = Module_graph.task_key ~logical_key task.kind in
+            (module_, task, key)))
+      modules
+  in
+  let task_is_dirty module_ (task : Module_graph.task) (state : Build_state.module_) =
     let source_artifact_is_pending path =
       let source = Filename.concat root path in
       match
@@ -21,20 +29,22 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
       | None, _ -> false
     in
     let outputs_exist =
-      List.for_all
-        (fun spec ->
-          Hashtbl.mem present_public_outputs
-            (Build_artifacts.generated_js_path config
-               module_.Source.implementation spec))
-        config.package_specs
+      match task.kind with
+      | Module_graph.Contract -> true
+      | Ordinary | Implementation _ ->
+        List.for_all
+          (fun spec ->
+            Hashtbl.mem present_public_outputs
+              (Build_artifacts.generated_js_path config task.source_path spec))
+          config.package_specs
     in
     let raw_dependencies =
-      match Build_session.find_global_module attempt.session global_key with
+      match Build_session.find_global_module attempt.session state.key with
       | Some node -> node.raw_dependencies
       | None ->
         raise
           (Project_context.Error
-             ("Build module was not prepared for " ^ global_key))
+             ("Build module was not prepared for " ^ state.key))
     in
     let dependency_is_newer dependency =
       let dependency_state = Build_state.find_exn build_state dependency in
@@ -42,11 +52,9 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
         ~namespace_freshness:attempt.namespace_freshness build_state state
         dependency_state
     in
-    Hashtbl.mem parse_dirty_modules module_.Source.name
-    || Hashtbl.mem removed_module_names module_name
-    || List.exists source_artifact_is_pending
-         (module_.Source.implementation
-         :: Option.to_list module_.Source.interface)
+    Hashtbl.mem parse_dirty_modules state.key
+    || Hashtbl.mem removed_module_names module_.Source.name
+    || List.exists source_artifact_is_pending task.paths
     || (not (Build_state.has_complete_compile_assets state))
     || (not outputs_exist)
     || List.exists
@@ -56,24 +64,26 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
   in
   if attempt.freshness_mode = Build_attempt.Initialize_freshness then
     List.iter
-      (fun module_ ->
-        let key = Source.compiler_basename config module_.Source.name in
+      (fun (module_, task, key) ->
         let state = Build_state.find_exn build_state key in
         state.compile_dirty <-
-          state.compile_dirty || module_is_dirty module_ state)
-      modules;
+          state.compile_dirty || task_is_dirty module_ task state)
+      all_tasks;
   if not (Build_attempt.has_parse_error attempt.parse_messages) then (
     attempt.parsed <- attempt.parsed + Hashtbl.length parse_dirty_modules;
     let compile_warning_paths = Hashtbl.create 8 in
-    let prepare_outputs module_ =
-      let path = module_.Source.implementation in
-      List.iter
-        (fun spec ->
-          let output = Build_artifacts.generated_js_path config path spec in
-          File_util.ensure_dir (Filename.dirname output))
-        config.package_specs
+    let prepare_outputs (task : Module_graph.task) =
+      match task.kind with
+      | Module_graph.Contract -> ()
+      | Ordinary | Implementation _ ->
+        List.iter
+          (fun spec ->
+            let output = Build_artifacts.generated_js_path config task.source_path spec in
+            File_util.ensure_dir (Filename.dirname output))
+          config.package_specs
     in
     let compile_process module_ ~source_kind path =
+      let target = Compiler_args.target_for_source module_ ~source_kind path in
       let task =
         Compiler_process.compile_request ~artifact_dir ~config
           ~common_args:
@@ -85,7 +95,7 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
       in
       Process.map_result task (fun result ->
           if not (Process.succeeded result) then
-            Compiler_process.discard_compile ~artifact_dir ~config path;
+            Compiler_process.discard_compile ~target ~artifact_dir ~config path;
           result)
     in
     let record_published_outputs ~source_kind path =
@@ -103,45 +113,53 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
     in
     let candidates =
       List.filter_map
-        (fun module_ ->
-          let key = Source.compiler_basename config module_.Source.name in
+        (fun (module_, (task : Module_graph.task), key) ->
           let state = Build_state.find_exn build_state key in
           if Hashtbl.mem attempt.blocked_modules key then None
           else
             let cmi_path =
               Filename.concat artifact_dir
                 (Source.compiler_asset_basename config
-                   module_.Source.implementation
+                   (Source.logical_source_path module_)
                 ^ ".cmi")
             in
+            let source_kind =
+              match task.kind with
+              | Contract -> Source.Interface
+              | Ordinary | Implementation _ -> Source.Implementation
+            in
+            let target = Compiler_args.target_for_source module_ ~source_kind task.source_path in
+            let cmt_path =
+              Filename.concat artifact_dir
+                (Compiler_args.asset_prefix config target task.source_path
+                ^ if source_kind = Source.Interface then ".cmti" else ".cmt")
+            in
             let warning_paths =
-              module_.Source.implementation
-              :: Option.to_list module_.Source.interface
-              |> List.map (Filename.concat config.root)
+              List.map (Filename.concat config.root) task.paths
             in
             let make () =
               Compiler_scheduler.create ~key ~dependencies:state.dependencies
-                ~source:module_ ~state ~cmi_path
-                ~prepare:(fun () -> prepare_outputs module_)
+                ~source:task ~state ~artifact_dir ~cmi_path ~cmt_path
+                ~prepare:(fun () -> prepare_outputs task)
                 ~compile:(fun ~source_kind path ->
                   compile_process module_ ~source_kind path)
                 ~publish:(fun ~source_kind path result ->
-                  Compiler_process.publish ~artifact_dir ~is_local ~config
-                    ~has_interface:(Option.is_some module_.Source.interface)
+                  let target = Compiler_args.target_for_source module_ ~source_kind path in
+                  Compiler_process.publish ~target ~artifact_dir ~is_local ~config
+                    ~has_interface:(Option.is_some (Source.interface module_))
                     ~source_kind path result)
                 ~record_published_outputs
                 ~post_build:(Compiler_process.post_build_tasks config)
                 ~package_root:config.root ~is_local
                 ~mark_warning:(fun _path ->
-                  module_.Source.implementation
-                  :: Option.to_list module_.Source.interface
+                  task.paths
                   |> List.iter (fun path ->
                       Hashtbl.replace compile_warning_paths
                         (Build_artifacts.ast_path ~artifact_dir path)
                         ()))
             in
             Some (Compiler_scheduler.candidate ~key ~state ~warning_paths ~make))
-        modules
+        all_tasks
     in
     Config.namespace_compiler_name config.namespace
     |> Option.iter (fun compiler_name ->

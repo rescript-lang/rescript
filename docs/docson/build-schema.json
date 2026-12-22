@@ -452,6 +452,16 @@
       },
       "description": "Feature declarations: each key is a feature name, and its value lists the other features it implies. Features without implications don't need to be declared; any name used as a source's `feature` is recognized."
     },
+    "module-variants": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$",
+        "not": {"enum": ["default"]}
+      },
+      "uniqueItems": true,
+      "description": "Opt in to recognized module filename variant labels. Modules with a named implementation share one ordinary .resi interface and may have an unsuffixed implementation. Declaration order has no meaning; the JavaScript resolver selects the implementation."
+    },
     "generators": {
       "type": "array",
       "items": {

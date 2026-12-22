@@ -22,3 +22,7 @@ type compilation = {
   regular_common_args: string list;
   development_common_args: string list;
 }
+
+let source_paths package = List.concat_map Source.source_paths package.modules
+let implementation_paths package =
+  List.concat_map Source.implementation_paths package.modules

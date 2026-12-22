@@ -32,9 +32,11 @@ type candidate
 val create :
   key:string ->
   dependencies:string list ->
-  source:Source.module_ ->
+  source:Module_graph.task ->
   state:Build_state.module_ ->
+  artifact_dir:string ->
   cmi_path:string ->
+  cmt_path:string ->
   prepare:(unit -> unit) ->
   compile:(source_kind:Source.source_kind -> string -> Process.task) ->
   publish:

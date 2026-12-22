@@ -111,6 +111,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
      repeating directory and metadata work during every cleanup phase. Paths
      removed below can safely remain in the inventory: later phases only
      classify their names or call the idempotent File_util.remove_file. *)
+  let directory = artifact_dir root in
+  let artifact_key path = Project_context.relative_to directory path in
   let output_files =
     [lib_path "" "es6"; lib_path "" "js"]
     |> List.concat_map (fun directory ->
@@ -141,22 +143,24 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   in
   List.iter
     (fun module_ ->
-      List.iter
+      Source.implementation_paths module_
+      |> List.iter (fun implementation ->
+        List.iter
         (fun spec ->
           let output =
-            generated_js_path config module_.Source.implementation spec
+            generated_js_path config implementation spec
           in
           Hashtbl.replace expected_outputs output ();
           if
             (not (Hashtbl.mem present_public_outputs output))
             && File_util.is_regular_file output
           then Hashtbl.replace present_public_outputs output ())
-        config.package_specs)
+        config.package_specs))
     modules;
   let current_sources = Hashtbl.create (List.length modules * 2) in
   List.iter
     (fun module_ ->
-      module_.Source.implementation :: Option.to_list module_.Source.interface
+      Source.source_paths module_
       |> List.iter (fun source ->
           Filename.concat root source |> Platform.normalize_path_for_comparison
           |> fun source -> Hashtbl.replace current_sources source ()))
@@ -172,9 +176,10 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       in
       if not (Hashtbl.mem current_sources source) then (
         Hashtbl.replace stale_ast_basenames
-          (Filename.basename ast_source.ast_path)
+          (artifact_key ast_source.ast_path)
           ();
-        Project_context.relative_to_opt root ast_source.source_path
+        if Filename.check_suffix ast_source.ast_path ".ast" then
+          Project_context.relative_to_opt root ast_source.source_path
         |> Option.iter (fun relative_source ->
             List.iter
               (fun spec ->
@@ -190,41 +195,110 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
         Hashtbl.replace expected_artifacts (base ^ extension) ())
       extensions
   in
+  let conservative_contract compiler_base =
+    try
+      let metadata =
+        Js_cmj_format.from_file
+          (Filename.concat directory (compiler_base ^ ".cmj"))
+      in
+      Array.length metadata.values = 0 && not metadata.pure
+      && List.for_all (( = ) "")
+           (Js_packages_info.map metadata.package_spec (fun p -> p.suffix))
+    with End_of_file | Sys_error _ | Failure _ | Invalid_argument _ -> false
+  in
+  let current_families = Hashtbl.create 8 in
+  let old_private_bases = Hashtbl.create 8 in
+  let old_root_files = Hashtbl.create 32 in
+  List.iter
+    (fun path ->
+      let relative = artifact_key path in
+      if Filename.dirname relative = "." then
+        Hashtbl.replace old_root_files relative ()
+      else
+        Hashtbl.replace old_private_bases
+          (Filename.remove_extension (Filename.basename relative)) ())
+    artifact_files;
+  let removed_modules = ref [] in
+  let mark_removed name =
+    if not (List.mem name !removed_modules) then (
+      on_removed_module name;
+      removed_modules := name :: !removed_modules)
+  in
   List.iter
     (fun module_ ->
-      let source_base =
-        module_.Source.implementation |> Filename.basename
-        |> Filename.remove_extension
-      in
-      let compiler_base =
-        Source.compiler_asset_basename config module_.Source.implementation
-      in
-      add_expected source_base [".ast"];
-      if Option.is_some module_.Source.interface then (
-        add_expected source_base [".iast"];
-        add_expected compiler_base [".cmti"]);
-      add_expected compiler_base [".cmi"; ".cmj"; ".cmt"])
+      let logical_path = Source.logical_source_path module_ in
+      let compiler_base = Source.compiler_asset_basename config logical_path in
+      Source.source_paths module_
+      |> List.iter (fun path ->
+          Hashtbl.replace expected_artifacts (Source.ast_path path) ());
+      match module_.Source.kind with
+      | Source.Ordinary {implementation; interface} ->
+        if Option.is_some interface then add_expected compiler_base [".cmti"];
+        add_expected compiler_base [".cmi"; ".cmj"; ".cmt"];
+        if
+          Hashtbl.mem old_private_bases compiler_base
+          || (Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
+              && not (Hashtbl.mem old_root_files (compiler_base ^ ".cmt"))
+              && conservative_contract compiler_base)
+        then (
+          invalidate_ast (ast_path ~artifact_dir:directory implementation);
+          mark_removed module_.name)
+      | Source.Variant_family {interface; implementations} ->
+        Hashtbl.replace current_families module_.name ();
+        add_expected compiler_base [".cmi"; ".cmj"; ".cmti"];
+        List.iter
+          (fun (member : Source.variant_implementation) ->
+            let base =
+              Filename.concat (Source.variant_artifact_dir member.label)
+                compiler_base
+            in
+            add_expected base [".cmj"; ".cmt"])
+          implementations;
+        (* A former ordinary module's shared CMI/CMJ is not a family
+           contract. Force a new contract before consumers may reuse it. *)
+        if
+          Hashtbl.mem old_root_files (compiler_base ^ ".cmt")
+          || (Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
+              && not (conservative_contract compiler_base))
+        then (
+          invalidate_ast (ast_path ~artifact_dir:directory interface);
+          mark_removed module_.name))
     modules;
   Config.namespace_compiler_name config.namespace
   |> Option.iter (fun namespace ->
       add_expected namespace [".cmi"; ".cmj"; ".cmt"; ".mlmap"]);
-  let removed_modules = ref [] in
+  let stale_logical_names = Hashtbl.create 8 in
+  List.iter
+    (fun (source : Compile_assets.ast_source) ->
+      let name =
+        try Source.logical_module_name config source.source_path
+        with Source.Error _ -> Source.module_name source.source_path
+      in
+      Hashtbl.replace stale_logical_names (artifact_key source.ast_path) name)
+    ast_sources;
   artifact_files
   |> List.iter (fun path ->
       let basename = Filename.basename path in
+      let relative = artifact_key path in
       let is_ast =
         Filename.check_suffix basename ".ast"
         || Filename.check_suffix basename ".iast"
       in
       if
         Compile_assets.is_managed_basename basename
-        && ((not (Hashtbl.mem expected_artifacts basename))
-           || Hashtbl.mem stale_ast_basenames basename)
+        && ((not (Hashtbl.mem expected_artifacts relative))
+           || Hashtbl.mem stale_ast_basenames relative)
       then (
         if is_ast then (
-          let module_name = Source.module_name basename in
-          on_removed_module module_name;
-          removed_modules := module_name :: !removed_modules);
+          let module_name =
+            Hashtbl.find_opt stale_logical_names relative
+            |> Option.value ~default:(Source.module_name basename)
+          in
+          if
+            Filename.check_suffix basename ".iast"
+            || not (Hashtbl.mem current_families module_name)
+          then
+            mark_removed module_name);
         (* A removed module's interface goes at once: dependents that still
            name the module must not compile against it. *)
         File_util.remove_file path));

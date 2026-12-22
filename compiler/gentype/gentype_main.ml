@@ -88,7 +88,7 @@ let read_cmt cmt_file =
     Log_.item "Try to clean and rebuild.\n\n";
     assert false
 
-let read_input_cmt is_interface cmt_file =
+let read_input_cmt ~variant_interface is_interface cmt_file =
   let input_cmt = read_cmt cmt_file in
   let ignore_interface = ref false in
   let check_annotation ~loc:_ attributes =
@@ -106,7 +106,7 @@ let read_input_cmt is_interface cmt_file =
   let has_gentype_annotations =
     input_cmt |> cmt_check_annotations ~check_annotation
   in
-  if is_interface then
+  if is_interface && not variant_interface then
     let cmt_file_impl =
       (cmt_file |> (Filename.chop_extension [@doesNotThrow])) ^ ".cmt"
     in
@@ -131,15 +131,19 @@ let read_input_cmt is_interface cmt_file =
       | false -> has_gentype_annotations )
   else (input_cmt, has_gentype_annotations)
 
-let process_cmt_file cmt =
+let process_cmt_file ?(variant_interface = false) cmt =
   let config = Paths.read_config ~namespace:(cmt |> Paths.find_name_space) in
+  let config = if variant_interface then {config with suffix = ""} else config in
   if !(Debug.basic ()) then Log_.item "Cmt %s\n" cmt;
-  let cmt_file = cmt |> Paths.get_cmt_file in
+  let cmt_file =
+    if variant_interface then Compiler_request_state.resolve_path cmt
+    else cmt |> Paths.get_cmt_file
+  in
   if cmt_file <> "" then
     let file_name = cmt |> Paths.get_module_name in
     let is_interface = Filename.check_suffix cmt_file ".cmti" in
     let input_cmt, has_gentype_annotations =
-      read_input_cmt is_interface cmt_file
+      read_input_cmt ~variant_interface is_interface cmt_file
     in
     let source_file =
       match input_cmt.cmt_annots |> Find_source_file.cmt with
@@ -157,7 +161,7 @@ let process_cmt_file cmt =
     in
     let resolver =
       Module_resolver.create_lazy_resolver ~config
-        ~extensions:[".res"; ".shim.ts"] ~exclude_file:(fun fname ->
+        ~extensions:(if variant_interface then [".resi"; ".res"; ".shim.ts"] else [".res"; ".shim.ts"]) ~exclude_file:(fun fname ->
           fname = "React.res")
     in
     if has_gentype_annotations then

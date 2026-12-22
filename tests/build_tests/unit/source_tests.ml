@@ -31,22 +31,21 @@ let tests =
       Source.
         {
           name = "Entry";
-          implementation = "Entry.res";
-          interface = None;
+          kind = Ordinary {implementation = "Entry.res"; interface = None};
           is_dev = false;
         };
       Source.
         {
           name = "Member";
-          implementation = "Member.res";
-          interface = None;
+          kind = Ordinary {implementation = "Member.res"; interface = None};
           is_dev = false;
         };
       Source.
         {
           name = "Member-with-dash";
-          implementation = "Member-with-dash.res";
-          interface = None;
+          kind =
+            Ordinary
+              {implementation = "Member-with-dash.res"; interface = None};
           is_dev = false;
         };
     ]
@@ -279,3 +278,157 @@ let tests =
           (names discovered = ["Regular"])
           "source discovery excludes FIFOs even when their names have source \
            extensions"))
+
+let ordinary_tests = tests
+
+let variant_tests =
+  "variant_families" >:: fun _context ->
+  let root = Filename.temp_file "build-system-variants-" "" in
+  Sys.remove root;
+  Unix.mkdir root 0o755;
+  let root = Unix.realpath root in
+  Fun.protect
+    ~finally:(fun () -> File_util.remove_tree root)
+    (fun () ->
+      let path relative = Test_support.path root relative in
+      let implementation relative = write_file (path relative) "let value = 1\n" in
+      let interface relative = write_file (path relative) "let value: int\n" in
+      let config_path = path "rescript.json" in
+      let config contents = write_file config_path contents; Config.load config_path in
+      let rejects config fragment =
+        try ignore (discover config ()); false
+        with Source.Error message -> Test_support.contains_text message fragment
+      in
+      interface "family/Foo.resi";
+      implementation "family/Foo.android.res";
+      implementation "family/Foo.ios.res";
+      implementation "family/Foo.con.res";
+      implementation "family/Foo.test.res";
+      let no_variants =
+        config {|{"name":"test","sources":["family"]}|}
+      in
+      assert_equal
+        ["Foo.android"; "Foo.con"; "Foo.ios"; "Foo.test"]
+        (names (discover no_variants ()));
+      let empty_variants =
+        config {|{"name":"test","sources":["family"],"module-variants":[]}|}
+      in
+      assert_equal (discover no_variants ()) (discover empty_variants ());
+      let variants =
+        config
+          {|{"name":"test","sources":["family"],"module-variants":["ios","android","con","unused"]}|}
+      in
+      let family_path file = Filename.concat "family" file in
+      let family = List.hd (discover variants ()) in
+      assert_equal ["Foo"; "Foo.test"] (names (discover variants ()));
+      check (Source.is_variant_family family) "tagged sources form a logical family";
+      assert_equal (Some (family_path "Foo.resi")) (Source.interface family);
+      assert_equal (family_path "Foo.resi") (Source.logical_source_path family);
+      assert_equal
+        Source.([
+          {path = family_path "Foo.android.res"; label = Some "android"};
+          {path = family_path "Foo.con.res"; label = Some "con"};
+          {path = family_path "Foo.ios.res"; label = Some "ios"};
+        ])
+        (Source.implementations family);
+      assert_equal
+        (Filename.concat "__variants" "v-con")
+        (Source.variant_artifact_dir (Some "con"));
+      assert_equal
+        (Filename.concat "__variants" "default")
+        (Source.variant_artifact_dir None);
+      assert_equal [family]
+        (Source.namespace_members ~entry:None (discover variants ()));
+      assert_equal [] (Source.namespace_members ~entry:(Some "Foo") [family]);
+      assert_equal [family] (discover variants ~filter:"^Foo\\.ios\\.res$" ());
+      assert_equal [family] (discover variants ~filter:"^Foo\\.resi$" ());
+      let reordered =
+        config
+          {|{"name":"test","sources":["family"],"module-variants":["unused","con","android","ios"]}|}
+      in
+      assert_equal (discover variants ()) (discover reordered ());
+      let inventory = discover_with_inventory variants () in
+      List.iter
+        (fun source ->
+          check (List.mem_assoc source inventory.source_mtimes)
+            ("missing source modification time: " ^ source))
+        (Source.source_paths family);
+      implementation "family/Foo.res";
+      let with_default = List.hd (discover variants ()) in
+      check
+        (List.mem Source.{path = family_path "Foo.res"; label = None}
+           (Source.implementations with_default))
+        "only a real unsuffixed implementation is a default";
+      assert_equal [with_default]
+        (discover variants ~filter:"^Foo\\.res$" ());
+      assert_equal [with_default]
+        (discover variants ~filter:"^Foo\\.android\\.res$" ());
+      List.iter
+        (fun file -> Sys.remove (path ("family/" ^ file)))
+        ["Foo.android.res"; "Foo.ios.res"; "Foo.con.res"];
+      let ordinary = List.hd (discover variants ()) in
+      check (not (Source.is_variant_family ordinary))
+        "removing the last named implementation restores ordinary identity";
+      assert_equal (family_path "Foo.res") (Source.logical_source_path ordinary);
+
+      implementation "dev/Dev.ios.res";
+      interface "dev/Dev.resi";
+      implementation "feature/Tagged.ios.res";
+      interface "feature/Tagged.resi";
+      let activated =
+        config
+          {|{"name":"test","sources":[{"dir":"dev","type":"dev"},{"dir":"feature","feature":"mobile"}],"module-variants":["ios"]}|}
+      in
+      assert_equal ["Dev"; "Tagged"] (names (discover activated ()));
+      assert_equal ["Tagged"] (names (discover activated ~prod:true ()));
+      assert_equal ["Dev"] (names (discover activated ~features:[] ()));
+      assert_equal ["Tagged"]
+        (names (discover activated ~prod:true ~features:["mobile"] ()));
+
+      implementation "missing/Missing.ios.res";
+      let missing =
+        config {|{"name":"test","sources":["missing"],"module-variants":["ios"]}|}
+      in
+      check (rejects missing "requires an ordinary shared .resi")
+        "an active named implementation needs the shared interface";
+      interface "missing/Missing.ios.resi";
+      check (rejects missing "Variant-specific interface")
+        "recognized named interfaces are rejected";
+
+      implementation "compound/Compound.ios.android.res";
+      let compound =
+        config {|{"name":"test","sources":["compound"],"module-variants":["ios","android"]}|}
+      in
+      check (rejects compound "Compound module variant stem")
+        "compound variant stems are rejected";
+      implementation "different/a/Different.ios.res";
+      interface "different/b/Different.resi";
+      let different =
+        config {|{"name":"test","sources":{"dir":"different","subdirs":true},"module-variants":["ios"]}|}
+      in
+      check (rejects different "different path names or different cases")
+        "family members cannot attach across directories";
+      implementation "variant-case/lower.ios.res";
+      interface "variant-case/Lower.resi";
+      let casing =
+        config {|{"name":"test","sources":["variant-case"],"module-variants":["ios"]}|}
+      in
+      check (rejects casing "different path names or different cases")
+        "family members preserve exact source basename case";
+      implementation "duplicates/a/Duplicate.ios.res";
+      implementation "duplicates/b/Duplicate.ios.res";
+      interface "duplicates/a/Duplicate.resi";
+      let duplicates =
+        config {|{"name":"test","sources":{"dir":"duplicates","subdirs":true},"module-variants":["ios"]}|}
+      in
+      check (rejects duplicates "Duplicate module name: Duplicate")
+        "two implementations of the same label are duplicate modules";
+      implementation "duplicated-ordinary/a/Ordinary.res";
+      implementation "duplicated-ordinary/b/Ordinary.res";
+      let duplicate_ordinary =
+        config {|{"name":"test","sources":{"dir":"duplicated-ordinary","subdirs":true},"module-variants":["ios"]}|}
+      in
+      check (rejects duplicate_ordinary "Duplicate module name: Ordinary")
+        "opting into variants preserves unrelated duplicate module diagnostics")
+
+let tests = "source" >::: [ordinary_tests; variant_tests]

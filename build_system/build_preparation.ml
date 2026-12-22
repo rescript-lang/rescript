@@ -90,9 +90,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
             previous_specs
         in
         let previous_implementations =
-          List.map
-            (fun (module_ : Source.module_) -> module_.implementation)
-            package.modules
+          List.concat_map Source.implementation_paths package.modules
           @ (Compile_assets.ast_sources previous_compile_assets
                package.artifact_dir
             |> List.filter_map (fun (source : Compile_assets.ast_source) ->
@@ -157,10 +155,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
     |> List.concat_map (fun (package : Package_plan.t) ->
         package.modules
         |> List.concat_map (fun module_ ->
-            let paths =
-              module_.Source.implementation
-              :: Option.to_list module_.Source.interface
-            in
+            let paths = Source.source_paths module_ in
             let dirty_paths =
               paths
               |> List.filter (fun path ->

@@ -66,6 +66,10 @@ let process_file sourcefile ppf =
     Ext_file_extensions.classify_input
       (Ext_filename.get_extension_maybe sourcefile)
   in
+  (if !((Js_config.current ()).variant_interface) then
+    match kind with
+    | Resi | Intf_ast -> ()
+    | _ -> Bsc_args.bad_arg "-bs-variant-interface expects an interface");
   let res =
     match kind with
     | Res ->
@@ -259,6 +263,9 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
     ( "-bs-read-cmi",
       unit_call (fun _ -> (Clflags.current ()).assume_no_mli := Mli_exists),
       "*internal* Assume mli always exist " );
+    ( "-bs-variant-interface",
+      set (Js_config.current ()).variant_interface,
+      "*internal* Write conservative metadata for a shared variant interface" );
     ( "-ppx",
       string_list_add (Clflags.current ()).all_ppx,
       "*internal* <command>  Pipe abstract syntax trees through preprocessor \

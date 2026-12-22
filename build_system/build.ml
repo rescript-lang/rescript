@@ -45,6 +45,7 @@ let carry_forward_compile_dirtiness previous next_session next_state =
       | Some previous_node, Some next_node ->
         previous_node.Module_graph.package_root = next_node.package_root
         && previous_node.source_path = next_node.source_path
+        && previous_node.kind = next_node.kind
       | Some _, None | None, _ -> false
     in
     Build_state.carry_forward_compile_dirty
@@ -106,8 +107,13 @@ let incremental_sources (previous : retained_build) changes =
           | Some package -> package
           | None -> raise Full_rebuild_required
         in
-        let key =
+        let logical_key =
           Source.compiler_basename package.compile_config source.module_.name
+        in
+        let key =
+          match Module_graph.task_for_source source.module_ source.relative_path with
+          | Some task -> Module_graph.task_key ~logical_key task.kind
+          | None -> raise Full_rebuild_required
         in
         sources := {package; source; key} :: !sources
       | None -> raise Full_rebuild_required)
@@ -138,7 +144,12 @@ let prepare_incremental previous changes (attempt : Build_attempt.t)
         true)
     sources;
   sources
-  |> List.map (fun source -> source.key)
+  |> List.map (fun source ->
+      match Build_session.find_global_module attempt.session source.key with
+      | Some {kind = Module_graph.Implementation _; source_path; _} ->
+        Filename.basename source_path |> Filename.remove_extension
+      | Some {kind = Module_graph.Ordinary | Module_graph.Contract; _} | None ->
+        source.key)
   |> List.sort_uniq String.compare
   |> List.iter (fun name ->
       Output.debug ~verbosity:attempt.verbosity
@@ -174,25 +185,25 @@ let prepare_incremental previous changes (attempt : Build_attempt.t)
       let parse_failed = not (Process.succeeded result) in
       let parse_failed =
         match Hashtbl.find_opt affected_modules source.key with
-        | Some (_, _, previous_failed) -> previous_failed || parse_failed
+        | Some (_, previous_failed) -> previous_failed || parse_failed
         | None -> parse_failed
       in
       Hashtbl.replace affected_modules source.key
-        (source.package, source.source.module_, parse_failed))
+        (source.package, parse_failed))
     sources results;
   Hashtbl.iter
-    (fun key (package, module_, changed_parse_failed) ->
+    (fun key (package, changed_parse_failed) ->
       if not changed_parse_failed then
-        let raw_dependencies =
-          Module_graph.raw_dependencies
-            ~artifact_dir:package.Package_plan.artifact_dir
-            ~parse_failed:(fun _ -> false)
-            module_
-        in
         let node =
           match Build_session.find_global_module attempt.session key with
           | Some node -> node
           | None -> raise Full_rebuild_required
+        in
+        let raw_dependencies =
+          Module_graph.raw_dependencies
+            ~artifact_dir:package.Package_plan.artifact_dir
+            ~parse_failed:(fun _ -> false)
+            node.source_paths
         in
         if node.raw_dependencies <> raw_dependencies then
           dependency_updates :=

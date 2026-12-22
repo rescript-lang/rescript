@@ -183,7 +183,7 @@ let run_parses ?poll ?on_complete parses =
           result))
   |> run_tasks ~trace_label:"parse" ?poll ?on_complete
 
-type compiler_artifact = Cmi | Cmj | Typed_tree of string
+type compiler_artifact = Cmi | Cmj | Private_cmj | Typed_tree of string
 
 (* Publishes a held interface or .cmj only when it changed, and tells whether
    it did. The compiler does not write one identical to the file on disk
@@ -251,6 +251,9 @@ let publish_compiler_artifacts ~artifact_dir ~basename artifacts =
             | Compiler_scheduler.Cmi_change_unknown ->
               cmi_change := Compiler_scheduler.Cmi_unchanged
             | Cmi_changed | Cmi_unchanged -> ()))
+        | Private_cmj ->
+          ignore (publish_if_changed (Filename.concat artifact_dir (basename ^ ".cmj")));
+          cmi_change := Compiler_scheduler.Cmi_unchanged
         | Typed_tree extension ->
           publish_typed_tree
             (Filename.concat artifact_dir (basename ^ "." ^ extension)))
@@ -354,10 +357,15 @@ let post_build_tasks (config : Config.t) path =
 
 let compile_request ~artifact_dir ~(config : Config.t) ~common_args
     (module_ : Source.module_) ~source_kind path =
+  let target = Compiler_args.target_for_source module_ ~source_kind path in
+  (match target with
+  | Compiler_args.Variant {label; logical_source = _} ->
+    File_util.ensure_dir (Filename.concat artifact_dir (Source.variant_artifact_dir label))
+  | Ordinary | Contract -> ());
   let args =
-    Compiler_args.compiler_arguments_with_common ~config ~common_args
+    Compiler_args.compiler_arguments_for_target ~config ~common_args ~target
       ~module_name:module_.name ~source_kind
-      ~has_interface:(Option.is_some module_.interface)
+      ~has_interface:(Option.is_some (Source.interface module_))
       ~path
   in
   {args; cwd = artifact_dir}
@@ -368,10 +376,10 @@ let compile_request ~artifact_dir ~(config : Config.t) ~common_args
    even if this one is killed before the scheduler records the failure (which
    dates the AST back as well). Best effort, so that a file another process
    holds does not replace the compile error with a disk error. *)
-let discard_compile ~artifact_dir ~(config : Config.t) path =
+let discard_compile ?(target = Compiler_args.Ordinary) ~artifact_dir ~(config : Config.t) path =
   let artifact extension =
     Filename.concat artifact_dir
-      (Source.compiler_asset_basename config path ^ extension)
+      (Compiler_args.asset_prefix config target path ^ extension)
   in
   Build_file_store.forget (artifact ".cmi");
   Build_file_store.forget (artifact ".cmj");
@@ -385,27 +393,33 @@ let discard_compile ~artifact_dir ~(config : Config.t) path =
   try publish_typed_tree typed_tree
   with Sys_error _ -> Build_file_store.forget typed_tree
 
-let publish ~artifact_dir ~is_local ~(config : Config.t) ~has_interface
+let publish ?(target = Compiler_args.Ordinary) ~artifact_dir ~is_local ~(config : Config.t) ~has_interface
     ~source_kind path result =
   let stderr =
     if is_local then result.Process.stderr
     else retain_critical_external_warnings result.stderr
   in
-  let basename = Source.compiler_asset_basename config path in
+  let basename = Compiler_args.asset_prefix config target path in
   let cmi_change = ref Compiler_scheduler.Cmi_change_unknown in
   try
     (cmi_change :=
-       match source_kind with
-       | Source.Interface ->
+       match target, source_kind with
+       | Contract, Source.Interface ->
+         publish_compiler_artifacts ~artifact_dir ~basename
+           [Cmi; Cmj; Typed_tree "cmti"]
+       | Variant _, Source.Implementation ->
+         publish_compiler_artifacts ~artifact_dir ~basename
+           [Private_cmj; Typed_tree "cmt"]
+       | _, Source.Interface ->
          publish_compiler_artifacts ~artifact_dir ~basename
            [Cmi; Typed_tree "cmti"]
-       | Source.Implementation when has_interface ->
+       | _, Source.Implementation when has_interface ->
          (* The implementation is compiled with -bs-read-cmi, so its .cmi is
            the one published after compiling the interface. Its .cmj can
            still change. *)
          publish_compiler_artifacts ~artifact_dir ~basename
            [Cmj; Typed_tree "cmt"]
-       | Source.Implementation ->
+       | _, Source.Implementation ->
          publish_compiler_artifacts ~artifact_dir ~basename
            [Cmi; Cmj; Typed_tree "cmt"]);
     (* The parse and the typed tree's source digest read the source through

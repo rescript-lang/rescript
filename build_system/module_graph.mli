@@ -16,8 +16,20 @@ and cycle_node = {
   display_name: string;
 }
 
+type task_kind = Ordinary | Contract | Implementation of string option
+
+type task = {kind: task_kind; source_path: string; paths: string list}
+
+val task_key : logical_key:string -> task_kind -> string
+val tasks : Source.module_ -> task list
+val task_for_source : Source.module_ -> string -> task option
+
 type module_node = {
   key: string;
+  logical_key: string;
+  logical_name: string;
+  kind: task_kind;
+  source_paths: string list;
   package_name: string;
   package_root: string;
   source_path: string;
@@ -50,9 +62,9 @@ val raw_dependencies :
   ?published_dependencies:(string -> string list option) ->
   artifact_dir:string ->
   parse_failed:(string -> bool) ->
-  Source.module_ ->
+  string list ->
   string list
-(** The sorted module names that a module's ASTs reference, skipping the
+(** The sorted module names that a task's ASTs reference, skipping the
     source paths whose parse failed. [published_dependencies path] gives the
     dependencies of [path]'s published AST, when it is known and current;
     otherwise they are read from [path]'s AST in [artifact_dir]. *)

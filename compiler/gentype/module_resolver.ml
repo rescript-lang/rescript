@@ -32,7 +32,7 @@ let read_source_dirs ~root ~artifact_dir names =
   let source_dirs = Hashtbl.create 64 in
   names
   |> Array.iter (fun name ->
-      if Filename.check_suffix name ".ast" then
+      if Filename.check_suffix name ".ast" || Filename.check_suffix name ".iast" then
         match ast_source (artifact_dir +++ name) with
         | Some source when String.starts_with ~prefix source ->
           let relative =
@@ -41,7 +41,7 @@ let read_source_dirs ~root ~artifact_dir names =
           in
           let dir = Filename.dirname relative in
           Hashtbl.replace source_dirs
-            (Filename.chop_suffix name ".ast")
+            (Filename.remove_extension name)
             (if dir = Filename.current_dir_name then "" else dir)
         | Some _ | None -> ());
   source_dirs

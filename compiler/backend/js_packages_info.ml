@@ -135,6 +135,13 @@ let query_package_infos ({name; module_systems} : t)
       Package_found {rel_path; pkg_rel_path; suffix = k.suffix}
     | None -> Package_not_found)
 
+let without_import_suffix spec =
+  {
+    spec with
+    module_systems =
+      List.map (fun (info : package_info) -> {info with suffix = ""}) spec.module_systems;
+  }
+
 let name (packages_info : t) =
   match packages_info.name with
   | Pkg_normal name -> Some name

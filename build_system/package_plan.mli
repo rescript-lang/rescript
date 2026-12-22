@@ -27,3 +27,6 @@ type compilation = {
   regular_common_args: string list;
   development_common_args: string list;
 }
+
+val source_paths : t -> string list
+val implementation_paths : t -> string list

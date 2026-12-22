@@ -52,6 +52,7 @@ let configuration_duplicate_fields =
     "dev-dependencies";
     "bs-dev-dependencies";
     "features";
+    "module-variants";
     "ppx-flags";
     "compiler-flags";
     "bsc-flags";
@@ -132,6 +133,41 @@ let bool path field = function
 let strings path field = function
   | `List values -> List.map (string path field) values
   | _ -> fail path (Printf.sprintf "field %S must be an array of strings" field)
+
+let decode_module_variants path fields =
+  match member "module-variants" fields with
+  | None -> []
+  | Some value ->
+    let labels = strings path "module-variants" value in
+    let seen = Hashtbl.create (List.length labels) in
+    List.iter
+      (fun label ->
+        if
+          label = ""
+          || not (match label.[0] with 'a' .. 'z' -> true | _ -> false)
+          || not
+               (String.for_all
+                  (function
+                    | 'a' .. 'z' | '0' .. '9' | '_' | '-' -> true
+                    | _ -> false)
+                  label)
+        then
+          fail path
+            (Printf.sprintf
+               "Invalid module-variants label %S: labels must match \
+                ^[a-z][a-z0-9_-]*$"
+               label);
+        if label = "default" then
+          fail path
+            "The module-variants label \"default\" is reserved for the \
+             unsuffixed implementation";
+        if Hashtbl.mem seen label then
+          fail path
+            (Printf.sprintf "Duplicate module-variants label %S" label);
+        Hashtbl.add seen label ())
+      labels;
+    (* Declaration order has no semantic meaning. *)
+    List.sort String.compare labels
 
 (* A string namespace combined with a namespace-entry is converted with the
    Pascal case of the convert_case Rust crate (0.6) that the original build

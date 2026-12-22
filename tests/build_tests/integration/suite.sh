@@ -103,6 +103,7 @@ fi
 ./compile/22-qualified-own-namespace-dependency.sh &&
 ./compile/23-root-source-dir-rebuild.sh &&
 ./compile/24-rebuild-dependents-for-cmj-change.sh &&
+./module-variants/01-contract-and-freshness.sh &&
 ./compile/14-no-testrepo-changes.sh &&
 ./compile/15-no-new-files.sh &&
 ./compile/16-snapshots-unchanged.sh &&

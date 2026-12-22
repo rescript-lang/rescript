@@ -48,6 +48,9 @@ val from_name : string -> t
 
 val is_empty : t -> bool
 
+val without_import_suffix : t -> t
+(** Preserve the output locations and formats, but resolve imports without a suffix. *)
+
 val name : t -> string option
 (** The name of a package other than the runtime *)
 

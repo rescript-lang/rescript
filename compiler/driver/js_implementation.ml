@@ -22,7 +22,8 @@ let print_if ppf flag printer arg = if !flag then fprintf ppf "%a@." printer arg
 
 let process_with_gentype cmt_file =
   if !((Clflags.current ()).bs_gentype) then
-    Gentype_main.process_cmt_file cmt_file
+    Gentype_main.process_cmt_file
+      ~variant_interface:!((Js_config.current ()).variant_interface) cmt_file
 
 let after_parsing_sig ppf outputprefix ast =
   if !((Clflags.current ()).only_parse) = false then (
@@ -55,6 +56,14 @@ let after_parsing_sig ppf outputprefix ast =
       let deprecated = Builtin_attributes.deprecated_of_sig ast in
       ignore
         (Env.save_signature ~deprecated sg modulename (outputprefix ^ ".cmi"));
+      (if !((Js_config.current ()).variant_interface) then
+         let package_spec = Js_packages_state.get_packages_info () in
+         let metadata =
+           Js_cmj_format.variant_contract ~package_spec
+             ~case:(Ext_filename.case outputprefix)
+         in
+         Js_cmj_format.to_file (outputprefix ^ Literals.suffix_cmj)
+           ~check_exists:(not !((Js_config.current ()).force_cmj)) metadata);
       Typemod.save_signature modulename tsg outputprefix
         (Loc_report.get_input_name ());
       process_with_gentype (outputprefix ^ ".cmti"))

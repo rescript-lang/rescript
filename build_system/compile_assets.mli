@@ -20,3 +20,6 @@ val cmt : t -> string -> entry option
 val refresh_cmi : t -> key:string -> path:string -> unit
 val refresh_cmt : t -> key:string -> path:string -> unit
 val refresh_ast : t -> source:string -> path:string -> unit
+
+val completion : t -> path:string -> entry option
+val refresh_completion : t -> path:string -> unit

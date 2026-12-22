@@ -39,9 +39,11 @@ let capture_publication publish =
 type scheduled_module = {
   key: string;
   dependencies: string list;
-  source: Source.module_;
+  source: Module_graph.task;
   state: Build_state.module_;
+  artifact_dir: string;
   cmi_path: string;
+  cmt_path: string;
   publication: publication option Atomic.t;
   prepare: unit -> unit;
   compile: source_kind:Source.source_kind -> string -> Process.task;
@@ -65,15 +67,17 @@ type candidate = {
 
 type scheduled_item = Module of scheduled_module | Namespace_barrier
 
-let create ~key ~dependencies ~source ~state ~cmi_path ~prepare ~compile
-    ~publish ~record_published_outputs ~post_build ~package_root ~is_local
+let create ~key ~dependencies ~source ~state ~artifact_dir ~cmi_path ~cmt_path
+    ~prepare ~compile ~publish ~record_published_outputs ~post_build ~package_root ~is_local
     ~mark_warning =
   {
     key;
     dependencies;
     source;
     state;
+    artifact_dir;
     cmi_path;
+    cmt_path;
     publication = Atomic.make None;
     prepare;
     compile;
@@ -97,13 +101,21 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
     ~verbosity =
   let dirty_propagation = Hashtbl.create 16 in
   let refresh_published_cmi (scheduled : scheduled_module) cmi_change =
-    Build_state.record_published_cmi ~dirty_propagation build_state
-      ~compile_assets scheduled.state ~path:scheduled.cmi_path cmi_change
+    match scheduled.source.kind with
+    | Module_graph.Implementation _ -> ()
+    | Module_graph.Ordinary | Module_graph.Contract ->
+      Build_state.record_published_cmi ~dirty_propagation build_state
+        ~compile_assets scheduled.state ~path:scheduled.cmi_path cmi_change
   in
   let finish_successful_compile (scheduled : scheduled_module) =
-    let cmt_path = Filename.remove_extension scheduled.cmi_path ^ ".cmt" in
     Build_state.record_successful_compile ~compile_assets scheduled.state
-      ~cmt_path
+      ~cmt_path:scheduled.cmt_path
+  in
+  let display_name (scheduled : scheduled_module) =
+    match scheduled.source.kind with
+    | Module_graph.Ordinary | Module_graph.Contract -> scheduled.key
+    | Module_graph.Implementation _ ->
+      scheduled.source.source_path |> Filename.basename |> Filename.remove_extension
   in
   let warning_paths =
     candidates |> List.concat_map (fun candidate -> candidate.warning_paths)
@@ -114,7 +126,13 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
     |> List.filter candidate_requires_compile
     |> List.sort (fun first second -> String.compare first.key second.key)
     |> List.iter (fun candidate ->
-        Output.trace ~verbosity ("compile dirty: " ^ candidate.key));
+        let name =
+          match candidate.state.kind, candidate.warning_paths with
+          | Build_state.Variant_implementation, path :: _ ->
+            Filename.basename path |> Filename.remove_extension
+          | _ -> candidate.key
+        in
+        Output.trace ~verbosity ("compile dirty: " ^ name));
   (* The scheduler only needs dirty modules and their transitive dependents.
      Dependencies outside that universe already have usable artifacts, while
      keeping every module in the subprocess graph makes small edits scale with
@@ -234,7 +252,7 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
             None
           | warning ->
             mark_had_warnings ();
-            Warning_state.set warning_state ~module_name:scheduled.key
+            Warning_state.set warning_state ~module_name:(display_name scheduled)
               ~package_root:scheduled.package_root ~path ~output:warning;
             if scheduled.is_local then scheduled.mark_warning path;
             None)
@@ -272,11 +290,11 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
       false
   in
   let invalidate_persistent_freshness (scheduled : scheduled_module) =
-    let artifact_dir = Filename.dirname scheduled.cmi_path in
-    scheduled.source.Source.implementation
-    :: Option.to_list scheduled.source.Source.interface
+    scheduled.source.paths
     |> List.iter (fun source ->
-        let path = Build_artifacts.ast_path ~artifact_dir source in
+        let path =
+          Build_artifacts.ast_path ~artifact_dir:scheduled.artifact_dir source
+        in
         Build_artifacts.invalidate_ast path;
         Compile_assets.refresh_ast compile_assets
           ~source:(Filename.concat scheduled.package_root source)
@@ -285,12 +303,14 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
   let complete_module (scheduled : scheduled_module) =
     scheduled.phase <- Done;
     Output.Progress.advance progress;
+    if scheduled.messages = [] then
+      (try finish_successful_compile scheduled
+       with error ->
+         scheduled.messages <- Printexc.to_string error :: scheduled.messages);
     if scheduled.messages <> [] then (
       invalidate_persistent_freshness scheduled;
       raise Module_failed)
-    else (
-      finish_successful_compile scheduled;
-      incr completed_modules)
+    else incr completed_modules
   in
   let continue_post_build (scheduled : scheduled_module) tasks =
     match tasks with
@@ -344,18 +364,27 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
               if scheduled.state.compile_dirty then (
                 mark_compiled ();
                 scheduled.prepare ();
-                match scheduled.source.Source.interface with
+                let interface =
+                  match scheduled.source.kind with
+                  | Module_graph.Contract -> Some scheduled.source.source_path
+                  | Module_graph.Implementation _ -> None
+                  | Module_graph.Ordinary ->
+                    List.find_opt
+                      (fun path -> Source.source_kind path = Some Source.Interface)
+                      scheduled.source.paths
+                in
+                match interface with
                 | Some path ->
                   Output.Progress.debug progress ~verbosity
-                    ("Compiling interface file: " ^ scheduled.key);
+                    ("Compiling interface file: " ^ display_name scheduled);
                   scheduled.phase <- Interface path;
                   Some
                     (compilation_task scheduled ~source_kind:Source.Interface
                        path)
                 | None ->
-                  let path = scheduled.source.Source.implementation in
+                  let path = scheduled.source.source_path in
                   Output.Progress.debug progress ~verbosity
-                    ("Compiling file: " ^ scheduled.key);
+                    ("Compiling file: " ^ display_name scheduled);
                   scheduled.phase <- Implementation path;
                   Some
                     (compilation_task scheduled
@@ -369,13 +398,22 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
               ignore
                 (record_result scheduled ~source_kind:Source.Interface path
                    result);
-              let path = scheduled.source.Source.implementation in
-              Output.Progress.debug progress ~verbosity
-                ("Compiling file: " ^ scheduled.key);
-              scheduled.phase <- Implementation path;
-              Some
-                (compilation_task scheduled ~source_kind:Source.Implementation
-                   path)
+              (match scheduled.source.kind with
+              | Module_graph.Contract ->
+                (* Consumers now see both public artifacts, and the graph is
+                   free to schedule every implementation independently. *)
+                complete_module scheduled;
+                None
+              | Module_graph.Ordinary ->
+                let path = scheduled.source.source_path in
+                Output.Progress.debug progress ~verbosity
+                  ("Compiling file: " ^ display_name scheduled);
+                scheduled.phase <- Implementation path;
+                Some
+                  (compilation_task scheduled ~source_kind:Source.Implementation
+                     path)
+              | Module_graph.Implementation _ ->
+                raise (Project_context.Error "implementation has an interface task"))
             | Some result, Implementation path ->
               if
                 record_result scheduled ~source_kind:Source.Implementation path

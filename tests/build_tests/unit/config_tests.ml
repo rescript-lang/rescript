@@ -933,11 +933,47 @@ let build_schema_tests _context =
       .Config_types.in_source
     "in-source defaults to true"
 
+let module_variant_tests =
+  with_config_file (fun ~root:_ ~path ->
+      write_file path {|{"name":"no-variants"}|};
+      let absent = Config.load path in
+      assert_equal [] absent.module_variants;
+      write_file path {|{"name":"empty-variants","module-variants":[]}|};
+      assert_equal [] (Config.load path).module_variants;
+      write_file path
+        {|{"name":"variants","module-variants":["ios","android","con","aux","mock2","foo_bar-baz"]}|};
+      let configured = Config.load path in
+      assert_equal ["android"; "aux"; "con"; "foo_bar-baz"; "ios"; "mock2"]
+        configured.module_variants;
+      check (not (has_diagnostic configured "module-variants"))
+        "module-variants is recognized as a supported configuration field";
+      assert_equal [] (Config.with_root_options absent configured).module_variants;
+      assert_equal configured.module_variants
+        (Config.with_root_options configured absent).module_variants;
+      List.iter
+        (fun (contents, expected) ->
+          check (rejects path contents expected) ("expected module-variants rejection: " ^ contents))
+        [
+          ({|{"name":"x","module-variants":["ios","ios"]}|}, "Duplicate module-variants label");
+          ({|{"name":"x","module-variants":["default"]}|}, "reserved");
+          ({|{"name":"x","module-variants":[""]}|}, "Invalid module-variants label");
+          ({|{"name":"x","module-variants":["i.os"]}|}, "Invalid module-variants label");
+          ({|{"name":"x","module-variants":["i/os"]}|}, "Invalid module-variants label");
+          ({|{"name":"x","module-variants":["i\\os"]}|}, "Invalid module-variants label");
+          ({|{"name":"x","module-variants":["IOS"]}|}, "Invalid module-variants label");
+          ({|{"name":"x","module-variants":["9ios"]}|}, "Invalid module-variants label");
+          ({|{"name":"x","module-variants":[true]}|}, "must be a string");
+          ({|{"name":"x","module-variants":"ios"}|}, "must be an array of strings");
+          ({|{"name":"x","module-variants":null}|}, "must be an array of strings");
+          ({|{"name":"x","module-variants":[],"module-variants":[]}|}, "duplicate field");
+        ])
+
 let tests =
   "config_tests"
   >::: [
          "strict_json" >:: strict_json_tests;
          "loading" >:: loading_tests;
+         "module-variants" >:: module_variant_tests;
          "gentype_discovery" >:: gentype_discovery_tests;
          "validation" >:: validation_tests;
          "compiler_jobs" >:: compiler_job_tests;

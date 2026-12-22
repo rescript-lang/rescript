@@ -4,7 +4,11 @@ module String_set : Set.S with type elt = string
     Compile-asset indexes supply filesystem metadata, but publication updates
     graph dirtiness here so every successful or partial CMI publication follows
     the same invalidation path. *)
-type module_kind = Source_module | Namespace_map
+type module_kind =
+  | Source_module
+  | Variant_contract
+  | Variant_implementation
+  | Namespace_map
 
 type cmi_change = Cmi_changed | Cmi_unchanged | Cmi_change_unknown
 
@@ -15,7 +19,11 @@ type module_ = {
   mutable dependents: String_set.t;
   mutable compile_dirty: bool;
   mutable last_compiled_cmi: float option;
+  (** Public consumer freshness: the latest CMI/CMJ for a contract. None for
+      a private variant implementation. *)
   mutable last_compiled_cmt: float option;
+  (** Completion marker: CMT for ordinary modules and implementations; CMTI
+      for a contract. Variant completion also requires the owned CMJ. *)
 }
 
 type t
@@ -50,6 +58,11 @@ val mark_dependents_compile_dirty :
     recompilation publishes a changed CMI ({!record_published_cmi}), because a
     byte-identical CMI cannot affect them. [visited] is shared across one
     publication batch so each dependent is visited once. *)
+
+val mark_transitive_dependents_compile_dirty : t -> module_ -> string list
+(** Marks the complete dependent closure for a change in logical import
+    contract identity and returns the visited keys for durable invalidation.
+    Namespace maps are traversed without marking them dirty. *)
 
 val record_published_cmi :
   ?dirty_propagation:(string, unit) Hashtbl.t ->

@@ -2,12 +2,29 @@
     such as formatting can operate on orphan interfaces and duplicate basenames,
     while compilation uses [module_] after pairing and duplicate validation. *)
 
-type module_ = {
-  name: string;
-  implementation: string;
-  interface: string option;
-  is_dev: bool;
-}
+type variant_implementation = {path: string; label: string option}
+(** A physical implementation. [None] denotes the genuine unsuffixed fallback,
+    not an implementation selected by declaration order. *)
+
+type module_kind =
+  | Ordinary of {implementation: string; interface: string option}
+  | Variant_family of {
+      interface: string;
+      implementations: variant_implementation list;
+    }
+
+type module_ = {name: string; kind: module_kind; is_dev: bool}
+
+val interface : module_ -> string option
+val implementations : module_ -> variant_implementation list
+val implementation_paths : module_ -> string list
+val source_paths : module_ -> string list
+val logical_source_path : module_ -> string
+(** Ordinary implementation or a variant family's shared interface. This is
+    a logical path for identity and diagnostics, never a primary variant. *)
+val is_variant_family : module_ -> bool
+val variant_artifact_dir : string option -> string
+(** Relative private directory for a family implementation. *)
 
 type discovery = {
   modules: module_ list;
@@ -23,6 +40,11 @@ type source_kind = Implementation | Interface
 
 val source_kind : string -> source_kind option
 val module_name : string -> string
+val variant_path : Config.t -> string -> (string * string) option
+(** [Some (stem, label)] for a named variant source, with the physical label
+    and extension removed from [stem]. Rejects malformed recognized stems
+    and variant-specific interfaces. *)
+val logical_module_name : Config.t -> string -> string
 
 val without_current_dir_segments : string -> string
 (** [path] without its "." segments: "./src/./A.res" is "src/A.res". *)
