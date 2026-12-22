@@ -127,9 +127,15 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
     config.module_variants <> []
     || File_util.is_directory (Filename.concat directory "__variants")
   in
-  let artifact_key =
-    if track_variants then Project_context.relative_to directory
-    else Filename.basename
+  let relative_key path =
+    if track_variants && Sys.win32 then
+      String.map (function '/' -> '\\' | character -> character) path
+    else path
+  in
+  let artifact_key path =
+    if track_variants then
+      Project_context.relative_to directory path |> relative_key
+    else Filename.basename path
   in
   let receipt = Filename.concat directory transition_file in
   let transitioned =
@@ -239,7 +245,7 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   let add_expected base extensions =
     List.iter
       (fun extension ->
-        Hashtbl.replace expected_artifacts (base ^ extension) ())
+        Hashtbl.replace expected_artifacts (relative_key (base ^ extension)) ())
       extensions
   in
   let conservative_contract compiler_base =

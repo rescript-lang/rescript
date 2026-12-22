@@ -392,7 +392,8 @@ let variant_cleanup_tests =
       write_file default_ast "old default AST";
       write_file stale_ast "old variant AST";
       let result =
-        cleanup_stale ~artifact_files:[private_cmt; default_ast; stale_ast]
+        cleanup_stale
+          ~artifact_files:[private_cmt; default_ast; stale_ast]
           ~ast_sources:
             [
               {
