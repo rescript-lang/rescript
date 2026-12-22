@@ -124,14 +124,242 @@ let hold_arg ~(arg_type : External_arg_spec.attr)
   | Poly_var _ | Poly_var_string _ | Int _ | Arg_cst _ | Nothing | Unwrap ->
     compiled
 
+(* Makes the effects at the start of an argument run before the call reads
+   its external function, method or [@scope] path, which JavaScript reads
+   before it evaluates the arguments ([Lam_analysis.callee_read] says where).
+   A block that does not fit an expression compiles to statements, which
+   [sequence_arguments] in [Lam_compile] puts before the call:
+   [ext({let x = install(); x + 1})] gives [let x = install(); ext(x + 1)].
+   One that fits an expression is a sequence, [ext((install(), 2))], which
+   calls the old [ext] when [install] replaces it. So the operand that
+   JavaScript evaluates first in the argument, before anything else of it,
+   is followed down, and on the way:
+   - the leading expressions of a sequence become statements:
+     [ext((install(), 2) + 1)] gives [install(); ext(2 + 1)], and
+     [ext((install(), r).x)] gives [install(); ext(r.x)];
+   - a conditional with a branch that would lift something, or a [&&] or
+     [||] whose right operand would, is bound to a temporary, as in
+     [let tmp = c ? (install(), 2) : 0; ext(tmp)]. Otherwise it is followed
+     into its test or left operand. A plain call in a branch, as in
+     [ext(c ? f() : 0)], stays, as the call in [ext(f())] does.
+   The match lists every form, so that a new one has to be placed. A form
+   evaluates first either one operand, or nothing that can hold a sequence.
+   Constants evaluated before that operand are skipped, since no effect can
+   change them: in [0 - x], the JS tree's negation, and in
+   [[undefined, x]], [x] is followed.
+   A call evaluates its callee first and runs after its arguments, so only
+   the callee is followed: [ext((install(), f)(1))] gives
+   [install(); ext(f(1))]. When the callee itself is a sequence, that is
+   only the same call when what is left is a plain variable. Through a
+   sequence, a callee is called with [this] undefined and, for [eval], as an
+   indirect eval, while [o.m(1)] calls [m] on [o] and [eval(s)] is a direct
+   eval. So such a callee ending in a property access, raw code or [eval]
+   is bound as a whole: [let tmp = (install(), o.m); ext(tmp(1))]. Effects
+   in the receiver of a property access are lifted as anywhere else:
+   [ext((install(), dst).push(1))] gives [install(); ext(dst.push(1))].
+
+   The new statements are collected last first and appended to [block]
+   once, so that a long sequence takes linear time. *)
+(* A literal that an effect cannot change *)
+let rec is_constant (e : E.t) =
+  match e.expression_desc with
+  | Number _ | Str _ | Bool _ | Undefined _ | Null -> true
+  (* [Some(1)], printed as [1] or as [Primitive_option.some(1)], whose callee
+     is an import that nothing can change *)
+  | Optional_block (e, _) -> is_constant e
+  | _ -> false
+
+(* Whether [e] may print as a variable: [Var], raw code such as
+   [%raw("x")], or an identity [Optional_block] around one, which prints as
+   its payload *)
+let rec prints_as_variable (e : E.t) =
+  match e.expression_desc with
+  | Var _ | Raw_js_code _ -> true
+  | Optional_block (e, true) -> prints_as_variable e
+  | _ -> false
+
+let hold_leading_effects ((block, arg) : J.block * E.t) =
+  (* [e] bound to a temporary, after the statements in [rev] *)
+  let bind rev (e : E.t) =
+    let tmp = Ext_ident.create_tmp () in
+    (S.define_variable ~kind:Strict tmp e :: rev, E.var tmp)
+  in
+  let rec go rev (arg : E.t) =
+    let unchanged = (rev, arg) in
+    (* [arg] with [e], the operand it evaluates first, followed. Nothing is
+       rebuilt when nothing is lifted. *)
+    let first e rebuild =
+      let rev', e = go rev e in
+      if rev' == rev then unchanged
+      else (rev', {arg with expression_desc = rebuild e})
+    in
+    (* [first] for the callee of a call. A callee that is itself a sequence,
+       [(install(), o.m)(1)], is called with [this] undefined, so it is only
+       lifted when a plain variable other than [eval] is left, and bound as a
+       whole otherwise. Any other callee is followed as usual: in
+       [(install(), dst).push(1)] the effect is in the receiver, and
+       [install(); dst.push(1)] still calls [push] on [dst]. *)
+    let callee_first (callee : E.t) rebuild =
+      let rec value (e : E.t) =
+        match e.expression_desc with
+        | Seq (_, rest) -> value rest
+        | _ -> e
+      in
+      match callee.expression_desc with
+      | Seq _ -> (
+        match go rev callee with
+        | rev', _ when rev' == rev -> unchanged
+        | rev', callee'
+          when match (value callee).expression_desc with
+               | Var (Id id) -> Ident.name id <> "eval"
+               | _ -> false ->
+          (rev', {arg with expression_desc = rebuild callee'})
+        | _ ->
+          let rev, callee = bind rev callee in
+          (rev, {arg with expression_desc = rebuild callee}))
+      | _ -> first callee rebuild
+    in
+    (* [first] for the elements of a literal: the first one that is not a
+       constant, since the constants before it cannot be changed by an
+       effect. [ext([undefined, (install(), 2)])] gives
+       [install(); ext([undefined, 2])]. *)
+    let first_element xs rebuild =
+      let rec split before = function
+        | x :: rest when is_constant x -> split (x :: before) rest
+        | x :: rest ->
+          first x (fun x -> rebuild (List.rev_append before (x :: rest)))
+        | [] -> unchanged
+      in
+      split [] xs
+    in
+    (* The same for the entries of an object literal: properties with a
+       constant value are skipped, and the value or spread of the next entry
+       is followed *)
+    let first_entry entries rebuild =
+      let rec split before = function
+        | (J.Object_property (Lit _, x) as entry) :: rest when is_constant x ->
+          split (entry :: before) rest
+        | entry :: rest -> (
+          let rebuild_entry entry =
+            rebuild (List.rev_append before (entry :: rest))
+          in
+          match entry with
+          | Object_property (Lit name, x) ->
+            first x (fun x -> rebuild_entry (Object_property (Lit name, x)))
+          | Object_spread x ->
+            first x (fun x -> rebuild_entry (Object_spread x))
+          | Record_spread x ->
+            first x (fun x -> rebuild_entry (Record_spread x))
+          (* a computed key, [[Symbol.for("name")]], is evaluated first *)
+          | Object_property (Symbol_name, _) -> unchanged)
+        | [] -> unchanged
+      in
+      split [] entries
+    in
+    (* whether following [e] lifts or binds something *)
+    let lifts e =
+      match go [] e with
+      | [], _ -> false
+      | _ :: _, _ -> true
+    in
+    match arg.expression_desc with
+    | Seq (effects, rest) ->
+      go
+        (if Js_analyzer.no_side_effect_expression effects then rev
+         else S.exp effects :: rev)
+        rest
+    | Cond (test, a, b) ->
+      if lifts a || lifts b then bind rev arg
+      else first test (fun test -> Cond (test, a, b))
+    | Bin (((And | Or) as op), a, b) ->
+      if lifts b then bind rev arg else first a (fun a -> Bin (op, a, b))
+    (* A constant on the left is evaluated first, but nothing can change it,
+       so the right operand is followed. This covers negation, which is
+       [0 - x] or [-0. - x] in the JS tree: [ext(-(install(), 2) | 0)] gives
+       [install(); ext(-2 | 0)]. *)
+    | Bin (op, a, b) when is_constant a -> first b (fun b -> Bin (op, a, b))
+    (* An assignment evaluates the object of its left side first, if any *)
+    | Bin (op, a, b) -> first a (fun a -> Bin (op, a, b))
+    | String_append (a, b) when is_constant a ->
+      first b (fun b -> String_append (a, b))
+    | String_append (a, b) -> first a (fun a -> String_append (a, b))
+    (* [Dict.has(d, "k")] is ["k" in d], whose constant key comes first *)
+    | In (a, b) when is_constant a -> first b (fun b -> In (a, b))
+    | In (a, b) -> first a (fun a -> In (a, b))
+    | Js_not a -> first a (fun a -> Js_not a)
+    | Js_bnot a -> first a (fun a -> Js_bnot a)
+    (* [typeof x] gives ["undefined"] for a global [x] that does not exist,
+       while [typeof (install(), x)] throws, as reading [x] does. So when
+       what is left may print as a variable ([prints_as_variable]), the
+       operand is bound instead:
+       [let tmp = (install(), x); ext(typeof tmp)]. *)
+    | Typeof a -> (
+      match go rev a with
+      | rev', _ when rev' == rev -> unchanged
+      | _, a' when prints_as_variable a' ->
+        let rev, a = bind rev a in
+        (rev, {arg with expression_desc = Typeof a})
+      | rev', a' -> (rev', {arg with expression_desc = Typeof a'}))
+    | Is_null_or_undefined a -> first a (fun a -> Is_null_or_undefined a)
+    | Length a -> first a (fun a -> Length a)
+    | Static_index (a, name, pos) ->
+      first a (fun a -> Static_index (a, name, pos))
+    | Array_index (a, i) -> first a (fun a -> Array_index (a, i))
+    | Caml_block_tag (a, tag) -> first a (fun a -> Caml_block_tag (a, tag))
+    | Await a -> first a (fun a -> Await a)
+    | Spread a -> first a (fun a -> Spread a)
+    (* printed as the payload, or as [Primitive_option.some(payload)], whose
+       callee is an import that nothing can change *)
+    | Optional_block (payload, identity) ->
+      first payload (fun payload -> Optional_block (payload, identity))
+    (* printed as [(({x: __unused0, ...__rest}) => __rest)(source)] *)
+    | Record_rest (fields, source) ->
+      first source (fun source -> Record_rest (fields, source))
+    | Call (callee, args, info) ->
+      callee_first callee (fun callee -> Call (callee, args, info))
+    | Tagged_template (tag, strings, values) ->
+      callee_first tag (fun tag -> Tagged_template (tag, strings, values))
+    | New (callee, args) -> first callee (fun callee -> New (callee, args))
+    | Interpolated_template {segments; values = v :: values} ->
+      first v (fun v -> Interpolated_template {segments; values = v :: values})
+    | Array xs -> first_element xs (fun xs -> Array xs)
+    (* the tag that [Js_dump] prints first in some forms is a literal *)
+    | Caml_block (xs, mutable_flag, tag_info) ->
+      first_element xs (fun xs -> Caml_block (xs, mutable_flag, tag_info))
+    | Object entries -> first_entry entries (fun entries -> Object entries)
+    | Interpolated_template {segments = _; values = []}
+    (* what it evaluates first, its callee (a path) or its tag (a string or
+       a component's name), holds no sequence *)
+    | Jsx _
+    (* a function is created, not run; raw code is not looked into *)
+    | Fun _ | Raw_js_code _ | Var _ | Bool _ | Str _ | Template_literal _
+    | Json_literal _ | Number _ | Undefined _ | Null ->
+      unchanged
+  in
+  match go [] arg with
+  | [], _ -> (block, arg)
+  | rev, arg -> (block @ List.rev rev, arg)
+
 (* [hold_arg] for the compiled arguments of a call, which have the
    statements that run before their values are read. The specs pair with the
    arguments as in [assemble_args_no_splice], and no spec translates an
    argument past them. The object of a [@send] call is left as it is, since
    [translate_ffi] calls the method on it whatever its spec, such as
-   [@ignore], says. *)
-let hold_args (decl : External_ffi_types.external_decl)
+   [@ignore], says.
+
+   [read_at] is the position of the first argument that JavaScript evaluates
+   after it reads the external ([Lam_analysis.callee_read]). The arguments
+   from there on get [hold_leading_effects]. *)
+let hold_args ~read_at (decl : External_ffi_types.external_decl)
     (arg_types : External_arg_spec.params) (args : (J.block * E.t) list) =
+  let args =
+    match read_at with
+    | None -> args
+    | Some read_at ->
+      List.mapi
+        (fun i arg -> if i >= read_at then hold_leading_effects arg else arg)
+        args
+  in
   let rec aux (arg_types : External_arg_spec.params) args =
     match (arg_types, args) with
     | {arg_type = Arg_cst _; _} :: arg_types, args -> aux arg_types args

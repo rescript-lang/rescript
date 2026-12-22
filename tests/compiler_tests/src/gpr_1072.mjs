@@ -130,13 +130,23 @@ again4(undefined, undefined, 154);
 
 again4(undefined, undefined, 155);
 
-again4((side_effect.contents = side_effect.contents + 1 | 0, undefined), undefined, 162);
+side_effect.contents = side_effect.contents + 1 | 0;
 
-again4((side_effect.contents = side_effect.contents + 1 | 0, undefined), (side_effect.contents = side_effect.contents - 1 | 0, undefined), 174);
+again4(undefined, undefined, 162);
 
-again4(undefined, (side_effect.contents = side_effect.contents - 1 | 0, undefined), 182);
+side_effect.contents = side_effect.contents + 1 | 0;
 
-again4((side_effect.contents = side_effect.contents + 1 | 0, undefined), undefined, 185);
+side_effect.contents = side_effect.contents - 1 | 0;
+
+again4(undefined, undefined, 174);
+
+side_effect.contents = side_effect.contents - 1 | 0;
+
+again4(undefined, undefined, 182);
+
+side_effect.contents = side_effect.contents + 1 | 0;
+
+again4(undefined, undefined, 185);
 
 export {
   u,
