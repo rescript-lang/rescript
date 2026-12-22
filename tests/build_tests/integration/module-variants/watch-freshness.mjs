@@ -1,7 +1,7 @@
 // Opt-in retained-watch regression. Run with the same RESCRIPT_EXECUTABLE
 // and RESCRIPT_RUNTIME environment as the standalone integration tests.
 import assert from "node:assert/strict";
-import {spawn} from "node:child_process";
+import {spawn, spawnSync} from "node:child_process";
 import {existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
@@ -24,6 +24,14 @@ const shared = [
   "src/Device.mjs",
 ];
 const times = () => shared.map(mtime);
+function assertIosCount(expected) {
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e",
+    'import {count} from "./src/Device.ios.mjs"; console.log(count(42))'],
+    {cwd: root, encoding: "utf8"});
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(Number(result.stdout.trim()), expected);
+}
 const calls = () => read("calls.log").trim().split(/\r?\n/).filter(Boolean).map(line => {
   const [phase, , path] = line.split("\t");
   return phase + ":" + path.split(/[\\/]/).at(-1);
@@ -78,12 +86,14 @@ try {
     return successes() >= 1;
   }, "Initial build");
   assert.match(read("src/Use.mjs"), /from "\.\/Device"/);
+  assertIosCount(242);
   const before = times();
   let start = calls().length;
   await rewriteBody(body(false, 300));
   await waitFor(() => successes() >= 2, "Body-only edit");
   assert.deepEqual(times(), before);
   assert.deepEqual(calls().slice(start).sort(), ["implementation:Device.ios.ast", "parse:Device.ios.res"]);
+  assertIosCount(342);
 
   const failedStart = log.length;
   await rewriteBody('let flag = false\nlet count = "wrong"\n');
@@ -92,6 +102,7 @@ try {
   await rewriteBody(body(false, 400));
   await waitFor(() => successes() >= 3, "Body recovery");
   assert.deepEqual(times(), before);
+  assertIosCount(442);
 
   start = calls().length;
   rmSync(join(root, "src/Device.ios.res"));
@@ -106,6 +117,7 @@ try {
   assert.match(read("src/Use.mjs"), /from "\.\/Device"/);
   assert(calls().slice(start).includes("implementation:Use.ast"));
   assert(exists("src/Device.ios.mjs"));
+  assertIosCount(542);
   console.log("Module variant watch edit, recovery and transitions passed");
 } finally {
   if (child && child.exitCode === null) {
