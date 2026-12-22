@@ -4,6 +4,7 @@ import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 
 globalThis.dottedIndex_finish = {upper: 2}
+globalThis.DottedModule = {bar: 42}
 globalThis.dottedNs = {
   value: 40,
   read() { return this.value },
@@ -41,13 +42,18 @@ function sum() {
   return total;
 }
 
+let DottedModule = {
+  bar: 0
+};
+
 Mocha.describe("External_shadow_dotted_test", () => {
-  Mocha.test("a synthesized loop bound avoids the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 52, characters 7-14", sum(), 3));
-  Mocha.test("a dotted @val call keeps its receiver when the root is shadowed", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 55, characters 7-14", call(2), 42));
-  Mocha.test("a dotted @val value reads the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 58, characters 7-14", load(1), 42));
-  Mocha.test("a dotted @scope reads the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 61, characters 7-14", loadScoped(1), 42));
-  Mocha.test("a dotted @new constructor reads the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 64, characters 7-14", construct(42), 42));
-  Mocha.test("a property after @scope is a single name", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 67, characters 7-14", loadLiteral(0), 42));
+  Mocha.test("a synthesized loop bound avoids the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 59, characters 7-14", sum(), 3));
+  Mocha.test("a dotted @val call keeps its receiver when the root is shadowed", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 62, characters 7-14", call(2), 42));
+  Mocha.test("a dotted @val value reads the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 65, characters 7-14", load(1), 42));
+  Mocha.test("a dotted @scope reads the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 68, characters 7-14", loadScoped(1), 42));
+  Mocha.test("a dotted @new constructor reads the global root", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 71, characters 7-14", construct(42), 42));
+  Mocha.test("a property after @scope is a single name", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 74, characters 7-14", loadLiteral(0), 42));
+  Mocha.test("a local module does not capture a dotted @val", () => Test_utils.eq("File \"external_shadow_dotted_test.res\", line 77, characters 7-14", globalThis.DottedModule.bar, 42));
 });
 
 export {
@@ -57,5 +63,6 @@ export {
   construct,
   loadLiteral,
   sum,
+  DottedModule,
 }
 /*  Not a pure module */

@@ -220,11 +220,9 @@ let assemble_args_has_splice (arg_types : specs) (args : exprs) : exprs * bool =
    scopes) can be a path. Expose its root to Js_pass_external_shadow and
    the printer's name reservation. Later properties are literal names. *)
 let global_path path =
-  if not (String.contains path '.') then E.js_global path
-  else
-    match String.split_on_char '.' path with
-    | root :: fields -> List.fold_left E.dot (E.js_global root) fields
-    | [] -> assert false
+  match String.split_on_char '.' path with
+  | root :: fields -> List.fold_left E.dot (E.js_global root) fields
+  | [] -> assert false
 
 let translate_scoped_module_val ?file
     (module_name : External_ffi_types.external_module_name option) (fn : string)

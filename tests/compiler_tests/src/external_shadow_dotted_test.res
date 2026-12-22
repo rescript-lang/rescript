@@ -3,6 +3,7 @@ open Test_utils
 
 %%raw(`
 globalThis.dottedIndex_finish = {upper: 2}
+globalThis.DottedModule = {bar: 42}
 globalThis.dottedNs = {
   value: 40,
   read() { return this.value },
@@ -47,6 +48,12 @@ let sum = () => {
   total.contents
 }
 
+module DottedModule = {
+  let bar = 0
+}
+
+@val external bar: int = "DottedModule.bar"
+
 describe(__MODULE__, () => {
   test("a synthesized loop bound avoids the global root", () => {
     eq(__LOC__, sum(), 3)
@@ -65,5 +72,8 @@ describe(__MODULE__, () => {
   })
   test("a property after @scope is a single name", () => {
     eq(__LOC__, loadLiteral(0), 42)
+  })
+  test("a local module does not capture a dotted @val", () => {
+    eq(__LOC__, bar, 42)
   })
 })
