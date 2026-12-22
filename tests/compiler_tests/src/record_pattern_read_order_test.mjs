@@ -58,8 +58,8 @@ function chainedAliasBeforeCallee() {
 }
 
 function someWrapBeforeCallee() {
-  let y = r.x;
-  return nextOpt()(y);
+  let x = r.x;
+  return nextOpt()(x);
 }
 
 let outer = {

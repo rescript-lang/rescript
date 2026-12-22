@@ -20,9 +20,7 @@ function foo1(xOpt, y) {
   return x + y | 0;
 }
 
-let x = 3;
-
-let r1 = x + 11 | 0;
+let r1 = 14;
 
 function foo2(y, xOpt, zOpt) {
   let x = xOpt !== undefined ? xOpt : 3;
@@ -70,9 +68,7 @@ function foo1$1(xOpt, y) {
   return x + y | 0;
 }
 
-let x$1 = 3;
-
-let r1$1 = x$1 + 11 | 0;
+let r1$1 = 14;
 
 function foo2$1(y, xOpt, zOpt, param) {
   let x = xOpt !== undefined ? xOpt : 3;

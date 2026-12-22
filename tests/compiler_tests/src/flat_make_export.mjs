@@ -149,7 +149,7 @@ let RecursiveA$make = make$5;
 
 let Coerced$make = make$6;
 
-let Rebound$make = Rebound.make;
+let Rebound$make = make$7;
 
 let Applied$make = make$8;
 
