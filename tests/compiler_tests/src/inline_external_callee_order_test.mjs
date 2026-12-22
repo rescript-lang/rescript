@@ -44,7 +44,7 @@ let installBox = (() => {
 });
 
 function callNew(x) {
-  return new (globalThis.InlineExtBox)(x);
+  return new globalThis.InlineExtBox(x);
 }
 
 let o = ({
@@ -131,7 +131,7 @@ Mocha.describe("Inline_external_callee_order_test", () => {
   Mocha.test("inlined @new wrapper evaluates argument before reading class", () => {
     resetBox();
     let x = installBox();
-    Test_utils.eq("File \"inline_external_callee_order_test.res\", line 117, characters 7-14", new (globalThis.InlineExtBox)(x).v, 101);
+    Test_utils.eq("File \"inline_external_callee_order_test.res\", line 117, characters 7-14", new globalThis.InlineExtBox(x).v, 101);
   });
   Mocha.test("inlined @send wrappers evaluate argument before reading method", () => {
     resetObj();
