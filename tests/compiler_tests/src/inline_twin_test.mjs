@@ -146,8 +146,7 @@ function nestedChains(x, g) {
   } else {
     c = false;
   }
-  let o$1 = x !== undefined ? Primitive_option.some(Primitive_option.valFromOption(x)) : undefined;
-  let d = o$1 !== undefined ? o$1 : 0;
+  let d = x !== undefined ? Primitive_option.some(Primitive_option.valFromOption(x)) : 0;
   return [
     a,
     b,
@@ -157,9 +156,8 @@ function nestedChains(x, g) {
 }
 
 function genChains(x, f, other) {
-  let o = x !== undefined ? Primitive_option.some(f(Primitive_option.valFromOption(x))) : undefined;
   return [
-    o !== undefined ? o : other,
+    x !== undefined ? Primitive_option.some(f(Primitive_option.valFromOption(x))) : other,
     x !== undefined ? (f(Primitive_option.valFromOption(x)), true) : false
   ];
 }

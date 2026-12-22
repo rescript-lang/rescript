@@ -631,7 +631,17 @@ let rec const_some_none_depth (c : structured_constant) : int =
    [Lam_compile_const.translate_some]. *)
 let rec const_is_allocating (c : structured_constant) : bool =
   match c with
-  | Const_some t -> const_some_none_depth t >= 0 || const_is_allocating t
+  | Const_some t ->
+    (* [Some (Some x)] allocates exactly when [Some x] does: when [x] is a
+       none, or allocates itself. So the chain is walked once, down to [x],
+       which keeps a deep [Some] linear. *)
+    let rec inner (c : structured_constant) =
+      match c with
+      | Const_some v -> inner v
+      | _ -> c
+    in
+    let x = inner t in
+    const_some_none_depth x >= 0 || const_is_allocating x
   | Const_block _ -> true
   | Const_js_null | Const_js_undefined _ | Const_js_true | Const_js_false
   | Const_int _ | Const_assertfalse | Const_constructor _ | Const_char _
