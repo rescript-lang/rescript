@@ -252,13 +252,19 @@ let variant_scheduler_tests =
           let artifact_dir = Build_artifacts.artifact_dir root in
           File_util.ensure_dir artifact_dir;
           Compiler_log.initialize root;
-          let task kind path = Module_graph.{kind; source_path = path; paths = [path]} in
+          let task kind path =
+            Module_graph.{kind; source_path = path; paths = [path]}
+          in
           let contract = task Module_graph.Contract "src/A.resi" in
-          let ios = task (Module_graph.Implementation (Some "ios")) "src/A.ios.res" in
+          let ios =
+            task (Module_graph.Implementation (Some "ios")) "src/A.ios.res"
+          in
           let generic = task (Module_graph.Implementation None) "src/A.res" in
           let consumer = source "Consumer" in
           let ios_key = Module_graph.task_key ~logical_key:"A" ios.kind in
-          let generic_key = Module_graph.task_key ~logical_key:"A" generic.kind in
+          let generic_key =
+            Module_graph.task_key ~logical_key:"A" generic.kind
+          in
           let cmi = Filename.concat artifact_dir "A.cmi" in
           let private_prefix label =
             Filename.concat
@@ -267,15 +273,26 @@ let variant_scheduler_tests =
           in
           let entries =
             [
-              ("A", Build_state.Variant_contract, contract, cmi,
-               Filename.concat artifact_dir "A.cmti");
-              (ios_key, Build_state.Variant_implementation, ios, cmi,
-               private_prefix (Some "ios") ^ ".cmt");
-              (generic_key, Build_state.Variant_implementation, generic, cmi,
-               private_prefix None ^ ".cmt");
-              ("Consumer", Build_state.Source_module, consumer,
-               Filename.concat artifact_dir "Consumer.cmi",
-               Filename.concat artifact_dir "Consumer.cmt");
+              ( "A",
+                Build_state.Variant_contract,
+                contract,
+                cmi,
+                Filename.concat artifact_dir "A.cmti" );
+              ( ios_key,
+                Build_state.Variant_implementation,
+                ios,
+                cmi,
+                private_prefix (Some "ios") ^ ".cmt" );
+              ( generic_key,
+                Build_state.Variant_implementation,
+                generic,
+                cmi,
+                private_prefix None ^ ".cmt" );
+              ( "Consumer",
+                Build_state.Source_module,
+                consumer,
+                Filename.concat artifact_dir "Consumer.cmi",
+                Filename.concat artifact_dir "Consumer.cmt" );
             ]
           in
           let build_state = Build_state.create 4 in
@@ -293,9 +310,12 @@ let variant_scheduler_tests =
             entries;
           let compile_assets = Compile_assets.create [artifact_dir] in
           let counts = Hashtbl.create 4 in
-          let count key = Hashtbl.find_opt counts key |> Option.value ~default:0 in
+          let count key =
+            Hashtbl.find_opt counts key |> Option.value ~default:0
+          in
           let fail_ios = ref true in
-          let candidate (key, _, (task : Module_graph.task), cmi_path, cmt_path) =
+          let candidate (key, _, (task : Module_graph.task), cmi_path, cmt_path)
+              =
             let state = Build_state.find_exn build_state key in
             Compiler_scheduler.candidate ~key ~state ~warning_paths:[]
               ~make:(fun () ->
@@ -306,10 +326,12 @@ let variant_scheduler_tests =
                     Hashtbl.replace counts key (count key + 1);
                     (match task.kind with
                     | Module_graph.Contract ->
-                      check (source_kind = Source.Interface)
+                      check
+                        (source_kind = Source.Interface)
                         "contract must compile only the shared interface"
                     | Ordinary | Implementation _ ->
-                      check (source_kind = Source.Implementation)
+                      check
+                        (source_kind = Source.Implementation)
                         "a body or consumer compiles only its source";
                       check (Sys.file_exists cmi)
                         "body and consumer see the already published interface");
@@ -320,24 +342,28 @@ let variant_scheduler_tests =
                     (match task.kind with
                     | Module_graph.Contract ->
                       write_file cmi_path "shared interface";
-                      write_file (Filename.remove_extension cmi_path ^ ".cmj")
+                      write_file
+                        (Filename.remove_extension cmi_path ^ ".cmj")
                         "shared conservative CMJ"
-                    | Ordinary ->
-                      write_file cmi_path "consumer interface"
+                    | Ordinary -> write_file cmi_path "consumer interface"
                     | Implementation _ ->
-                      write_file (Filename.remove_extension cmt_path ^ ".cmj")
+                      write_file
+                        (Filename.remove_extension cmt_path ^ ".cmj")
                         "private body CMJ");
                     write_file cmt_path "completed";
                     Compiler_scheduler.{stderr = ""; cmi_change = Cmi_changed})
                   ~record_published_outputs:(fun ~source_kind:_ _path -> ())
                   ~post_build:(fun _ -> [])
-                  ~package_root:root ~is_local:true ~mark_warning:(fun _ -> ()))
+                  ~package_root:root ~is_local:true
+                  ~mark_warning:(fun _ -> ()))
           in
           let run () =
             Compiler_scheduler.run ~poll:None
               ~warning_state:(Warning_state.create ()) ~compile_assets
-              ~build_state ~candidates:(List.map candidate entries)
-              ~mark_compiled:(fun () -> ()) ~mark_had_warnings:(fun () -> ())
+              ~build_state
+              ~candidates:(List.map candidate entries)
+              ~mark_compiled:(fun () -> ())
+              ~mark_had_warnings:(fun () -> ())
               ~progress:(Output.Progress.create ~enabled:false ~color:false)
               ~compile_step:"1/1" ~namespace_count:0 ~verbosity:0
           in
@@ -354,17 +380,20 @@ let variant_scheduler_tests =
             "contract and independent tasks each ran once";
           check
             ((Build_state.find_exn build_state ios_key).compile_dirty
-            && not (Build_state.find_exn build_state generic_key).compile_dirty
+            && (not (Build_state.find_exn build_state generic_key).compile_dirty)
             && not (Build_state.find_exn build_state "Consumer").compile_dirty)
             "successful sibling and consumer are not dirtied by a body failure";
           fail_ios := false;
           run ();
           check
-            (count ios_key = 2 && count generic_key = 1
-            && count "A" = 1 && count "Consumer" = 1)
+            (count ios_key = 2
+            && count generic_key = 1
+            && count "A" = 1
+            && count "Consumer" = 1)
             "retry compiles only the failed private body";
           check
-            (Option.is_none (Build_state.find_exn build_state ios_key).last_compiled_cmi
+            (Option.is_none
+               (Build_state.find_exn build_state ios_key).last_compiled_cmi
             && Build_state.has_complete_compile_assets
                  (Build_state.find_exn build_state ios_key))
             "implementation has its own completion marker, not a public CMI";
@@ -372,4 +401,5 @@ let variant_scheduler_tests =
             (File_util.read_file cmi = "shared interface")
             "the shared interface was never overwritten by a private body"))
 
-let tests = "compiler_scheduler_tests" >::: [publication_tests; variant_scheduler_tests]
+let tests =
+  "compiler_scheduler_tests" >::: [publication_tests; variant_scheduler_tests]

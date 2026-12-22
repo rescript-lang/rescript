@@ -44,8 +44,7 @@ let tests =
         {
           name = "Member-with-dash";
           kind =
-            Ordinary
-              {implementation = "Member-with-dash.res"; interface = None};
+            Ordinary {implementation = "Member-with-dash.res"; interface = None};
           is_dev = false;
         };
     ]
@@ -291,22 +290,28 @@ let variant_tests =
     ~finally:(fun () -> File_util.remove_tree root)
     (fun () ->
       let path relative = Test_support.path root relative in
-      let implementation relative = write_file (path relative) "let value = 1\n" in
+      let implementation relative =
+        write_file (path relative) "let value = 1\n"
+      in
       let interface relative = write_file (path relative) "let value: int\n" in
       let config_path = path "rescript.json" in
-      let config contents = write_file config_path contents; Config.load config_path in
+      let config contents =
+        write_file config_path contents;
+        Config.load config_path
+      in
       let rejects config fragment =
-        try ignore (discover config ()); false
-        with Source.Error message -> Test_support.contains_text message fragment
+        try
+          ignore (discover config ());
+          false
+        with Source.Error message ->
+          Test_support.contains_text message fragment
       in
       interface "family/Foo.resi";
       implementation "family/Foo.android.res";
       implementation "family/Foo.ios.res";
       implementation "family/Foo.con.res";
       implementation "family/Foo.test.res";
-      let no_variants =
-        config {|{"name":"test","sources":["family"]}|}
-      in
+      let no_variants = config {|{"name":"test","sources":["family"]}|} in
       assert_equal
         ["Foo.android"; "Foo.con"; "Foo.ios"; "Foo.test"]
         (names (discover no_variants ()));
@@ -321,15 +326,18 @@ let variant_tests =
       let family_path file = Filename.concat "family" file in
       let family = List.hd (discover variants ()) in
       assert_equal ["Foo"; "Foo.test"] (names (discover variants ()));
-      check (Source.is_variant_family family) "tagged sources form a logical family";
+      check
+        (Source.is_variant_family family)
+        "tagged sources form a logical family";
       assert_equal (Some (family_path "Foo.resi")) (Source.interface family);
       assert_equal (family_path "Foo.resi") (Source.logical_source_path family);
       assert_equal
-        Source.([
-          {path = family_path "Foo.android.res"; label = Some "android"};
-          {path = family_path "Foo.con.res"; label = Some "con"};
-          {path = family_path "Foo.ios.res"; label = Some "ios"};
-        ])
+        Source.
+          [
+            {path = family_path "Foo.android.res"; label = Some "android"};
+            {path = family_path "Foo.con.res"; label = Some "con"};
+            {path = family_path "Foo.ios.res"; label = Some "ios"};
+          ]
         (Source.implementations family);
       assert_equal
         (Filename.concat "__variants" "v-con")
@@ -350,24 +358,26 @@ let variant_tests =
       let inventory = discover_with_inventory variants () in
       List.iter
         (fun source ->
-          check (List.mem_assoc source inventory.source_mtimes)
+          check
+            (List.mem_assoc source inventory.source_mtimes)
             ("missing source modification time: " ^ source))
         (Source.source_paths family);
       implementation "family/Foo.res";
       let with_default = List.hd (discover variants ()) in
       check
-        (List.mem Source.{path = family_path "Foo.res"; label = None}
+        (List.mem
+           Source.{path = family_path "Foo.res"; label = None}
            (Source.implementations with_default))
         "only a real unsuffixed implementation is a default";
-      assert_equal [with_default]
-        (discover variants ~filter:"^Foo\\.res$" ());
+      assert_equal [with_default] (discover variants ~filter:"^Foo\\.res$" ());
       assert_equal [with_default]
         (discover variants ~filter:"^Foo\\.android\\.res$" ());
       List.iter
         (fun file -> Sys.remove (path ("family/" ^ file)))
         ["Foo.android.res"; "Foo.ios.res"; "Foo.con.res"];
       let ordinary = List.hd (discover variants ()) in
-      check (not (Source.is_variant_family ordinary))
+      check
+        (not (Source.is_variant_family ordinary))
         "removing the last named implementation restores ordinary identity";
       assert_equal (family_path "Foo.res") (Source.logical_source_path ordinary);
 
@@ -387,48 +397,61 @@ let variant_tests =
 
       implementation "missing/Missing.ios.res";
       let missing =
-        config {|{"name":"test","sources":["missing"],"module-variants":["ios"]}|}
+        config
+          {|{"name":"test","sources":["missing"],"module-variants":["ios"]}|}
       in
-      check (rejects missing "requires an ordinary shared .resi")
+      check
+        (rejects missing "requires an ordinary shared .resi")
         "an active named implementation needs the shared interface";
       interface "missing/Missing.ios.resi";
-      check (rejects missing "Variant-specific interface")
+      check
+        (rejects missing "Variant-specific interface")
         "recognized named interfaces are rejected";
 
       implementation "compound/Compound.ios.android.res";
       let compound =
-        config {|{"name":"test","sources":["compound"],"module-variants":["ios","android"]}|}
+        config
+          {|{"name":"test","sources":["compound"],"module-variants":["ios","android"]}|}
       in
-      check (rejects compound "Compound module variant stem")
+      check
+        (rejects compound "Compound module variant stem")
         "compound variant stems are rejected";
       implementation "different/a/Different.ios.res";
       interface "different/b/Different.resi";
       let different =
-        config {|{"name":"test","sources":{"dir":"different","subdirs":true},"module-variants":["ios"]}|}
+        config
+          {|{"name":"test","sources":{"dir":"different","subdirs":true},"module-variants":["ios"]}|}
       in
-      check (rejects different "different path names or different cases")
+      check
+        (rejects different "different path names or different cases")
         "family members cannot attach across directories";
       implementation "variant-case/lower.ios.res";
       interface "variant-case/Lower.resi";
       let casing =
-        config {|{"name":"test","sources":["variant-case"],"module-variants":["ios"]}|}
+        config
+          {|{"name":"test","sources":["variant-case"],"module-variants":["ios"]}|}
       in
-      check (rejects casing "different path names or different cases")
+      check
+        (rejects casing "different path names or different cases")
         "family members preserve exact source basename case";
       implementation "duplicates/a/Duplicate.ios.res";
       implementation "duplicates/b/Duplicate.ios.res";
       interface "duplicates/a/Duplicate.resi";
       let duplicates =
-        config {|{"name":"test","sources":{"dir":"duplicates","subdirs":true},"module-variants":["ios"]}|}
+        config
+          {|{"name":"test","sources":{"dir":"duplicates","subdirs":true},"module-variants":["ios"]}|}
       in
-      check (rejects duplicates "Duplicate module name: Duplicate")
+      check
+        (rejects duplicates "Duplicate module name: Duplicate")
         "two implementations of the same label are duplicate modules";
       implementation "duplicated-ordinary/a/Ordinary.res";
       implementation "duplicated-ordinary/b/Ordinary.res";
       let duplicate_ordinary =
-        config {|{"name":"test","sources":{"dir":"duplicated-ordinary","subdirs":true},"module-variants":["ios"]}|}
+        config
+          {|{"name":"test","sources":{"dir":"duplicated-ordinary","subdirs":true},"module-variants":["ios"]}|}
       in
-      check (rejects duplicate_ordinary "Duplicate module name: Ordinary")
+      check
+        (rejects duplicate_ordinary "Duplicate module name: Ordinary")
         "opting into variants preserves unrelated duplicate module diagnostics")
 
 let tests = "source" >::: [ordinary_tests; variant_tests]

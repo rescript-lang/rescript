@@ -69,7 +69,8 @@ let new_bs_package ~root_path =
              for opted-in projects rather than using a former ordinary CMT. *)
           match Yojson_helpers.get "module-variants" config with
           | Some (`List (_ :: _)) -> None
-          | _ -> Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
+          | _ ->
+            Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
         in
         let project_files, dependencies_files, paths_for_module =
           match cached with
@@ -193,7 +194,8 @@ let module_and_paths_for_uri ~package ~uri =
     |> Seq.find_map (fun (module_name, paths) ->
         match paths with
         | VariantFamily _
-          when List.exists (Shared_types.same_source_path path) (get_src paths) ->
+          when List.exists (Shared_types.same_source_path path) (get_src paths)
+          ->
           Some (module_name, paths)
         | _ -> None)
   | Some paths -> Some (ordinary_name, paths)

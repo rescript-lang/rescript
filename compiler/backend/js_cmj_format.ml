@@ -72,7 +72,8 @@ let make ~(values : cmj_value Map_string.t) ~effect_ ~package_spec ~case : t =
    No value, arity or effect information can cross this boundary. *)
 let variant_contract ~package_spec ~case =
   make ~values:Map_string.empty ~effect_:(Some "variant")
-    ~package_spec:(Js_packages_info.without_import_suffix package_spec) ~case
+    ~package_spec:(Js_packages_info.without_import_suffix package_spec)
+    ~case
 
 (* Serialization .. *)
 let from_file name : t =

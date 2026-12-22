@@ -139,7 +139,9 @@ let without_import_suffix spec =
   {
     spec with
     module_systems =
-      List.map (fun (info : package_info) -> {info with suffix = ""}) spec.module_systems;
+      List.map
+        (fun (info : package_info) -> {info with suffix = ""})
+        spec.module_systems;
   }
 
 let name (packages_info : t) =

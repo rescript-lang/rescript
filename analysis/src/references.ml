@@ -587,7 +587,8 @@ let alternate_stamps ~state ~(full : full) stamps tip =
     |> List.filter_map (fun stamp ->
         match declared_for_tip ~stamps:source.file.stamps stamp tip with
         | Some declared when is_visible declared ->
-          alternate_member ~state ~package:source.package ~alternate declared tip
+          alternate_member ~state ~package:source.package ~alternate declared
+            tip
           |> Option.map (fun (declared : _ Declared.t) -> declared.stamp)
         | Some _ | None -> None)
   in
@@ -601,8 +602,11 @@ let alternate_stamps ~state ~(full : full) stamps tip =
           |> Option.map (fun alternate ->
               (alternate, match_in ~source ~alternate stamps)))
   in
-  match Hashtbl.find_opt full.package.paths_for_module full.file.module_name with
-  | Some (VariantFamily {implementations}) when Uri.is_interface full.file.uri ->
+  match
+    Hashtbl.find_opt full.package.paths_for_module full.file.module_name
+  with
+  | Some (VariantFamily {implementations}) when Uri.is_interface full.file.uri
+    ->
     match_implementations full stamps implementations
   | Some (VariantFamily {implementations}) -> (
     (* Siblings only match through a shared contract member, never by
@@ -616,8 +620,7 @@ let alternate_stamps ~state ~(full : full) stamps tip =
   | _ -> (
     match alternate_full ~state ~file:full.file ~package:full.package with
     | None -> []
-    | Some alternate ->
-      [(alternate, match_in ~source:full ~alternate stamps)])
+    | Some alternate -> [(alternate, match_in ~source:full ~alternate stamps)])
 
 (* The references to [stamp], its included copies and the member they copy
    that are found in their own files, and the keys of their uses in other
@@ -632,23 +635,24 @@ let rec family_references ~state ~visited ~full stamp tip =
   mark_visited full.file stamps;
   let alternate_locs, alternate_keys, alternate_sources =
     alternate_stamps ~state ~full stamps tip
-    |> List.fold_left (fun (all_locs, all_keys, all_sources) (alternate, alternate_stamps) ->
-      let alternate_family, locs, alternate_keys, sources =
-        families_in_file ~full:alternate alternate_stamps tip
-      in
-      mark_visited alternate.file alternate_family;
-      (* A member of another file at a different path, such as S.s for N.s in
+    |> List.fold_left
+         (fun (all_locs, all_keys, all_sources) (alternate, alternate_stamps) ->
+           let alternate_family, locs, alternate_keys, sources =
+             families_in_file ~full:alternate alternate_stamps tip
+           in
+           mark_visited alternate.file alternate_family;
+           (* A member of another file at a different path, such as S.s for N.s in
          `module N: S`, is shared with other modules. Uses of that shared
          member are not uses of this particular member. *)
-      let alternate_keys =
-        alternate_keys
-        |> List.map (fun alternate_key ->
-            if List.exists (fun key -> key.path = alternate_key.path) keys then
-              alternate_key
-            else {alternate_key with declaration = None})
-      in
-      (all_locs @ locs, all_keys @ alternate_keys, all_sources @ sources))
-      ([], [], [])
+           let alternate_keys =
+             alternate_keys
+             |> List.map (fun alternate_key ->
+                 if List.exists (fun key -> key.path = alternate_key.path) keys
+                 then alternate_key
+                 else {alternate_key with declaration = None})
+           in
+           (all_locs @ locs, all_keys @ alternate_keys, all_sources @ sources))
+         ([], [], [])
   in
   let source_locs, source_keys =
     List.sort_uniq compare (sources @ alternate_sources)
@@ -693,7 +697,8 @@ let all_references_for_loc_item ~state ~full:({file; package} as full) loc_item
       package.project_files |> File_set.elements
       |> List.concat_map (fun module_name ->
           match Hashtbl.find_opt package.paths_for_module module_name with
-          | Some (VariantFamily _) -> Cmt.fulls_from_module ~package ~module_name
+          | Some (VariantFamily _) ->
+            Cmt.fulls_from_module ~package ~module_name
           | _ -> Cmt.full_from_module ~package ~module_name |> Option.to_list)
       |> List.map (fun full ->
           match Hashtbl.find_opt full.extra.file_references module_name with

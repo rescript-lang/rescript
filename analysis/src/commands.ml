@@ -217,7 +217,9 @@ let rename ~state ~full ~pos ~new_name ~debug =
                 | TopLevelModule name -> (
                   match Hashtbl.find_opt full.package.paths_for_module name with
                   | Some (VariantFamily {resi; _}) ->
-                    let stem = resi |> Filename.basename |> Filename.remove_extension in
+                    let stem =
+                      resi |> Filename.basename |> Filename.remove_extension
+                    in
                     let base = Filename.basename path in
                     if String.length base > String.length stem then
                       String.sub base (String.length stem)

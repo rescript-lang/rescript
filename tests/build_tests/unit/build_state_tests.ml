@@ -134,7 +134,8 @@ let carries_forward_dirty_state_only_for_matching_sources _context =
 let variant_graph_tests _context =
   let visible_packages = Hashtbl.create 1 in
   Hashtbl.add visible_packages "package" ();
-  let node logical_name kind source_path raw_dependencies : Module_graph.module_node =
+  let node logical_name kind source_path raw_dependencies :
+      Module_graph.module_node =
     {
       key = Module_graph.task_key ~logical_key:logical_name kind;
       logical_key = logical_name;
@@ -153,13 +154,11 @@ let variant_graph_tests _context =
   let a_ios =
     node "A" (Module_graph.Implementation (Some "ios")) "src/A.ios.res" ["B"]
   in
-  let a_default =
-    node "A" (Module_graph.Implementation None) "src/A.res" []
-  in
+  let a_default = node "A" (Module_graph.Implementation None) "src/A.res" [] in
   let b = node "B" Module_graph.Contract "src/B.resi" [] in
   let b_android =
-    node "B" (Module_graph.Implementation (Some "android"))
-      "src/B.android.res" []
+    node "B" (Module_graph.Implementation (Some "android")) "src/B.android.res"
+      []
   in
   let consumer =
     node "Consumer" Module_graph.Ordinary "src/Consumer.res" ["A"]
@@ -187,7 +186,8 @@ let variant_graph_tests _context =
   let update (node : Module_graph.module_node) =
     Build_state.set_dependencies state ~key:node.key
       (Module_graph.resolved_dependencies ~find_module:(Hashtbl.find_opt by_key)
-         ~find_namespace_maps:(fun _ -> None) node)
+         ~find_namespace_maps:(fun _ -> None)
+         node)
   in
   List.iter update nodes;
   let state_of (node : Module_graph.module_node) =
@@ -208,16 +208,16 @@ let variant_graph_tests _context =
     "an acyclic family arrangement is schedulable";
   Build_state.mark_dependents_compile_dirty state (state_of a_ios);
   check
-    (not (state_of consumer).compile_dirty
+    ((not (state_of consumer).compile_dirty)
     && not (state_of a_default).compile_dirty)
     "body changes do not invalidate callers or sibling implementations";
   let invalidated =
     Build_state.mark_transitive_dependents_compile_dirty state (state_of a)
   in
   check
-    (List.mem a_ios.key invalidated && List.mem a_default.key invalidated
-    && (state_of consumer).compile_dirty
-    && (state_of downstream).compile_dirty
+    (List.mem a_ios.key invalidated
+    && List.mem a_default.key invalidated
+    && (state_of consumer).compile_dirty && (state_of downstream).compile_dirty
     && not (state_of b).compile_dirty)
     "logical contract identity changes invalidate the full consumer closure";
   (* Only B's Android body imports A, and only A's iOS body imports B.
@@ -238,7 +238,8 @@ let variant_graph_tests _context =
          (fun (node : Module_graph.module_node) ->
            List.mem node.key cycle.blocked)
          nodes)
-      "both contracts, every body and all callers of a blocked family are blocked"
+      "both contracts, every body and all callers of a blocked family are \
+       blocked"
 
 let tests =
   "build_state_tests"

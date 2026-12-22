@@ -18,7 +18,8 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
             (module_, task, key)))
       modules
   in
-  let task_is_dirty module_ (task : Module_graph.task) (state : Build_state.module_) =
+  let task_is_dirty module_ (task : Module_graph.task)
+      (state : Build_state.module_) =
     let source_artifact_is_pending path =
       let source = Filename.concat root path in
       match
@@ -78,7 +79,9 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
       | Ordinary | Implementation _ ->
         List.iter
           (fun spec ->
-            let output = Build_artifacts.generated_js_path config task.source_path spec in
+            let output =
+              Build_artifacts.generated_js_path config task.source_path spec
+            in
             File_util.ensure_dir (Filename.dirname output))
           config.package_specs
     in
@@ -128,7 +131,10 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
               | Contract -> Source.Interface
               | Ordinary | Implementation _ -> Source.Implementation
             in
-            let target = Compiler_args.target_for_source module_ ~source_kind task.source_path in
+            let target =
+              Compiler_args.target_for_source module_ ~source_kind
+                task.source_path
+            in
             let cmt_path =
               Filename.concat artifact_dir
                 (Compiler_args.asset_prefix config target task.source_path
@@ -144,8 +150,11 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
                 ~compile:(fun ~source_kind path ->
                   compile_process module_ ~source_kind path)
                 ~publish:(fun ~source_kind path result ->
-                  let target = Compiler_args.target_for_source module_ ~source_kind path in
-                  Compiler_process.publish ~target ~artifact_dir ~is_local ~config
+                  let target =
+                    Compiler_args.target_for_source module_ ~source_kind path
+                  in
+                  Compiler_process.publish ~target ~artifact_dir ~is_local
+                    ~config
                     ~has_interface:(Option.is_some (Source.interface module_))
                     ~source_kind path result)
                 ~record_published_outputs

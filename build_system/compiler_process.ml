@@ -252,7 +252,9 @@ let publish_compiler_artifacts ~artifact_dir ~basename artifacts =
               cmi_change := Compiler_scheduler.Cmi_unchanged
             | Cmi_changed | Cmi_unchanged -> ()))
         | Private_cmj ->
-          ignore (publish_if_changed (Filename.concat artifact_dir (basename ^ ".cmj")));
+          ignore
+            (publish_if_changed
+               (Filename.concat artifact_dir (basename ^ ".cmj")));
           cmi_change := Compiler_scheduler.Cmi_unchanged
         | Typed_tree extension ->
           publish_typed_tree
@@ -360,7 +362,8 @@ let compile_request ~artifact_dir ~(config : Config.t) ~common_args
   let target = Compiler_args.target_for_source module_ ~source_kind path in
   (match target with
   | Compiler_args.Variant {label; logical_source = _} ->
-    File_util.ensure_dir (Filename.concat artifact_dir (Source.variant_artifact_dir label))
+    File_util.ensure_dir
+      (Filename.concat artifact_dir (Source.variant_artifact_dir label))
   | Ordinary | Contract -> ());
   let args =
     Compiler_args.compiler_arguments_for_target ~config ~common_args ~target
@@ -376,7 +379,8 @@ let compile_request ~artifact_dir ~(config : Config.t) ~common_args
    even if this one is killed before the scheduler records the failure (which
    dates the AST back as well). Best effort, so that a file another process
    holds does not replace the compile error with a disk error. *)
-let discard_compile ?(target = Compiler_args.Ordinary) ~artifact_dir ~(config : Config.t) path =
+let discard_compile ?(target = Compiler_args.Ordinary) ~artifact_dir
+    ~(config : Config.t) path =
   let artifact extension =
     Filename.concat artifact_dir
       (Compiler_args.asset_prefix config target path ^ extension)
@@ -393,8 +397,8 @@ let discard_compile ?(target = Compiler_args.Ordinary) ~artifact_dir ~(config : 
   try publish_typed_tree typed_tree
   with Sys_error _ -> Build_file_store.forget typed_tree
 
-let publish ?(target = Compiler_args.Ordinary) ~artifact_dir ~is_local ~(config : Config.t) ~has_interface
-    ~source_kind path result =
+let publish ?(target = Compiler_args.Ordinary) ~artifact_dir ~is_local
+    ~(config : Config.t) ~has_interface ~source_kind path result =
   let stderr =
     if is_local then result.Process.stderr
     else retain_critical_external_warnings result.stderr
@@ -403,7 +407,7 @@ let publish ?(target = Compiler_args.Ordinary) ~artifact_dir ~is_local ~(config 
   let cmi_change = ref Compiler_scheduler.Cmi_change_unknown in
   try
     (cmi_change :=
-       match target, source_kind with
+       match (target, source_kind) with
        | Contract, Source.Interface ->
          publish_compiler_artifacts ~artifact_dir ~basename
            [Cmi; Cmj; Typed_tree "cmti"]

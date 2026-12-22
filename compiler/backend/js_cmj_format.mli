@@ -75,7 +75,8 @@ val make :
   case:Ext_js_file_kind.case ->
   t
 
-val variant_contract : package_spec:Js_packages_info.t -> case:Ext_js_file_kind.case -> t
+val variant_contract :
+  package_spec:Js_packages_info.t -> case:Ext_js_file_kind.case -> t
 (** Implementation-independent metadata for a shared variant interface. *)
 
 val query_by_name : t -> string -> keyed_cmj_value

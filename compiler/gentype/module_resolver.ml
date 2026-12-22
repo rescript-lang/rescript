@@ -32,7 +32,8 @@ let read_source_dirs ~root ~artifact_dir names =
   let source_dirs = Hashtbl.create 64 in
   names
   |> Array.iter (fun name ->
-      if Filename.check_suffix name ".ast" || Filename.check_suffix name ".iast" then
+      if Filename.check_suffix name ".ast" || Filename.check_suffix name ".iast"
+      then
         match ast_source (artifact_dir +++ name) with
         | Some source when String.starts_with ~prefix source ->
           let relative =

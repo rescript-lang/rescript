@@ -144,7 +144,10 @@ let decode_module_variants path fields =
       (fun label ->
         if
           label = ""
-          || not (match label.[0] with 'a' .. 'z' -> true | _ -> false)
+          || (not
+                (match label.[0] with
+                | 'a' .. 'z' -> true
+                | _ -> false))
           || not
                (String.for_all
                   (function
@@ -162,8 +165,7 @@ let decode_module_variants path fields =
             "The module-variants label \"default\" is reserved for the \
              unsuffixed implementation";
         if Hashtbl.mem seen label then
-          fail path
-            (Printf.sprintf "Duplicate module-variants label %S" label);
+          fail path (Printf.sprintf "Duplicate module-variants label %S" label);
         Hashtbl.add seen label ())
       labels;
     (* Declaration order has no semantic meaning. *)

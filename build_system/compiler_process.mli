@@ -51,7 +51,12 @@ val compile_request :
 val post_build_tasks :
   Config.t -> string -> Compiler_scheduler.post_build_task list
 
-val discard_compile : ?target:Compiler_args.target -> artifact_dir:string -> config:Config.t -> string -> unit
+val discard_compile :
+  ?target:Compiler_args.target ->
+  artifact_dir:string ->
+  config:Config.t ->
+  string ->
+  unit
 (** Leaves the previous interface of a compile that failed on disk, dates its
     AST back and publishes its partial typed tree. *)
 

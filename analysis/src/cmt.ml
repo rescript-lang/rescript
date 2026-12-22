@@ -50,9 +50,10 @@ let full_from_uri ~state ~uri =
     match Packages.module_and_paths_for_uri ~package ~uri with
     | Some (module_name, paths) ->
       full_from_module_uri ~package ~module_name ~uri ~paths
-    | None ->
+    | None -> (
       let module_name =
-        Build_system.namespaced_name package.namespace (Find_files.get_name path)
+        Build_system.namespaced_name package.namespace
+          (Find_files.get_name path)
       in
       match Hashtbl.find_opt package.paths_for_module module_name with
       | Some (VariantFamily _) -> None
@@ -60,8 +61,9 @@ let full_from_uri ~state ~uri =
         match full_for_incremental_cmt ~package ~module_name ~uri with
         | Some cmt_info -> Some cmt_info
         | None ->
-          if Debug.verbose () then prerr_endline ("can't find module " ^ module_name);
-          None))
+          if Debug.verbose () then
+            prerr_endline ("can't find module " ^ module_name);
+          None)))
 
 let full_from_module ~package ~module_name =
   Option.bind (Hashtbl.find_opt package.paths_for_module module_name)

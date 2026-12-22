@@ -131,9 +131,10 @@ let read_input_cmt ~variant_interface is_interface cmt_file =
       | false -> has_gentype_annotations )
   else (input_cmt, has_gentype_annotations)
 
-let process_cmt_file ?(variant_interface = false) cmt =
+let process_cmt_file ?variant_import cmt =
+  let variant_interface = Option.is_some variant_import in
   let config = Paths.read_config ~namespace:(cmt |> Paths.find_name_space) in
-  let config = if variant_interface then {config with suffix = ""} else config in
+  let config = {config with variant_import} in
   if !(Debug.basic ()) then Log_.item "Cmt %s\n" cmt;
   let cmt_file =
     if variant_interface then Compiler_request_state.resolve_path cmt
@@ -161,8 +162,10 @@ let process_cmt_file ?(variant_interface = false) cmt =
     in
     let resolver =
       Module_resolver.create_lazy_resolver ~config
-        ~extensions:(if variant_interface then [".resi"; ".res"; ".shim.ts"] else [".res"; ".shim.ts"]) ~exclude_file:(fun fname ->
-          fname = "React.res")
+        ~extensions:
+          (if variant_interface then [".resi"; ".res"; ".shim.ts"]
+           else [".res"; ".shim.ts"])
+        ~exclude_file:(fun fname -> fname = "React.res")
     in
     if has_gentype_annotations then
       input_cmt

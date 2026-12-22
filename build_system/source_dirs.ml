@@ -16,16 +16,16 @@ let write ~root ~dirs ~packages ~build_roots ~families =
   let json =
     `Assoc
       ([
-        ("cmt_scan", `List (List.map scan_json build_roots));
-        ("dirs", `List (List.map (fun path -> `String path) dirs));
-        ("generated", `List []);
-        ( "pkgs",
-          `List
-            (List.map
-               (fun (name, path) -> `List [`String name; `String path])
-               packages) );
-        ("version", `Int 2);
-      ]
+         ("cmt_scan", `List (List.map scan_json build_roots));
+         ("dirs", `List (List.map (fun path -> `String path) dirs));
+         ("generated", `List []);
+         ( "pkgs",
+           `List
+             (List.map
+                (fun (name, path) -> `List [`String name; `String path])
+                packages) );
+         ("version", `Int 2);
+       ]
       @ if families = [] then [] else [("module_variants", `List families)])
   in
   File_util.write_file_atomic ~ensure_parent:false path
@@ -102,10 +102,13 @@ let write_build ~(root_config : Config.t) session =
     |> List.concat_map (fun package ->
         let relative_root =
           if package.Package_plan.root = root_config.root then ""
-          else Project_context.relative_or_absolute ~root:root_config.root package.root
+          else
+            Project_context.relative_or_absolute ~root:root_config.root
+              package.root
         in
         let relative path =
-          if relative_root = "" then path else Filename.concat relative_root path
+          if relative_root = "" then path
+          else Filename.concat relative_root path
         in
         let artifact_root = Build_artifacts.artifact_dir relative_root in
         package.Package_plan.modules
@@ -121,7 +124,9 @@ let write_build ~(root_config : Config.t) session =
                 (`Assoc
                    [
                      ("name", `String module_.name);
-                     ("package_root", `String (if relative_root = "" then "." else relative_root));
+                     ( "package_root",
+                       `String
+                         (if relative_root = "" then "." else relative_root) );
                      ("interface", `String (relative interface));
                      ("cmi", `String (shared ^ ".cmi"));
                      ("cmti", `String (shared ^ ".cmti"));
@@ -139,7 +144,10 @@ let write_build ~(root_config : Config.t) session =
                               `Assoc
                                 [
                                   ("source", `String (relative member.path));
-                                  ("label", (match member.label with None -> `Null | Some label -> `String label));
+                                  ( "label",
+                                    match member.label with
+                                    | None -> `Null
+                                    | Some label -> `String label );
                                   ("cmt", `String (private_base ^ ".cmt"));
                                   ("cmj", `String (private_base ^ ".cmj"));
                                 ])

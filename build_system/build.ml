@@ -111,7 +111,9 @@ let incremental_sources (previous : retained_build) changes =
           Source.compiler_basename package.compile_config source.module_.name
         in
         let key =
-          match Module_graph.task_for_source source.module_ source.relative_path with
+          match
+            Module_graph.task_for_source source.module_ source.relative_path
+          with
           | Some task -> Module_graph.task_key ~logical_key task.kind
           | None -> raise Full_rebuild_required
         in
@@ -188,8 +190,7 @@ let prepare_incremental previous changes (attempt : Build_attempt.t)
         | Some (_, previous_failed) -> previous_failed || parse_failed
         | None -> parse_failed
       in
-      Hashtbl.replace affected_modules source.key
-        (source.package, parse_failed))
+      Hashtbl.replace affected_modules source.key (source.package, parse_failed))
     sources results;
   Hashtbl.iter
     (fun key (package, changed_parse_failed) ->
@@ -481,7 +482,9 @@ let remove_compile_warning_freshness session warning_state =
       let paths =
         match Build_session.find_source_reference session normalized_path with
         | Some source -> (
-          match Module_graph.task_for_source source.module_ source.relative_path with
+          match
+            Module_graph.task_for_source source.module_ source.relative_path
+          with
           | Some task -> task.paths
           | None -> fallback_paths ())
         | None -> fallback_paths ()

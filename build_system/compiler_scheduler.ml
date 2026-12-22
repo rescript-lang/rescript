@@ -68,8 +68,8 @@ type candidate = {
 type scheduled_item = Module of scheduled_module | Namespace_barrier
 
 let create ~key ~dependencies ~source ~state ~artifact_dir ~cmi_path ~cmt_path
-    ~prepare ~compile ~publish ~record_published_outputs ~post_build ~package_root ~is_local
-    ~mark_warning =
+    ~prepare ~compile ~publish ~record_published_outputs ~post_build
+    ~package_root ~is_local ~mark_warning =
   {
     key;
     dependencies;
@@ -115,7 +115,8 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
     match scheduled.source.kind with
     | Module_graph.Ordinary | Module_graph.Contract -> scheduled.key
     | Module_graph.Implementation _ ->
-      scheduled.source.source_path |> Filename.basename |> Filename.remove_extension
+      scheduled.source.source_path |> Filename.basename
+      |> Filename.remove_extension
   in
   let warning_paths =
     candidates |> List.concat_map (fun candidate -> candidate.warning_paths)
@@ -127,7 +128,7 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
     |> List.sort (fun first second -> String.compare first.key second.key)
     |> List.iter (fun candidate ->
         let name =
-          match candidate.state.kind, candidate.warning_paths with
+          match (candidate.state.kind, candidate.warning_paths) with
           | Build_state.Variant_implementation, path :: _ ->
             Filename.basename path |> Filename.remove_extension
           | _ -> candidate.key
@@ -252,7 +253,8 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
             None
           | warning ->
             mark_had_warnings ();
-            Warning_state.set warning_state ~module_name:(display_name scheduled)
+            Warning_state.set warning_state
+              ~module_name:(display_name scheduled)
               ~package_root:scheduled.package_root ~path ~output:warning;
             if scheduled.is_local then scheduled.mark_warning path;
             None)
@@ -303,8 +305,8 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
   let complete_module (scheduled : scheduled_module) =
     scheduled.phase <- Done;
     Output.Progress.advance progress;
-    if scheduled.messages = [] then
-      (try finish_successful_compile scheduled
+    (if scheduled.messages = [] then
+       try finish_successful_compile scheduled
        with error ->
          scheduled.messages <- Printexc.to_string error :: scheduled.messages);
     if scheduled.messages <> [] then (
@@ -370,7 +372,8 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
                   | Module_graph.Implementation _ -> None
                   | Module_graph.Ordinary ->
                     List.find_opt
-                      (fun path -> Source.source_kind path = Some Source.Interface)
+                      (fun path ->
+                        Source.source_kind path = Some Source.Interface)
                       scheduled.source.paths
                 in
                 match interface with
@@ -394,11 +397,11 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
                 incr completed_modules;
                 Output.Progress.advance progress;
                 None)
-            | Some result, Interface path ->
+            | Some result, Interface path -> (
               ignore
                 (record_result scheduled ~source_kind:Source.Interface path
                    result);
-              (match scheduled.source.kind with
+              match scheduled.source.kind with
               | Module_graph.Contract ->
                 (* Consumers now see both public artifacts, and the graph is
                    free to schedule every implementation independently. *)
@@ -413,7 +416,9 @@ let run ~poll ~warning_state ~compile_assets ~build_state ~candidates
                   (compilation_task scheduled ~source_kind:Source.Implementation
                      path)
               | Module_graph.Implementation _ ->
-                raise (Project_context.Error "implementation has an interface task"))
+                raise
+                  (Project_context.Error "implementation has an interface task")
+              )
             | Some result, Implementation path ->
               if
                 record_result scheduled ~source_kind:Source.Implementation path

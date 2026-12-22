@@ -20,10 +20,35 @@ let print_if_pipe ppf flag printer arg =
 
 let print_if ppf flag printer arg = if !flag then fprintf ppf "%a@." printer arg
 
+(* The wrapper lives beside the shared interface. Resolve its own JS import
+   from the compiler output specification, exactly as a ReScript importer
+   would, rather than looking for a generic .res file that may not exist. *)
+let variant_gentype_import cmt_file =
+  let module_system : Ext_module_system.t =
+    match !(Gentype_config.module_flag ()) with
+    | Some CommonJS -> Commonjs
+    | Some ESModule | None -> Esmodule
+  in
+  let package_spec = Js_packages_state.get_packages_info () in
+  let from = Option.value ~default:"." (Js_packages_state.get_source_dir ()) in
+  let file =
+    Filename.basename cmt_file |> Filename.remove_extension
+    |> fun base -> Ext_namespace.change_ext_ns_suffix base ""
+  in
+  match Js_packages_info.query_package_infos package_spec module_system with
+  | Package_found {rel_path; pkg_rel_path = _; suffix = _} ->
+    Ext_path.node_rebase_file ~from ~to_:rel_path file
+  | Package_script | Package_not_found ->
+    Bsc_args.bad_arg "GenType module variants require a matching package output"
+
 let process_with_gentype cmt_file =
   if !((Clflags.current ()).bs_gentype) then
-    Gentype_main.process_cmt_file
-      ~variant_interface:!((Js_config.current ()).variant_interface) cmt_file
+    let variant_import =
+      if !((Js_config.current ()).variant_interface) then
+        Some (variant_gentype_import cmt_file)
+      else None
+    in
+    Gentype_main.process_cmt_file ?variant_import cmt_file
 
 let after_parsing_sig ppf outputprefix ast =
   if !((Clflags.current ()).only_parse) = false then (
@@ -62,8 +87,10 @@ let after_parsing_sig ppf outputprefix ast =
            Js_cmj_format.variant_contract ~package_spec
              ~case:(Ext_filename.case outputprefix)
          in
-         Js_cmj_format.to_file (outputprefix ^ Literals.suffix_cmj)
-           ~check_exists:(not !((Js_config.current ()).force_cmj)) metadata);
+         Js_cmj_format.to_file
+           (outputprefix ^ Literals.suffix_cmj)
+           ~check_exists:(not !((Js_config.current ()).force_cmj))
+           metadata);
       Typemod.save_signature modulename tsg outputprefix
         (Loc_report.get_input_name ());
       process_with_gentype (outputprefix ^ ".cmti"))

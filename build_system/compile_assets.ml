@@ -49,8 +49,7 @@ let read_directory directory =
         if label = "default" || String.starts_with ~prefix:"v-" label then
           let relative = Filename.concat "__variants" label in
           let dir = Filename.concat directory relative in
-          owned_directory_entries dir
-          |> List.map (Filename.concat relative)
+          owned_directory_entries dir |> List.map (Filename.concat relative)
         else [])
   in
   let names = names @ private_names in
@@ -86,13 +85,14 @@ let source_key = Platform.normalize_path_for_comparison
 
 let add_module_artifact state (entry, name) =
   (match Filename.extension name with
-  | ".cmj" | ".cmt" | ".cmti" -> Hashtbl.replace state.completion_by_path entry.path entry
+  | ".cmj" | ".cmt" | ".cmti" ->
+    Hashtbl.replace state.completion_by_path entry.path entry
   | _ -> ());
   if Filename.basename name = name then
-  match Filename.extension name with
-  | ".cmi" -> Hashtbl.replace state.cmi_by_module (module_key name) entry
-  | ".cmt" -> Hashtbl.replace state.cmt_by_module (module_key name) entry
-  | _ -> ()
+    match Filename.extension name with
+    | ".cmi" -> Hashtbl.replace state.cmi_by_module (module_key name) entry
+    | ".cmt" -> Hashtbl.replace state.cmt_by_module (module_key name) entry
+    | _ -> ()
 
 let create directories =
   let state =
@@ -184,7 +184,8 @@ let refresh_cmi state ~key ~path =
 
 let completion state ~path = Hashtbl.find_opt state.completion_by_path path
 
-let refresh_completion state ~path = replace_from_path state.completion_by_path path path
+let refresh_completion state ~path =
+  replace_from_path state.completion_by_path path path
 
 let refresh_cmt state ~key ~path =
   replace_from_path state.cmt_by_module key path

@@ -85,12 +85,20 @@ let run ~verbosity path =
   let family =
     if config.module_variants = [] then None
     else
-      let discovery = Source.discover_with_inventory ~on_missing:ignore config ~prod:false ~features:None ~filter:None in
-      List.find_opt (fun module_ -> Source.is_variant_family module_ && List.mem relative (Source.source_paths module_)) discovery.modules
+      let discovery =
+        Source.discover_with_inventory ~on_missing:ignore config ~prod:false
+          ~features:None ~filter:None
+      in
+      List.find_opt
+        (fun module_ ->
+          Source.is_variant_family module_
+          && List.mem relative (Source.source_paths module_))
+        discovery.modules
   in
   let has_interface =
     match source_kind with
-    | Source.Implementation -> Option.is_some family || File_util.exists (source ^ "i")
+    | Source.Implementation ->
+      Option.is_some family || File_util.exists (source ^ "i")
     | Source.Interface -> false
   in
   let dependencies =
@@ -126,14 +134,18 @@ let run ~verbosity path =
     match family with
     | None ->
       Compiler_args.compiler_arguments ~project_root ~config ~runtime
-        ~dependency_dirs ~module_name:(Source.module_name source)
+        ~dependency_dirs
+        ~module_name:(Source.module_name source)
         ~source_kind ~has_interface ~watch:false ~gentype_dependency_args:[]
         ~path:relative
     | Some module_ ->
-      let target = Compiler_args.target_for_source module_ ~source_kind relative in
+      let target =
+        Compiler_args.target_for_source module_ ~source_kind relative
+      in
       Compiler_args.compiler_arguments_for_target ~config ~target
-        ~common_args:(Compiler_args.compiler_common_arguments ~project_root ~config ~runtime
-          ~dependency_dirs ~watch:false ~gentype_dependency_args:[])
+        ~common_args:
+          (Compiler_args.compiler_common_arguments ~project_root ~config
+             ~runtime ~dependency_dirs ~watch:false ~gentype_dependency_args:[])
         ~module_name:module_.name ~source_kind ~has_interface ~path:relative
   in
   Yojson.Safe.pretty_to_string

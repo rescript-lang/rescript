@@ -1718,23 +1718,42 @@ let variant_contract_tests _context =
       write root "Variant.android.res" "let enabled = true\n";
       write root "Variant.ios.res" "let enabled = false\n";
       write root "Consumer.res" "let enabled = Variant.enabled\n";
-      compile ~extra:["-bs-variant-interface"; "-bs-gentype"; "-bs-gentype-source-dir"; "."] "Variant.resi";
+      compile
+        ~extra:
+          [
+            "-bs-variant-interface";
+            "-bs-gentype";
+            "-bs-gentype-module";
+            "commonjs";
+            "-bs-source-dir";
+            ".";
+            "-bs-gentype-source-dir";
+            ".";
+          ]
+        "Variant.resi";
       let wrapper = Filename.concat root "Variant.gen.tsx" in
-      check (Sys.file_exists wrapper) "shared GenType wrapper without a generic source";
+      check (Sys.file_exists wrapper)
+        "shared GenType wrapper without a generic source";
       let wrapper_contents = read_file wrapper in
-      check (contains_text wrapper_contents "'./Variant'") "GenType uses logical resolver import";
+      check
+        (contains_text wrapper_contents "'./Variant'")
+        ("GenType uses logical resolver import: " ^ wrapper_contents);
       compile "Ordinary.resi";
-      check (not (Sys.file_exists (Filename.concat root "Ordinary.cmj")))
+      check
+        (not (Sys.file_exists (Filename.concat root "Ordinary.cmj")))
         "ordinary interface does not publish a CMJ";
       let shared = Filename.concat root "Variant.cmj" in
       let metadata = Js_cmj_format.from_file shared in
       assert_equal 0 (Array.length metadata.values);
       check (not metadata.pure) "shared contract conservatively has effects";
-      (match Js_packages_info.query_package_infos metadata.package_spec Commonjs with
+      (match
+         Js_packages_info.query_package_infos metadata.package_spec Commonjs
+       with
       | Package_found {rel_path; suffix; pkg_rel_path = _} ->
         assert_equal "." rel_path;
         assert_equal "" suffix
-      | Package_not_found | Package_script -> assert_failure "missing package output");
+      | Package_not_found | Package_script ->
+        assert_failure "missing package output");
       let before = read_file shared in
       List.iter
         (fun label ->
@@ -1742,22 +1761,28 @@ let variant_contract_tests _context =
           ensure_dir (Filename.concat root private_dir);
           let output = Filename.concat private_dir "Variant.cmj" in
           let _, result =
-            run root ~output:("commonjs:.:." ^ label ^ ".js")
+            run root
+              ~output:("commonjs:.:." ^ label ^ ".js")
               ~extra:["-I"; "."; "-bs-read-cmi"; "-o"; output]
               ("Variant." ^ label ^ ".res")
           in
           if result.exit_code <> 0 then assert_failure result.stderr;
           check (Sys.file_exists (Filename.concat root output)) "private CMJ";
-          check (Sys.file_exists (Filename.concat root ("Variant." ^ label ^ ".js")))
+          check
+            (Sys.file_exists
+               (Filename.concat root ("Variant." ^ label ^ ".js")))
             "public variant JavaScript";
           assert_equal before (read_file shared))
         ["android"; "ios"];
       assert_equal wrapper_contents (read_file wrapper);
-      check (not (Sys.file_exists (Filename.concat root "Variant.js")))
+      check
+        (not (Sys.file_exists (Filename.concat root "Variant.js")))
         "no manufactured fallback";
       compile ~extra:["-I"; "."] "Consumer.res";
       let js = read_file (Filename.concat root "Consumer.js") in
-      check (contains_text js "\"./Variant\"") "resolver import is extensionless";
+      check
+        (contains_text js "\"./Variant\"")
+        "resolver import is extensionless";
       check (contains_text js "Variant.enabled") "consumer reads selected value";
       check (not (contains_text js "let enabled = true")) "no folded boolean")
 

@@ -67,27 +67,37 @@ type target =
   | Variant of {logical_source: string; label: string option}
 
 let target_for_source (module_ : Source.module_) ~source_kind path =
-  match module_.kind, source_kind with
+  match (module_.kind, source_kind) with
   | Source.Ordinary _, _ -> Ordinary
   | Variant_family _, Source.Interface -> Contract
   | Variant_family _, Source.Implementation ->
-    let member = List.find (fun (member : Source.variant_implementation) -> member.path = path) (Source.implementations module_) in
-    Variant {logical_source = Source.logical_source_path module_; label = member.label}
+    let member =
+      List.find
+        (fun (member : Source.variant_implementation) -> member.path = path)
+        (Source.implementations module_)
+    in
+    Variant
+      {
+        logical_source = Source.logical_source_path module_;
+        label = member.label;
+      }
 
 let asset_prefix config target path =
   match target with
   | Ordinary | Contract -> Source.compiler_asset_basename config path
   | Variant {logical_source; label} ->
-    Filename.concat (Source.variant_artifact_dir label)
+    Filename.concat
+      (Source.variant_artifact_dir label)
       (Source.compiler_asset_basename config logical_source)
 
-let package_output ?label (config : Config.t) path (spec : Config.package_spec) =
+let package_output ?label (config : Config.t) path (spec : Config.package_spec)
+    =
   let output_dir = Build_artifacts.relative_output_directory path spec in
   Printf.sprintf "%s:%s:%s"
     (Config.module_format_name spec.module_format)
     output_dir
-    ((Option.fold ~none:"" ~some:(fun label -> "." ^ label) label)
-     ^ Config.package_spec_suffix config spec)
+    (Option.fold ~none:"" ~some:(fun label -> "." ^ label) label
+    ^ Config.package_spec_suffix config spec)
 
 let gentype_dependency_args_from_paths (config : Config.t) dependencies =
   if config.gentype_args = [] then []
@@ -140,7 +150,7 @@ let compiler_arguments_for_target ~(config : Config.t) ~common_args ~target
     | Source.Implementation | Source.Interface -> []
   in
   let output_args =
-    match target, source_kind with
+    match (target, source_kind) with
     | Ordinary, Source.Interface -> []
     | (Ordinary | Contract), _ ->
       List.concat_map
@@ -148,7 +158,8 @@ let compiler_arguments_for_target ~(config : Config.t) ~common_args ~target
         config.package_specs
     | Variant {label; logical_source = _}, _ ->
       List.concat_map
-        (fun spec -> ["-bs-package-output"; package_output ?label config path spec])
+        (fun spec ->
+          ["-bs-package-output"; package_output ?label config path spec])
         config.package_specs
   in
   (* The artifact directory is flat, so the compiler does not see where in
@@ -156,7 +167,7 @@ let compiler_arguments_for_target ~(config : Config.t) ~common_args ~target
      type is read from there, in an interface as in an implementation. *)
   let common_args =
     match target with
-    | Variant _ -> List.filter ((<>) "-bs-gentype") common_args
+    | Variant _ -> List.filter (( <> ) "-bs-gentype") common_args
     | Ordinary | Contract -> common_args
   in
   let target_args =
@@ -171,8 +182,8 @@ let compiler_arguments_for_target ~(config : Config.t) ~common_args ~target
   @ output_args
   @ [Source.ast_path path]
 
-let compiler_arguments_with_common ~config ~common_args ~module_name ~source_kind
-    ~has_interface ~path =
+let compiler_arguments_with_common ~config ~common_args ~module_name
+    ~source_kind ~has_interface ~path =
   compiler_arguments_for_target ~config ~common_args ~target:Ordinary
     ~module_name ~source_kind ~has_interface ~path
 

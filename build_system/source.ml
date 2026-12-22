@@ -32,11 +32,15 @@ let logical_source_path module_ =
   | Variant_family {interface; implementations = _} -> interface
 
 let is_variant_family module_ =
-  match module_.kind with Ordinary _ -> false | Variant_family _ -> true
+  match module_.kind with
+  | Ordinary _ -> false
+  | Variant_family _ -> true
 
 let variant_artifact_dir label =
   Filename.concat "__variants"
-    (match label with None -> "default" | Some label -> "v-" ^ label)
+    (match label with
+    | None -> "default"
+    | Some label -> "v-" ^ label)
 
 type discovery = {
   modules: module_ list;
@@ -78,28 +82,34 @@ let variant_path (config : Config.t) path =
     let stem = Filename.remove_extension path in
     let parts = String.split_on_char '.' (Filename.basename stem) in
     match parts with
-    | base :: labels when List.exists (fun label -> List.mem label config.module_variants) labels ->
-      (match labels with
+    | base :: labels
+      when List.exists
+             (fun label -> List.mem label config.module_variants)
+             labels -> (
+      match labels with
       | [label] when base <> "" ->
         if not (Config_decode.is_module_name (String.capitalize_ascii base))
         then
           raise
             (Error
                (Printf.sprintf
-                  "Could not initialize build: Module variant `%s` must have an ordinary module name."
+                  "Could not initialize build: Module variant `%s` must have \
+                   an ordinary module name."
                   path));
         if source_kind path = Some Interface then
           raise
             (Error
                (Printf.sprintf
-                  "Could not initialize build: Variant-specific interface `%s` is not allowed. Use the ordinary shared interface."
+                  "Could not initialize build: Variant-specific interface `%s` \
+                   is not allowed. Use the ordinary shared interface."
                   path));
         Some (Filename.remove_extension stem, label)
       | _ ->
         raise
           (Error
              (Printf.sprintf
-                "Could not initialize build: Compound module variant stem in `%s` is not allowed."
+                "Could not initialize build: Compound module variant stem in \
+                 `%s` is not allowed."
                 path)))
     | _ -> None
 
@@ -434,8 +444,7 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
         let name =
           match variant with
           | None -> module_name source.file.path
-          | Some (stem, _) ->
-            Filename.basename stem |> String.capitalize_ascii
+          | Some (stem, _) -> Filename.basename stem |> String.capitalize_ascii
         in
         (name, variant, source))
       files
@@ -474,14 +483,20 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
             (implementations, Some source, old_dev || is_dev))
       | Implementation -> (
         let label = Option.map snd variant in
-        match List.find_opt (fun (previous_variant, _) -> Option.map snd previous_variant = label) implementations with
+        match
+          List.find_opt
+            (fun (previous_variant, _) ->
+              Option.map snd previous_variant = label)
+            implementations
+        with
         | Some (_, previous) ->
           raise
             (duplicate_error ~display_root config.root name previous.file.path
                file.path)
         | None ->
           Hashtbl.replace table name
-            ((variant, source) :: implementations, interface, old_dev || is_dev)))
+            ((variant, source) :: implementations, interface, old_dev || is_dev)
+        ))
     (List.filter
        (fun (name, _, source) ->
          matches_filter source.file.path
@@ -495,9 +510,11 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
     entries
     |> List.filter_map (fun (name, (implementations, interface, is_dev)) ->
         let variant_family =
-          List.exists (fun (variant, _) -> Option.is_some variant) implementations
+          List.exists
+            (fun (variant, _) -> Option.is_some variant)
+            implementations
         in
-        if variant_family then (
+        if variant_family then
           let shared =
             match interface with
             | Some shared -> shared
@@ -505,7 +522,8 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
               raise
                 (Error
                    (Printf.sprintf
-                      "Could not initialize build: Module variant family %s requires an ordinary shared .resi interface."
+                      "Could not initialize build: Module variant family %s \
+                       requires an ordinary shared .resi interface."
                       name))
           in
           let interface = shared.file.path in
@@ -525,36 +543,37 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
                   raise
                     (Error
                        (Printf.sprintf
-                          "Could not initialize build: Module variant family %s must have the same source classification: `%s` vs `%s`."
+                          "Could not initialize build: Module variant family \
+                           %s must have the same source classification: `%s` \
+                           vs `%s`."
                           name path interface));
                 {path; label})
               implementations
-            |> List.sort (fun (a : variant_implementation) b -> String.compare a.path b.path)
+            |> List.sort (fun (a : variant_implementation) b ->
+                String.compare a.path b.path)
           in
           Some
             {
               name;
               kind = Variant_family {interface; implementations};
               is_dev = shared.is_dev;
-            })
+            }
         else
           match implementations with
           | [] -> None
           | [(None, implementation)] ->
             let implementation = implementation.file.path in
-            let interface = Option.map (fun source -> source.file.path) interface in
+            let interface =
+              Option.map (fun source -> source.file.path) interface
+            in
             Option.iter
               (fun path ->
-                if Filename.remove_extension implementation
-                   <> Filename.remove_extension path
+                if
+                  Filename.remove_extension implementation
+                  <> Filename.remove_extension path
                 then raise (interface_mismatch_error implementation path))
               interface;
-          Some
-            {
-              name;
-              kind = Ordinary {implementation; interface};
-              is_dev;
-            }
+            Some {name; kind = Ordinary {implementation; interface}; is_dev}
           | _ -> assert false)
   in
   entries

@@ -133,7 +133,8 @@ let tests =
         "moving a source marks its module for recompilation";
       check
         (Build_freshness.source_is_not_older_than_ast compile_assets ~root
-           ~source_mtimes:(Hashtbl.create 0) (Source.logical_source_path moved))
+           ~source_mtimes:(Hashtbl.create 0)
+           (Source.logical_source_path moved))
         "a moved source cannot reuse the AST for its old path");
   with_temp_dir (fun root ->
       let config_path = Filename.concat root "rescript.json" in
@@ -276,7 +277,6 @@ let tests =
           check (Sys.file_exists path) ("clean keeps the lock " ^ path))
         locks)
 
-
 let ordinary_tests = tests
 
 let variant_cleanup_tests =
@@ -295,21 +295,31 @@ let variant_cleanup_tests =
             Variant_family
               {
                 interface = "src/Button.resi";
-                implementations = [{path = "src/Button.ios.res"; label = Some "ios"}];
+                implementations =
+                  [{path = "src/Button.ios.res"; label = Some "ios"}];
               };
         }
       in
       let keeps =
         List.map artifact
-          ["Button.iast"; "Button.cmi"; "Button.cmti"; "Button.cmj";
-           "__variants/v-ios/Button.cmj"; "__variants/v-ios/Button.cmt";
-           "Button.ios.ast"]
+          [
+            "Button.iast";
+            "Button.cmi";
+            "Button.cmti";
+            "Button.cmj";
+            "__variants/v-ios/Button.cmj";
+            "__variants/v-ios/Button.cmt";
+            "Button.ios.ast";
+          ]
         @ [path "src/Button.ios.js"; path "src/Button.js"]
       in
       let removes =
         List.map artifact
-          ["Button.android.ast"; "__variants/v-android/Button.cmj";
-           "__variants/v-android/Button.cmt"]
+          [
+            "Button.android.ast";
+            "__variants/v-android/Button.cmj";
+            "__variants/v-android/Button.cmt";
+          ]
         @ [path "src/Button.android.js"; path "src/Button.android.js.map"]
       in
       List.iter (fun p -> write_file p "generated") (keeps @ removes);
@@ -318,47 +328,77 @@ let variant_cleanup_tests =
            ~case:Ext_js_file_kind.Upper);
       let result =
         cleanup_stale
-          ~artifact_files:(List.filter (fun p -> String.starts_with ~prefix:(Build_artifacts.artifact_dir root) p) (keeps @ removes))
+          ~artifact_files:
+            (List.filter
+               (fun p ->
+                 String.starts_with
+                   ~prefix:(Build_artifacts.artifact_dir root)
+                   p)
+               (keeps @ removes))
           ~ast_sources:
-            [{Compile_assets.ast_path = artifact "Button.android.ast"; source_path = path "src/Button.android.res"}]
+            [
+              {
+                Compile_assets.ast_path = artifact "Button.android.ast";
+                source_path = path "src/Button.android.res";
+              };
+            ]
           ~root config [family]
       in
       List.iter (fun p -> check (Sys.file_exists p) ("kept " ^ p)) keeps;
-      List.iter (fun p -> check (not (Sys.file_exists p)) ("removed " ^ p)) removes;
+      List.iter
+        (fun p -> check (not (Sys.file_exists p)) ("removed " ^ p))
+        removes;
       assert_equal [] result.removed_modules;
       (* First-family transition requires reinvalidation even when the shared
          interface's existing AST and compiler outputs have fresh timestamps. *)
       let old_cmt = artifact "Button.cmt" in
       write_file old_cmt "old ordinary implementation";
       let result =
-        cleanup_stale ~artifact_files:[old_cmt] ~ast_sources:[] ~root config [family]
+        cleanup_stale ~artifact_files:[old_cmt] ~ast_sources:[] ~root config
+          [family]
       in
       assert_equal [] result.removed_modules;
       assert_equal ["Button"] result.transitioned_modules;
       check (not (Sys.file_exists old_cmt)) "old ordinary CMT removed";
       (* Old ownership is gone, but interruption cannot discard the pending transition. *)
-      let recovered = cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [family] in
+      let recovered =
+        cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [family]
+      in
       assert_equal ["Button"] recovered.transitioned_modules;
       (* A failed ordinary build may have a CMJ but not a CMT. *)
       write_file (artifact "Button.cmj") "interrupted ordinary metadata";
       let result =
-        cleanup_stale ~artifact_files:[artifact "Button.cmj"] ~ast_sources:[] ~root config [family]
+        cleanup_stale
+          ~artifact_files:[artifact "Button.cmj"]
+          ~ast_sources:[] ~root config [family]
       in
       assert_equal [] result.removed_modules;
       assert_equal ["Button"] result.transitioned_modules;
       let ordinary : Source.module_ =
-        {name = "Button"; is_dev = false; kind = Ordinary {implementation = "src/Button.res"; interface = Some "src/Button.resi"}}
+        {
+          name = "Button";
+          is_dev = false;
+          kind =
+            Ordinary
+              {
+                implementation = "src/Button.res";
+                interface = Some "src/Button.resi";
+              };
+        }
       in
       let private_cmt = artifact "__variants/v-ios/Button.cmt" in
       let default_ast = artifact "Button.ast" in
       write_file default_ast "old default AST";
       let result =
-        cleanup_stale ~artifact_files:[private_cmt; default_ast] ~ast_sources:[] ~root config [ordinary]
+        cleanup_stale ~artifact_files:[private_cmt; default_ast] ~ast_sources:[]
+          ~root config [ordinary]
       in
       assert_equal [] result.removed_modules;
       assert_equal ["Button"] result.transitioned_modules;
       Build_artifacts.clear_variant_transitions ~root;
-      let recovered = cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [ordinary] in
+      let recovered =
+        cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [ordinary]
+      in
       assert_equal [] recovered.transitioned_modules;
       check (not (Sys.file_exists private_cmt)) "old family CMT removed")
 

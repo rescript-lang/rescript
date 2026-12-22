@@ -67,9 +67,9 @@ let process_file sourcefile ppf =
       (Ext_filename.get_extension_maybe sourcefile)
   in
   (if !((Js_config.current ()).variant_interface) then
-    match kind with
-    | Resi | Intf_ast -> ()
-    | _ -> Bsc_args.bad_arg "-bs-variant-interface expects an interface");
+     match kind with
+     | Resi | Intf_ast -> ()
+     | _ -> Bsc_args.bad_arg "-bs-variant-interface expects an interface");
   let res =
     match kind with
     | Res ->

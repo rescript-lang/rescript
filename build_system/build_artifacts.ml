@@ -31,9 +31,10 @@ let clean ?(preserve_transitions = false) root =
   (try File_util.directory_entries directory
    with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> [])
   |> List.iter (fun name ->
-      if not (is_lock_file name)
-         && not (preserve_transitions && name = transition_file) then
-        File_util.remove_tree (Filename.concat directory name));
+      if
+        (not (is_lock_file name))
+        && not (preserve_transitions && name = transition_file)
+      then File_util.remove_tree (Filename.concat directory name));
   List.iter File_util.remove_tree (legacy_artifact_dirs root)
 
 let relative_output_directory path (spec : Config.package_spec) =
@@ -121,12 +122,22 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   let directory = artifact_dir root in
   let artifact_key path = Project_context.relative_to directory path in
   let receipt = Filename.concat directory transition_file in
-  let transitioned = ref (
-    if File_util.exists receipt then
-      match Yojson.Safe.from_string (File_util.read_file receipt) with
-      | `List names -> List.map (function `String name -> name | _ -> raise (Project_context.Error "Invalid variant transition receipt")) names
-      | _ -> raise (Project_context.Error "Invalid variant transition receipt")
-    else []) in
+  let transitioned =
+    ref
+      (if File_util.exists receipt then
+         match Yojson.Safe.from_string (File_util.read_file receipt) with
+         | `List names ->
+           List.map
+             (function
+               | `String name -> name
+               | _ ->
+                 raise
+                   (Project_context.Error "Invalid variant transition receipt"))
+             names
+         | _ ->
+           raise (Project_context.Error "Invalid variant transition receipt")
+       else [])
+  in
   let mark_transition name = transitioned := name :: !transitioned in
   let output_files =
     [lib_path "" "es6"; lib_path "" "js"]
@@ -160,17 +171,15 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
     (fun module_ ->
       Source.implementation_paths module_
       |> List.iter (fun implementation ->
-        List.iter
-        (fun spec ->
-          let output =
-            generated_js_path config implementation spec
-          in
-          Hashtbl.replace expected_outputs output ();
-          if
-            (not (Hashtbl.mem present_public_outputs output))
-            && File_util.is_regular_file output
-          then Hashtbl.replace present_public_outputs output ())
-        config.package_specs))
+          List.iter
+            (fun spec ->
+              let output = generated_js_path config implementation spec in
+              Hashtbl.replace expected_outputs output ();
+              if
+                (not (Hashtbl.mem present_public_outputs output))
+                && File_util.is_regular_file output
+              then Hashtbl.replace present_public_outputs output ())
+            config.package_specs))
     modules;
   let current_sources = Hashtbl.create (List.length modules * 2) in
   List.iter
@@ -195,13 +204,13 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
           ();
         if Filename.check_suffix ast_source.ast_path ".ast" then
           Project_context.relative_to_opt root ast_source.source_path
-        |> Option.iter (fun relative_source ->
-            List.iter
-              (fun spec ->
-                Hashtbl.replace removed_output_paths
-                  (generated_js_path config relative_source spec)
-                  ())
-              config.package_specs)))
+          |> Option.iter (fun relative_source ->
+              List.iter
+                (fun spec ->
+                  Hashtbl.replace removed_output_paths
+                    (generated_js_path config relative_source spec)
+                    ())
+                config.package_specs)))
     ast_sources;
   let expected_artifacts = Hashtbl.create (List.length modules * 8) in
   let add_expected base extensions =
@@ -216,7 +225,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
         Js_cmj_format.from_file
           (Filename.concat directory (compiler_base ^ ".cmj"))
       in
-      Array.length metadata.values = 0 && not metadata.pure
+      Array.length metadata.values = 0
+      && (not metadata.pure)
       && List.for_all (( = ) "")
            (Js_packages_info.map metadata.package_spec (fun p -> p.suffix))
     with End_of_file | Sys_error _ | Failure _ | Invalid_argument _ -> false
@@ -231,7 +241,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
         Hashtbl.replace old_root_files relative ()
       else
         Hashtbl.replace old_private_bases
-          (Filename.remove_extension (Filename.basename relative)) ())
+          (Filename.remove_extension (Filename.basename relative))
+          ())
     artifact_files;
   let removed_modules = ref [] in
   let mark_removed name =
@@ -252,9 +263,9 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
         add_expected compiler_base [".cmi"; ".cmj"; ".cmt"];
         if
           Hashtbl.mem old_private_bases compiler_base
-          || (Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
-              && not (Hashtbl.mem old_root_files (compiler_base ^ ".cmt"))
-              && conservative_contract compiler_base)
+          || Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
+             && (not (Hashtbl.mem old_root_files (compiler_base ^ ".cmt")))
+             && conservative_contract compiler_base
         then mark_transition module_.name
       | Source.Variant_family {interface = _; implementations} ->
         Hashtbl.replace current_families module_.name ();
@@ -262,7 +273,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
         List.iter
           (fun (member : Source.variant_implementation) ->
             let base =
-              Filename.concat (Source.variant_artifact_dir member.label)
+              Filename.concat
+                (Source.variant_artifact_dir member.label)
                 compiler_base
             in
             add_expected base [".cmj"; ".cmt"])
@@ -271,16 +283,19 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
            contract. Force a new contract before consumers may reuse it. *)
         if
           Hashtbl.mem old_root_files (compiler_base ^ ".cmt")
-          || (Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
-              && not (conservative_contract compiler_base))
+          || Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
+             && not (conservative_contract compiler_base)
         then mark_transition module_.name)
     modules;
   let transitioned_modules = List.sort_uniq String.compare !transitioned in
   (* Persist before removing the old ownership markers or public outputs. *)
-  (if transitioned_modules <> [] then (
+  if transitioned_modules <> [] then (
     File_util.ensure_dir directory;
-    let contents = Yojson.Safe.to_string (`List (List.map (fun name -> `String name) transitioned_modules)) in
-    File_util.write_file_atomic ~ensure_parent:false receipt contents));
+    let contents =
+      Yojson.Safe.to_string
+        (`List (List.map (fun name -> `String name) transitioned_modules))
+    in
+    File_util.write_file_atomic ~ensure_parent:false receipt contents);
   Config.namespace_compiler_name config.namespace
   |> Option.iter (fun namespace ->
       add_expected namespace [".cmi"; ".cmj"; ".cmt"; ".mlmap"]);
@@ -306,16 +321,15 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
         && ((not (Hashtbl.mem expected_artifacts relative))
            || Hashtbl.mem stale_ast_basenames relative)
       then (
-        if is_ast then (
-          let module_name =
-            Hashtbl.find_opt stale_logical_names relative
-            |> Option.value ~default:(Source.module_name basename)
-          in
-          if
-            Filename.check_suffix basename ".iast"
-            || not (Hashtbl.mem current_families module_name)
-          then
-            mark_removed module_name);
+        (if is_ast then
+           let module_name =
+             Hashtbl.find_opt stale_logical_names relative
+             |> Option.value ~default:(Source.module_name basename)
+           in
+           if
+             Filename.check_suffix basename ".iast"
+             || not (Hashtbl.mem current_families module_name)
+           then mark_removed module_name);
         (* A removed module's interface goes at once: dependents that still
            name the module must not compile against it. *)
         File_util.remove_file path));
@@ -327,4 +341,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       Hashtbl.remove present_public_outputs (path ^ ".map");
       File_util.remove_file path;
       File_util.remove_file (path ^ ".map"));
-  {removed_modules = !removed_modules; transitioned_modules; present_public_outputs}
+  {
+    removed_modules = !removed_modules;
+    transitioned_modules;
+    present_public_outputs;
+  }

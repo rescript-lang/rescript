@@ -16,7 +16,8 @@ let run ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
         match attempt.freshness_mode with
         | Build_attempt.Reuse_freshness -> forced
         | Build_attempt.Initialize_freshness ->
-          Hashtbl.mem removed_module_names (Source.logical_module_name config path)
+          Hashtbl.mem removed_module_names
+            (Source.logical_module_name config path)
           || forced
           || Build_freshness.source_is_not_older_than_ast compile_assets ~root
                ~source_mtimes:package.source_mtimes path)

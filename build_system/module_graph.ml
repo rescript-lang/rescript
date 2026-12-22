@@ -22,19 +22,28 @@ let task_key ~logical_key = function
        configured label cannot contain the delimiter. No compiler request uses
        this key as a module name. *)
     "\000variant-implementation:"
-    ^ Option.value ~default:"default" label ^ ":" ^ logical_key
+    ^ Option.value ~default:"default" label
+    ^ ":" ^ logical_key
 
 let tasks (module_ : Source.module_) =
   match module_.kind with
   | Source.Ordinary {implementation; interface} ->
-    [{kind = Ordinary; source_path = implementation;
-      paths = implementation :: Option.to_list interface}]
+    [
+      {
+        kind = Ordinary;
+        source_path = implementation;
+        paths = implementation :: Option.to_list interface;
+      };
+    ]
   | Source.Variant_family {interface; implementations} ->
     {kind = Contract; source_path = interface; paths = [interface]}
     :: List.map
          (fun (member : Source.variant_implementation) ->
-           {kind = Implementation member.label; source_path = member.path;
-            paths = [member.path]})
+           {
+             kind = Implementation member.label;
+             source_path = member.path;
+             paths = [member.path];
+           })
          implementations
 
 let task_for_source module_ path =
@@ -254,7 +263,9 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
           task.paths)
   in
   let modified = Option.map (fun entry -> entry.Compile_assets.modified) in
-  let completion path = Compile_assets.completion compile_assets ~path |> modified in
+  let completion path =
+    Compile_assets.completion compile_assets ~path |> modified
+  in
   List.iter2
     (fun ((package : Package_plan.t), visible_packages, module_, (task : task))
          raw_dependencies ->
@@ -272,13 +283,13 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
       let last_compiled_cmi, last_compiled_cmt =
         match task.kind with
         | Ordinary ->
-          (Compile_assets.cmi compile_assets logical_key |> modified,
-           Compile_assets.cmt compile_assets logical_key |> modified)
+          ( Compile_assets.cmi compile_assets logical_key |> modified,
+            Compile_assets.cmt compile_assets logical_key |> modified )
         | Contract ->
           let cmi_time =
             match
-              (Compile_assets.cmi compile_assets logical_key |> modified,
-               completion (logical_asset ".cmj"))
+              ( Compile_assets.cmi compile_assets logical_key |> modified,
+                completion (logical_asset ".cmj") )
             with
             | Some cmi, Some cmj -> Some (max cmi cmj)
             | _ -> None
@@ -301,37 +312,41 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
              may be a failed/partially published compile, not completion. *)
           let compiled =
             match
-              (completion (private_asset ".cmj"),
-               completion (private_asset ".cmt"))
+              ( completion (private_asset ".cmj"),
+                completion (private_asset ".cmt") )
             with
             | Some cmj, Some cmt when cmt >= cmj -> Some cmt
             | _ -> None
           in
           (None, compiled)
       in
-      if Option.is_none last_compiled_cmt
-         || (task.kind = Contract && Option.is_none last_compiled_cmi)
+      if
+        Option.is_none last_compiled_cmt
+        || (task.kind = Contract && Option.is_none last_compiled_cmi)
       then
         use_existing_ast_paths :=
-          List.map (Filename.concat package.root)
+          List.map
+            (Filename.concat package.root)
             (match task.kind with
             | Ordinary -> [task.source_path]
             | Contract | Implementation _ -> task.paths)
           @ !use_existing_ast_paths;
       nodes :=
-        ({
-          key;
-          logical_key;
-          logical_name = module_.name;
-          kind = task.kind;
-          source_paths = task.paths;
-          package_name = package.name;
-          package_root = package.root;
-          source_path = task.source_path;
-          namespace = package.compile_config.namespace;
-          visible_packages;
-          raw_dependencies;
-        }, last_compiled_cmi, last_compiled_cmt)
+        ( {
+            key;
+            logical_key;
+            logical_name = module_.name;
+            kind = task.kind;
+            source_paths = task.paths;
+            package_name = package.name;
+            package_root = package.root;
+            source_path = task.source_path;
+            namespace = package.compile_config.namespace;
+            visible_packages;
+            raw_dependencies;
+          },
+          last_compiled_cmi,
+          last_compiled_cmt )
         :: !nodes)
     modules raw_dependencies;
   let nodes_with_assets =
@@ -348,8 +363,8 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
     (fun (node : module_node) ->
       match node.kind with
       | Implementation _ -> ()
-      | Ordinary | Contract ->
-        (match Hashtbl.find_opt by_key node.key with
+      | Ordinary | Contract -> (
+        match Hashtbl.find_opt by_key node.key with
         | None -> Hashtbl.add by_key node.key node
         | Some previous ->
           raise
@@ -493,7 +508,9 @@ let find_cycle modules namespace_maps build_state =
     modules;
   List.iter
     (fun (node : module_node) ->
-      let dependencies = (Build_state.find_exn build_state node.key).dependencies in
+      let dependencies =
+        (Build_state.find_exn build_state node.key).dependencies
+      in
       let dependencies =
         match node.kind with
         | Ordinary -> dependencies
@@ -557,14 +574,17 @@ let find_cycle modules namespace_maps build_state =
           (Project_context.Error
              "cycle-blocked dependency graph contains no detectable cycle")
     in
-    let blocked_logical = List.map name blocked_nodes |> Build_state.String_set.of_list in
+    let blocked_logical =
+      List.map name blocked_nodes |> Build_state.String_set.of_list
+    in
     let blocked =
       List.map name blocked_nodes
       @ List.filter_map
           (fun (node : module_node) ->
             match node.kind with
             | Implementation _
-              when Build_state.String_set.mem node.logical_key blocked_logical ->
+              when Build_state.String_set.mem node.logical_key blocked_logical
+              ->
               Some node.key
             | Ordinary | Contract | Implementation _ -> None)
           modules

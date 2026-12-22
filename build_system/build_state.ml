@@ -153,13 +153,15 @@ let record_published_cmi ?dirty_propagation state ~compile_assets module_ ~path
     | Cmi_changed | Cmi_change_unknown ->
       mark_dependents_compile_dirty ?visited:dirty_propagation state module_);
     Compile_assets.refresh_cmi compile_assets ~key:module_.key ~path;
-    let cmi_time = Compile_assets.cmi compile_assets module_.key |> artifact_time in
+    let cmi_time =
+      Compile_assets.cmi compile_assets module_.key |> artifact_time
+    in
     module_.last_compiled_cmi <-
       (match module_.kind with
-      | Variant_contract ->
+      | Variant_contract -> (
         let cmj_path = Filename.remove_extension path ^ ".cmj" in
         let cmj_time = refresh_completion_time compile_assets cmj_path in
-        (match (cmi_time, cmj_time) with
+        match (cmi_time, cmj_time) with
         | Some cmi, Some cmj -> Some (max cmi cmj)
         | _ -> None)
       | Source_module | Namespace_map -> cmi_time
@@ -168,16 +170,16 @@ let record_published_cmi ?dirty_propagation state ~compile_assets module_ ~path
 let record_successful_compile ~compile_assets module_ ~cmt_path =
   module_.last_compiled_cmt <-
     (match module_.kind with
-    | Variant_contract ->
+    | Variant_contract -> (
       let cmti = refresh_completion_time compile_assets cmt_path in
-      (match (module_.last_compiled_cmi, cmti) with
+      match (module_.last_compiled_cmi, cmti) with
       | Some public_time, Some completed when completed >= public_time -> cmti
       | _ -> None)
-    | Variant_implementation ->
+    | Variant_implementation -> (
       let cmt_time = refresh_completion_time compile_assets cmt_path in
       let cmj_path = Filename.remove_extension cmt_path ^ ".cmj" in
       let cmj_time = refresh_completion_time compile_assets cmj_path in
-      (match (cmj_time, cmt_time) with
+      match (cmj_time, cmt_time) with
       | Some cmj, Some cmt when cmt >= cmj -> cmt_time
       | _ -> None)
     | Source_module | Namespace_map ->
@@ -186,6 +188,5 @@ let record_successful_compile ~compile_assets module_ ~cmt_path =
   if
     (module_.kind = Variant_contract || module_.kind = Variant_implementation)
     && not (has_complete_compile_assets module_)
-  then
-    invalid_arg ("missing variant compile artifacts for " ^ module_.key);
+  then invalid_arg ("missing variant compile artifacts for " ^ module_.key);
   module_.compile_dirty <- false

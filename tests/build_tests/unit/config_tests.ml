@@ -292,7 +292,8 @@ let compiler_job_tests =
         Source.
           {
             name = "A";
-            kind = Source.Ordinary {implementation = "src/A.res"; interface = None};
+            kind =
+              Source.Ordinary {implementation = "src/A.res"; interface = None};
             is_dev = false;
           }
       in
@@ -942,29 +943,44 @@ let module_variant_tests =
       write_file path
         {|{"name":"variants","module-variants":["ios","android","con","aux","mock2","foo_bar-baz"]}|};
       let configured = Config.load path in
-      assert_equal ["android"; "aux"; "con"; "foo_bar-baz"; "ios"; "mock2"]
+      assert_equal
+        ["android"; "aux"; "con"; "foo_bar-baz"; "ios"; "mock2"]
         configured.module_variants;
-      check (not (has_diagnostic configured "module-variants"))
+      check
+        (not (has_diagnostic configured "module-variants"))
         "module-variants is recognized as a supported configuration field";
-      assert_equal [] (Config.with_root_options absent configured).module_variants;
+      assert_equal []
+        (Config.with_root_options absent configured).module_variants;
       assert_equal configured.module_variants
         (Config.with_root_options configured absent).module_variants;
       List.iter
         (fun (contents, expected) ->
-          check (rejects path contents expected) ("expected module-variants rejection: " ^ contents))
+          check
+            (rejects path contents expected)
+            ("expected module-variants rejection: " ^ contents))
         [
-          ({|{"name":"x","module-variants":["ios","ios"]}|}, "Duplicate module-variants label");
+          ( {|{"name":"x","module-variants":["ios","ios"]}|},
+            "Duplicate module-variants label" );
           ({|{"name":"x","module-variants":["default"]}|}, "reserved");
-          ({|{"name":"x","module-variants":[""]}|}, "Invalid module-variants label");
-          ({|{"name":"x","module-variants":["i.os"]}|}, "Invalid module-variants label");
-          ({|{"name":"x","module-variants":["i/os"]}|}, "Invalid module-variants label");
-          ({|{"name":"x","module-variants":["i\\os"]}|}, "Invalid module-variants label");
-          ({|{"name":"x","module-variants":["IOS"]}|}, "Invalid module-variants label");
-          ({|{"name":"x","module-variants":["9ios"]}|}, "Invalid module-variants label");
+          ( {|{"name":"x","module-variants":[""]}|},
+            "Invalid module-variants label" );
+          ( {|{"name":"x","module-variants":["i.os"]}|},
+            "Invalid module-variants label" );
+          ( {|{"name":"x","module-variants":["i/os"]}|},
+            "Invalid module-variants label" );
+          ( {|{"name":"x","module-variants":["i\\os"]}|},
+            "Invalid module-variants label" );
+          ( {|{"name":"x","module-variants":["IOS"]}|},
+            "Invalid module-variants label" );
+          ( {|{"name":"x","module-variants":["9ios"]}|},
+            "Invalid module-variants label" );
           ({|{"name":"x","module-variants":[true]}|}, "must be a string");
-          ({|{"name":"x","module-variants":"ios"}|}, "must be an array of strings");
-          ({|{"name":"x","module-variants":null}|}, "must be an array of strings");
-          ({|{"name":"x","module-variants":[],"module-variants":[]}|}, "duplicate field");
+          ( {|{"name":"x","module-variants":"ios"}|},
+            "must be an array of strings" );
+          ( {|{"name":"x","module-variants":null}|},
+            "must be an array of strings" );
+          ( {|{"name":"x","module-variants":[],"module-variants":[]}|},
+            "duplicate field" );
         ])
 
 let tests =

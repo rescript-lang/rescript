@@ -19,10 +19,10 @@ type module_ = {
   mutable dependents: String_set.t;
   mutable compile_dirty: bool;
   mutable last_compiled_cmi: float option;
-  (** Public consumer freshness: the latest CMI/CMJ for a contract. None for
+      (** Public consumer freshness: the latest CMI/CMJ for a contract. None for
       a private variant implementation. *)
   mutable last_compiled_cmt: float option;
-  (** Completion marker: CMT for ordinary modules and implementations; CMTI
+      (** Completion marker: CMT for ordinary modules and implementations; CMTI
       for a contract. Variant completion also requires the owned CMJ. *)
 }
 

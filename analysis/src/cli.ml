@@ -197,19 +197,19 @@ let create_interface ~state ~path ~cmi_file =
   let result =
     match Files.read_file path with
     | None -> ""
-    | Some source ->
+    | Some source -> (
       let uri = Uri.from_path path in
       let is_variant_family =
         Option.bind (Packages.get_package ~state ~uri) (fun package ->
             Packages.module_and_paths_for_uri ~package ~uri)
         |> Option.fold ~none:false ~some:(function
-            | _, Shared_types.VariantFamily _ -> true
-            | _ -> false)
+          | _, Shared_types.VariantFamily _ -> true
+          | _ -> false)
       in
       (* Variant families already have a required shared interface. Never
          generate a second, label-specific interface from their shared CMI. *)
       if is_variant_family then ""
-      else (
+      else
         match Create_interface.command ~path ~source ~cmi_file with
         | Ok content -> content
         | Error _ -> "")
