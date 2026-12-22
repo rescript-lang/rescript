@@ -165,10 +165,9 @@ Mocha.describe("Keyword_labels_test", () => {
     Test_utils.eq("File \"keyword_labels_test.res\", line 106, characters 7-14", "type", "type");
   });
   Mocha.test("contextual keywords as names", () => {
-    let $$private = false;
     let d = {
       open: true,
-      private: $$private,
+      private: false,
       as: "h1"
     };
     Test_utils.eq("File \"keyword_labels_test.res\", line 111, characters 7-14", {

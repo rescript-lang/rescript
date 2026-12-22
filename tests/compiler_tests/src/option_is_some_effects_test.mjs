@@ -26,7 +26,7 @@ function payload(d) {
 }
 
 function condition(d) {
-  if (log.push("condition"), d, true) {
+  if (log.push("condition"), true) {
     return 1;
   } else {
     return 2;
@@ -44,7 +44,7 @@ function three(a, b, c) {
 function operand(d) {
   return [
     (log.push("a"), 1),
-    (log.push("b"), d, true),
+    (log.push("b"), true),
     (log.push("c"), 3)
   ];
 }
@@ -78,7 +78,7 @@ function passedUnit() {
 }
 
 function nested() {
-  log.push("nested"), 1;
+  log.push("nested");
   return true;
 }
 
@@ -93,7 +93,7 @@ function array() {
 }
 
 function switched(d) {
-  Primitive_option.some((log.push("switched"), d));
+  log.push("switched");
   return 1;
 }
 

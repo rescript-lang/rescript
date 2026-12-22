@@ -122,9 +122,8 @@ Mocha.describe("@inline across modules", () => {
       3,
       1
     ]);
-    let r$1;
     Test_utils.eq("File \"inline_export_test.res\", line 46, characters 7-14", [
-      r$1,
+      undefined,
       1
     ], [
       undefined,
