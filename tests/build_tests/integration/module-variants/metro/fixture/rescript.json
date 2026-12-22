@@ -1,8 +1,0 @@
-{
-  "name": "rescript-module-variants-metro-fixture",
-  "sources": "src",
-  "module-variants": ["android", "ios", "native", "web"],
-  "suffix": ".res.js",
-  "package-specs": {"module": "esmodule", "in-source": true},
-  "sourceMap": {"enabled": "always", "mode": "linked", "sourcesContent": true}
-}

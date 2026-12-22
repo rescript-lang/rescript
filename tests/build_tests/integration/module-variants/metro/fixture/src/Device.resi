@@ -1,1 +1,0 @@
-let platform: string => string
