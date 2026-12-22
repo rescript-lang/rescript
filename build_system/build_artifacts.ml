@@ -348,8 +348,9 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
              |> Option.value ~default:(Source.module_name basename)
            in
            if
-             Filename.check_suffix basename ".iast"
-             || not (Hashtbl.mem current_families module_name)
+             (not (List.mem module_name transitioned_modules))
+             && (Filename.check_suffix basename ".iast"
+                || not (Hashtbl.mem current_families module_name))
            then mark_removed module_name);
         (* A removed module's interface goes at once: dependents that still
            name the module must not compile against it. *)

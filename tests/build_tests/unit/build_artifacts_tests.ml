@@ -388,11 +388,21 @@ let variant_cleanup_tests =
       in
       let private_cmt = artifact "__variants/v-ios/Button.cmt" in
       let default_ast = artifact "Button.ast" in
+      let stale_ast = artifact "Button.ios.ast" in
       write_file default_ast "old default AST";
+      write_file stale_ast "old variant AST";
       let result =
-        cleanup_stale ~artifact_files:[private_cmt; default_ast] ~ast_sources:[]
+        cleanup_stale ~artifact_files:[private_cmt; default_ast; stale_ast]
+          ~ast_sources:
+            [
+              {
+                Compile_assets.ast_path = stale_ast;
+                source_path = path "src/Button.ios.res";
+              };
+            ]
           ~root config [ordinary]
       in
+      check (not (Sys.file_exists stale_ast)) "old variant AST removed";
       assert_equal [] result.removed_modules;
       assert_equal ["Button"] result.transitioned_modules;
       Build_artifacts.clear_variant_transitions ~root;

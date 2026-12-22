@@ -28,7 +28,7 @@ const env = {
   RESCRIPT_RUNTIME: join(root, "packages", "@rescript", "runtime"),
 };
 const normalizedRealPath = path =>
-  realpathSync(path).replace(/^[a-zA-Z]:/, drive => drive.toUpperCase());
+  realpathSync.native(path).replace(/^[a-zA-Z]:/, drive => drive.toUpperCase());
 const put = (name, content) => writeFileSync(join(work, name), content);
 function command(bin, args, expectedStatus = 0, options = {}) {
   const result = spawnSync(bin, args, {
@@ -130,8 +130,8 @@ function dependencyVariants() {
     const family = metadata.module_variants.find(f => f.name === "Dep");
     assert(family, "missing dependency family from consumer manifest");
     assert.equal(
-      realpathSync(resolve(consumerRoot, family.package_root)),
-      realpathSync(dependencyRoot),
+      normalizedRealPath(resolve(consumerRoot, family.package_root)),
+      normalizedRealPath(dependencyRoot),
     );
     assert(
       !existsSync(join(dependencyRoot, "lib", "rescript", ".sourcedirs.json")),
