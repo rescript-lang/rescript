@@ -165,8 +165,50 @@ let find_package_root ~base ~sourcedirs_package_roots name =
   | Some path when Files.exists path -> Some path
   | _ -> Module_resolution.resolve_node_module_path ~start_path:base name
 
+(* The build publishes authoritative family mappings at the build root, which
+   may be an ancestor of a workspace package. Resolve each entry relative to
+   the metadata owner, and select only this package's families. *)
+let read_variant_families ~path =
+  let read_entry base json =
+    let string key = Yojson_helpers.get key json |> bind Yojson_helpers.string_opt in
+    let absolute p = if Filename.is_relative p then base /+ p else p in
+    match
+      (string "name", string "package_root", string "interface", string "cmti",
+       Yojson_helpers.get "implementations" json |> bind Yojson_helpers.to_list_opt)
+    with
+    | Some name, Some package_root, Some resi, Some cmti, Some members
+      when Shared_types.same_source_path path (absolute package_root) ->
+      let implementations =
+        members
+        |> List.filter_map (fun member ->
+            match
+              (Yojson_helpers.get "source" member |> bind Yojson_helpers.string_opt,
+               Yojson_helpers.get "cmt" member |> bind Yojson_helpers.string_opt)
+            with
+            | Some res, Some cmt -> Some (absolute res, absolute cmt)
+            | _ -> None)
+      in
+      if implementations = [] || List.length implementations <> List.length members then None
+      else Some (name, Shared_types.VariantFamily
+        {resi = absolute resi; cmti = absolute cmti; implementations})
+    | _ -> None
+  in
+  let rec search base =
+    match Files.read_file (base /+ "lib" /+ "rescript" /+ ".sourcedirs.json") with
+    | Some text ->
+      text |> Yojson_helpers.from_string_opt
+      |> bind (Yojson_helpers.get "module_variants")
+      |> bind Yojson_helpers.to_list_opt
+      |> Option.value ~default:[]
+      |> List.filter_map (read_entry base)
+    | None ->
+      let parent = Filename.dirname base in
+      if parent = base then [] else search parent
+  in
+  search path
+
 (* returns a list of (absolute path to cmt(i), relative path from base to source file) *)
-let find_project_files ~public ~namespace ~path ~source_directories
+let find_project_files ~include_private_variants ~public ~namespace ~path ~source_directories
     ~artifact_dir =
   let dirs =
     source_directories |> List.map (Filename.concat path) |> String_set.of_list
@@ -185,6 +227,30 @@ let find_project_files ~public ~namespace ~path ~source_directories
   |> if_debug true "Source files" (fun s ->
       s |> String_set.elements |> List.map Utils.dump_path |> String.concat " ");
 
+  let families, files =
+    match read_variant_families ~path with
+    | [] -> ([], files)
+    | all_families ->
+      let source_paths =
+        files |> String_set.elements
+        |> List.map Shared_types.canonical_source_path |> String_set.of_list
+      in
+      let families =
+        all_families
+        |> List.filter (fun (_, paths) ->
+            Shared_types.get_src paths |> List.exists (fun source ->
+                String_set.mem (Shared_types.canonical_source_path source) source_paths))
+      in
+      let variant_sources =
+        families |> List.concat_map (fun (_, paths) -> Shared_types.get_src paths)
+        |> List.map Shared_types.canonical_source_path |> String_set.of_list
+      in
+      let ordinary =
+        String_set.filter (fun file ->
+          not (String_set.mem (Shared_types.canonical_source_path file) variant_sources)) files
+      in
+      (families, ordinary)
+  in
   let interfaces = Hashtbl.create 100 in
   files
   |> String_set.iter (fun path ->
@@ -224,19 +290,23 @@ let find_project_files ~public ~namespace ~path ~source_directories
         else None)
   in
   let result =
-    normals
+    (families @ normals)
     |> List.filter_map (fun (name, paths) ->
         let original_name = name in
         let name =
-          match namespace with
-          | None -> name
-          | Some namespace -> name ^ "-" ^ namespace
+          match paths with
+          | Shared_types.VariantFamily {cmti} -> get_name cmti
+          | _ ->
+            (match namespace with
+            | None -> name
+            | Some namespace -> name ^ "-" ^ namespace)
         in
-        match public with
-        | Some public ->
+        match (public, paths) with
+        | _, Shared_types.VariantFamily _ when include_private_variants -> Some (name, paths)
+        | Some public, _ ->
           if public |> String_set.mem original_name then Some (name, paths)
           else None
-        | None -> Some (name, paths))
+        | None, _ -> Some (name, paths))
   in
   match namespace with
   | None -> result
@@ -297,7 +367,7 @@ let find_dependency_files base config =
                   | Some artifact_dir ->
                     let compiled_directories = [artifact_dir] in
                     let project_files =
-                      find_project_files ~public:(get_public inner) ~namespace
+                      find_project_files ~include_private_variants:false ~public:(get_public inner) ~namespace
                         ~path ~source_directories ~artifact_dir
                     in
                     Some (compiled_directories, project_files))

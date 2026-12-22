@@ -98,9 +98,12 @@ let write_build ~(root_config : Config.t) session =
      build roots above. Explicit labels (including a genuine null fallback)
      are not a preference order. *)
   let families =
-    local_packages
+    packages
     |> List.concat_map (fun package ->
-        let relative_root = relative_package_root package in
+        let relative_root =
+          if package.Package_plan.root = root_config.root then ""
+          else Project_context.relative_or_absolute ~root:root_config.root package.root
+        in
         let relative path =
           if relative_root = "" then path else Filename.concat relative_root path
         in

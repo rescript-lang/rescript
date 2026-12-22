@@ -433,6 +433,12 @@ let run_with_warning_state ~poll ~warning_state ~request ~no_timing ~verbosity
       in
       if one_shot then Build_report.report_completion report diagnostics;
       Build_attempt.cleanup_artifacts attempt;
+      (* Pending logical-contract transitions are durable across failed or
+         interrupted attempts. Retire their receipts only once every active
+         task succeeded, while this build still owns the project lock. *)
+      Build_session.package_plan_values attempt.session
+      |> Seq.iter (fun (package : Package_plan.t) ->
+          Build_artifacts.clear_variant_transitions ~root:package.root);
       release_build_lock ();
       Option.iter
         (fun command -> After_build.run ?poll:process_poll ~root command)
@@ -457,16 +463,31 @@ let run ~poll ~verbosity ~folder ~prod ~features ~warn_error ~after_build
     |> ignore
   with Reported_failure message -> raise (Error message)
 
-let remove_compile_warning_freshness warning_state =
+let remove_compile_warning_freshness session warning_state =
   Warning_state.entries warning_state
   |> List.iter (fun (entry : Warning_state.entry) ->
-      let implementation =
-        if Filename.check_suffix entry.path ".resi" then
-          Filename.chop_suffix entry.path "i"
-        else entry.path
+      let fallback_paths () =
+        let implementation =
+          if Filename.check_suffix entry.path ".resi" then
+            Filename.chop_suffix entry.path "i"
+          else entry.path
+        in
+        [implementation; implementation ^ "i"]
+      in
+      let normalized_path =
+        Filename.concat entry.package_root entry.path
+        |> Platform.normalize_path_for_comparison
+      in
+      let paths =
+        match Build_session.find_source_reference session normalized_path with
+        | Some source -> (
+          match Module_graph.task_for_source source.module_ source.relative_path with
+          | Some task -> task.paths
+          | None -> fallback_paths ())
+        | None -> fallback_paths ()
       in
       let artifact_dir = Build_artifacts.artifact_dir entry.package_root in
-      [implementation; implementation ^ "i"]
+      paths
       |> List.iter (fun source ->
           Build_artifacts.invalidate_ast
             (Build_artifacts.ast_path ~artifact_dir source)))
@@ -545,6 +566,7 @@ let watch ~verbosity ~folder ~prod ~features ~warn_error ~after_build ~filter
              so give up after about two seconds. *)
           try
             Build_lock.with_build ~attempts:40 state.build_lock_root
-              (fun ~release:_ -> remove_compile_warning_freshness warning_state)
+              (fun ~release:_ ->
+                remove_compile_warning_freshness state.session warning_state)
           with Project_context.Error _ -> ())
         | None -> ())

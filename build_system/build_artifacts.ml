@@ -21,12 +21,18 @@ let is_lock_file name =
 
 (* Removes every artifact of a package, and the directories of earlier
    versions. A clean runs while it holds the lock, so locks stay. *)
-let clean root =
+let transition_file = ".variant-transitions.json"
+
+let clear_variant_transitions ~root =
+  File_util.remove_file (Filename.concat (artifact_dir root) transition_file)
+
+let clean ?(preserve_transitions = false) root =
   let directory = artifact_dir root in
   (try File_util.directory_entries directory
    with Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> [])
   |> List.iter (fun name ->
-      if not (is_lock_file name) then
+      if not (is_lock_file name)
+         && not (preserve_transitions && name = transition_file) then
         File_util.remove_tree (Filename.concat directory name));
   List.iter File_util.remove_tree (legacy_artifact_dirs root)
 
@@ -102,6 +108,7 @@ let generated_output_details_for_suffixes suffixes path =
 
 type cleanup_result = {
   removed_modules: string list;
+  transitioned_modules: string list;
   present_public_outputs: (string, unit) Hashtbl.t;
 }
 
@@ -113,6 +120,14 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
      classify their names or call the idempotent File_util.remove_file. *)
   let directory = artifact_dir root in
   let artifact_key path = Project_context.relative_to directory path in
+  let receipt = Filename.concat directory transition_file in
+  let transitioned = ref (
+    if File_util.exists receipt then
+      match Yojson.Safe.from_string (File_util.read_file receipt) with
+      | `List names -> List.map (function `String name -> name | _ -> raise (Project_context.Error "Invalid variant transition receipt")) names
+      | _ -> raise (Project_context.Error "Invalid variant transition receipt")
+    else []) in
+  let mark_transition name = transitioned := name :: !transitioned in
   let output_files =
     [lib_path "" "es6"; lib_path "" "js"]
     |> List.concat_map (fun directory ->
@@ -232,7 +247,7 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       |> List.iter (fun path ->
           Hashtbl.replace expected_artifacts (Source.ast_path path) ());
       match module_.Source.kind with
-      | Source.Ordinary {implementation; interface} ->
+      | Source.Ordinary {implementation = _; interface} ->
         if Option.is_some interface then add_expected compiler_base [".cmti"];
         add_expected compiler_base [".cmi"; ".cmj"; ".cmt"];
         if
@@ -240,10 +255,8 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
           || (Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
               && not (Hashtbl.mem old_root_files (compiler_base ^ ".cmt"))
               && conservative_contract compiler_base)
-        then (
-          invalidate_ast (ast_path ~artifact_dir:directory implementation);
-          mark_removed module_.name)
-      | Source.Variant_family {interface; implementations} ->
+        then mark_transition module_.name
+      | Source.Variant_family {interface = _; implementations} ->
         Hashtbl.replace current_families module_.name ();
         add_expected compiler_base [".cmi"; ".cmj"; ".cmti"];
         List.iter
@@ -260,10 +273,14 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
           Hashtbl.mem old_root_files (compiler_base ^ ".cmt")
           || (Hashtbl.mem old_root_files (compiler_base ^ ".cmj")
               && not (conservative_contract compiler_base))
-        then (
-          invalidate_ast (ast_path ~artifact_dir:directory interface);
-          mark_removed module_.name))
+        then mark_transition module_.name)
     modules;
+  let transitioned_modules = List.sort_uniq String.compare !transitioned in
+  (* Persist before removing the old ownership markers or public outputs. *)
+  (if transitioned_modules <> [] then (
+    File_util.ensure_dir directory;
+    let contents = Yojson.Safe.to_string (`List (List.map (fun name -> `String name) transitioned_modules)) in
+    File_util.write_file_atomic ~ensure_parent:false receipt contents));
   Config.namespace_compiler_name config.namespace
   |> Option.iter (fun namespace ->
       add_expected namespace [".cmi"; ".cmj"; ".cmt"; ".mlmap"]);
@@ -310,4 +327,4 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       Hashtbl.remove present_public_outputs (path ^ ".map");
       File_util.remove_file path;
       File_util.remove_file (path ^ ".map"));
-  {removed_modules = !removed_modules; present_public_outputs}
+  {removed_modules = !removed_modules; transitioned_modules; present_public_outputs}

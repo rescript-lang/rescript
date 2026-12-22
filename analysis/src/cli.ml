@@ -193,14 +193,26 @@ let document_symbol ~path =
     let symbols = Document_symbol.get_symbols ~source ~kind_file in
     print_list (symbols |> List.map Lsp.Types.DocumentSymbol.yojson_of_t)
 
-let create_interface ~path ~cmi_file =
+let create_interface ~state ~path ~cmi_file =
   let result =
     match Files.read_file path with
     | None -> ""
-    | Some source -> (
-      match Create_interface.command ~path ~source ~cmi_file with
-      | Ok content -> content
-      | Error _ -> "")
+    | Some source ->
+      let uri = Uri.from_path path in
+      let is_variant_family =
+        Option.bind (Packages.get_package ~state ~uri) (fun package ->
+            Packages.module_and_paths_for_uri ~package ~uri)
+        |> Option.fold ~none:false ~some:(function
+            | _, Shared_types.VariantFamily _ -> true
+            | _ -> false)
+      in
+      (* Variant families already have a required shared interface. Never
+         generate a second, label-specific interface from their shared CMI. *)
+      if is_variant_family then ""
+      else (
+        match Create_interface.command ~path ~source ~cmi_file with
+        | Ok content -> content
+        | Error _ -> "")
   in
   Printf.printf "%s" result
 
@@ -333,7 +345,7 @@ let test ~state ~path =
               let dir = dirname path in
               dir ++ parent_dir_name ++ "lib" ++ "rescript" ++ name
             in
-            create_interface ~path ~cmi_file
+            create_interface ~state ~path ~cmi_file
           | "ref" ->
             print_endline
               ("References " ^ path ^ " " ^ string_of_int line ^ ":"

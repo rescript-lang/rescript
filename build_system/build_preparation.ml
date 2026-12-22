@@ -70,8 +70,9 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
       Build_attempt.register_cleanup attempt (fun () ->
           List.iter Build_artifacts.invalidate_ast dependent_asts))
   in
+  let transitioned_by_package = Hashtbl.create 8 in
   let cleanup_stale (package : Package_plan.t) =
-    Build_artifacts.cleanup_stale
+    let cleanup = Build_artifacts.cleanup_stale
       ~artifact_files:
         (Compile_assets.files previous_compile_assets package.artifact_dir)
       ~ast_sources:
@@ -79,6 +80,9 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
       ~root:package.root ~present_source_files:package.present_source_files
       ~on_removed_module:invalidate_removed_module package.compile_config
       package.modules
+    in
+    Hashtbl.replace transitioned_by_package package.root cleanup.transitioned_modules;
+    cleanup
   in
   (* Outputs written under the previous package-specs are removed before the
      package is cleaned, because the new specs no longer name them. *)
@@ -118,7 +122,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
           if Compiler_info.needs_clean package_context package.config then (
             remove_previous_spec_outputs package package_context;
             let cleanup = cleanup_stale package in
-            Compiler_info.clean_package package.config;
+            Build_artifacts.clean ~preserve_transitions:true package.config.root;
             attempt.compiler_cleaned <- true;
             Some cleanup)
           else None
@@ -216,6 +220,17 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
   let nodes = graph.nodes in
   let namespace_maps = graph.namespace_maps in
   let build_state = graph.build_state in
+  (* A logical contract change can invalidate consumers which had previously
+     copied an implementation value through another module, even when public
+     type signatures are unchanged. The transition receipt survives a failed or
+     interrupted build, so this closure is recomputed until the build succeeds. *)
+  package_plans |> List.iter (fun (package : Package_plan.t) ->
+      let transitioned = Hashtbl.find_opt transitioned_by_package package.root |> Option.value ~default:[] in
+      List.iter (fun name ->
+          let key = Source.compiler_basename package.compile_config name in
+          Build_state.find build_state key |> Option.iter (fun state ->
+              state.compile_dirty <- true;
+              ignore (Build_state.mark_transitive_dependents_compile_dirty build_state state))) transitioned);
   let packages = Hashtbl.create (List.length package_plans) in
   List.iter
     (fun (package : Package_plan.t) ->

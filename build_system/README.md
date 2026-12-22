@@ -91,6 +91,17 @@ there directly; dependencies are on its include path as their
 - `lib/bs` and `lib/ocaml`, left by ReScript 12 and earlier, make the first
   build clean the package and are removed with it.
 
+## Module variant artifacts
+
+See [module variants](../docs/build_system/ModuleVariants.md) for the opt-in
+configuration and resolver behavior. A variant family has one logical CMI,
+CMTI and conservative CMJ. Its physical ASTs are still flat; each implementation
+owns its CMT and CMJ in `lib/rescript/__variants/v-<label>` or
+`__variants/default`. The latter is only present for a genuine fallback. Private
+implementation directories are not compiler include paths. The shared CMJ is
+created by the interface request, and the shared CMTI is published last to
+mark the contract complete.
+
 ## In-process compilation
 
 Independent parse and compile requests run on a bounded pool of OCaml domains.

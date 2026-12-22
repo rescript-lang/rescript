@@ -28,31 +28,40 @@ let full_for_incremental_cmt ~package ~module_name ~uri =
   else None
 
 let full_from_module_uri ~package ~module_name ~uri ~paths =
-  match full_for_incremental_cmt ~package ~module_name ~uri with
-  | Some cmt_info -> Some cmt_info
-  | None ->
-    let cmt = get_cmt_path ~uri paths in
-    full_for_cmt ~module_name ~package ~uri cmt
+  let read_regular () =
+    Option.bind (get_cmt_path ~uri paths)
+      (full_for_cmt ~module_name ~package ~uri)
+  in
+  match paths with
+  | VariantFamily _ ->
+    (* Incremental CMT filenames currently use the logical module name and
+       cannot distinguish siblings. Never substitute one variant for another. *)
+    read_regular ()
+  | _ -> (
+    match full_for_incremental_cmt ~package ~module_name ~uri with
+    | Some cmt_info -> Some cmt_info
+    | None -> read_regular ())
 
 let full_from_uri ~state ~uri =
   let path = Uri.to_path uri in
   match Packages.get_package ~state ~uri with
   | None -> None
   | Some package -> (
-    let module_name =
-      Build_system.namespaced_name package.namespace (Find_files.get_name path)
-    in
-    match full_for_incremental_cmt ~package ~module_name ~uri with
-    | Some cmt_info -> Some cmt_info
-    | None -> (
+    match Packages.module_and_paths_for_uri ~package ~uri with
+    | Some (module_name, paths) ->
+      full_from_module_uri ~package ~module_name ~uri ~paths
+    | None ->
+      let module_name =
+        Build_system.namespaced_name package.namespace (Find_files.get_name path)
+      in
       match Hashtbl.find_opt package.paths_for_module module_name with
-      | Some paths ->
-        let cmt = get_cmt_path ~uri paths in
-        full_for_cmt ~module_name ~package ~uri cmt
-      | None ->
-        if Debug.verbose () then
-          prerr_endline ("can't find module " ^ module_name);
-        None))
+      | Some (VariantFamily _) -> None
+      | _ -> (
+        match full_for_incremental_cmt ~package ~module_name ~uri with
+        | Some cmt_info -> Some cmt_info
+        | None ->
+          if Debug.verbose () then prerr_endline ("can't find module " ^ module_name);
+          None))
 
 let full_from_module ~package ~module_name =
   Option.bind (Hashtbl.find_opt package.paths_for_module module_name)
@@ -78,11 +87,7 @@ let load_cmt_infos_from_path ~state ~path =
   match Packages.get_package ~state ~uri with
   | None -> None
   | Some package -> (
-    let module_name =
-      Build_system.namespaced_name package.namespace (Find_files.get_name path)
-    in
-    match Hashtbl.find_opt package.paths_for_module module_name with
-    | Some paths ->
-      let cmt = get_cmt_path ~uri paths in
-      Shared.try_read_cmt cmt
+    match Packages.module_and_paths_for_uri ~package ~uri with
+    | Some (_, paths) ->
+      Option.bind (get_cmt_path ~uri paths) Shared.try_read_cmt
     | None -> None)

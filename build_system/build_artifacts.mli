@@ -1,5 +1,6 @@
 type cleanup_result = {
   removed_modules: string list;
+  transitioned_modules: string list;
   present_public_outputs: (string, unit) Hashtbl.t;
 }
 (** Artifact cleanup first classifies ownership and builds a deletion plan.
@@ -14,7 +15,9 @@ val legacy_artifact_dirs : string -> string list
 (** [lib/bs] and [lib/ocaml] below a package root, from ReScript 12 and
     earlier. *)
 
-val clean : string -> unit
+val clear_variant_transitions : root:string -> unit
+
+val clean : ?preserve_transitions:bool -> string -> unit
 (** Removes the artifacts below a package root, except locks, and the legacy
     artifact directories. *)
 

@@ -292,8 +292,7 @@ let compiler_job_tests =
         Source.
           {
             name = "A";
-            implementation = "src/A.res";
-            interface = None;
+            kind = Source.Ordinary {implementation = "src/A.res"; interface = None};
             is_dev = false;
           }
       in

@@ -333,15 +333,19 @@ let variant_cleanup_tests =
       let result =
         cleanup_stale ~artifact_files:[old_cmt] ~ast_sources:[] ~root config [family]
       in
-      assert_equal ["Button"] result.removed_modules;
+      assert_equal [] result.removed_modules;
+      assert_equal ["Button"] result.transitioned_modules;
       check (not (Sys.file_exists old_cmt)) "old ordinary CMT removed";
-      assert_equal 1. (Unix.stat (artifact "Button.iast")).st_mtime;
+      (* Old ownership is gone, but interruption cannot discard the pending transition. *)
+      let recovered = cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [family] in
+      assert_equal ["Button"] recovered.transitioned_modules;
       (* A failed ordinary build may have a CMJ but not a CMT. *)
       write_file (artifact "Button.cmj") "interrupted ordinary metadata";
       let result =
         cleanup_stale ~artifact_files:[artifact "Button.cmj"] ~ast_sources:[] ~root config [family]
       in
-      assert_equal ["Button"] result.removed_modules;
+      assert_equal [] result.removed_modules;
+      assert_equal ["Button"] result.transitioned_modules;
       let ordinary : Source.module_ =
         {name = "Button"; is_dev = false; kind = Ordinary {implementation = "src/Button.res"; interface = Some "src/Button.resi"}}
       in
@@ -351,8 +355,11 @@ let variant_cleanup_tests =
       let result =
         cleanup_stale ~artifact_files:[private_cmt; default_ast] ~ast_sources:[] ~root config [ordinary]
       in
-      assert_equal ["Button"] result.removed_modules;
-      assert_equal 1. (Unix.stat default_ast).st_mtime;
+      assert_equal [] result.removed_modules;
+      assert_equal ["Button"] result.transitioned_modules;
+      Build_artifacts.clear_variant_transitions ~root;
+      let recovered = cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [ordinary] in
+      assert_equal [] recovered.transitioned_modules;
       check (not (Sys.file_exists private_cmt)) "old family CMT removed")
 
 let tests = "build artifacts" >::: [ordinary_tests; variant_cleanup_tests]

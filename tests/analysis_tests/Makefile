@@ -6,6 +6,7 @@ test-analysis-binary:
 	make -C tests-incremental-typechecking test
 	make -C tests-namespaced-references test
 	make -C tests-sourcedirs-dependency test
+	node tests-variants.mjs
 
 # Belt is shared by CommonJS and ES module test projects. Rebuild it until
 # The build system invalidates source dependencies when package output settings change:

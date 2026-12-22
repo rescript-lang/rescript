@@ -64,7 +64,12 @@ let new_bs_package ~root_path =
       | None -> None
       | Some artifact_dir ->
         let cached =
-          Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
+          (* Family membership may change after a normal build, and the
+             old editor cache has no mapping generation. Read fresh metadata
+             for opted-in projects rather than using a former ordinary CMT. *)
+          match Yojson_helpers.get "module-variants" config with
+          | Some (`List (_ :: _)) -> None
+          | _ -> Cache.read_cache (Cache.target_file_from_artifact_dir artifact_dir)
         in
         let project_files, dependencies_files, paths_for_module =
           match cached with
@@ -84,7 +89,7 @@ let new_bs_package ~root_path =
                 ~base_dir:root_path config
             in
             let project_files_and_paths =
-              Find_files.find_project_files
+              Find_files.find_project_files ~include_private_variants:true
                 ~public:(Find_files.get_public config)
                 ~namespace ~path:root_path ~source_directories ~artifact_dir
             in
@@ -171,6 +176,27 @@ let new_bs_package ~root_path =
   | None ->
     Log.log ("Unable to read " ^ rescript_json);
     None
+
+(* A physical variant's basename is deliberately not its module name. Match
+   the build's authoritative source mapping before ordinary basename lookup. *)
+let module_and_paths_for_uri ~package ~uri =
+  let path = Uri.to_path uri in
+  let ordinary_name =
+    Build_system.namespaced_name package.namespace (Find_files.get_name path)
+  in
+  match Hashtbl.find_opt package.paths_for_module ordinary_name with
+  | Some (VariantFamily _ as paths)
+    when List.exists (Shared_types.same_source_path path) (get_src paths) ->
+    Some (ordinary_name, paths)
+  | Some (VariantFamily _) | None ->
+    Hashtbl.to_seq package.paths_for_module
+    |> Seq.find_map (fun (module_name, paths) ->
+        match paths with
+        | VariantFamily _
+          when List.exists (Shared_types.same_source_path path) (get_src paths) ->
+          Some (module_name, paths)
+        | _ -> None)
+  | Some paths -> Some (ordinary_name, paths)
 
 let find_root ~uri packages_by_root =
   let path = Uri.to_path uri in

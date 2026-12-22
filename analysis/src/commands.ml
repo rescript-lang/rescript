@@ -212,9 +212,21 @@ let rename ~state ~full ~pos ~new_name ~debug =
                 | "." -> ""
                 | other -> other
               in
-              let new_path =
-                Filename.concat dir (new_name ^ Filename.extension path)
+              let suffix =
+                match loc_item.loc_type with
+                | TopLevelModule name -> (
+                  match Hashtbl.find_opt full.package.paths_for_module name with
+                  | Some (VariantFamily {resi; _}) ->
+                    let stem = resi |> Filename.basename |> Filename.remove_extension in
+                    let base = Filename.basename path in
+                    if String.length base > String.length stem then
+                      String.sub base (String.length stem)
+                        (String.length base - String.length stem)
+                    else Filename.extension path
+                  | _ -> Filename.extension path)
+                | _ -> Filename.extension path
               in
+              let new_path = Filename.concat dir (new_name ^ suffix) in
               `RenameFile
                 (Lsp.Types.RenameFile.create
                    ~newUri:
