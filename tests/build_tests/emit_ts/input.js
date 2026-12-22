@@ -7,8 +7,9 @@
 import * as assert from "node:assert";
 import * as child_process from "node:child_process";
 import * as fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import * as path from "node:path";
-import { setup } from "#dev/process";
+import { setup } from "../../../lib_dev/process.js";
 
 const { execBuildOrThrow, execClean } = setup(import.meta.dirname);
 
@@ -18,7 +19,12 @@ await execBuildOrThrow();
 const tsc = child_process.spawnSync(
   process.execPath,
   [
-    path.join(import.meta.dirname, "../../../node_modules/typescript/bin/tsc"),
+    path.join(
+      path.dirname(
+        createRequire(import.meta.url).resolve("typescript/package.json"),
+      ),
+      "bin/tsc",
+    ),
     "-p",
     ".",
     "--pretty",

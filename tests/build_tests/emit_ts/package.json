@@ -1,0 +1,8 @@
+{
+  "name": "@tests/emit-ts",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
