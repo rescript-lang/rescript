@@ -230,21 +230,27 @@ let stringSwitchSwitch = (s: string, f: unit => int) =>
   | _ => 0
   }
 
-// A branch that throws gives no option, so it stays as it is.
+// A branch that throws gives no option, so it stays as it is. The fold
+// allows one branch that ends in an option it does not know. A branch that
+// throws does not count as one, so the None branch may end in b.
 exception Negative
 
-let throwing = (x: option<int>) =>
+let throwing = (x: option<int>, b: option<int>) =>
   switch x {
   | Some(v) if v > 0 => Some(v)
   | Some(_) => throw(Negative)
-  | None => None
+  | None => b
   }->Option.getOr(0)
 
-let throwingSwitch = (x: option<int>) =>
+let throwingSwitch = (x: option<int>, b: option<int>) =>
   switch x {
   | Some(v) if v > 0 => v
   | Some(_) => throw(Negative)
-  | None => 0
+  | None =>
+    switch b {
+    | Some(w) => w
+    | None => 0
+    }
   }
 
 // The default case is shared by several patterns and too large to copy,
@@ -266,6 +272,90 @@ let sharedDefaultSwitch = (u: option<user>, g: int => unit) =>
     g(2)
     0
   }
+
+// orElse ends in the tested option itself, or in another option that is
+// tested there. getOr's Some side is the payload of the tested option,
+// which is a variable in each branch, so it may be copied into both.
+let orElse = (a: option<int>, b: option<int>) => a->Option.orElse(b)->Option.getOr(0)
+
+let orElseSwitch = (a: option<int>, b: option<int>) =>
+  switch a {
+  | Some(x) => x
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => 0
+    }
+  }
+
+let orElseTwice = (a: option<int>, b: option<int>, c: option<int>) =>
+  a->Option.orElse(b)->Option.orElse(c)->Option.getOr(0)
+
+let orElseTwiceSwitch = (a: option<int>, b: option<int>, c: option<int>) =>
+  switch a {
+  | Some(x) => x
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None =>
+      switch c {
+      | Some(z) => z
+      | None => 0
+      }
+    }
+  }
+
+let orElseIsSome = (a: option<int>, b: option<int>) => a->Option.orElse(b)->Option.isSome
+
+let orElseNested = (a: option<option<int>>, b: option<option<int>>) =>
+  a->Option.orElse(b)->Option.getOr(None)
+
+let orElseNestedSwitch = (a: option<option<int>>, b: option<option<int>>) =>
+  switch a {
+  | Some(x) => x
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => None
+    }
+  }
+
+// The argument of orElse runs before a is tested, as in any call.
+let orElseEffect = (a: option<int>, b: option<int>) =>
+  a
+  ->Option.orElse({
+    say("other")
+    b
+  })
+  ->Option.getOr(0)
+
+// The switch ends in two options the fold does not know, a and b. Folding
+// would test each where it is and copy the test of c into both. So the
+// switch keeps its temporary, and the test of c is there once.
+let orElseAfterSwitch = (k: int, a: option<int>, b: option<int>, c: option<int>) =>
+  switch k {
+  | 0 => None
+  | 1 => a
+  | _ => b
+  }
+  ->Option.orElse(c)
+  ->Option.getOr(0)
+
+let orElseAfterSwitchSwitch = (k: int, a: option<int>, b: option<int>, c: option<int>) => {
+  let o = switch k {
+  | 0 => None
+  | 1 => a
+  | _ => b
+  }
+  switch o {
+  | Some(x) => x
+  | None =>
+    switch c {
+    | Some(z) => z
+    | None => 0
+    }
+  }
+}
 
 open Mocha
 open Test_utils
@@ -368,11 +458,13 @@ describe(__MODULE__, () => {
     eq(__LOC__, intSwitch(0, f), 42)
     ["a", "b", "c"]->Array.forEach(s => eq(__LOC__, stringSwitch(s, f), stringSwitchSwitch(s, f)))
     eq(__LOC__, stringSwitch("a", f), 42)
-    [None, Some(3)]->Array.forEach(x => eq(__LOC__, throwing(x), throwingSwitch(x)))
-    eq(__LOC__, (throwing(Some(3)), throwing(None)), (3, 0))
+    [None, Some(3)]->Array.forEach(
+      x => [None, Some(4)]->Array.forEach(b => eq(__LOC__, throwing(x, b), throwingSwitch(x, b))),
+    )
+    eq(__LOC__, (throwing(Some(3), None), throwing(None, Some(4)), throwing(None, None)), (3, 4, 0))
     eq(
       __LOC__,
-      try throwing(Some(-1)) catch {
+      try throwing(Some(-1), None) catch {
       | Negative => -1
       },
       -1,
@@ -388,5 +480,43 @@ describe(__MODULE__, () => {
     users->Array.forEach(u => eq(__LOC__, sharedDefault(u, g), sharedDefaultSwitch(u, g)))
     eq(__LOC__, users->Array.map(u => sharedDefault(u, g)), [0, 5, 0, 0])
     eq(__LOC__, calls->Array.length, 18)
+  })
+  test("orElse chains equal their switches", () => {
+    let opts = [None, Some(0), Some(5)]
+    opts->Array.forEach(
+      a =>
+        opts->Array.forEach(
+          b => {
+            eq(__LOC__, orElse(a, b), orElseSwitch(a, b))
+            eq(__LOC__, orElseIsSome(a, b), Option.isSome(a) || Option.isSome(b))
+            opts->Array.forEach(c => eq(__LOC__, orElseTwice(a, b, c), orElseTwiceSwitch(a, b, c)))
+          },
+        ),
+    )
+    let nested = [None, Some(None), Some(Some(4))]
+    nested->Array.forEach(
+      a => nested->Array.forEach(b => eq(__LOC__, orElseNested(a, b), orElseNestedSwitch(a, b))),
+    )
+    let run = (a, b) => {
+      log->Array.splice(~start=0, ~remove=log->Array.length, ~insert=[])
+      let r = orElseEffect(a, b)
+      (r, log->Array.copy)
+    }
+    eq(__LOC__, run(Some(1), Some(2)), (1, ["other"]))
+    eq(__LOC__, run(None, Some(2)), (2, ["other"]))
+    eq(__LOC__, run(None, None), (0, ["other"]))
+    [0, 1, 2]->Array.forEach(
+      k =>
+        [None, Some(1)]->Array.forEach(
+          a =>
+            [None, Some(2)]->Array.forEach(
+              b =>
+                [None, Some(3)]->Array.forEach(
+                  c =>
+                    eq(__LOC__, orElseAfterSwitch(k, a, b, c), orElseAfterSwitchSwitch(k, a, b, c)),
+                ),
+            ),
+        ),
+    )
   })
 })

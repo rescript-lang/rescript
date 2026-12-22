@@ -70,17 +70,18 @@ of `Option` helpers: in `let y = c in if y is Some then a else b`, it moves
 the test into the branches of `c`. A branch that ends in `Some(e)` takes
 `a`, with `e` for the payload. One that ends in `None` takes `b`. One that
 ends in any other option tests it there. When `a` is `y` itself, as in
-`getOr` on an option that is not nested, a branch that ends in a `Some`
-built by `Psome_not_nest` becomes a variable recorded as a `Some`, so the
-next fold still knows it is one. The fold needs a branch of `c`
-known to be `Some` or `None`, and `a` in at most one branch. `b` may go in
-several branches when it is a variable or a constant that allocates
-nothing. Anything else stops the fold. The pass works bottom-up, so a chain
-folds from its first helper on. Each fold walks the branches of `c`
-twice, to count how they end and to rewrite them; these branches hold the
-folds before it. It also rewrites `a` and `b`, which in a chain written
-with `let`s hold the rest of it. Each of these three walks is bounded,
-which keeps long chains linear.
+`orElse` or in `getOr` on an option that is not nested, a branch that ends
+in a `Some` built by `Psome_not_nest` becomes a variable recorded as a
+`Some`, so the next fold still knows it is one. The fold needs a branch of
+`c` known to be `Some` or `None`, and at most one branch that ends in any
+other option, so that a fold adds at most one test. `a` and `b` may go in
+several branches when they are variables or constants that allocate
+nothing, and `a` also when it is the payload of `y`. Anything else stops
+the fold. The pass works bottom-up, so a chain folds from its first helper
+on. Each fold walks the branches of `c` twice, to count how they end and
+to rewrite them; these branches hold the folds before it. It also rewrites
+`a` and `b`, which in a chain written with `let`s hold the rest of it.
+Each of these three walks is bounded, which keeps long chains linear.
 
 When `c` is `Some(e)` itself, the pass records `y` as that `Some` before it
 simplifies the code after the `let`, which resolves the tests of `y` there.
