@@ -1,1 +1,1 @@
-let value = "web-target"
+let value = suffix => "web-target" ++ suffix

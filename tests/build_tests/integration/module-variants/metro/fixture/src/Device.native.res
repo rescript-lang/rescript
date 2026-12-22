@@ -1,1 +1,1 @@
-let platform = "native"
+let platform = suffix => "native" ++ suffix

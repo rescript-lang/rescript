@@ -1,1 +1,1 @@
-let platform = "android"
+let platform = suffix => "android" ++ suffix

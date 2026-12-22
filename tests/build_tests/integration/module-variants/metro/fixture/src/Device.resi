@@ -1,1 +1,1 @@
-let platform: string
+let platform: string => string

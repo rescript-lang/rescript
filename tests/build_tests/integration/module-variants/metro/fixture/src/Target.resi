@@ -1,1 +1,1 @@
-let value: string
+let value: string => string

@@ -1,1 +1,1 @@
-let value = "native-target"
+let value = suffix => "native-target" ++ suffix

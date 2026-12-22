@@ -42,11 +42,9 @@ type source_kind = Implementation | Interface
 
 val source_kind : string -> source_kind option
 val module_name : string -> string
-val variant_path : Config.t -> string -> (string * string) option
 
-(* [Some (stem, label)] for a named variant source, with the physical label
-    and extension removed from [stem]. Rejects malformed recognized stems
-    and variant-specific interfaces. *)
+(* Logical name without the recognized variant label. Rejects malformed
+   recognized stems and variant-specific interfaces. *)
 val logical_module_name : Config.t -> string -> string
 
 val without_current_dir_segments : string -> string
