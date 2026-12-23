@@ -25,26 +25,33 @@ let task_key ~logical_key = function
     ^ Option.value ~default:"default" label
     ^ ":" ^ logical_key
 
-let tasks (module_ : Source.module_) =
+let map_tasks f (module_ : Source.module_) =
   match module_.kind with
   | Source.Ordinary {implementation; interface} ->
     [
-      {
-        kind = Ordinary;
-        source_path = implementation;
-        paths = implementation :: Option.to_list interface;
-      };
+      f
+        {
+          kind = Ordinary;
+          source_path = implementation;
+          paths = implementation :: Option.to_list interface;
+        };
     ]
   | Source.Variant_family {interface; implementations} ->
-    {kind = Contract; source_path = interface; paths = [interface]}
+    let contract =
+      f {kind = Contract; source_path = interface; paths = [interface]}
+    in
+    contract
     :: List.map
          (fun (member : Source.variant_implementation) ->
-           {
-             kind = Implementation member.label;
-             source_path = member.path;
-             paths = [member.path];
-           })
+           f
+             {
+               kind = Implementation member.label;
+               source_path = member.path;
+               paths = [member.path];
+             })
          implementations
+
+let tasks module_ = map_tasks Fun.id module_
 
 let task_for_source module_ path =
   tasks module_ |> List.find_opt (fun task -> List.mem path task.paths)
@@ -214,7 +221,12 @@ let raw_dependencies ?(published_dependencies = fun _ -> None) ~artifact_dir
         (Ast_header.read (Filename.concat artifact_dir (Source.ast_path path)))
           .dependencies
   in
-  List.concat_map dependencies paths |> List.sort_uniq String.compare
+  let names =
+    match paths with
+    | [path] -> dependencies path
+    | _ -> List.concat_map dependencies paths
+  in
+  List.sort_uniq String.compare names
 
 type initialized = {
   nodes: module_node list;
@@ -240,8 +252,9 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
           package.dependencies;
         List.concat_map
           (fun module_ ->
-            tasks module_
-            |> List.map (fun task -> (package, visible_packages, module_, task)))
+            map_tasks
+              (fun task -> (package, visible_packages, module_, task))
+              module_)
           package.modules)
   in
   (* Reading every module's AST header one after another was a large part of
@@ -329,12 +342,8 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
         || (task.kind = Contract && Option.is_none last_compiled_cmi)
       then
         use_existing_ast_paths :=
-          List.map
-            (Filename.concat package.root)
-            (match task.kind with
-            | Ordinary -> [task.source_path]
-            | Contract | Implementation _ -> task.paths)
-          @ !use_existing_ast_paths;
+          Filename.concat package.root task.source_path
+          :: !use_existing_ast_paths;
       nodes :=
         ( {
             key;

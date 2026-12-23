@@ -211,12 +211,10 @@ let variant_graph_tests _context =
     ((not (state_of consumer).compile_dirty)
     && not (state_of a_default).compile_dirty)
     "body changes do not invalidate callers or sibling implementations";
-  let invalidated =
-    Build_state.mark_transitive_dependents_compile_dirty state (state_of a)
-  in
+  Build_state.mark_transitive_dependents_compile_dirty state (state_of a);
   check
-    (List.mem a_ios.key invalidated
-    && List.mem a_default.key invalidated
+    ((state_of a_ios).compile_dirty
+    && (state_of a_default).compile_dirty
     && (state_of consumer).compile_dirty && (state_of downstream).compile_dirty
     && not (state_of b).compile_dirty)
     "logical contract identity changes invalidate the full consumer closure";

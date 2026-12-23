@@ -50,8 +50,8 @@ let write_build ~(root_config : Config.t) session =
   in
   let source_directories package =
     package.Package_plan.modules
-    |> List.concat_map Source.source_paths
-    |> List.map Filename.dirname
+    |> List.map (fun module_ ->
+        Filename.dirname (Source.logical_source_path module_))
     |> List.sort_uniq String.compare
   in
   let relative_package_root package =
@@ -84,12 +84,14 @@ let write_build ~(root_config : Config.t) session =
     local_packages
     |> List.map (fun package ->
         let scan_dirs =
-          package.Package_plan.modules
-          |> List.filter Source.is_variant_family
-          |> List.concat_map Source.implementations
-          |> List.map (fun (member : Source.variant_implementation) ->
-              Source.variant_artifact_dir member.label)
-          |> List.sort_uniq String.compare
+          if package.Package_plan.compile_config.module_variants = [] then []
+          else
+            package.modules
+            |> List.filter Source.is_variant_family
+            |> List.concat_map Source.implementations
+            |> List.map (fun (member : Source.variant_implementation) ->
+                Source.variant_artifact_dir member.label)
+            |> List.sort_uniq String.compare
         in
         (Build_artifacts.artifact_dir (relative_package_root package), scan_dirs))
     |> List.sort (fun (left, _) (right, _) -> String.compare left right)
@@ -99,6 +101,8 @@ let write_build ~(root_config : Config.t) session =
      are not a preference order. *)
   let families =
     packages
+    |> List.filter (fun package ->
+        package.Package_plan.compile_config.module_variants <> [])
     |> List.concat_map (fun package ->
         let relative_root =
           if package.Package_plan.root = root_config.root then ""

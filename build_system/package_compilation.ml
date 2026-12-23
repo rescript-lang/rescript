@@ -12,10 +12,11 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
     List.concat_map
       (fun module_ ->
         let logical_key = Source.compiler_basename config module_.Source.name in
-        Module_graph.tasks module_
-        |> List.map (fun (task : Module_graph.task) ->
+        Module_graph.map_tasks
+          (fun (task : Module_graph.task) ->
             let key = Module_graph.task_key ~logical_key task.kind in
-            (module_, task, key)))
+            (module_, task, key))
+          module_)
       modules
   in
   let task_is_dirty module_ (task : Module_graph.task)
@@ -120,26 +121,26 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
           let state = Build_state.find_exn build_state key in
           if Hashtbl.mem attempt.blocked_modules key then None
           else
+            let shared_base =
+              Source.compiler_asset_basename config
+                (Source.logical_source_path module_)
+            in
             let cmi_path =
-              Filename.concat artifact_dir
-                (Source.compiler_asset_basename config
-                   (Source.logical_source_path module_)
-                ^ ".cmi")
+              Filename.concat artifact_dir (shared_base ^ ".cmi")
             in
-            let source_kind =
+            let cmt_name =
               match task.kind with
-              | Contract -> Source.Interface
-              | Ordinary | Implementation _ -> Source.Implementation
+              | Ordinary -> shared_base ^ ".cmt"
+              | Contract -> shared_base ^ ".cmti"
+              | Implementation _ ->
+                let target =
+                  Compiler_args.target_for_source module_
+                    ~source_kind:Source.Implementation task.source_path
+                in
+                Compiler_args.asset_prefix config target task.source_path
+                ^ ".cmt"
             in
-            let target =
-              Compiler_args.target_for_source module_ ~source_kind
-                task.source_path
-            in
-            let cmt_path =
-              Filename.concat artifact_dir
-                (Compiler_args.asset_prefix config target task.source_path
-                ^ if source_kind = Source.Interface then ".cmti" else ".cmt")
-            in
+            let cmt_path = Filename.concat artifact_dir cmt_name in
             let warning_paths =
               List.map (Filename.concat config.root) task.paths
             in

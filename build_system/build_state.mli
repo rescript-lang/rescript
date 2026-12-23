@@ -59,9 +59,9 @@ val mark_dependents_compile_dirty :
     byte-identical CMI cannot affect them. [visited] is shared across one
     publication batch so each dependent is visited once. *)
 
-val mark_transitive_dependents_compile_dirty : t -> module_ -> string list
+val mark_transitive_dependents_compile_dirty : t -> module_ -> unit
 (** Marks the complete dependent closure for a change in logical import
-    contract identity and returns the visited keys for durable invalidation.
+    contract identity.
     Namespace maps are traversed without marking them dirty. *)
 
 val record_published_cmi :

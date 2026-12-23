@@ -8,7 +8,7 @@ type t = {
   ast_by_source: (string, entry) Hashtbl.t;
   cmi_by_module: (string, entry) Hashtbl.t;
   cmt_by_module: (string, entry) Hashtbl.t;
-  completion_by_path: (string, entry) Hashtbl.t;
+  completion_by_path: (string, entry) Hashtbl.t Lazy.t;
 }
 
 let ast_header path =
@@ -95,7 +95,7 @@ let add_module_artifact state ~variant_assets (entry, name) =
   (if variant_assets then
      match extension with
      | ".cmj" | ".cmt" | ".cmti" ->
-       Hashtbl.replace state.completion_by_path entry.path entry
+       Hashtbl.replace (Lazy.force state.completion_by_path) entry.path entry
      | _ -> ());
   if (not variant_assets) || Filename.basename name = name then
     match extension with
@@ -112,7 +112,8 @@ let create ?(variant_directories = []) directories =
       ast_by_source = Hashtbl.create 64;
       cmi_by_module = Hashtbl.create 64;
       cmt_by_module = Hashtbl.create 64;
-      completion_by_path = Hashtbl.create 64;
+      (* Only variant tasks require completion markers beyond the public CMI/CMT. *)
+      completion_by_path = lazy (Hashtbl.create 64);
     }
   in
   let directories =
@@ -195,10 +196,11 @@ let replace_from_path table key path =
 let refresh_cmi state ~key ~path =
   replace_from_path state.cmi_by_module key path
 
-let completion state ~path = Hashtbl.find_opt state.completion_by_path path
+let completion state ~path =
+  Hashtbl.find_opt (Lazy.force state.completion_by_path) path
 
 let refresh_completion state ~path =
-  replace_from_path state.completion_by_path path path
+  replace_from_path (Lazy.force state.completion_by_path) path path
 
 let refresh_cmt state ~key ~path =
   replace_from_path state.cmt_by_module key path

@@ -22,6 +22,7 @@ type task = {kind: task_kind; source_path: string; paths: string list}
 
 val task_key : logical_key:string -> task_kind -> string
 val tasks : Source.module_ -> task list
+val map_tasks : (task -> 'a) -> Source.module_ -> 'a list
 val task_for_source : Source.module_ -> string -> task option
 
 type module_node = {

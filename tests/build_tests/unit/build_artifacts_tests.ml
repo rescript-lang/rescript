@@ -406,11 +406,19 @@ let variant_cleanup_tests =
       check (not (Sys.file_exists stale_ast)) "old variant AST removed";
       assert_equal [] result.removed_modules;
       assert_equal ["Button"] result.transitioned_modules;
+      check (not (Sys.file_exists private_cmt)) "old family CMT removed";
+      (* A configuration clean can leave only the durable receipt, even
+         after the package has opted out of variants. *)
+      Build_artifacts.clean ~preserve_transitions:true root;
+      let config = {config with module_variants = []} in
+      let recovered =
+        cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [ordinary]
+      in
+      assert_equal ["Button"] recovered.transitioned_modules;
       Build_artifacts.clear_variant_transitions ~root;
       let recovered =
         cleanup_stale ~artifact_files:[] ~ast_sources:[] ~root config [ordinary]
       in
-      assert_equal [] recovered.transitioned_modules;
-      check (not (Sys.file_exists private_cmt)) "old family CMT removed")
+      assert_equal [] recovered.transitioned_modules)
 
 let tests = "build artifacts" >::: [ordinary_tests; variant_cleanup_tests]

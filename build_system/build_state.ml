@@ -115,8 +115,8 @@ let mark_dependents_compile_dirty ?(visited = Hashtbl.create 8) state module_ =
 (* Changing which artifact is the logical import contract can affect callers
    that already copied a concrete value, even if a later CMI is identical.
    Preserve the full graph closure for those transitions rather than relying
-   on direct CMI publication invalidation. The caller also receives the keys
-   so it can invalidate their persisted freshness before continuing. *)
+   on direct CMI publication invalidation; a durable receipt causes the
+   traversal to repeat until the build succeeds. *)
 let mark_transitive_dependents_compile_dirty state module_ =
   let visited = Hashtbl.create 16 in
   let pending = Queue.create () in
@@ -133,8 +133,7 @@ let mark_transitive_dependents_compile_dirty state module_ =
     | Source_module | Variant_contract | Variant_implementation ->
       dependent.compile_dirty <- true);
     String_set.iter add dependent.dependents
-  done;
-  Hashtbl.to_seq_keys visited |> List.of_seq |> List.sort String.compare
+  done
 
 let artifact_time = Option.map (fun entry -> entry.Compile_assets.modified)
 

@@ -77,7 +77,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
       Build_attempt.register_cleanup attempt (fun () ->
           List.iter Build_artifacts.invalidate_ast dependent_asts))
   in
-  let transitioned_by_package = Hashtbl.create 8 in
+  let transitioned_by_package = ref [] in
   let cleanup_stale (package : Package_plan.t) =
     let cleanup =
       Build_artifacts.cleanup_stale
@@ -90,8 +90,9 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
         ~on_removed_module:invalidate_removed_module package.compile_config
         package.modules
     in
-    Hashtbl.replace transitioned_by_package package.root
-      cleanup.transitioned_modules;
+    if cleanup.transitioned_modules <> [] then
+      transitioned_by_package :=
+        (package, cleanup.transitioned_modules) :: !transitioned_by_package;
     cleanup
   in
   (* Outputs written under the previous package-specs are removed before the
@@ -234,22 +235,18 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
      copied an implementation value through another module, even when public
      type signatures are unchanged. The transition receipt survives a failed or
      interrupted build, so this closure is recomputed until the build succeeds. *)
-  package_plans
-  |> List.iter (fun (package : Package_plan.t) ->
-      let transitioned =
-        Hashtbl.find_opt transitioned_by_package package.root
-        |> Option.value ~default:[]
-      in
+  List.iter
+    (fun ((package : Package_plan.t), transitioned) ->
       List.iter
         (fun name ->
           let key = Source.compiler_basename package.compile_config name in
           Build_state.find build_state key
           |> Option.iter (fun (state : Build_state.module_) ->
               state.compile_dirty <- true;
-              ignore
-                (Build_state.mark_transitive_dependents_compile_dirty
-                   build_state state)))
-        transitioned);
+              Build_state.mark_transitive_dependents_compile_dirty build_state
+                state))
+        transitioned)
+    !transitioned_by_package;
   let packages = Hashtbl.create (List.length package_plans) in
   List.iter
     (fun (package : Package_plan.t) ->
