@@ -176,7 +176,7 @@ Mocha.describe("Record_copy_order_test", () => {
       b1: 1
     };
     let promise = await_(base, async () => {
-      await Promise.resolve();
+      await Promise.resolve(undefined);
       return 5;
     });
     base.b1 = 100;

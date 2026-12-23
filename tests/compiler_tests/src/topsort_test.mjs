@@ -72,7 +72,7 @@ if (!Primitive_object.equal(dfs1({hd: "a", tl: /* [] */0}, graph, /* [] */0), {h
   };
 }
 
-console.log();
+console.log(undefined);
 
 if (!Primitive_object.equal(dfs1({hd: "b", tl: /* [] */0}, {hd: [
     "f",

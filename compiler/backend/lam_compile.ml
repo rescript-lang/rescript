@@ -220,7 +220,8 @@ let call_info_of_apply (meta : Lam_stats.t) (appinfo : Lambda.lambda_apply) :
     | x :: _ -> x = List.length appinfo.ap_args
     | [] -> false
   in
-  if saturated then Js_call_info.ml_full_call else Js_call_info.na_full_call
+  if saturated then Js_call_info.ml_full_call
+  else Js_call_info.ml_unknown_arity_call
 
 let change_tail_type_in_try (x : Lam_compile_context.tail_type) :
     Lam_compile_context.tail_type =
