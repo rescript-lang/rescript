@@ -19,6 +19,20 @@ type include_origin =
   | Origin of int
   | Other_file of string * string list  (** module name and path *)
 
+(* A component defined with [@react.componentWithProps] is two values with the
+   same name and location: the function in the source, which its own body can
+   call, and the component that follows it and shadows it. The stamp of the
+   component, if [d] is the function of one. *)
+let component_of_function ~(file : File.t) (d : _ Declared.t) =
+  if d.is_exported || d.module_path = NotVisible || d.name.loc.loc_ghost then
+    None
+  else
+    let component = ref None in
+    file.stamps
+    |> Stamps.iter_values (fun stamp (other : _ Declared.t) ->
+        if other.is_exported && other.name = d.name then component := Some stamp);
+    !component
+
 (* An `include` copies the members of a module under fresh stamps, with module
    path [IncludedModule (source, _)] (for a nested member, under its modules)
    and the location of the member they copy. Follow a copy back to that
@@ -26,7 +40,8 @@ type include_origin =
    [Other_file] with the member's path there, without loading that file: if
    the member is missing, the copy still is no declaration of this file and
    lookups in the other file find nothing. Otherwise the result is the
-   member's stamp, or the copy itself when the member can't be found. *)
+   member's stamp, or the copy itself when the member can't be found. The
+   function of a component counts as a copy of the component. *)
 let rec include_origin ~(file : File.t) stamp (tip : Tip.t) =
   let source_path (d : _ Declared.t) =
     Module_path.included_path d.module_path d.name.txt
@@ -54,7 +69,18 @@ let rec include_origin ~(file : File.t) stamp (tip : Tip.t) =
       | Some _ | None -> Origin stamp)
     | Global (module_name, path) -> Other_file (module_name, path)
     | Stamp _ | GlobalMod _ | NotFound -> Origin stamp)
-  | None -> Origin stamp
+  | None -> (
+    let component =
+      match tip with
+      | Value ->
+        Option.bind
+          (Stamps.find_value file.stamps stamp)
+          (component_of_function ~file)
+      | Module | Type | Field _ | Constructor _ -> None
+    in
+    match component with
+    | Some component -> include_origin ~file component tip
+    | None -> Origin stamp)
 
 (* A copy whose member is found elsewhere is not a declaration of this file. *)
 let is_declaration ~file stamp tip =

@@ -1,0 +1,217 @@
+Hover src/ComponentWithProps.res 5:6
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nReact.component<props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
+  }
+}
+
+Hover src/ComponentWithProps.res 9:9
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nReact.component<Sync.props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Sync.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
+  }
+}
+
+Definition src/ComponentWithProps.res 12:9
+{
+  "range": {
+    "end": { "character": 10, "line": 5 },
+    "start": { "character": 6, "line": 5 }
+  },
+  "uri": "file:///ComponentWithProps.res"
+}
+
+Hover src/ComponentWithProps.res 15:13
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nReact.component<Sync.props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Sync.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
+  }
+}
+
+Definition src/ComponentWithProps.res 18:13
+{
+  "range": {
+    "end": { "character": 10, "line": 5 },
+    "start": { "character": 6, "line": 5 }
+  },
+  "uri": "file:///ComponentWithProps.res"
+}
+
+References src/ComponentWithProps.res 21:13
+[
+  {
+    "range": {
+      "end": { "character": 21, "line": 95 },
+      "start": { "character": 17, "line": 95 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 10, "line": 5 },
+      "start": { "character": 6, "line": 5 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 13, "line": 9 },
+      "start": { "character": 9, "line": 9 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 13, "line": 12 },
+      "start": { "character": 9, "line": 12 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 15 },
+      "start": { "character": 13, "line": 15 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 18 },
+      "start": { "character": 13, "line": 18 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 21 },
+      "start": { "character": 13, "line": 21 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+
+Definition src/ComponentWithProps.res 28:6
+null
+
+References src/ComponentWithProps.res 36:6
+[
+  {
+    "range": {
+      "end": { "character": 10, "line": 36 },
+      "start": { "character": 6, "line": 36 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 25, "line": 40 },
+      "start": { "character": 21, "line": 40 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+
+Hover src/ComponentWithProps.res 46:44
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nprops\n```\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L44,3)\n"
+  }
+}
+
+Hover src/ComponentWithProps.res 54:6
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nReact.component<props>\n```\n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L52,3)\n"
+  }
+}
+
+Hover src/ComponentWithProps.res 58:9
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nReact.component<Async.props>\n```\n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Async.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L52,3)\n"
+  }
+}
+
+Definition src/ComponentWithProps.res 61:9
+{
+  "range": {
+    "end": { "character": 10, "line": 54 },
+    "start": { "character": 6, "line": 54 }
+  },
+  "uri": "file:///ComponentWithProps.res"
+}
+
+Definition src/ComponentWithProps.res 71:44
+{
+  "range": {
+    "end": { "character": 14, "line": 68 },
+    "start": { "character": 10, "line": 68 }
+  },
+  "uri": "file:///ComponentWithProps.res"
+}
+
+References src/ComponentWithProps.res 75:9
+[
+  {
+    "range": {
+      "end": { "character": 14, "line": 68 },
+      "start": { "character": 10, "line": 68 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 18, "line": 75 },
+      "start": { "character": 14, "line": 75 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 48, "line": 71 },
+      "start": { "character": 44, "line": 71 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+
+References src/ComponentWithProps.res 82:10
+[
+  {
+    "range": {
+      "end": { "character": 14, "line": 82 },
+      "start": { "character": 10, "line": 82 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 34, "line": 89 },
+      "start": { "character": 30, "line": 89 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 48, "line": 86 },
+      "start": { "character": 44, "line": 86 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+
+Definition src/ComponentWithProps.res 95:17
+{
+  "range": {
+    "end": { "character": 10, "line": 5 },
+    "start": { "character": 6, "line": 5 }
+  },
+  "uri": "file:///ComponentWithProps.res"
+}
+
