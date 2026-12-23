@@ -606,12 +606,23 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
     let modules =
       entries
       |> List.filter_map (fun (name, (implementations, interface, is_dev)) ->
-          let variant_family =
-            List.exists
-              (fun (variant, _) -> Option.is_some variant)
-              implementations
-          in
-          if variant_family then
+          match implementations with
+          | [] -> None
+          | [(None, implementation)] ->
+            let implementation = implementation.file.path in
+            let interface =
+              Option.map (fun source -> source.file.path) interface
+            in
+            Option.iter
+              (fun path ->
+                if
+                  Filename.remove_extension implementation
+                  <> Filename.remove_extension path
+                then raise (interface_mismatch_error implementation path))
+              interface;
+            Some {name; kind = Ordinary {implementation; interface}; is_dev}
+          | _ ->
+            (* Labels are unique, so every remaining group is a family. *)
             let shared =
               match interface with
               | Some shared -> shared
@@ -654,24 +665,7 @@ let discover_with_inventory ?(on_orphan = fun _ -> ()) ~on_missing
                 name;
                 kind = Variant_family {interface; implementations};
                 is_dev = shared.is_dev;
-              }
-          else
-            match implementations with
-            | [] -> None
-            | [(None, implementation)] ->
-              let implementation = implementation.file.path in
-              let interface =
-                Option.map (fun source -> source.file.path) interface
-              in
-              Option.iter
-                (fun path ->
-                  if
-                    Filename.remove_extension implementation
-                    <> Filename.remove_extension path
-                  then raise (interface_mismatch_error implementation path))
-                interface;
-              Some {name; kind = Ordinary {implementation; interface}; is_dev}
-            | _ -> assert false)
+              })
     in
     entries
     |> List.filter_map (fun (_, (implementations, interface, _)) ->

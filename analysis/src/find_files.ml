@@ -147,38 +147,34 @@ let rec read_sourcedirs_manifest base =
     let parent = Filename.dirname base in
     if parent = base then None else read_sourcedirs_manifest parent
 
+(* Share the consumer manifest snapshot across one editor package discovery. *)
+let sourcedirs_manifest root = (root, lazy (read_sourcedirs_manifest root))
+
 let variant_entries json =
   json
   |> Yojson_helpers.get "module_variants"
   |> bind Yojson_helpers.to_list_opt
   |> Option.value ~default:[]
 
-let manifest_has_variant_families base =
-  match read_sourcedirs_manifest base with
+let manifest_has_variant_families (_, contents) =
+  match Lazy.force contents with
   | Some (_, json) -> variant_entries json <> []
   | None -> false
 
 (* Dependency resolution uses the recorded package graph when available and
    otherwise falls back to walking up node_modules. *)
-let read_sourcedirs_package_roots base =
-  let source_dirs_file = base /+ "lib" /+ "rescript" /+ ".sourcedirs.json" in
+let read_sourcedirs_package_roots (base, contents) =
   let read_package_entry = function
     | `List [`String name; `String path] ->
       let path = if Filename.is_relative path then base /+ path else path in
       Some (name, path)
     | _ -> None
   in
-  match Files.read_file source_dirs_file with
-  | None -> []
-  | Some text -> (
-    match Yojson_helpers.from_string_opt text with
-    | None -> []
-    | Some json -> (
-      match
-        json |> Yojson_helpers.get "pkgs" |> bind Yojson_helpers.to_list_opt
-      with
-      | None -> []
-      | Some packages -> packages |> List.filter_map read_package_entry))
+  match Lazy.force contents with
+  | Some (owner, json) when owner = base ->
+    json |> Yojson_helpers.get "pkgs" |> bind Yojson_helpers.to_list_opt
+    |> Option.value ~default:[] |> List.filter_map read_package_entry
+  | _ -> []
 
 let find_package_root ~base ~sourcedirs_package_roots name =
   match List.assoc_opt name sourcedirs_package_roots with
@@ -188,7 +184,7 @@ let find_package_root ~base ~sourcedirs_package_roots name =
 (* The build publishes authoritative family mappings at the build root, which
    may be an ancestor of a workspace package. Resolve each entry relative to
    the metadata owner, and select only this package's families. *)
-let read_variant_families ~metadata_root ~path =
+let read_variant_families ~manifest:(metadata_root, contents) ~path =
   let read_entry base json =
     let string key =
       Yojson_helpers.get key json |> bind Yojson_helpers.string_opt
@@ -227,8 +223,7 @@ let read_variant_families ~metadata_root ~path =
               {resi = absolute resi; cmti = absolute cmti; implementations} )
     | _ -> None
   in
-  let read root =
-    match read_sourcedirs_manifest root with
+  let read = function
     | None -> []
     | Some (owner, json) ->
       variant_entries json |> List.filter_map (read_entry owner)
@@ -236,12 +231,13 @@ let read_variant_families ~metadata_root ~path =
   (* The consumer manifest is authoritative for built dependencies, including
      symlink targets outside its directory ancestry. An independently built
      package may instead have its own manifest. *)
-  match read metadata_root with
-  | [] when not (Shared_types.same_source_path metadata_root path) -> read path
+  match read (Lazy.force contents) with
+  | [] when not (Shared_types.same_source_path metadata_root path) ->
+    read (read_sourcedirs_manifest path)
   | families -> families
 
 (* returns a list of (absolute path to cmt(i), relative path from base to source file) *)
-let find_project_files ~metadata_root ~include_private_variants ~public
+let find_project_files ~manifest ~include_private_variants ~public
     ~namespace ~path ~source_directories ~artifact_dir =
   let dirs =
     source_directories |> List.map (Filename.concat path) |> String_set.of_list
@@ -261,7 +257,7 @@ let find_project_files ~metadata_root ~include_private_variants ~public
       s |> String_set.elements |> List.map Utils.dump_path |> String.concat " ");
 
   let families, files =
-    match read_variant_families ~metadata_root ~path with
+    match read_variant_families ~manifest ~path with
     | [] -> ([], files)
     | all_families ->
       let source_paths =
@@ -361,7 +357,7 @@ let find_project_files ~metadata_root ~include_private_variants ~public
     Log.log ("adding namespace " ^ namespace ^ " : " ^ module_name ^ " : " ^ cmt);
     (module_name, Namespace {cmt}) :: result
 
-let find_dependency_files base config =
+let find_dependency_files ((base, _) as manifest) config =
   let deps =
     match
       ( config
@@ -390,7 +386,7 @@ let find_dependency_files base config =
   in
   let deps = deps @ dev_deps in
   Log.log ("Dependencies: " ^ String.concat " " deps);
-  let sourcedirs_package_roots = read_sourcedirs_package_roots base in
+  let sourcedirs_package_roots = read_sourcedirs_package_roots manifest in
   let dep_files =
     deps
     |> List.map (fun name ->
@@ -412,7 +408,7 @@ let find_dependency_files base config =
                   | Some artifact_dir ->
                     let compiled_directories = [artifact_dir] in
                     let project_files =
-                      find_project_files ~metadata_root:base
+                      find_project_files ~manifest
                         ~include_private_variants:false
                         ~public:(get_public inner) ~namespace ~path
                         ~source_directories ~artifact_dir

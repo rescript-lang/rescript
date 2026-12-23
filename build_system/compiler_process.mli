@@ -43,6 +43,7 @@ val compile_request :
   artifact_dir:string ->
   config:Config.t ->
   common_args:string list ->
+  target:Compiler_args.target ->
   Source.module_ ->
   source_kind:Source.source_kind ->
   string ->

@@ -81,6 +81,18 @@ type namespace_map = {
 
 let namespace_map_key package_root = "\000namespace:" ^ package_root
 
+let index_namespace_maps namespace_maps =
+  let by_name = Hashtbl.create (List.length namespace_maps) in
+  List.iter
+    (fun (namespace_map : namespace_map) ->
+      let existing =
+        Hashtbl.find_opt by_name namespace_map.namespace
+        |> Option.value ~default:[]
+      in
+      Hashtbl.replace by_name namespace_map.namespace (namespace_map :: existing))
+    namespace_maps;
+  by_name
+
 let dependency_head dependency =
   match String.split_on_char '.' dependency with
   | head :: _ -> head
@@ -414,16 +426,7 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
               members;
             }))
   in
-  let namespace_maps_by_name = Hashtbl.create (List.length namespace_maps) in
-  List.iter
-    (fun (namespace_map : namespace_map) ->
-      let existing =
-        Hashtbl.find_opt namespace_maps_by_name namespace_map.namespace
-        |> Option.value ~default:[]
-      in
-      Hashtbl.replace namespace_maps_by_name namespace_map.namespace
-        (namespace_map :: existing))
-    namespace_maps;
+  let namespace_maps_by_name = index_namespace_maps namespace_maps in
   let source_graph_nodes =
     List.map
       (fun (node : module_node) ->
@@ -553,16 +556,7 @@ let find_variant_cycle modules namespace_maps build_state =
   in
   let logical_modules = Hashtbl.create (List.length modules) in
   let logical_dependencies = Hashtbl.create (List.length modules) in
-  let namespace_maps_by_name = Hashtbl.create (List.length namespace_maps) in
-  List.iter
-    (fun (namespace_map : namespace_map) ->
-      let current =
-        Hashtbl.find_opt namespace_maps_by_name namespace_map.namespace
-        |> Option.value ~default:[]
-      in
-      Hashtbl.replace namespace_maps_by_name namespace_map.namespace
-        (namespace_map :: current))
-    namespace_maps;
+  let namespace_maps_by_name = index_namespace_maps namespace_maps in
   List.iter
     (fun (node : module_node) ->
       match node.kind with

@@ -190,7 +190,9 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   in
   let variant_cleanup =
     if track_variants then
-      Some (make_variant_cleanup ~artifact_key ~artifact_files ~receipt ~has_receipt)
+      Some
+        (make_variant_cleanup ~artifact_key ~artifact_files ~receipt
+           ~has_receipt)
     else None
   in
   let output_files =

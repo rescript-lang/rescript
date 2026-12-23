@@ -1,3 +1,10 @@
+let target_for_task module_ (task : Module_graph.task) : Compiler_args.target =
+  match task.kind with
+  | Ordinary -> Ordinary
+  | Contract -> Contract
+  | Implementation label ->
+    Variant {logical_source = Source.logical_source_path module_; label}
+
 let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
     ~(prepared_package : Package_plan.compilation) ~(attempt : Build_attempt.t)
     ~watch ~present_public_outputs ~removed_module_names ~parse_dirty_modules =
@@ -86,10 +93,9 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
             File_util.ensure_dir (Filename.dirname output))
           config.package_specs
     in
-    let compile_process module_ ~source_kind path =
-      let target = Compiler_args.target_for_source module_ ~source_kind path in
+    let compile_process ~target module_ ~source_kind path =
       let task =
-        Compiler_process.compile_request ~artifact_dir ~config
+        Compiler_process.compile_request ~artifact_dir ~config ~target
           ~common_args:
             (if module_.Source.is_dev then
                prepared_package.development_common_args
@@ -133,11 +139,8 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
               | Ordinary -> shared_base ^ ".cmt"
               | Contract -> shared_base ^ ".cmti"
               | Implementation _ ->
-                let target =
-                  Compiler_args.target_for_source module_
-                    ~source_kind:Source.Implementation task.source_path
-                in
-                Compiler_args.asset_prefix config target task.source_path
+                Compiler_args.asset_prefix config
+                  (target_for_task module_ task) task.source_path
                 ^ ".cmt"
             in
             let cmt_path = Filename.concat artifact_dir cmt_name in
@@ -145,15 +148,13 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
               List.map (Filename.concat config.root) task.paths
             in
             let make () =
+              let target = target_for_task module_ task in
               Compiler_scheduler.create ~key ~dependencies:state.dependencies
                 ~source:task ~state ~artifact_dir ~cmi_path ~cmt_path
                 ~prepare:(fun () -> prepare_outputs task)
                 ~compile:(fun ~source_kind path ->
-                  compile_process module_ ~source_kind path)
+                  compile_process ~target module_ ~source_kind path)
                 ~publish:(fun ~source_kind path result ->
-                  let target =
-                    Compiler_args.target_for_source module_ ~source_kind path
-                  in
                   Compiler_process.publish ~target ~artifact_dir ~is_local
                     ~config
                     ~has_interface:(Option.is_some (Source.interface module_))

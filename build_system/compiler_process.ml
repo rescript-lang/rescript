@@ -357,9 +357,8 @@ let post_build_tasks (config : Config.t) path =
           })
       config.package_specs
 
-let compile_request ~artifact_dir ~(config : Config.t) ~common_args
+let compile_request ~artifact_dir ~(config : Config.t) ~common_args ~target
     (module_ : Source.module_) ~source_kind path =
-  let target = Compiler_args.target_for_source module_ ~source_kind path in
   (match target with
   | Compiler_args.Variant {label; logical_source = _} ->
     File_util.ensure_dir

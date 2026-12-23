@@ -299,6 +299,7 @@ let compiler_job_tests =
       in
       let compile_job =
         Compiler_process.compile_request ~artifact_dir ~config
+          ~target:Compiler_args.Ordinary
           ~common_args:
             (Compiler_args.compiler_common_arguments ~project_root:config.root
                ~config ~runtime:"runtime" ~dependency_dirs:[] ~watch:false
