@@ -140,7 +140,8 @@ let prepare ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
               | Contract -> shared_base ^ ".cmti"
               | Implementation _ ->
                 Compiler_args.asset_prefix config
-                  (target_for_task module_ task) task.source_path
+                  (target_for_task module_ task)
+                  task.source_path
                 ^ ".cmt"
             in
             let cmt_path = Filename.concat artifact_dir cmt_name in

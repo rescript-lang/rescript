@@ -172,8 +172,10 @@ let read_sourcedirs_package_roots (base, contents) =
   in
   match Lazy.force contents with
   | Some (owner, json) when owner = base ->
-    json |> Yojson_helpers.get "pkgs" |> bind Yojson_helpers.to_list_opt
-    |> Option.value ~default:[] |> List.filter_map read_package_entry
+    json |> Yojson_helpers.get "pkgs"
+    |> bind Yojson_helpers.to_list_opt
+    |> Option.value ~default:[]
+    |> List.filter_map read_package_entry
   | _ -> []
 
 let find_package_root ~base ~sourcedirs_package_roots name =
@@ -237,8 +239,8 @@ let read_variant_families ~manifest:(metadata_root, contents) ~path =
   | families -> families
 
 (* returns a list of (absolute path to cmt(i), relative path from base to source file) *)
-let find_project_files ~manifest ~include_private_variants ~public
-    ~namespace ~path ~source_directories ~artifact_dir =
+let find_project_files ~manifest ~include_private_variants ~public ~namespace
+    ~path ~source_directories ~artifact_dir =
   let dirs =
     source_directories |> List.map (Filename.concat path) |> String_set.of_list
   in
