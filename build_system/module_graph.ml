@@ -475,48 +475,38 @@ let initialize ~(root_config : Config.t) ~package_plans ~compile_assets
     use_existing_ast_paths = !use_existing_ast_paths;
   }
 
-let find_ordinary_cycle modules namespace_maps build_state =
-  let nodes_by_key =
-    Hashtbl.create (List.length modules + List.length namespace_maps)
+let cycle_node_of_module (node : module_node) : cycle_node =
+  let module_name = node.logical_name in
+  let display_name =
+    match node.namespace with
+    | Config.Namespace_with_entry {name = namespace; entry}
+      when entry <> module_name ->
+      namespace ^ "." ^ module_name
+    | Config.Namespace namespace -> namespace ^ "." ^ module_name
+    | Config.Namespace_with_entry _ | Config.No_namespace -> module_name
   in
-  List.iter
-    (fun (node : module_node) ->
-      let key = node.key in
-      let module_name = node.logical_name in
-      let display_name =
-        match node.namespace with
-        | Config.Namespace_with_entry {name = namespace; entry}
-          when entry <> module_name ->
-          namespace ^ "." ^ module_name
-        | Config.Namespace namespace -> namespace ^ "." ^ module_name
-        | Config.Namespace_with_entry _ | Config.No_namespace -> module_name
-      in
-      Hashtbl.add nodes_by_key key
-        {
-          key;
-          package_root = node.package_root;
-          source_path = Some node.source_path;
-          display_name;
-        })
-    modules;
-  List.iter
-    (fun (namespace_map : namespace_map) ->
-      let key = namespace_map.key in
-      Hashtbl.add nodes_by_key key
-        {
-          key;
-          package_root = namespace_map.package_root;
-          source_path = None;
-          display_name = namespace_map.compiler_name;
-        })
-    namespace_maps;
+  {
+    key = node.key;
+    package_root = node.package_root;
+    source_path = Some node.source_path;
+    display_name;
+  }
+
+let cycle_node_of_namespace (namespace_map : namespace_map) : cycle_node =
+  {
+    key = namespace_map.key;
+    package_root = namespace_map.package_root;
+    source_path = None;
+    display_name = namespace_map.compiler_name;
+  }
+
+let find_cycle_in_graph nodes_by_key ~dependencies ~expand_blocked =
   let graph_nodes =
     Hashtbl.to_seq_values nodes_by_key
     |> List.of_seq
     |> List.sort (fun (first : cycle_node) second ->
         String.compare first.key second.key)
-    |> List.map (fun (node : cycle_node) ->
-        (node, (Build_state.find_exn build_state node.key).dependencies))
+    |> List.map (fun (node : cycle_node) -> (node, dependencies node.key))
   in
   let name ((node : cycle_node), _) = node.key in
   let blocked_nodes = Graph.cycle_blocked_nodes graph_nodes ~name ~deps:snd in
@@ -531,7 +521,26 @@ let find_ordinary_cycle modules namespace_maps build_state =
           (Project_context.Error
              "cycle-blocked dependency graph contains no detectable cycle")
     in
-    Some {cycle; blocked = List.map name blocked_nodes; nodes_by_key}
+    let blocked = expand_blocked (List.map name blocked_nodes) in
+    Some {cycle; blocked; nodes_by_key}
+
+let find_ordinary_cycle modules namespace_maps build_state =
+  let nodes_by_key =
+    Hashtbl.create (List.length modules + List.length namespace_maps)
+  in
+  List.iter
+    (fun (node : module_node) ->
+      Hashtbl.add nodes_by_key node.key (cycle_node_of_module node))
+    modules;
+  List.iter
+    (fun (namespace_map : namespace_map) ->
+      Hashtbl.add nodes_by_key namespace_map.key
+        (cycle_node_of_namespace namespace_map))
+    namespace_maps;
+  find_cycle_in_graph nodes_by_key
+    ~dependencies:(fun key ->
+      (Build_state.find_exn build_state key).dependencies)
+    ~expand_blocked:Fun.id
 
 let find_variant_cycle modules namespace_maps build_state =
   (* The executable scheduling graph uses only the shared contract as an
@@ -560,22 +569,7 @@ let find_variant_cycle modules namespace_maps build_state =
       | Implementation _ -> ()
       | Ordinary | Contract ->
         Hashtbl.add logical_modules node.logical_key node;
-        let module_name = node.logical_name in
-        let display_name =
-          match node.namespace with
-          | Config.Namespace_with_entry {name = namespace; entry}
-            when entry <> module_name ->
-            namespace ^ "." ^ module_name
-          | Config.Namespace namespace -> namespace ^ "." ^ module_name
-          | Config.Namespace_with_entry _ | Config.No_namespace -> module_name
-        in
-        Hashtbl.add nodes_by_key node.key
-          {
-            key = node.key;
-            package_root = node.package_root;
-            source_path = Some node.source_path;
-            display_name;
-          })
+        Hashtbl.add nodes_by_key node.key (cycle_node_of_module node))
     modules;
   List.iter
     (fun (node : module_node) ->
@@ -614,42 +608,15 @@ let find_variant_cycle modules namespace_maps build_state =
   List.iter
     (fun (namespace_map : namespace_map) ->
       let key = namespace_map.key in
-      Hashtbl.add nodes_by_key key
-        {
-          key;
-          package_root = namespace_map.package_root;
-          source_path = None;
-          display_name = namespace_map.compiler_name;
-        };
+      Hashtbl.add nodes_by_key key (cycle_node_of_namespace namespace_map);
       Hashtbl.replace logical_dependencies key
         (Build_state.find_exn build_state key).dependencies)
     namespace_maps;
-  let graph_nodes =
-    Hashtbl.to_seq_values nodes_by_key
-    |> List.of_seq
-    |> List.sort (fun (first : cycle_node) second ->
-        String.compare first.key second.key)
-    |> List.map (fun (node : cycle_node) ->
-        (node, Hashtbl.find logical_dependencies node.key))
-  in
-  let name ((node : cycle_node), _) = node.key in
-  let blocked_nodes = Graph.cycle_blocked_nodes graph_nodes ~name ~deps:snd in
-  match blocked_nodes with
-  | [] -> None
-  | _ ->
-    let cycle =
-      match Graph.shortest_cycle blocked_nodes ~name ~deps:snd with
-      | Some cycle -> cycle
-      | None ->
-        raise
-          (Project_context.Error
-             "cycle-blocked dependency graph contains no detectable cycle")
-    in
-    let blocked_logical =
-      List.map name blocked_nodes |> Build_state.String_set.of_list
-    in
-    let blocked =
-      List.map name blocked_nodes
+  find_cycle_in_graph nodes_by_key
+    ~dependencies:(Hashtbl.find logical_dependencies)
+    ~expand_blocked:(fun blocked ->
+      let blocked_logical = Build_state.String_set.of_list blocked in
+      blocked
       @ List.filter_map
           (fun (node : module_node) ->
             match node.kind with
@@ -659,9 +626,7 @@ let find_variant_cycle modules namespace_maps build_state =
               Some node.key
             | Ordinary | Contract | Implementation _ -> None)
           modules
-      |> List.sort_uniq String.compare
-    in
-    Some {cycle; blocked; nodes_by_key}
+      |> List.sort_uniq String.compare)
 
 (* Without variant tasks the logical and executable graphs are identical.
    Do not allocate a second dependency graph for an ordinary build. *)

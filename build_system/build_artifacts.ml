@@ -118,13 +118,12 @@ type cleanup_result = {
    allocates these tables. *)
 type variant_cleanup = {
   current_families: (string, unit) Hashtbl.t;
-  stale_logical_names: (string, string) Hashtbl.t;
   old_private_bases: (string, unit) Hashtbl.t;
   old_root_files: (string, unit) Hashtbl.t;
   mutable transitioned: string list;
 }
 
-let variant_cleanup ~artifact_key ~artifact_files ~receipt ~has_receipt =
+let make_variant_cleanup ~artifact_key ~artifact_files ~receipt ~has_receipt =
   let transitioned =
     if has_receipt then
       match Yojson.Safe.from_string (File_util.read_file receipt) with
@@ -141,7 +140,6 @@ let variant_cleanup ~artifact_key ~artifact_files ~receipt ~has_receipt =
   let state =
     {
       current_families = Hashtbl.create 8;
-      stale_logical_names = Hashtbl.create 8;
       old_private_bases = Hashtbl.create 8;
       old_root_files = Hashtbl.create 32;
       transitioned;
@@ -174,25 +172,25 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
   (* A transition receipt can outlive the private directory, for example
      when an interrupted configuration clean removed all other artifacts. *)
   let track_variants =
-    config.module_variants <> [] || has_receipt
+    config.module_variants <> []
+    || has_receipt
     || File_util.is_directory (Filename.concat directory "__variants")
   in
   let relative_key =
     if track_variants && Sys.win32 then
-      String.map
-        (function
-          | '/' -> '\\'
-          | character -> character)
+      String.map (function
+        | '/' -> '\\'
+        | character -> character)
     else Fun.id
   in
   let artifact_key =
-    if track_variants then
-      fun path -> Project_context.relative_to directory path |> relative_key
+    if track_variants then fun path ->
+      Project_context.relative_to directory path |> relative_key
     else Filename.basename
   in
   let variant_cleanup =
     if track_variants then
-      Some (variant_cleanup ~artifact_key ~artifact_files ~receipt ~has_receipt)
+      Some (make_variant_cleanup ~artifact_key ~artifact_files ~receipt ~has_receipt)
     else None
   in
   let output_files =
@@ -254,7 +252,7 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
     modules;
   (* An AST records its source, so the AST of a source that is gone proves
      which public outputs the build generated for it. *)
-  let stale_ast_basenames = Hashtbl.create 8 in
+  let stale_asts = Hashtbl.create 8 in
   let removed_output_paths = Hashtbl.create 8 in
   List.iter
     (fun (ast_source : Compile_assets.ast_source) ->
@@ -263,15 +261,13 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       in
       if not (Hashtbl.mem current_sources source) then (
         let key = artifact_key ast_source.ast_path in
-        Hashtbl.replace stale_ast_basenames key ();
-        (match variant_cleanup with
-        | None -> ()
-        | Some state ->
-          let name =
+        let name =
+          if track_variants then
             try Source.logical_module_name config ast_source.source_path
             with Source.Error _ -> Source.module_name ast_source.source_path
-          in
-          Hashtbl.replace state.stale_logical_names key name);
+          else Source.module_name ast_source.ast_path
+        in
+        Hashtbl.replace stale_asts key name;
         if Filename.check_suffix ast_source.ast_path ".ast" then
           Project_context.relative_to_opt root ast_source.source_path
           |> Option.iter (fun relative_source ->
@@ -311,7 +307,7 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       let logical_path = Source.logical_source_path module_ in
       let compiler_base = Source.compiler_asset_basename config logical_path in
       match module_.Source.kind with
-      | Source.Ordinary {implementation; interface} ->
+      | Source.Ordinary {implementation; interface} -> (
         let base =
           Filename.basename implementation |> Filename.remove_extension
         in
@@ -320,13 +316,14 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
           add_expected base [".iast"];
           add_expected compiler_base [".cmti"]);
         add_expected compiler_base [".cmi"; ".cmj"; ".cmt"];
-        (match variant_cleanup with
+        match variant_cleanup with
         | None -> ()
         | Some state ->
           if
             Hashtbl.mem state.old_private_bases compiler_base
             || Hashtbl.mem state.old_root_files (compiler_base ^ ".cmj")
-               && (not (Hashtbl.mem state.old_root_files (compiler_base ^ ".cmt")))
+               && (not
+                     (Hashtbl.mem state.old_root_files (compiler_base ^ ".cmt")))
                && conservative_contract compiler_base
           then mark_transition state module_.name)
       | Source.Variant_family {interface = _; implementations} ->
@@ -380,22 +377,23 @@ let cleanup_stale ~artifact_files ~ast_sources ~present_source_files
       if
         Compile_assets.is_managed_basename basename
         && ((not (Hashtbl.mem expected_artifacts relative))
-           || Hashtbl.mem stale_ast_basenames relative)
+           || Hashtbl.mem stale_asts relative)
       then (
         (if is_ast then
-           match variant_cleanup with
-           | None -> mark_removed (Source.module_name basename)
-           | Some state ->
-             let module_name =
-               match Hashtbl.find_opt state.stale_logical_names relative with
-               | Some name -> name
-               | None -> Source.module_name basename
-             in
-             if
-               (not (List.mem module_name transitioned_modules))
-               && (Filename.check_suffix basename ".iast"
-                  || not (Hashtbl.mem state.current_families module_name))
-             then mark_removed module_name);
+           let module_name =
+             match Hashtbl.find_opt stale_asts relative with
+             | Some name -> name
+             | None -> Source.module_name basename
+           in
+           let current_family =
+             match variant_cleanup with
+             | Some state -> Hashtbl.mem state.current_families module_name
+             | None -> false
+           in
+           if
+             (not (List.mem module_name transitioned_modules))
+             && (Filename.check_suffix basename ".iast" || not current_family)
+           then mark_removed module_name);
         (* A removed module's interface goes at once: dependents that still
            name the module must not compile against it. *)
         File_util.remove_file path));
