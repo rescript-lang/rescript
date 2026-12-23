@@ -19,19 +19,29 @@ type include_origin =
   | Origin of int
   | Other_file of string * string list  (** module name and path *)
 
+(* The exported values of a file by name and location. *)
+type exported_values = (string Location.loc, int) Hashtbl.t Lazy.t
+
+(* Build this once for each pass over the declarations of [file], not once for
+   each declaration, which would make the pass quadratic. Few files need it, so
+   it is lazy. *)
+let exported_values ~(file : File.t) : exported_values =
+  lazy
+    (let values = Hashtbl.create 16 in
+     file.stamps
+     |> Stamps.iter_values (fun stamp (d : _ Declared.t) ->
+         if d.is_exported then Hashtbl.replace values d.name stamp);
+     values)
+
 (* A component defined with [@react.componentWithProps] is two values with the
    same name and location: the function in the source, which its own body can
    call, and the component that follows it and shadows it. The stamp of the
    component, if [d] is the function of one. *)
-let component_of_function ~(file : File.t) (d : _ Declared.t) =
+let component_of_function ~(exported_values : exported_values)
+    (d : _ Declared.t) =
   if d.is_exported || d.module_path = NotVisible || d.name.loc.loc_ghost then
     None
-  else
-    let component = ref None in
-    file.stamps
-    |> Stamps.iter_values (fun stamp (other : _ Declared.t) ->
-        if other.is_exported && other.name = d.name then component := Some stamp);
-    !component
+  else Hashtbl.find_opt (Lazy.force exported_values) d.name
 
 (* An `include` copies the members of a module under fresh stamps, with module
    path [IncludedModule (source, _)] (for a nested member, under its modules)
@@ -42,7 +52,7 @@ let component_of_function ~(file : File.t) (d : _ Declared.t) =
    lookups in the other file find nothing. Otherwise the result is the
    member's stamp, or the copy itself when the member can't be found. The
    function of a component counts as a copy of the component. *)
-let rec include_origin ~(file : File.t) stamp (tip : Tip.t) =
+let rec include_origin ~(file : File.t) ~exported_values stamp (tip : Tip.t) =
   let source_path (d : _ Declared.t) =
     Module_path.included_path d.module_path d.name.txt
   in
@@ -65,7 +75,7 @@ let rec include_origin ~(file : File.t) stamp (tip : Tip.t) =
     | Exported (env, name) -> (
       match Exported.find env.exported kind name with
       | Some source_stamp when source_stamp <> stamp ->
-        include_origin ~file source_stamp tip
+        include_origin ~file ~exported_values source_stamp tip
       | Some _ | None -> Origin stamp)
     | Global (module_name, path) -> Other_file (module_name, path)
     | Stamp _ | GlobalMod _ | NotFound -> Origin stamp)
@@ -75,33 +85,34 @@ let rec include_origin ~(file : File.t) stamp (tip : Tip.t) =
       | Value ->
         Option.bind
           (Stamps.find_value file.stamps stamp)
-          (component_of_function ~file)
+          (component_of_function ~exported_values)
       | Module | Type | Field _ | Constructor _ -> None
     in
     match component with
-    | Some component -> include_origin ~file component tip
+    | Some component -> include_origin ~file ~exported_values component tip
     | None -> Origin stamp)
 
 (* A copy whose member is found elsewhere is not a declaration of this file. *)
-let is_declaration ~file stamp tip =
-  include_origin ~file stamp tip = Origin stamp
+let is_declaration ~file ~exported_values stamp tip =
+  include_origin ~file ~exported_values stamp tip = Origin stamp
 
 let extra_for_file ~(file : File.t) =
   let extra = init_extra () in
+  let exported_values = exported_values ~file in
   file.stamps
   |> Stamps.iter_modules (fun stamp (d : Module.t Declared.t) ->
-      if is_declaration ~file stamp Module then (
+      if is_declaration ~file ~exported_values stamp Module then (
         add_loc_item extra d.name.loc (LModule (Definition (stamp, Module)));
         add_reference ~extra stamp d.name.loc));
   file.stamps
   |> Stamps.iter_values (fun stamp (d : Types.type_expr Declared.t) ->
-      if is_declaration ~file stamp Value then (
+      if is_declaration ~file ~exported_values stamp Value then (
         add_loc_item extra d.name.loc
           (Typed (d.name.txt, d.item, Definition (stamp, Value)));
         add_reference ~extra stamp d.name.loc));
   file.stamps
   |> Stamps.iter_types (fun stamp (d : Type.t Declared.t) ->
-      if is_declaration ~file stamp Type then (
+      if is_declaration ~file ~exported_values stamp Type then (
         add_loc_item extra d.name.loc
           (TypeDefinition (d.name.txt, d.item.Type.decl, stamp));
         add_reference ~extra stamp d.name.loc;
