@@ -262,7 +262,11 @@ external jsxKeyed: (string, ReactDOMProps.domProps, ~key: string=?, @ignore unit
 external jsxs: (string, ReactDOMProps.domProps) => React.element = "jsxs"
 
 @module("react/jsx-runtime")
-external jsxsKeyed: (string, ReactDOMProps.domProps, ~key: string=?, @ignore unit) => React.element =
-  "jsxs"
+external jsxsKeyed: (
+  string,
+  ReactDOMProps.domProps,
+  ~key: string=?,
+  @ignore unit,
+) => React.element = "jsxs"
 
 module Style = ReactDOMStyle

@@ -4,4 +4,4 @@ module React = {
 }
 
 // @rescript/react-dom, which has ReactDOM, is not a dependency
-let x = <div title="a"> {React.string("b")} </div>
+let x = <div title="a">{React.string("b")}</div>
