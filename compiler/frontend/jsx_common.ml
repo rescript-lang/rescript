@@ -4,6 +4,8 @@ open Parsetree
 type jsx_config = {
   mutable version: int;
   mutable module_: string;
+  mutable elements: string option;
+      (* The module of the host elements, if it isn't [module_]'s default *)
   mutable nested_modules: string list;
   mutable has_component: bool;
 }

@@ -4,6 +4,7 @@
   "dependencies": {
     "@babel/code-frame": "^8.0.6",
     "@rescript/react": "workspace:^",
+    "@rescript/react-dom": "workspace:^",
     "rescript": "workspace:^"
   },
   "type": "module",

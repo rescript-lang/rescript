@@ -260,7 +260,6 @@ Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
 ContextPath CJsxPropValue [div] muted
 Path ReactDOM.domProps
-Path JsxDOM.domProps
 [
   { "detail": "bool", "kind": 4, "label": "true", "tags": [] },
   { "detail": "bool", "kind": 4, "label": "false", "tags": [] }
@@ -274,10 +273,9 @@ Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
 ContextPath CJsxPropValue [div] onMouseEnter
 Path ReactDOM.domProps
-Path JsxDOM.domProps
 [
   {
-    "detail": "JsxEvent.Mouse.t => unit",
+    "detail": "ReactEvent.Mouse.t => unit",
     "insertText": "{${1:event} => ${0:event}}",
     "insertTextFormat": 2,
     "kind": 12,

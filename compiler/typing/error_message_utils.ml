@@ -239,15 +239,10 @@ let configured_jsx_type ~env name =
       | _ -> None
     with _ -> None)
 
-(* Whether [ty] is the type [name] of a JSX module. The configured module may
-   define its own types or alias those of the runtime's [Jsx]. [Jsx] is also
-   recognized by itself, for a file that has not loaded the configured module
-   or that uses another one that aliases it. *)
+(* Whether [ty] is the type [name] of the configured JSX module, which may
+   define it or alias that of another module. *)
 let is_jsx_type ~env name ty =
   match Ctype.expand_head env ty with
-  | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, type_name, _), _, _)}
-    when type_name = name ->
-    true
   | {desc = Tconstr _} as ty -> (
     match configured_jsx_type ~env name with
     | Some jsx_type -> Ctype.moregeneral env true jsx_type ty
@@ -1031,24 +1026,27 @@ let path_to_jsx_component_name p =
 
 let get_jsx_component_props
     ~(extract_concrete_typedecl : extract_concrete_typedecl) env ty p =
-  match p with
-  | Path.Pdot (Path.Pident {Ident.name = jsx_module_name}, "fragmentProps", _)
-    when Some jsx_module_name = !(configured_jsx_module ()) ->
+  (* TODO: handle lowercase components using ReactDOM.domProps *)
+  match Path.last p with
+  (* Compare the types, not the names of the modules: the path of a module in
+     a namespace differs from the name it is configured with. This also runs
+     for records that aren't JSX and when there is no error, so it must not
+     load the JSX module: that would make it a dependency of this file, which
+     the build system doesn't know of. A fragment has loaded it already. *)
+  | "fragmentProps" when Env.without_cmis (is_jsx_type ~env "fragmentProps") ty
+    ->
     Some {props_record_path = p; fields = []; jsx_type = `Fragment}
-  | _ -> (
-    (* TODO: handle lowercase components using JSXDOM.domProps *)
-    match Path.last p with
-    | "props" -> (
-      try
-        match extract_concrete_typedecl env ty with
-        | ( _p0,
-            _p,
-            {Types.type_kind = Type_record (fields, _repr); type_attributes} )
-          when attributes_include_jsx_component_props type_attributes ->
-          Some {props_record_path = p; fields; jsx_type = `CustomComponent}
-        | _ -> None
-      with _ -> None)
-    | _ -> None)
+  | "props" -> (
+    try
+      match extract_concrete_typedecl env ty with
+      | ( _p0,
+          _p,
+          {Types.type_kind = Type_record (fields, _repr); type_attributes} )
+        when attributes_include_jsx_component_props type_attributes ->
+        Some {props_record_path = p; fields; jsx_type = `CustomComponent}
+      | _ -> None
+    with _ -> None)
+  | _ -> None
 
 let print_component_name ppf (p : Path.t) =
   match path_to_jsx_component_name p with

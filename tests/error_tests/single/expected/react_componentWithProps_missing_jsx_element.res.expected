@@ -1,13 +1,13 @@
 
   [1;31mWe've found a bug for you![0m
-  [36m/.../fixtures/react_componentWithProps_missing_jsx_element.res[0m:[2m6:35-45[0m
+  [36m/.../fixtures/react_componentWithProps_missing_jsx_element.res[0m:[2m10:35-45[0m
 
-  4 [2m│[0m 
-  5 [2m│[0m @react.componentWithProps
-  [1;31m6[0m [2m│[0m let make = (props: props<int>) => [1;31mprops.value[0m
-  7 [2m│[0m 
+   8 [2m│[0m 
+   9 [2m│[0m @react.componentWithProps
+  [1;31m10[0m [2m│[0m let make = (props: props<int>) => [1;31mprops.value[0m
+  11 [2m│[0m 
 
   This has type: [1;31mint[0m
-  But it's expected to have type: [1;33mJsx.element[0m
+  But it's expected to have type: [1;33mReact.element[0m
   
-  In JSX, all content must be JSX elements. You can convert int to a JSX element with [1;33mJsx.int[0m.
+  In JSX, all content must be JSX elements. You can convert int to a JSX element with [1;33mReact.int[0m.

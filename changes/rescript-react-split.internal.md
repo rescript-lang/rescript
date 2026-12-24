@@ -1,0 +1,1 @@
+- Split the vendored rescript-react into `@rescript/react`, `@rescript/react-dom` and `@rescript/browser-router`, which declare the JSX types that the standard library had.

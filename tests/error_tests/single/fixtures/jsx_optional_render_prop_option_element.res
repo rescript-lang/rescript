@@ -1,6 +1,11 @@
+module JsxTypes = {
+  type element
+  type component<'props>
+}
+
 module React = {
-  type element = Jsx.element
-  type component<'props> = Jsx.component<'props>
+  type element = JsxTypes.element
+  type component<'props> = JsxTypes.component<'props>
   external component: ('props => element) => component<'props> = "%component_identity"
   @val external null: element = "null"
   external int: int => element = "%identity"

@@ -9,8 +9,7 @@
   32 [2m│[0m   </Head>
 
   This JSX tag has type: [1;31mHead.props => Preact.element[0m
-  But JSX component positions require:
-    [1;33mPreact.component<'a>[0m [2m(defined as[0m [1;33mJsx.component<'a>[0m[2m)[0m
+  But JSX component positions require: [1;33mPreact.component<'a>[0m
 
   JSX tags must be React components, not plain functions.
 

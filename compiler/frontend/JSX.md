@@ -10,14 +10,20 @@ and the [ReScript React documentation](https://rescript-lang.org/docs/react/beyo
 [`jsx_ppx.ml`](jsx_ppx.ml) applies the built-in transformation to
 implementations and signatures. It receives the project JSX version and module
 from the compiler driver. A `@jsxConfig` structure or signature attribute can
-override `version` and `module_` for the following items in that scope; nested
-structures and signatures save and restore the enclosing configuration.
+override `version`, `module_` and `elements` for the following items in that
+scope; nested structures and signatures save and restore the enclosing
+configuration.
 
 The current transformation is version 4, implemented by
 [`jsx_v4.ml`](jsx_v4.ml). A non-React JSX module selects the same transform
-and changes the module paths emitted by it. Configuration state is local to a
-mapper invocation and includes the current nested-module path and whether the
-scope already defines a component.
+and changes the module paths emitted by it. The module can be a path, such as
+`MyLib.Jsx` for a library with a namespace. Host elements come from
+`ReactDOM` for React and from the module's `Elements` submodule otherwise,
+unless `jsx.elements` in `rescript.json` or `elements` in a `@jsxConfig` names
+their module, which can be in another package. An attribute that sets
+`module_` without `elements` selects that module's default. Configuration state
+is local to a mapper invocation and includes the current nested-module path and
+whether the scope already defines a component.
 
 ## Component definitions
 

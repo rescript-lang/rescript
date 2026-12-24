@@ -519,6 +519,7 @@ type state = {
 
 and package = {
   generic_jsx_module: string option;
+  jsx_elements_module: string option;
   suffix: string;
   root_path: file_path;
   project_files: File_set.t;

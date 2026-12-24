@@ -4,7 +4,7 @@
 
 @@jsxConfig({version: 4, module_: "OwnJsx"})
 
-// A JSX module that declares its own types and doesn't use the runtime's `Jsx`.
+// A JSX module other than `React`, with its own types.
 // Async components go through its `promise`.
 module OwnJsx = {
   @notUndefined type element

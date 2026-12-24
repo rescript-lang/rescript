@@ -1,0 +1,10 @@
+{
+  "name": "@rescript/browser-router",
+  "version": "0.16.0-beta.2",
+  "private": true,
+  "description": "A tiny browser router for ReScript React",
+  "dependencies": {
+    "@rescript/react": "workspace:^",
+    "rescript": "workspace:^"
+  }
+}

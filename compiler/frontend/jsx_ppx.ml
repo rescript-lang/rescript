@@ -44,9 +44,15 @@ let update_config config payload =
         "Unsupported JSX version. Only `version: 4` is supported.")
   | None -> ());
   if is_generic then config.Jsx_common.version <- 4;
-  match module_raw with
+  (match module_raw with
   | None -> ()
-  | Some s -> config.module_ <- s
+  | Some s ->
+    config.module_ <- s;
+    (* The host elements configured so far belong to the previous module. *)
+    config.elements <- None);
+  match Ast_payload.jsx_config_elements payload with
+  | None -> ()
+  | Some _ as elements -> config.elements <- elements
 
 let is_jsx_config_attr ((loc, _) : attribute) = loc.txt = "jsxConfig"
 
@@ -76,12 +82,14 @@ let get_mapper ~config =
       config with
       version = config.version;
       module_ = config.module_;
+      elements = config.elements;
       has_component = config.has_component;
     }
   in
   let restore_config old_config =
     config.version <- old_config.Jsx_common.version;
     config.module_ <- old_config.module_;
+    config.elements <- old_config.elements;
     config.has_component <- old_config.has_component
   in
   let signature mapper items =
@@ -121,12 +129,13 @@ let get_mapper ~config =
 
   {default_mapper with expr; module_binding; signature; structure}
 
-let rewrite_implementation ~jsx_version ~jsx_module (code : Parsetree.structure)
-    : Parsetree.structure =
+let rewrite_implementation ~jsx_version ~jsx_module ~jsx_elements
+    (code : Parsetree.structure) : Parsetree.structure =
   let config =
     {
       Jsx_common.version = jsx_version;
       module_ = jsx_module;
+      elements = jsx_elements;
       nested_modules = [];
       has_component = false;
     }
@@ -134,12 +143,13 @@ let rewrite_implementation ~jsx_version ~jsx_module (code : Parsetree.structure)
   let mapper = get_mapper ~config in
   mapper.structure mapper code
 
-let rewrite_signature ~jsx_version ~jsx_module (code : Parsetree.signature) :
-    Parsetree.signature =
+let rewrite_signature ~jsx_version ~jsx_module ~jsx_elements
+    (code : Parsetree.signature) : Parsetree.signature =
   let config =
     {
       Jsx_common.version = jsx_version;
       module_ = jsx_module;
+      elements = jsx_elements;
       nested_modules = [];
       has_component = false;
     }

@@ -1,0 +1,1 @@
+- Editor completion for host elements such as `<div>` now finds their props when the JSX library declares the type of the props as an alias of a type in the same file, and completes values of the types that the library declares.

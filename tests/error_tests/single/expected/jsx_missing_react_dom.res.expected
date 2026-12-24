@@ -1,0 +1,13 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_missing_react_dom.res[0m:[2m7:10-12[0m
+
+  5 [2m│[0m 
+  6 [2m│[0m // @rescript/react-dom, which has ReactDOM, is not a dependency
+  [1;31m7[0m [2m│[0m let x = <[1;31mdiv[0m title="a"> {React.string("b")} </div>
+  8 [2m│[0m 
+
+  [1;33mThe module or file ReactDOM can't be found.[0m
+  - If you mean the React bindings, it moved from @rescript/react to the package [1;33m@rescript/react-dom[0m. Did you add that package to the "dependencies" in rescript.json?
+  - If the error is in a dependency, update it to a version for ReScript 13.
+  - If it's a module of your project, did you include the file's directory to the "sources" in rescript.json?

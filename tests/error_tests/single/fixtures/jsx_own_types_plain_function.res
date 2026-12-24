@@ -1,4 +1,4 @@
-// The JSX module declares its own types instead of aliasing those of `Jsx`
+// A prop that is a component gets a plain function
 module React = {
   @notUndefined type element
   type componentLike<'props, 'return> = 'props => 'return

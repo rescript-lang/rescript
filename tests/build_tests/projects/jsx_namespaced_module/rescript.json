@@ -1,0 +1,11 @@
+{
+  "name": "jsx-namespaced-module",
+  "sources": ["src"],
+  "dependencies": ["my-lib"],
+  "jsx": { "version": 4, "module": "MyLib.Jsx" },
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true,
+    "suffix": ".mjs"
+  }
+}

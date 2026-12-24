@@ -777,10 +777,12 @@ let did_you_mean ppf choices : bool =
       last;
     true
 
-let super_spellcheck ppf fold env lid =
+let super_spellcheck ?(except = []) ppf fold env lid =
   let choices path name : string list =
     let env : string list = fold (fun x _ _ xs -> x :: xs) path env [] in
-    Misc.spellcheck env name
+    List.filter
+      (fun choice -> not (List.mem choice except))
+      (Misc.spellcheck env name)
   in
   match lid with
   | Longident.Lident s -> did_you_mean ppf (fun _ -> choices None s)
@@ -916,9 +918,20 @@ let report_error env ppf = function
       Format.fprintf ppf "@,@[<v 2>@,@[%s to use the module @{<info>%a@}?@]@]"
         (if did_spellcheck then "Or did you mean" else "Maybe you meant")
         Printtyp.path module_path)
-  | Unbound_module lid ->
+  | Unbound_module lid -> (
     (* modified *)
-    (match lid with
+    let spellcheck ?except () =
+      super_spellcheck ?except ppf Env.fold_modules env lid |> ignore
+    in
+    (* For a module that moved out of the standard library or @rescript/react *)
+    let print_other_causes () =
+      Format.fprintf ppf
+        "- If the error is in a dependency, update it to a version for \
+         ReScript 13.@,\
+         - If it's a module of your project, did you include the file's \
+         directory to the \"sources\" in rescript.json?@,"
+    in
+    match lid with
     | Lident "Str" ->
       Format.fprintf ppf
         "@[@{<info>The module or file %a can't be found.@}@,\
@@ -926,7 +939,39 @@ let report_error env ppf = function
          Are you trying to use the standard library's Str?@ If you're \
          compiling to JavaScript,@ use @{<info>RegExp@} instead.@ Otherwise, \
          add str.cma to your ocamlc/ocamlopt command.@]"
-        Printtyp.longident lid
+        Printtyp.longident lid;
+      spellcheck ()
+    | Lident (("Jsx" | "JsxDOM" | "JsxDOMStyle" | "JsxEvent") as name) ->
+      let replacement, package =
+        match name with
+        | "JsxDOM" -> ("ReactDOM", "@rescript/react-dom")
+        | "JsxDOMStyle" -> ("ReactDOM.Style", "@rescript/react-dom")
+        | "JsxEvent" -> ("ReactEvent", "@rescript/react-dom")
+        | _ -> ("React", "@rescript/react")
+      in
+      Format.fprintf ppf
+        "@[<v>@{<info>The module or file %s can't be found.@}@,\
+         The standard library's %s was removed in ReScript 13. JSX libraries \
+         now declare these types themselves.@,\
+         - With React, use @{<info>%s@} from %s instead.@,"
+        name name replacement package;
+      print_other_causes ();
+      spellcheck ()
+    | Lident (("ReactDOM" | "ReactEvent" | "RescriptReactRouter") as name) ->
+      let package =
+        match name with
+        | "RescriptReactRouter" -> "@rescript/browser-router"
+        | _ -> "@rescript/react-dom"
+      in
+      Format.fprintf ppf
+        "@[<v>@{<info>The module or file %s can't be found.@}@,\
+         - If you mean the React bindings, it moved from @@rescript/react to \
+         the package @{<info>%s@}. Did you add that package to the \
+         \"dependencies\" in rescript.json?@,"
+        name package;
+      print_other_causes ();
+      (* [React] is near [ReactDOM], but never what is meant by it *)
+      spellcheck ~except:["React"] ()
     | lid ->
       Format.fprintf ppf
         "@[<v>@{<info>The module or file %a can't be found.@}@,\
@@ -935,8 +980,8 @@ let report_error env ppf = function
          rescript.json?@]@,\
          - Did you include the file's directory to the \"sources\" in \
          rescript.json?@,"
-        Printtyp.longident lid);
-    super_spellcheck ppf Env.fold_modules env lid |> ignore
+        Printtyp.longident lid;
+      spellcheck ())
   | Unbound_constructor lid ->
     (* modified *)
     Format.fprintf ppf

@@ -79,8 +79,9 @@ let warning_fields = reject_all_duplicates ["number"; "error"]
    accepted with any value and not reported as unknown. *)
 let jsx_fields =
   {
-    known = ["version"; "module"; "preserve"; "mode"; "v3-dependencies"];
-    duplicate_checked = ["version"; "module"; "preserve"];
+    known =
+      ["version"; "module"; "elements"; "preserve"; "mode"; "v3-dependencies"];
+    duplicate_checked = ["version"; "module"; "elements"; "preserve"];
   }
 
 let gentype_fields =

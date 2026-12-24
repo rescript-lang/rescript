@@ -1,0 +1,1 @@
+- Add the setting `jsx.elements` to `rescript.json`, the module that defines the host elements of JSX such as `<div>`. It can be in another package than `jsx.module`, and defaults to `ReactDOM` for React and to the `Elements` submodule of `jsx.module` otherwise. `@@jsxConfig` has it as `elements`.

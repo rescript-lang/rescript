@@ -33,7 +33,7 @@ let reactEventFn = (cb: ReactEvent.Mouse.t => unit) => {
 
 module Div = {
   @react.component
-  let make = (~onMouseEnter: option<JsxEvent.Mouse.t => unit>=?) => {
+  let make = (~onMouseEnter: option<ReactEvent.Mouse.t => unit>=?) => {
     let _ = onMouseEnter
     React.null
   }
@@ -45,14 +45,14 @@ module Div = {
 // let _ = <Div onMouseEnter={event => { event->pr }} />
 //                                                ^com
 
-// let _ = <div onMouseEnter={event => { let btn = event->JsxEvent.Mouse.button; btn->t }} />
-//                                                                                     ^com
+// let _ = <div onMouseEnter={event => { let btn = event->ReactEvent.Mouse.button; btn->t }} />
+//                                                                                       ^com
 
-// let _ = <div onMouseEnter={event => { let btn = event->JsxEvent.Mouse.button->Int.toString; btn->spl }} />
-//                                                                                                     ^com
+// let _ = <div onMouseEnter={event => { let btn = event->ReactEvent.Mouse.button->Int.toString; btn->spl }} />
+//                                                                                                       ^com
 
-// let _ = <div onMouseEnter={event => { let btn = event->JsxEvent.Mouse.button->Int.toString->String.split("/"); btn->ma }} />
-//                                                                                                                       ^com
+// let _ = <div onMouseEnter={event => { let btn = event->ReactEvent.Mouse.button->Int.toString->String.split("/"); btn->ma }} />
+//                                                                                                                         ^com
 
 type someVariant = One | Two | Three(int, string)
 type somePolyVariant = [#one | #two | #three(int, string)]

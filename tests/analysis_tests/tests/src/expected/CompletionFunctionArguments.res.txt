@@ -397,14 +397,14 @@ Resolved opens 1 Stdlib
 ContextPath Value[thisGetsBrokenLoc]->a <<jsx>>
 ContextPath Value[thisGetsBrokenLoc]
 Path thisGetsBrokenLoc
-CPPipe path_from_env:JsxEvent.Mouse found:false
-Path JsxEvent.Mouse.a
+CPPipe path_from_env:ReactEvent.Mouse found:false
+Path ReactEvent.Mouse.a
 Path a
 [
   {
     "detail": "t => bool",
     "kind": 12,
-    "label": "JsxEvent.Mouse.altKey",
+    "label": "ReactEvent.Mouse.altKey",
     "tags": []
   }
 ]
@@ -422,14 +422,14 @@ Resolved opens 1 Stdlib
 ContextPath Value[reassignedWorks]->a <<jsx>>
 ContextPath Value[reassignedWorks]
 Path reassignedWorks
-CPPipe path_from_env:JsxEvent.Mouse found:false
-Path JsxEvent.Mouse.a
+CPPipe path_from_env:ReactEvent.Mouse found:false
+Path ReactEvent.Mouse.a
 Path a
 [
   {
     "detail": "t => bool",
     "kind": 12,
-    "label": "JsxEvent.Mouse.altKey",
+    "label": "ReactEvent.Mouse.altKey",
     "tags": []
   }
 ]

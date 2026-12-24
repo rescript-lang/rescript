@@ -7,6 +7,7 @@ const { rescript_compiler } = require("./compiler.js");
 require("./packages/compiler-builtins/cmij.js");
 require("./packages/@rescript/belt/cmij.js");
 require("./packages/@rescript/react/cmij.js");
+require("./packages/@rescript/react-dom/cmij.js");
 
 const compiler = rescript_compiler.make();
 

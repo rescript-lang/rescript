@@ -774,22 +774,27 @@ let completions_for_pipe_from_completion_path ~state
   in
   completions
 
-let rec dig_to_record_fields_for_completion ~state ~debug ~package ~opens ~full
-    ~pos ~env ~scope path =
+(* The fields of the record type at [path], and the environment of the file
+   that declares it. The type can be an alias, as ReactDOM.domProps is of
+   ReactDOMProps.domProps. *)
+let dig_to_record_fields_for_completion ~state ~debug ~package ~opens ~full ~pos
+    ~env ~scope path =
+  (* The path of an alias is relative to the file that declares the alias. *)
+  let rec dig ~env (kind : Type.kind) =
+    match kind with
+    | Record fields -> Some (fields, env)
+    | Abstract (Some (p, _)) -> (
+      match References.dig_constructor ~state ~env ~package p with
+      | Some (env, {item = {kind}}) -> dig ~env kind
+      | None -> None)
+    | _ -> None
+  in
   match
     path
     |> get_completions_for_path ~state ~debug ~completion_context:Type
          ~exact:true ~opens ~full ~pos ~env ~scope
   with
-  | {kind = Type {kind = Abstract (Some (p, _))}} :: _ ->
-    (* This case happens when what we're looking for is a type alias.
-       This is the case in newer rescript-react versions where
-       ReactDOM.domProps is an alias for JsxEvent.t. *)
-    let path_rev = p |> Utils.expand_path in
-    path_rev |> List.rev
-    |> dig_to_record_fields_for_completion ~state ~debug ~package ~opens ~full
-         ~pos ~env ~scope
-  | {kind = Type {kind = Record fields}} :: _ -> Some fields
+  | {kind = Type {kind}; env} :: _ -> dig ~env kind
   | _ -> None
 
 let mk_item ?data ?additional_text_edits name ~kind ~detail ~deprecated
@@ -1428,23 +1433,15 @@ and get_completions_for_context_path ~state ~debug ~full ~opens ~raw_opens ~pos
     (* TODO(env-stuff) Does this need to potentially be instantiated with type args too? *)
     let labels =
       if lowercase_component then
-        let rec dig_to_type_for_completion path =
-          match
-            path
-            |> get_completions_for_path ~state ~debug ~completion_context:Type
-                 ~exact:true ~opens ~full ~pos ~env ~scope
-          with
-          | {kind = Type {kind = Abstract (Some (p, _))}} :: _ ->
-            (* This case happens when what we're looking for is a type alias.
-               This is the case in newer rescript-react versions where
-               ReactDOM.domProps is an alias for JsxEvent.t. *)
-            let path_rev = p |> Utils.expand_path in
-            path_rev |> List.rev |> dig_to_type_for_completion
-          | {kind = Type {kind = Record fields}} :: _ ->
-            fields |> List.map (fun f -> (f.fname.txt, f.typ, env))
-          | _ -> []
-        in
-        Type_utils.path_to_element_props package |> dig_to_type_for_completion
+        match
+          Type_utils.paths_to_element_props package
+          |> List.find_map
+               (dig_to_record_fields_for_completion ~state ~debug ~package
+                  ~opens ~full ~pos ~env ~scope)
+        with
+        | Some (fields, env) ->
+          fields |> List.map (fun f -> (f.fname.txt, f.typ, env))
+        | None -> []
       else
         Completion_jsx.get_jsx_labels ~component_path:path_to_component
           ~find_type_of_value ~package ~state
@@ -2132,19 +2129,21 @@ let rec process_completable ~state ~debug ~full ~scope ~env ~pos ~for_hover
       if String.starts_with ~prefix "key" then [mk_label ("key", "string")]
       else []
     in
-    let path_to_element_props = Type_utils.path_to_element_props package in
-    if Debug.verbose () then
-      Printf.printf
-        "[completing-lowercase-jsx] Attempting to complete from type at %s\n"
-        (path_to_element_props |> String.concat ".");
     let from_element_props =
       match
-        path_to_element_props
-        |> dig_to_record_fields_for_completion ~state ~debug ~package ~opens
-             ~full ~pos ~env ~scope
+        Type_utils.paths_to_element_props package
+        |> List.find_map (fun path_to_element_props ->
+            if Debug.verbose () then
+              Printf.printf
+                "[completing-lowercase-jsx] Attempting to complete from type \
+                 at %s\n"
+                (path_to_element_props |> String.concat ".");
+            path_to_element_props
+            |> dig_to_record_fields_for_completion ~state ~debug ~package ~opens
+                 ~full ~pos ~env ~scope)
       with
       | None -> None
-      | Some fields ->
+      | Some (fields, _env) ->
         Some
           (fields
           |> List.filter_map (fun (f : field) ->
@@ -2209,6 +2208,7 @@ let rec process_completable ~state ~debug ~full ~scope ~env ~pos ~for_hover
             [
               mk_field ~name:"version" ~primitive:Predef.path_int;
               mk_field ~name:"module_" ~primitive:Predef.path_string;
+              mk_field ~name:"elements" ~primitive:Predef.path_string;
               mk_field ~name:"mode" ~primitive:Predef.path_string;
             ];
         }

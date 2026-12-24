@@ -172,6 +172,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@rescript/browser-router@workspace:packages/rescript-react/browser-router":
+  version: 0.0.0-use.local
+  resolution: "@rescript/browser-router@workspace:packages/rescript-react/browser-router"
+  dependencies:
+    "@rescript/react": "workspace:^"
+    rescript: "workspace:^"
+  languageName: unknown
+  linkType: soft
+
 "@rescript/darwin-arm64@npm:12.3.1":
   version: 12.3.1
   resolution: "@rescript/darwin-arm64@npm:12.3.1"
@@ -218,9 +227,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@rescript/react@workspace:^, @rescript/react@workspace:packages/rescript-react":
+"@rescript/react-dom@workspace:^, @rescript/react-dom@workspace:packages/rescript-react/react-dom":
   version: 0.0.0-use.local
-  resolution: "@rescript/react@workspace:packages/rescript-react"
+  resolution: "@rescript/react-dom@workspace:packages/rescript-react/react-dom"
+  dependencies:
+    "@rescript/react": "workspace:^"
+    rescript: "workspace:^"
+  languageName: unknown
+  linkType: soft
+
+"@rescript/react@workspace:^, @rescript/react@workspace:packages/rescript-react/react":
+  version: 0.0.0-use.local
+  resolution: "@rescript/react@workspace:packages/rescript-react/react"
   dependencies:
     rescript: "workspace:^"
   languageName: unknown
@@ -581,6 +599,7 @@ __metadata:
   dependencies:
     "@rescript/belt": "workspace:^"
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     rescript: "workspace:^"
   languageName: unknown
   linkType: soft
@@ -619,6 +638,7 @@ __metadata:
   dependencies:
     "@rescript/belt": "workspace:^"
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     "@types/react": "npm:^19.2.18"
     "@types/react-dom": "npm:^19.2.4"
     react: "npm:^19.2.8"
@@ -645,6 +665,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@tests/jsx-elements@workspace:tests/analysis_tests/tests-jsx-elements":
+  version: 0.0.0-use.local
+  resolution: "@tests/jsx-elements@workspace:tests/analysis_tests/tests-jsx-elements"
+  dependencies:
+    rescript: "workspace:^"
+  languageName: unknown
+  linkType: soft
+
 "@tests/namespaced-references@workspace:tests/analysis_tests/tests-namespaced-references":
   version: 0.0.0-use.local
   resolution: "@tests/namespaced-references@workspace:tests/analysis_tests/tests-namespaced-references"
@@ -659,6 +687,7 @@ __metadata:
   dependencies:
     "@rescript/belt": "workspace:^"
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     rescript: "workspace:^"
   languageName: unknown
   linkType: soft
@@ -669,6 +698,7 @@ __metadata:
   dependencies:
     "@rescript/belt": "workspace:^"
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     rescript: "workspace:^"
   languageName: unknown
   linkType: soft
@@ -712,6 +742,7 @@ __metadata:
   resolution: "@tests/tools@workspace:tests/tools_tests"
   dependencies:
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     rescript: "workspace:^"
   languageName: unknown
   linkType: soft
@@ -1324,6 +1355,7 @@ __metadata:
   dependencies:
     "@rescript/belt": "workspace:^"
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     "@rollup/plugin-node-resolve": "npm:^16.0.0"
     h3: "npm:2.0.5"
     rescript: "workspace:^"
@@ -1396,6 +1428,7 @@ __metadata:
   dependencies:
     "@babel/code-frame": "npm:^8.0.6"
     "@rescript/react": "workspace:^"
+    "@rescript/react-dom": "workspace:^"
     rescript: "workspace:^"
   languageName: unknown
   linkType: soft

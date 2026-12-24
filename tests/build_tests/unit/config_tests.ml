@@ -537,17 +537,20 @@ let decoder_semantics_tests =
           "package-specs": {"module": "esmodule", "suffix": null},
           "warnings": {"number": null, "error": null},
           "dependencies": [{"name": "dep", "features": null}],
-          "jsx": {"version": null, "module": null, "mode": null, "v3-dependencies": null, "preserve": null},
+          "jsx": {"version": null, "module": null, "elements": null, "mode": null, "v3-dependencies": null, "preserve": null},
           "sourceMap": {"enabled": "always", "mode": "linked", "sourcesContent": null, "sourceRoot": null},
           "gentypeconfig": {"module": null, "moduleResolution": null, "exportInterfaces": null, "generatedFileExtension": null}
         }|};
       ignore (Config.load path);
       write_file path
-        {|{"name":"jsx","jsx":{"module":"Voby.JSX","preserve":true}}|};
+        {|{"name":"jsx","jsx":{"module":"Voby.JSX","elements":"VobyDom.Elements","preserve":true}}|};
       let config = Config.load path in
       check
         (contains_adjacent "-bs-jsx-module" "Voby.JSX" config.jsx_args)
         "custom JSX modules are accepted";
+      check
+        (contains_adjacent "-bs-jsx-elements" "VobyDom.Elements" config.jsx_args)
+        "the module of the host elements is accepted";
       check
         (List.mem "-bs-jsx-preserve" config.jsx_args)
         "JSX preserve is projected to compiler arguments";

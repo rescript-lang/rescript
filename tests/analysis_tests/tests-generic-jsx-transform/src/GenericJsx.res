@@ -1,9 +1,9 @@
-/* Below is a number of aliases to the common `Jsx` module */
-type element = Jsx.element
+/* The types of this JSX library's elements and components */
+@notUndefined type element
 
-type component<'props> = Jsx.component<'props>
+@notUndefined type component<-'props>
 
-type componentLike<'props, 'return> = Jsx.componentLike<'props, 'return>
+type componentLike<'props, 'return> = 'props => 'return
 
 external component: componentLike<'props, element> => component<'props> = "%component_identity"
 
@@ -39,8 +39,7 @@ type fragmentProps = {children?: element}
 /* The Elements module is the equivalent to the ReactDOM module in React. This holds things relevant to _lowercase_ JSX elements. */
 module Elements = {
   /* Here you can control what props lowercase JSX elements should have. 
-  A base that the React JSX transform uses is provided via JsxDOM.domProps, 
-  but you can make this anything. The editor tooling will support 
+  React uses ReactDOM.domProps, but you can make this anything. The editor tooling will support 
   autocompletion etc for your specific type. */
   type props = {
     testing?: bool,
@@ -49,19 +48,19 @@ module Elements = {
   }
 
   @module("preact")
-  external jsx: (string, props) => Jsx.element = "jsx"
+  external jsx: (string, props) => element = "jsx"
 
   @module("preact")
-  external div: (string, props) => Jsx.element = "jsx"
+  external div: (string, props) => element = "jsx"
 
   @module("preact")
-  external jsxKeyed: (string, props, ~key: string=?, @ignore unit) => Jsx.element = "jsx"
+  external jsxKeyed: (string, props, ~key: string=?, @ignore unit) => element = "jsx"
 
   @module("preact")
-  external jsxs: (string, props) => Jsx.element = "jsxs"
+  external jsxs: (string, props) => element = "jsxs"
 
   @module("preact")
-  external jsxsKeyed: (string, props, ~key: string=?, @ignore unit) => Jsx.element = "jsxs"
+  external jsxsKeyed: (string, props, ~key: string=?, @ignore unit) => element = "jsxs"
 
   external someElement: element => option<element> = "%identity"
 }

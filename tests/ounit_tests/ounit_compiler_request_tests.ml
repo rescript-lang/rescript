@@ -1318,6 +1318,8 @@ let state_boundary_tests _context =
               "4";
               "-bs-jsx-module";
               "CustomJsx";
+              "-bs-jsx-elements";
+              "CustomDom";
               "-enable-experimental";
               "LetUnwrap";
               "-bs-gentype-module";
@@ -1332,6 +1334,7 @@ let state_boundary_tests _context =
       check
         (!((Js_config.current ()).jsx_version) = None
         && !((Js_config.current ()).jsx_module) = Js_config.React
+        && !((Js_config.current ()).jsx_elements) = None
         && (not
               (Experimental_features.is_enabled Experimental_features.LetUnwrap))
         && !(Gentype_config.module_flag ()) = None)

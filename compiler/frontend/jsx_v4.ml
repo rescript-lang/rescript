@@ -8,6 +8,15 @@ let module_access_name config value =
   String.capitalize_ascii config.Jsx_common.module_ ^ "." ^ value
   |> Longident.parse
 
+(* The module of the host elements, such as [<div>] *)
+let elements_module config =
+  match config.Jsx_common.elements with
+  | Some elements -> Longident.parse (String.capitalize_ascii elements)
+  | None -> (
+    match String.lowercase_ascii config.module_ with
+    | "react" -> Lident "ReactDOM"
+    | _generic -> module_access_name config "Elements")
+
 let nolabel = Nolabel
 
 let is_optional str =
@@ -555,7 +564,7 @@ let vb_match_expr named_arg_list expr =
 
 let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
   (* Traverse the component body and force every reachable return expression to
-   be annotated as `Jsx.element`. This walks through the wrapper constructs the
+   be annotated as `React.element`. This walks through the wrapper constructs the
    PPX introduces (fun/newtype/let/sequence) so that the constraint ends up on
    the real return position even after we rewrite the function. *)
   let rec constrain_jsx_return expr =
@@ -1236,8 +1245,8 @@ let try_find_key_prop (props : jsx_props) : (arg_label * expression) option =
     | _ -> None)
 
 let append_children_prop (config : Jsx_common.jsx_config) mapper
-    (component_description : component_description) (props : jsx_props)
-    (children : jsx_children) : jsx_props =
+    (component_description : component_description) ~runtime_loc
+    (props : jsx_props) (children : jsx_children) : jsx_props =
   match children with
   | [] -> props
   | [child] ->
@@ -1246,14 +1255,12 @@ let append_children_prop (config : Jsx_common.jsx_config) mapper
       match component_description with
       | FragmentComponent | UppercasedComponent -> mapper.expr mapper child
       | LowercasedComponent ->
-        let element_binding =
-          match config.module_ |> String.lowercase_ascii with
-          | "react" -> Lident "ReactDOM"
-          | _generic -> module_access_name config "Elements"
-        in
         Exp.apply
           (Exp.ident
-             {txt = Ldot (element_binding, "someElement"); loc = Location.none})
+             {
+               txt = Ldot (elements_module config, "someElement");
+               loc = runtime_loc;
+             })
           [(Nolabel, mapper.expr mapper child)]
     in
     let is_optional =
@@ -1288,8 +1295,13 @@ let mk_react_jsx (config : Jsx_common.jsx_config) mapper loc attrs
     (component_description : component_description) (element_tag : expression)
     (props : jsx_props) (children : jsx_children) : expression =
   let more_than_one_children = List.length children > 1 in
+  (* The source doesn't name the functions of the JSX runtime. An error about
+     them, such as a missing module, is reported at the tag. The location is a
+     ghost, so that the editor doesn't show them there. *)
+  let runtime_loc = {element_tag.pexp_loc with loc_ghost = true} in
   let props_with_children =
-    append_children_prop config mapper component_description props children
+    append_children_prop config mapper component_description ~runtime_loc props
+      children
   in
   let props_record = mk_record_from_props mapper loc props_with_children in
   let jsx_expr, key_and_unit =
@@ -1297,19 +1309,13 @@ let mk_react_jsx (config : Jsx_common.jsx_config) mapper loc attrs
       match component_description with
       | FragmentComponent | UppercasedComponent ->
         module_access_name config jsx_part
-      | LowercasedComponent ->
-        let element_binding =
-          match config.module_ |> String.lowercase_ascii with
-          | "react" -> Lident "ReactDOM"
-          | _generic -> module_access_name config "Elements"
-        in
-        Ldot (element_binding, jsx_part)
+      | LowercasedComponent -> Ldot (elements_module config, jsx_part)
     in
     match try_find_key_prop props with
     | None ->
       ( Exp.ident
           {
-            loc = Location.none;
+            loc = runtime_loc;
             txt =
               mk_element_bind (if more_than_one_children then "jsxs" else "jsx");
           },
@@ -1317,7 +1323,7 @@ let mk_react_jsx (config : Jsx_common.jsx_config) mapper loc attrs
     | Some key_prop ->
       ( Exp.ident
           {
-            loc = Location.none;
+            loc = runtime_loc;
             txt =
               mk_element_bind
                 (if more_than_one_children then "jsxsKeyed" else "jsxKeyed");
