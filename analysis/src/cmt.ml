@@ -38,7 +38,8 @@ let full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths =
         let incremental_cmt =
           if Uri.is_interface uri then
             Some
-              (Filename.concat (Filename.concat directory "incremental")
+              (Filename.concat
+                 (Filename.concat directory "incremental")
                  basename)
           else
             let variants = Filename.dirname directory in
@@ -47,7 +48,8 @@ let full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths =
               let root = Filename.dirname variants in
               let scratch = Filename.concat root "incremental" in
               let relative =
-                Filename.concat (Filename.basename variants)
+                Filename.concat
+                  (Filename.basename variants)
                   (Filename.concat (Filename.basename directory) basename)
               in
               Some (Filename.concat scratch relative)
@@ -61,7 +63,9 @@ let full_from_module_uri ~package ~module_name ~uri ~paths =
   in
   match paths with
   | VariantFamily _ -> (
-    match full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths with
+    match
+      full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths
+    with
     | Some cmt_info -> Some cmt_info
     | None -> read_regular ())
   | _ -> (
