@@ -102,11 +102,15 @@ let suites =
                (Type_utils.paths_to_element_props package
                |> List.map (String.concat "."))
            in
-           check ["ReactDOM.domProps"] (package ());
-           check
-             ["MyLib.Jsx.Elements.props"]
-             (package ~jsx_module:"MyLib.Jsx" ());
            (* React's bindings name the type domProps, other libraries props *)
+           check ["ReactDOM.domProps"; "ReactDOM.props"] (package ());
+           check
+             ["MyLib.Jsx.Elements.props"; "MyLib.Jsx.Elements.domProps"]
+             (package ~jsx_module:"MyLib.Jsx" ());
+           check
+             ["MyLib.Jsx.Elements.props"; "MyLib.Jsx.Elements.domProps"]
+             (package ~jsx_module:"MyLib.Jsx" ~jsx_elements:"MyLib.Jsx.Elements"
+                ());
            check
              ["MyDom.Elements.domProps"; "MyDom.Elements.props"]
              (package ~jsx_elements:"MyDom.Elements" ());
