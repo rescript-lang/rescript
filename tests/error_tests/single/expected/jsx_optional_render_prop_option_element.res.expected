@@ -1,0 +1,19 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_optional_render_prop_option_element.res[0m:[2m19:15-24[0m
+
+  17 [2m│[0m // The option is what the function returns, so `?renderItem` would not 
+     [2m│[0m help
+  18 [2m│[0m let renderItem = n => n > 1 ? Some(React.int(n)) : None
+  [1;31m19[0m [2m│[0m let x = <List [1;31mrenderItem[0m />
+  20 [2m│[0m 
+
+  This has type: [1;31mint => option<React.element>[0m
+  But the component prop [1;33mrenderItem[0m is expected to have type:
+    [1;33mint => React.element[0m
+  
+  The incompatible parts:
+    [1;31moption<React.element>[0m vs [1;33mReact.element[0m [2m(defined as[0m [1;33mJsx.element[0m[2m)[0m
+  
+  You need to unwrap this option to its underlying value first, then turn that value into a JSX element.
+  For [1;33mNone[0m, you can use [1;33mReact.null[0m to output nothing into JSX.

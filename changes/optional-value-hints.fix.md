@@ -1,0 +1,1 @@
+- The hint for passing an option to an optional prop or argument now also appears for an `option<React.element>`, as in `<Card icon />`. The code it suggests now always parses: `?icon` or `icon=?{f(x)}` for a prop, and `~size?` or `~size=?value` for an argument, instead of `?size` or `?value`.
