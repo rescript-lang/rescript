@@ -1626,7 +1626,9 @@ and walk_expression expr t comments =
        if you ever need this, feel free to update process _rest. 
        Comments after the closing tag will already be taking into account by the parent node. *)
     )
-  | Pexp_await expr -> walk_expression expr t comments
+  | Pexp_await expr ->
+    if is_block_expr expr then walk_expression expr t comments
+    else walk_around ~loc:expr.pexp_loc walk_expression expr t comments
   | Pexp_for_of (pattern, expr1, expr2)
   | Pexp_for_await_of (pattern, expr1, expr2) ->
     let leading, inside, trailing =
