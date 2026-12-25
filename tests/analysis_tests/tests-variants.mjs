@@ -19,6 +19,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const require = createRequire(import.meta.url);
 const {
   rescript_exe: compiler,
+  bsc_exe: bsc,
   rescript_editor_analysis_exe: analysis,
   rescript_tools_exe: tools,
 } = require("../../cli/common/bins.cjs");
@@ -255,6 +256,70 @@ try {
     ]),
     "",
   );
+
+  // The editor redirects an explicit private output into its scratch tree.
+  // Read only the scratch CMT belonging to the exact physical source URI.
+  const artifacts = join(work, "lib", "rescript");
+  const scratch = join(artifacts, "incremental");
+  const scratchBody = join(scratch, "Shared.ios.res");
+  const realCmt = join(artifacts, "__variants", "v-ios", "Shared.cmt");
+  const savedCmt = readFileSync(realCmt);
+  mkdirSync(scratch, { recursive: true });
+  writeFileSync(
+    scratchBody,
+    "let scratchOnly = 42\nlet answer = n => n + scratchOnly\n",
+  );
+  const { compiler_args: args } = JSON.parse(
+    command(compiler, ["compiler-args", join(work, ios)]),
+  );
+  const output = args.indexOf("-o");
+  assert(output >= 0);
+  args[output + 1] = join(scratch, args[output + 1]);
+  mkdirSync(dirname(args[output + 1]), { recursive: true });
+  const packageOutput = args.indexOf("-bs-package-output");
+  assert(packageOutput >= 0);
+  args.splice(packageOutput, 2);
+  args[args.length - 1] = scratchBody;
+  command(bsc, args, 0, { cwd: artifacts });
+  assert.deepEqual(readFileSync(realCmt), savedCmt);
+  const incrementalRequest = (kind, file, ...args) =>
+    JSON.parse(
+      command(analysis, [kind, join(work, file), ...args.map(String)], 0, {
+        env: { RESCRIPT_INCREMENTAL_TYPECHECKING: "true" },
+      }),
+    );
+  assert.equal(filename(request("definition", ios, 1, 39)), "Shared.ios.res");
+  const scratchDefinition = incrementalRequest("definition", ios, 1, 25);
+  assert.equal(filename(scratchDefinition), "Shared.ios.res");
+  assert.deepEqual(scratchDefinition.range, {
+    start: { line: 0, character: 4 },
+    end: { line: 0, character: 15 },
+  });
+  assert.match(
+    JSON.stringify(
+      incrementalRequest("hover", ios, 1, 25, scratchBody, "false"),
+    ),
+    /int/,
+  );
+  assert(
+    incrementalRequest("completion", ios, 1, 25, scratchBody).some(
+      item => item.label === "scratchOnly" && item.detail === "int",
+    ),
+  );
+  assert.equal(
+    filename(incrementalRequest("definition", android, 1, 23)),
+    "Shared.android.res",
+  );
+  assert.equal(
+    filename(incrementalRequest("definition", consumer, 0, 21)),
+    "Shared.resi",
+  );
+  rmSync(scratch, { recursive: true, force: true });
+  assert.equal(
+    filename(incrementalRequest("definition", ios, 1, 39)),
+    "Shared.ios.res",
+  );
+  assert.deepEqual(readFileSync(realCmt), savedCmt);
 
   // A rename of the logical module must not discard platform labels.
   const renames = request("rename", consumer, 0, 15, "Renamed");

@@ -27,16 +27,43 @@ let full_for_incremental_cmt ~package ~module_name ~uri =
     | None -> None
   else None
 
+(* A variant's saved CMT identifies its exact physical implementation. The
+   incremental compiler mirrors that output path below the scratch directory. *)
+let full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths =
+  if not !Cfg.in_incremental_typechecking_mode then None
+  else
+    Option.bind (get_cmt_path ~uri paths) (fun cmt ->
+        let directory = Filename.dirname cmt in
+        let basename = Filename.basename cmt in
+        let incremental_cmt =
+          if Uri.is_interface uri then
+            Some
+              (Filename.concat (Filename.concat directory "incremental")
+                 basename)
+          else
+            let variants = Filename.dirname directory in
+            if Filename.basename variants <> "__variants" then None
+            else
+              let root = Filename.dirname variants in
+              let scratch = Filename.concat root "incremental" in
+              let relative =
+                Filename.concat (Filename.basename variants)
+                  (Filename.concat (Filename.basename directory) basename)
+              in
+              Some (Filename.concat scratch relative)
+        in
+        Option.bind incremental_cmt (full_for_cmt ~module_name ~package ~uri))
+
 let full_from_module_uri ~package ~module_name ~uri ~paths =
   let read_regular () =
     Option.bind (get_cmt_path ~uri paths)
       (full_for_cmt ~module_name ~package ~uri)
   in
   match paths with
-  | VariantFamily _ ->
-    (* Incremental CMT filenames currently use the logical module name and
-       cannot distinguish siblings. Never substitute one variant for another. *)
-    read_regular ()
+  | VariantFamily _ -> (
+    match full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths with
+    | Some cmt_info -> Some cmt_info
+    | None -> read_regular ())
   | _ -> (
     match full_for_incremental_cmt ~package ~module_name ~uri with
     | Some cmt_info -> Some cmt_info
