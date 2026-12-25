@@ -392,9 +392,11 @@ module Arr = {
 
 module AllInstanceofTypes = {
   type record = {userName: string}
+  @instanceOf("Blob") type blob
+  @instanceOf("File") type file = private blob
 
-  @get external fileName: File.t => string = "name"
-  @get external blobSize: Blob.t => float = "size"
+  @get external fileName: file => string = "name"
+  @get external blobSize: blob => float = "size"
 
   @unboxed
   type t =
@@ -404,8 +406,8 @@ module AllInstanceofTypes = {
     | Object(record)
     | Date(Date.t)
     | RegExp(Stdlib_RegExp.t)
-    | File(File.t)
-    | Blob(Blob.t)
+    | File(file)
+    | Blob(blob)
     | ArrayBuffer(ArrayBuffer.t)
     | Int8Array(Int8Array.t)
     | Int16Array(Int16Array.t)

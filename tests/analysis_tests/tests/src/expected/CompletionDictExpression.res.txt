@@ -308,7 +308,6 @@ Path color
     "tags": []
   },
   { "detail": "module Bool", "kind": 9, "label": "Bool", "tags": [] },
-  { "detail": "module Blob", "kind": 9, "label": "Blob", "tags": [] },
   { "detail": "module BigInt", "kind": 9, "label": "BigInt", "tags": [] },
   {
     "detail": "module BigInt64Array",

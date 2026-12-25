@@ -21,16 +21,16 @@ function onlyBlob(upload) {
 
 Mocha.describe("Untagged_file_blob_test", () => {
   Mocha.test("a file is not taken for a blob", () => {
-    Test_utils.eq("File \"untagged_file_blob_test.res\", line 25, characters 7-14", "blob", kind(new Blob(["x"])));
-    Test_utils.eq("File \"untagged_file_blob_test.res\", line 26, characters 7-14", "file", kind(new File(["x"], "a.txt")));
+    Test_utils.eq("File \"untagged_file_blob_test.res\", line 28, characters 7-14", "blob", kind(new Blob(["x"])));
+    Test_utils.eq("File \"untagged_file_blob_test.res\", line 29, characters 7-14", "file", kind(new File(["x"], "a.txt")));
   });
   Mocha.test("a blob case alone excludes files", () => {
-    Test_utils.eq("File \"untagged_file_blob_test.res\", line 30, characters 7-14", "blob", onlyBlob(new Blob(["x"])));
-    Test_utils.eq("File \"untagged_file_blob_test.res\", line 31, characters 7-14", "other", onlyBlob(new File(["x"], "a.txt")));
+    Test_utils.eq("File \"untagged_file_blob_test.res\", line 33, characters 7-14", "blob", onlyBlob(new Blob(["x"])));
+    Test_utils.eq("File \"untagged_file_blob_test.res\", line 34, characters 7-14", "other", onlyBlob(new File(["x"], "a.txt")));
   });
   Mocha.test("a file upcasts to a blob", () => {
     let blob = new File(["x"], "a.txt");
-    Test_utils.eq("File \"untagged_file_blob_test.res\", line 36, characters 7-14", "file", kind(blob));
+    Test_utils.eq("File \"untagged_file_blob_test.res\", line 39, characters 7-14", "file", kind(blob));
   });
 });
 

@@ -233,10 +233,10 @@ __metadata:
 
 "rescript-bun@patch:rescript-bun@npm%3A2.1.0#~/.yarn/patches/rescript-bun-npm-2.1.0-d9adc91a04.patch":
   version: 2.1.0
-  resolution: "rescript-bun@patch:rescript-bun@npm%3A2.1.0#~/.yarn/patches/rescript-bun-npm-2.1.0-d9adc91a04.patch::version=2.1.0&hash=422c2f"
+  resolution: "rescript-bun@patch:rescript-bun@npm%3A2.1.0#~/.yarn/patches/rescript-bun-npm-2.1.0-d9adc91a04.patch::version=2.1.0&hash=ffebfb"
   peerDependencies:
     rescript: ">= 12.0.0-alpha.4"
-  checksum: 10c0/aec846f87d07e4433bf3060abcaaae896d2c48e21f7c1f97bdb60733f9ccf458f4b0eeef75906d22638099689fe1faaa9fbb6ae5c039458f1967f9712137e9f5
+  checksum: 10c0/144a5b30bc1a6dcb5430037cefb58b64d46a4d745b0bcdab8c54c2e0b9480bb215a853e79d2db5689949557da8654f3298d2f127d85a96f8d9a3d4d5e522942c
   languageName: node
   linkType: hard
 

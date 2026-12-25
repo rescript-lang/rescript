@@ -121,4 +121,11 @@ let dialog = <dialog onToggle onBeforeToggle=onToggle />
 let details = <details onToggle />
 let popover = <div popover=Auto onToggle />
 
-let toggleSource = (event: JsxEvent.Toggle.t): option<Dom.element> => event->JsxEvent.Toggle.source
+// JSX's Element states every superclass, so it coerces to the Element of
+// other DOM bindings.
+@instanceOf("EventTarget") type webEventTarget
+@instanceOf("Node") type webNode = private webEventTarget
+@instanceOf("Element") type webElement = private webNode
+
+let toggleSource = (event: JsxEvent.Toggle.t): option<webElement> =>
+  (event->JsxEvent.Toggle.source :> option<webElement>)
