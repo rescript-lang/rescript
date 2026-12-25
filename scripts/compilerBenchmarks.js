@@ -652,7 +652,9 @@ function measureProjectBuild(checkout, projectCheckout, results) {
       `${JSON.stringify(config, null, 2)}\n`,
     );
     const scope = path.join(workDir, "node_modules", "@rescript");
-    for (const name of ["react", "react-dom"]) {
+    // Its dependencies are the packages of the vendored rescript-react.
+    for (const dependency of config.dependencies) {
+      const name = path.basename(dependency);
       const from = path.join(
         projectCheckout,
         "packages",

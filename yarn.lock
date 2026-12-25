@@ -172,7 +172,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@rescript/browser-router@workspace:packages/rescript-react/browser-router":
+"@rescript/browser-router@workspace:^, @rescript/browser-router@workspace:packages/rescript-react/browser-router":
   version: 0.0.0-use.local
   resolution: "@rescript/browser-router@workspace:packages/rescript-react/browser-router"
   dependencies:
@@ -1427,6 +1427,7 @@ __metadata:
   resolution: "rescript-tests@workspace:tests/compiler_tests"
   dependencies:
     "@babel/code-frame": "npm:^8.0.6"
+    "@rescript/browser-router": "workspace:^"
     "@rescript/react": "workspace:^"
     "@rescript/react-dom": "workspace:^"
     rescript: "workspace:^"

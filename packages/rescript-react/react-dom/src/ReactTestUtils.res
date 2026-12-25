@@ -86,7 +86,7 @@ module Simulate = {
 
 @val external document: ReactDOMTypes.document = "document"
 
-@send
+@send @return(nullable)
 external querySelector: (ReactDOMTypes.element, string) => option<ReactDOMTypes.element> =
   "querySelector"
 
@@ -97,7 +97,9 @@ external querySelectorAll: (
 ) => Array.arrayLike<ReactDOMTypes.element> = "querySelectorAll"
 
 @get external textContent: ReactDOMTypes.element => string = "textContent"
-@get external body: ReactDOMTypes.document => option<ReactDOMTypes.element> = "body"
+
+@get @return(nullable)
+external body: ReactDOMTypes.document => option<ReactDOMTypes.element> = "body"
 
 @send
 external createElement: (ReactDOMTypes.document, string) => ReactDOMTypes.element = "createElement"
