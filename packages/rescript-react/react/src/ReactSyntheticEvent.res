@@ -21,7 +21,7 @@ let handlePress = (event: pressEvent) => {
 /** The representation of every synthetic event. Use `synthetic` instead. */
 type event<'a>
 
-/** A synthetic event. The type parameter tags the kind of event, e.g. `ReactEvent.Mouse.tag`. */
+/** A synthetic event. The type parameter tags the kind of event: `ReactEvent.Mouse.t`, for example, is `synthetic<ReactEvent.dom<ReactEvent.Mouse.tag>>`. */
 type synthetic<'a> = event<'a>
 
 type tag

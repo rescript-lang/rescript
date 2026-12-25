@@ -1,9 +1,13 @@
 /* The part of synthetic events that doesn't depend on React DOM lives in `ReactSyntheticEvent` (@rescript/react).
  This module adds the DOM-specific members and event types on top of it. */
 
+/** Marks an event as one of React DOM. Functions of `ReactSyntheticEvent` accept such events, but the functions
+ below don't accept the events of other renderers, whose `currentTarget`, for example, isn't a DOM element. */
+type dom<'kind>
+
 /* This names `event` rather than its alias `ReactSyntheticEvent.synthetic`: with one more alias, editor completion
  on some events never returns (a bug in how the compiler's editor analysis resolves aliases). */
-type synthetic<'a> = ReactSyntheticEvent.event<'a>
+type synthetic<'kind> = ReactSyntheticEvent.event<dom<'kind>>
 
 module MakeEventWithType = (
   Type: {
@@ -37,9 +41,17 @@ module MakeEventWithType = (
   @send external persist: Type.t => unit = "persist"
 }
 
-/* Its signature is narrowed in ReactEvent.resi. */
+/* This doesn't include ReactSyntheticEvent, whose functions accept the events of every renderer. */
 module Synthetic = {
-  include ReactSyntheticEvent
+  type tag
+  type t = synthetic<tag>
+
+  @send external preventDefault: synthetic<'a> => unit = "preventDefault"
+  @send external isDefaultPrevented: synthetic<'a> => bool = "isDefaultPrevented"
+  @send external stopPropagation: synthetic<'a> => unit = "stopPropagation"
+  @send external isPropagationStopped: synthetic<'a> => bool = "isPropagationStopped"
+  @get external timeStamp: synthetic<'a> => float = "timeStamp"
+  @send external persist: synthetic<'a> => unit = "persist"
 
   /* With React DOM, these are DOM classes. */
   @get external currentTarget: synthetic<'a> => ReactDOMTypes.element = "currentTarget"

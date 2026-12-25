@@ -1,8 +1,9 @@
 /* This is the whole synthetic event system of ReactJS/ReasonReact. The first module `Synthetic` represents
    the generic synthetic event. The rest are the specific ones.
 
-   `Synthetic` extends the `ReactSyntheticEvent` module from @rescript/react, which binds the members that
-   React DOM and React Native share. Code that doesn't depend on React DOM can use that module instead.
+   The `ReactSyntheticEvent` module from @rescript/react binds the members that React DOM and React Native
+   share. Its functions accept the events of this module too, so code that doesn't depend on React DOM can use
+   it for the events of every renderer. The functions of this module only accept React DOM's.
 
    Targets, native events and other DOM values have the types of `ReactDOMTypes`. Use `:>` to convert them to
    the types of a DOM binding.
@@ -42,12 +43,16 @@
    1. myMouseEvent.preventDefault() -> ReactEvent.Mouse.preventDefault(myMouseEvent)
    2. myKeyboardEvent.which -> ReactEvent.Keyboard.which(myKeyboardEvent)
  */
+/** Marks an event as one of React DOM. Functions of `ReactSyntheticEvent` accept such events, but the functions
+ below don't accept the events of other renderers, whose `currentTarget`, for example, isn't a DOM element. */
+type dom<'kind>
+
 /* This names `event` rather than its alias `ReactSyntheticEvent.synthetic`: with one more alias, editor completion
  on some events never returns (a bug in how the compiler's editor analysis resolves aliases). */
-type synthetic<'a> = ReactSyntheticEvent.event<'a>
+type synthetic<'kind> = ReactSyntheticEvent.event<dom<'kind>>
 
 module Synthetic: {
-  type tag = ReactSyntheticEvent.tag
+  type tag
   type t = synthetic<tag>
   @get external bubbles: synthetic<'a> => bool = "bubbles"
   @get external cancelable: synthetic<'a> => bool = "cancelable"
