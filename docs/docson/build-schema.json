@@ -460,7 +460,8 @@
         "not": { "enum": ["default"] }
       },
       "uniqueItems": true,
-      "description": "Opt in to recognized module filename variant labels. Modules with a named implementation share one ordinary .resi interface and may have an unsuffixed implementation. Declaration order has no meaning; the JavaScript resolver selects the implementation."
+      "examples": [["ios", "android", "native"]],
+      "description": "Recognize module filename suffixes such as ios, android and native. Device.ios.res, Device.android.res, Device.native.res and an optional Device.res are all checked against the shared Device.resi. ReScript emits extensionless imports for Device; the bundler or JavaScript resolver selects the implementation, not the order of these labels."
     },
     "generators": {
       "type": "array",

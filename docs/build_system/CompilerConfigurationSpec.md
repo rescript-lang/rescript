@@ -21,7 +21,7 @@ recommended for new projects.
 | dev-dependencies      | array of string         |                                                             |     [x]      |
 | dev-dependencies      | array of Dependency     | See [Features.md](./Features.md). Build system extension.   |     [x]      |
 | features              | map of string to array  | See [Features.md](./Features.md). Build system extension.   |     [x]      |
-| module-variants       | array of string         | See [ModuleVariants.md](./ModuleVariants.md).                |     [x]      |
+| module-variants       | array of string         | Recognized module filename suffixes.                        |     [x]      |
 | generators            | array of Rule-Generator |                                                             |     [_]      |
 | cut-generators        | boolean                 |                                                             |     [_]      |
 | jsx                   | JSX                     |                                                             |     [x]      |

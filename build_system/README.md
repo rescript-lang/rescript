@@ -93,9 +93,8 @@ there directly; dependencies are on its include path as their
 
 ## Module variant artifacts
 
-See [module variants](../docs/build_system/ModuleVariants.md) for the opt-in
-configuration and resolver behavior. A variant family has one logical CMI,
-CMTI and conservative CMJ. Its physical ASTs are still flat; each implementation
+A variant family has one logical CMI, CMTI and conservative CMJ. Its physical
+ASTs are still flat; each implementation
 owns its CMT and CMJ in `lib/rescript/__variants/v-<label>` or
 `__variants/default`. The latter is only present for a genuine fallback. Private
 implementation directories are not compiler include paths. The shared CMJ is
