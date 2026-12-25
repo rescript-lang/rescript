@@ -1,1 +1,0 @@
-- Type error hints for JSX elements and components now also work when the JSX module declares its own `element` and `component` types instead of aliasing those of the runtime's `Jsx`, and name the module set by a file's `@@jsxConfig` instead of the project's. The playground now names the JSX module in these hints too.

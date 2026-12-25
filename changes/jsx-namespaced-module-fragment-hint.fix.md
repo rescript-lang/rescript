@@ -1,1 +1,0 @@
-- The error for a wrong child of a fragment now says that children of JSX fragments must be elements also when `jsx.module` is the path of a module in a namespace, such as `MyLib.Jsx`.

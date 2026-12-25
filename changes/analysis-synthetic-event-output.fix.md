@@ -1,1 +1,0 @@
-- Editor completion for a callback that takes a JSX library's own `synthetic` event no longer prints debug text into its JSON result, and names the argument `event`.
