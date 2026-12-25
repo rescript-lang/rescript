@@ -1,0 +1,1 @@
+- The source of a record spread whose fields are all overridden is now checked in a `let rec` like any other expression, since it is evaluated. `let rec callback = {...wrap(callback), run: () => 1}`, which compiled with warning 23 and never called `wrap`, is now an error: remove the spread, or build the source without reading the binding.

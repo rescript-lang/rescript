@@ -69,6 +69,57 @@ rec_cell3.hd = 3;
 
 rec_cell3.tl = rec_cell3;
 
+let first = {};
+
+let second = {};
+
+Primitive_object.updateDummy(first, {
+  other: second,
+  back: () => first
+});
+
+Primitive_object.updateDummy(second, {
+  other: undefined,
+  back: () => first
+});
+
+function localPair() {
+  let first = {};
+  let second = {};
+  Primitive_object.updateDummy(first, {
+    other: second,
+    back: () => first
+  });
+  Primitive_object.updateDummy(second, {
+    other: undefined,
+    back: () => first
+  });
+  return first;
+}
+
+let holder = {};
+
+let held = {};
+
+Primitive_object.updateDummy(holder, {
+  held: held,
+  size: 1
+});
+
+Primitive_object.updateDummy(held, {
+  holder: () => holder,
+  weight: 2
+});
+
+function pointsBack(pair) {
+  let other = pair.other;
+  if (other !== undefined) {
+    return other.back() === pair;
+  } else {
+    return false;
+  }
+}
+
 function f3(x) {
   let rec_cell3 = {};
   Primitive_object.updateDummy(rec_cell3, {hd: (x * x | 0) - 6 | 0, tl: rec_cell3});
@@ -77,18 +128,25 @@ function f3(x) {
 
 Mocha.describe("Recursive_records_test", () => {
   Mocha.test("recursive record operations", () => {
-    Test_utils.eq("File \"recursive_records_test.res\", line 57, characters 7-14", a0(rec_cell), 9);
-    Test_utils.eq("File \"recursive_records_test.res\", line 58, characters 7-14", a0(f0(3)), 9);
+    Test_utils.eq("File \"recursive_records_test.res\", line 85, characters 7-14", a0(rec_cell), 9);
+    Test_utils.eq("File \"recursive_records_test.res\", line 86, characters 7-14", a0(f0(3)), 9);
   });
   Mocha.test("recursive inline record operations", () => {
-    Test_utils.eq("File \"recursive_records_test.res\", line 62, characters 7-14", (hd(rec_cell2) + hd(tl_exn(rec_cell2)) | 0) + hd(tl_exn(tl_exn(rec_cell2))) | 0, 9);
+    Test_utils.eq("File \"recursive_records_test.res\", line 90, characters 7-14", (hd(rec_cell2) + hd(tl_exn(rec_cell2)) | 0) + hd(tl_exn(tl_exn(rec_cell2))) | 0, 9);
     let rec_cell2$1 = f2(3);
-    Test_utils.eq("File \"recursive_records_test.res\", line 64, characters 7-14", (hd(rec_cell2$1) + hd(tl_exn(rec_cell2$1)) | 0) + hd(tl_exn(tl_exn(rec_cell2$1))) | 0, 9);
+    Test_utils.eq("File \"recursive_records_test.res\", line 92, characters 7-14", (hd(rec_cell2$1) + hd(tl_exn(rec_cell2$1)) | 0) + hd(tl_exn(tl_exn(rec_cell2$1))) | 0, 9);
+  });
+  Mocha.test("recursive records reading a record built after them", () => {
+    Test_utils.eq("File \"recursive_records_test.res\", line 96, characters 7-14", pointsBack(first), true);
+    Test_utils.eq("File \"recursive_records_test.res\", line 97, characters 7-14", second.back() === first, true);
+    Test_utils.eq("File \"recursive_records_test.res\", line 98, characters 7-14", pointsBack(localPair()), true);
+    Test_utils.eq("File \"recursive_records_test.res\", line 99, characters 7-14", held.holder().held === held, true);
+    Test_utils.eq("File \"recursive_records_test.res\", line 100, characters 7-14", held.holder() === holder, true);
   });
   Mocha.test("recursive variant list operations", () => {
-    Test_utils.eq("File \"recursive_records_test.res\", line 70, characters 7-14", (Stdlib_List.headOrThrow(rec_cell3) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(rec_cell3)) | 0) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(Stdlib_List.tailOrThrow(rec_cell3))) | 0, 9);
+    Test_utils.eq("File \"recursive_records_test.res\", line 106, characters 7-14", (Stdlib_List.headOrThrow(rec_cell3) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(rec_cell3)) | 0) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(Stdlib_List.tailOrThrow(rec_cell3))) | 0, 9);
     let rec_cell3$1 = f3(3);
-    Test_utils.eq("File \"recursive_records_test.res\", line 72, characters 7-14", (Stdlib_List.headOrThrow(rec_cell3$1) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(rec_cell3$1)) | 0) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(Stdlib_List.tailOrThrow(rec_cell3$1))) | 0, 9);
+    Test_utils.eq("File \"recursive_records_test.res\", line 108, characters 7-14", (Stdlib_List.headOrThrow(rec_cell3$1) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(rec_cell3$1)) | 0) + Stdlib_List.headOrThrow(Stdlib_List.tailOrThrow(Stdlib_List.tailOrThrow(rec_cell3$1))) | 0, 9);
   });
 });
 
@@ -101,6 +159,12 @@ export {
   hd,
   tl_exn,
   rec_cell3,
+  first,
+  second,
+  localPair,
+  holder,
+  held,
+  pointsBack,
   f3,
 }
 /*  Not a pure module */
