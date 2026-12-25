@@ -41,6 +41,13 @@ val semantic_string_of_expression : Parsetree.expression -> string option
 (** Return the decoded value when the expression is an ordinary string or a
     non-interpolated backquoted string. *)
 
+val record_fields_of_payload :
+  t -> Parsetree.expression Parsetree.record_element list
+(** The fields of a payload that is a record without a spread, or [[]] *)
+
+val jsx_config_module : t -> string option
+(** The [module_] of the payload of a [@jsxConfig] attribute *)
+
 val string_literal_of_payload : t -> String_literal.string_literal option
 (** Return the string payload of an attribute that denotes a name, keeping its
     source spelling. A backquoted payload is given canonical quoted spelling,

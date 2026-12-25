@@ -20,9 +20,11 @@ external jsxs: (component<'props>, 'props) => element = "jsxs"
 external jsxsKeyed: (component<'props>, 'props, ~key: string=?, @ignore unit) => element = "jsxs"
 
 /* These identity functions and static values below are optional, but lets 
-you move things easily to the `element` type. The only required thing to 
-define though is `array`, which the JSX transform will output. */
+you move things easily to the `element` type. The only required things to 
+define though are `array`, which the JSX transform will output, and `promise`, 
+which it will output for async components. */
 external array: array<element> => element = "%identity"
+external promise: promise<element> => element = "%identity"
 @val external null: element = "null"
 
 external float: float => element = "%identity"

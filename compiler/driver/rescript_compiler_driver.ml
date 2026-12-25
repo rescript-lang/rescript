@@ -41,11 +41,8 @@ module Error_message_utils_support = struct
           ~width:80
 
   let setup () =
-    Error_message_utils.configured_jsx_module ()
-    := Some
-         (match !((Js_config.current ()).jsx_module) with
-         | React -> "React"
-         | Generic {module_name} -> module_name)
+    Error_message_utils.set_configured_jsx_module
+      (Js_config.string_of_jsx_module !((Js_config.current ()).jsx_module))
 end
 
 let set_abs_input_name sourcefile =

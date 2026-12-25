@@ -27,6 +27,13 @@ wrapper required by the JSX runtime. Only one component definition is allowed
 in a module; additional components must be placed in nested modules or
 separate files.
 
+An `async` component returns a promise of an element. Its generated wrapper
+passes that promise to the configured module's `promise` function
+(`React.promise` for React), so a JSX module must declare one to support async
+components, usually as
+`external promise: promise<element> => element = "%identity"`. This does not
+cover a function passed to `React.forwardRef`: the transform drops its `async`.
+
 The same transformation is applied to signatures so the implementation and
 interface expose compatible component types. External components and the
 legacy `componentWithProps` form have separate validation paths; tests for

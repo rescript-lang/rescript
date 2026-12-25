@@ -64,7 +64,8 @@ module V4A5 = {
   }
 
   let make = React.component({
-    let \"SharedPropsWithProps$V4A5" = (props: props<_>): React.element => Jsx.promise(make(props))
+    let \"SharedPropsWithProps$V4A5" = (props: props<_>): React.element =>
+      React.promise(make(props))
     \"SharedPropsWithProps$V4A5"
   })
 }
@@ -80,7 +81,8 @@ module V4A6 = {
   }
 
   let make = React.component({
-    let \"SharedPropsWithProps$V4A6" = (props: props<_>): React.element => Jsx.promise(make(props))
+    let \"SharedPropsWithProps$V4A6" = (props: props<_>): React.element =>
+      React.promise(make(props))
     \"SharedPropsWithProps$V4A6"
   })
 }

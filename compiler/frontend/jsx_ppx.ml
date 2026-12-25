@@ -3,42 +3,19 @@ open Asttypes
 open Parsetree
 open Longident
 
-let get_payload_fields payload =
-  match Ast_payload.unwrap_payload_expression payload with
-  | PStr
-      ({
-         pstr_desc =
-           Pstr_eval ({pexp_desc = Pexp_record (record_fields, None)}, _);
-       }
-      :: _rest) ->
-    record_fields
-  | _ -> []
-
-type config_key = Int | String
-
-let get_jsx_config_by_key ~key ~type_ record_fields =
-  let values =
-    List.filter_map
+let get_int ~key fields =
+  let value =
+    List.find_map
       (fun ({lid; x = expr} : expression record_element) ->
         match lid with
         | {txt = Lident k} when k = key -> (
-          match type_ with
-          | Int -> (
-            match (Ast_payload.unwrap_braces expr).pexp_desc with
-            | Pexp_constant (Pconst_integer (value, None)) -> Some value
-            | _ -> None)
-          | String -> Ast_payload.semantic_string_of_expression expr)
+          match (Ast_payload.unwrap_braces expr).pexp_desc with
+          | Pexp_constant (Pconst_integer (value, None)) -> Some value
+          | _ -> None)
         | _ -> None)
-      record_fields
+      fields
   in
-  match values with
-  | [] -> None
-  | [v] | v :: _ -> Some v
-
-let get_int ~key fields =
-  match fields |> get_jsx_config_by_key ~key ~type_:Int with
-  | None -> None
-  | Some s -> int_of_string_opt s
+  Option.bind value int_of_string_opt
 
 let get_version_expr fields =
   List.find_map
@@ -48,11 +25,9 @@ let get_version_expr fields =
       | _ -> None)
     fields
 
-let get_string ~key fields = fields |> get_jsx_config_by_key ~key ~type_:String
-
 let update_config config payload =
-  let fields = get_payload_fields payload in
-  let module_raw = get_string ~key:"module_" fields in
+  let fields = Ast_payload.record_fields_of_payload payload in
+  let module_raw = Ast_payload.jsx_config_module payload in
   let is_generic =
     match module_raw |> Option.map (fun m -> String.lowercase_ascii m) with
     | Some "react" | None -> false

@@ -1,0 +1,13 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_own_types_config_module.res[0m:[2m12:18[0m
+
+  10 [2m│[0m 
+  11 [2m│[0m @jsx.component
+  [1;31m12[0m [2m│[0m let make = () => [1;31m1[0m
+  13 [2m│[0m 
+
+  This has type: [1;31mint[0m
+  But it's expected to have type: [1;33mMini.element[0m
+  
+  In JSX, all content must be JSX elements. You can convert int to a JSX element with [1;33mMini.int[0m.

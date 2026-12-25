@@ -5,6 +5,10 @@ type extract_concrete_typedecl =
 let configured_jsx_module_key = Request_local.new_key (fun () -> ref None)
 let configured_jsx_module () = Domain.DLS.get configured_jsx_module_key
 
+(* The JSX transform capitalizes the module name it is given, so do the same. *)
+let set_configured_jsx_module module_name =
+  configured_jsx_module () := Some (String.capitalize_ascii module_name)
+
 let with_configured_jsx_module s =
   match !(configured_jsx_module ()) with
   | None -> s
@@ -213,16 +217,46 @@ let is_variant_type ~(extract_concrete_typedecl : extract_concrete_typedecl)
     | _ -> false
   with _ -> false
 
-let is_jsx_element_type ~env ty =
+(* The type [name], such as [element], of the configured JSX module, if that
+   module is in scope and declares it. A builtin type, such as [string] in a
+   library that renders to strings, is not specific to JSX and is left out:
+   only a [Pdot] is a type of some module. *)
+let configured_jsx_type ~env name =
+  match !(configured_jsx_module ()) with
+  | None -> None
+  | Some module_name -> (
+    try
+      let path =
+        Env.lookup_type (Ldot (Longident.parse module_name, name)) env
+      in
+      let {Types.type_params} = Env.find_type path env in
+      (* Expanding a type changes the levels of its arguments, so don't use the
+         declaration's own parameters. *)
+      let args = List.map (fun _ -> Ctype.newvar ()) type_params in
+      let ty = Ctype.newconstr path args in
+      match Ctype.expand_head env ty with
+      | {desc = Tconstr (Pdot _, _, _)} -> Some ty
+      | _ -> None
+    with _ -> None)
+
+(* Whether [ty] is the type [name] of a JSX module. The configured module may
+   define its own types or alias those of the runtime's [Jsx]. [Jsx] is also
+   recognized by itself, for a file that has not loaded the configured module
+   or that uses another one that aliases it. *)
+let is_jsx_type ~env name ty =
   match Ctype.expand_head env ty with
-  | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} -> true
+  | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, type_name, _), _, _)}
+    when type_name = name ->
+    true
+  | {desc = Tconstr _} as ty -> (
+    match configured_jsx_type ~env name with
+    | Some jsx_type -> Ctype.moregeneral env true jsx_type ty
+    | None -> false)
   | _ -> false
 
-let is_jsx_component_type ~env ty =
-  match Ctype.expand_head env ty with
-  | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "component", _), _, _)} ->
-    true
-  | _ -> false
+let is_jsx_element_type ~env ty = is_jsx_type ~env "element" ty
+
+let is_jsx_component_type ~env ty = is_jsx_type ~env "component" ty
 
 (* Whether the clash in [trace] is that of an option of a JSX element, passed as
    it is to an optional prop or argument: that takes the option with [?]. The
@@ -269,6 +303,21 @@ let optional_value_code ~kind ~name loc =
 let print_code_example ppf = function
   | Some (code, _is_punned) -> fprintf ppf ", like: @{<info>%s@}" code
   | None -> ()
+
+(* Whether the hints about converting a value to a JSX element have something
+   to say about a value of type [path]. For others, a later hint may fit, such
+   as the one for a coercion. *)
+let is_convertible_to_jsx_element path =
+  List.exists (Path.same path)
+    Predef.[path_int; path_string; path_float; path_option; path_array]
+
+(* Whether the constructors or fields of [ty] are known *)
+let is_concrete_type ~(extract_concrete_typedecl : extract_concrete_typedecl)
+    ~env ty =
+  try
+    ignore (extract_concrete_typedecl env ty);
+    true
+  with _ -> false
 
 let get_variant_constructors
     ~(extract_concrete_typedecl : extract_concrete_typedecl) ~env ty =
@@ -487,7 +536,8 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       \  - If this function takes a single props record, annotate it with \
        @{<info>@react.componentWithProps@}\n\
       \  - If this is already a valid component-like value, wrap it with \
-       @{<info>React.component(...)@}"
+       @{<info>%s(...)@}"
+      (with_configured_jsx_module "component")
   | Some IfReturn, _ ->
     fprintf ppf
       "\n\n\
@@ -524,7 +574,8 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       \  - Extract it to a component annotated with @{<info>@react.component@} \
        or @{<info>@react.componentWithProps@}\n\
       \  - If this is already a valid component-like value, wrap it with \
-       @{<info>React.component(...)@}"
+       @{<info>%s(...)@}"
+      (with_configured_jsx_module "component")
   | _, Some (_, {desc = Tconstr (p2, _, _)}) when Path.same Predef.path_dict p2
     ->
     fprintf ppf
@@ -569,14 +620,14 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       (match suggested_rewrite with
       | Some rewrite -> rewrite
       | None -> "")
-  | ( _,
-      Some
-        ( {desc = Tconstr (p, type_params, _)},
-          {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} )
-    )
-    when not (is_jsx_element_option_for_optional ~env type_clash_context trace)
-    -> (
-    (* Looking for a JSX element but got something else *)
+  | _, Some ({desc = Tconstr (p, type_params, _)}, expected)
+    when is_convertible_to_jsx_element p
+         && is_jsx_element_type ~env expected
+         && (not
+               (is_jsx_element_option_for_optional ~env type_clash_context trace))
+         && not (is_concrete_type ~extract_concrete_typedecl ~env expected) -> (
+    (* Looking for a JSX element but got something else. A JSX module may also
+       declare [element] as a variant; the hints for variants fit it better. *)
     let print_jsx_msg ?(extra = "") name target_fn =
       fprintf ppf
         "@,\

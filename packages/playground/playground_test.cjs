@@ -1,6 +1,7 @@
 // Playground bundle is UMD module
 // It uses `module.exports` in current context, or fallback to `globalThis`
 const assert = require("node:assert/strict");
+const { stripVTControlCharacters } = require("node:util");
 const { rescript_compiler } = require("./compiler.js");
 
 require("./packages/compiler-builtins/cmij.js");
@@ -204,3 +205,24 @@ assert.equal(nextLambdaResult.lambda_optimized.trim(), "(makeblock module/export
 assert.doesNotMatch(nextLambdaResult.lambda_optimized, /compute/);
 
 console.log("-- Playground optimized Lambda test complete --");
+
+// Error hints about JSX must also work for a JSX module with its own types
+{
+  const { errors } = compiler.rescript.compile(`
+    module React = {
+      type element
+      type component<'props>
+      type fragmentProps = {children?: element}
+      @module("react/jsx-runtime")
+      external jsx: (component<'props>, 'props) => element = "jsx"
+      @module("react/jsx-runtime")
+      external jsxFragment: component<fragmentProps> = "Fragment"
+    }
+
+    let x = <> {"a"} </>
+  `);
+  assert.match(
+    stripVTControlCharacters(errors[0].fullMsg),
+    /You can convert string to a JSX element with React\.string/,
+  );
+}

@@ -55,6 +55,20 @@ let jsx_component_expr config ~loc expr =
     (Exp.ident ~loc {loc; txt = module_access_name config "component"})
     [(Nolabel, expr)]
 
+(* An async component returns a promise of an element. The JSX module's
+   [promise] turns it into an element. The source doesn't have this call, so
+   the compiler reports a missing or mistyped [promise] at the component's
+   name, [name_loc]. The name of the function has a ghost location, so that
+   the editor doesn't show [promise] there. The identifier expression doesn't:
+   reanalyze takes the use of [promise] from it. *)
+let jsx_component_result config ~is_async ~name_loc expr =
+  if is_async then
+    let loc = {name_loc with Location.loc_ghost = true} in
+    Exp.apply ~loc
+      (Exp.ident ~loc:name_loc {loc; txt = module_access_name config "promise"})
+      [(Nolabel, {expr with pexp_loc = loc})]
+  else expr
+
 (* Finds the name of the variable the binding is assigned to, otherwise raises Invalid_argument *)
 let rec get_fn_name binding =
   match binding with
@@ -642,7 +656,8 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
           (Typ.constr (Location.mknoloc @@ Lident "props") [Typ.any ()])
     in
     let inner_expression =
-      Jsx_common.async_component ~async:is_async inner_expression
+      jsx_component_result config ~is_async ~name_loc:binding_pat_loc
+        inner_expression
     in
     let full_expression =
       (* React component name should start with uppercase letter *)
@@ -895,7 +910,8 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
           [(Nolabel, Exp.ident {txt = Lident "props"; loc})]
       in
       let applied_expression =
-        Jsx_common.async_component ~async:is_async applied_expression
+        jsx_component_result config ~is_async ~name_loc:binding.pvb_pat.ppat_loc
+          applied_expression
       in
       let applied_expression = constrain_jsx_return applied_expression in
       let wrapper_expr =
