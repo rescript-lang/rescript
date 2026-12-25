@@ -15,10 +15,6 @@ module Parser : sig
 
   val extract_text_at_loc : Location.t -> string
 
-  val extract_value_at_loc : Location.t -> string
-  (** The source of the expression at the location, with the [await] in front of
-      it: that is lowered to a call located at its operand. *)
-
   val parse_source : (string -> Parsetree.structure * comment list) ref
 
   val reprint_source : (Parsetree.structure -> comment list -> string) ref
@@ -30,6 +26,9 @@ module Parser : sig
     ?mapper:(Parsetree.expression -> Parsetree.expression option) ->
     Warnings.loc ->
     string option
+
+  val print_expr : Parsetree.expression -> string
+  (** The source of an expression, without its comments *)
 end = struct
   type comment
 
@@ -55,18 +54,6 @@ end = struct
         extract_location_string ~src loc
       with _ -> ""
 
-  let extract_value_at_loc (loc : Location.t) =
-    let text = extract_text_at_loc loc in
-    let line_start = {loc.loc_start with pos_cnum = loc.loc_start.pos_bol} in
-    let before =
-      extract_text_at_loc
-        {loc with loc_start = line_start; loc_end = loc.loc_start}
-      |> String.trim
-    in
-    if text <> "" && String.ends_with ~suffix:"await" before then
-      "await " ^ text
-    else text
-
   let parse_expr_at_loc loc =
     let sub_src = extract_text_at_loc loc in
     let parsed, comments = !parse_source sub_src in
@@ -76,6 +63,8 @@ end = struct
 
   let wrap_in_structure exp =
     [{Parsetree.pstr_desc = Pstr_eval (exp, []); pstr_loc = Location.none}]
+
+  let print_expr exp = !reprint_source (wrap_in_structure exp) [] |> String.trim
 
   let reprint_expr_at_loc ?(mapper = fun _ -> None) loc =
     match parse_expr_at_loc loc with
@@ -257,9 +246,9 @@ let optional_value_code ~kind ~name loc =
   let name =
     Res_printer.print_ident_like name |> Res_doc.to_string ~width:max_int
   in
-  let value = Parser.extract_value_at_loc loc in
-  match !Parser.parse_source value with
-  | [{pstr_desc = Pstr_eval (expression, _)}], _ ->
+  match Parser.parse_expr_at_loc loc with
+  | Some (expression, _) ->
+    let value = Parser.print_expr expression in
     let is_punned = value = name in
     let code =
       match (kind, expression) with
@@ -275,7 +264,7 @@ let optional_value_code ~kind ~name loc =
       | `Argument, _ -> "~" ^ name ^ "=?" ^ value
     in
     Some (code, is_punned)
-  | _ -> None
+  | None -> None
 
 let print_code_example ppf = function
   | Some (code, _is_punned) -> fprintf ppf ", like: @{<info>%s@}" code

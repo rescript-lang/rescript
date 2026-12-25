@@ -466,7 +466,7 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
     match result.pexp_desc with
     | Pexp_await e ->
       check_await ~async_context ~loc;
-      Ast_await.create_await_expression e
+      Ast_await.create_await_expression ~loc e
     | Pexp_for_await_of _ ->
       check_await ~async_context ~loc;
       result

@@ -1,10 +1,10 @@
 
   [1;31mWe've found a bug for you![0m
-  [36m/.../fixtures/optional_fn_argument_pass_option_await.res[0m:[2m3:64-67[0m
+  [36m/.../fixtures/optional_fn_argument_pass_option_await.res[0m:[2m3:58-67[0m
 
   1 [2m│[0m let card = (~size=1, ()) => size
   2 [2m│[0m 
-  [1;31m3[0m [2m│[0m let f = async (size: promise<option<int>>) => card(~size=await [1;31msize[0m, ())
+  [1;31m3[0m [2m│[0m let f = async (size: promise<option<int>>) => card(~size=[1;31mawait size[0m, ())
   4 [2m│[0m 
 
   This has type: [1;31moption<int>[0m
