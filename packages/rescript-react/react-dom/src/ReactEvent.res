@@ -1,7 +1,7 @@
 /* The part of synthetic events that doesn't depend on React DOM lives in `ReactSyntheticEvent` (@rescript/react).
  This module adds the DOM-specific members and event types on top of it. */
 
-/** Marks an event as one of React DOM. Functions of `ReactSyntheticEvent` accept such events, but the functions
+/** Marks an event as one of React DOM's. Functions of `ReactSyntheticEvent` accept such events, but the functions
  below don't accept the events of other renderers, whose `currentTarget`, for example, isn't a DOM element. */
 type dom<'kind>
 
@@ -68,7 +68,8 @@ module Synthetic = {
   @get external type_: synthetic<'a> => string = "type"
 }
 
-/* Cast any event type to the general synthetic type. This is safe, since synthetic is more general */
+/* Casts any event of React DOM to the general `Synthetic.t`. This is safe, since `Synthetic.t` is more general.
+ To get a `ReactSyntheticEvent.t`, use `ReactSyntheticEvent.toSyntheticEvent`. */
 external toSyntheticEvent: synthetic<'a> => Synthetic.t = "%identity"
 
 module Clipboard = {
