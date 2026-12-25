@@ -29,24 +29,14 @@ let new_bs_package ~root_path =
         | Some (`String suffix) -> suffix
         | _ -> ".js"
       in
-      let generic_jsx_module =
-        let jsx_config = config |> Yojson_helpers.get "jsx" in
-        match jsx_config with
-        | Some jsx_config -> (
-          match jsx_config |> Yojson_helpers.get "module" with
-          | Some (`String m) when String.lowercase_ascii m <> "react" ->
-            (* As the JSX transform does *)
-            Some (String.capitalize_ascii m)
-          | _ -> None)
-        | None -> None
-      in
-      let jsx_elements_module =
-        match config |> Yojson_helpers.get "jsx" with
-        | Some jsx_config -> (
-          match jsx_config |> Yojson_helpers.get "elements" with
-          | Some (`String m) -> Some (String.capitalize_ascii m)
-          | _ -> None)
-        | None -> None
+      let jsx_setting name =
+        match
+          Option.bind
+            (Yojson_helpers.get "jsx" config)
+            (Yojson_helpers.get name)
+        with
+        | Some (`String value) -> Some value
+        | _ -> None
       in
       let autocomplete =
         match config |> Yojson_helpers.get "editor" with
@@ -163,8 +153,8 @@ let new_bs_package ~root_path =
              |> List.map (fun path -> path @ ["place holder"])
            in
            {
-             generic_jsx_module;
-             jsx_elements_module;
+             generic_jsx_module = None;
+             jsx_elements_module = None;
              suffix;
              root_path;
              project_files;
@@ -173,7 +163,9 @@ let new_bs_package ~root_path =
              opens;
              namespace;
              autocomplete;
-           }))
+           }
+           |> configure_jsx ~module_:(jsx_setting "module")
+                ~elements:(jsx_setting "elements")))
     | None -> None
   in
 
