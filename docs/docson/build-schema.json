@@ -357,10 +357,12 @@
         },
         "module": {
           "type": "string",
+          "pattern": "^[^./]+(\\.[A-Z][A-Za-z0-9_'$]*)*$",
           "description": "JSX module. Either \"react\" for React, or (since v11.1) the module of another JSX library to apply a generic JSX transform. For a library with a namespace, give the whole path, such as \"MyLib.Jsx\"."
         },
         "elements": {
           "type": "string",
+          "pattern": "^[^./]+(\\.[A-Z][A-Za-z0-9_'$]*)*$",
           "description": "The module that defines the host elements of JSX, such as <div>, if it is not the default: `ReactDOM` for React, and the submodule `Elements` of `module` for another JSX library. With React, it requires `version` to be set. It can be in another package than `module`; a package that uses host elements must list that package in its dependencies."
         },
         "preserve": {

@@ -27,6 +27,7 @@ val strings : string -> string -> Yojson.Safe.t -> string list
 val pascal_case : string -> string
 val is_upper_flat_case : string -> bool
 val is_module_name : string -> bool
+val module_path : string -> string -> Yojson.Safe.t -> string
 val compiler_flags : string -> string -> Yojson.Safe.t -> string list
 
 val dependency_alias :

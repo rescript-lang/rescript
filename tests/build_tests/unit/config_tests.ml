@@ -249,6 +249,25 @@ let validation_tests =
         with Config.Error message -> contains message "jsx.version"
       in
       check rejected "unsupported JSX versions are rejected without panicking";
+      List.iter
+        (fun field ->
+          write_file path
+            (Printf.sprintf
+               {|{"name":"jsx-file-path","jsx":{"version":4,"%s":"./OwnDom"}}|}
+               field);
+          let rejected =
+            try
+              ignore (Config.load path);
+              false
+            with Config.Error message ->
+              message
+              = Printf.sprintf
+                  {|%s: field "jsx.%s" must be a module or the path of one, such as "MyLib" or "MyLib.Jsx", but it is "./OwnDom"|}
+                  path field
+          in
+          check rejected
+            ("jsx." ^ field ^ " rejects a value that is not a module path"))
+        ["module"; "elements"];
       write_file path {|{"name":"_","namespace":true}|};
       let rejected =
         try

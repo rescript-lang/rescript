@@ -213,12 +213,13 @@ let decode_jsx path fields =
     let module_ =
       match optional_member "module" jsx with
       | None -> []
-      | Some value -> ["-bs-jsx-module"; string path "jsx.module" value]
+      | Some value -> ["-bs-jsx-module"; module_path path "jsx.module" value]
     in
     let elements =
       match optional_member "elements" jsx with
       | None -> []
-      | Some value -> ["-bs-jsx-elements"; string path "jsx.elements" value]
+      | Some value ->
+        ["-bs-jsx-elements"; module_path path "jsx.elements" value]
     in
     let preserve =
       match optional_member "preserve" jsx with
