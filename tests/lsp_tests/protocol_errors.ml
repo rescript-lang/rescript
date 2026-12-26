@@ -69,7 +69,7 @@ let%expect_test "converts unexpected request exceptions to internal errors" =
       let error =
         request_error client
           (Client_request.UnknownRequest
-             {meth = "textDocument/openCompiled"; params = Some (`Assoc [])})
+             {meth = "rescript/openCompiled"; params = Some (`Assoc [])})
       in
       Jsonrpc.Response.Error.yojson_of_t error
       |> Yojson.Safe.pretty_to_string |> print_endline;
@@ -81,6 +81,25 @@ let%expect_test "converts unexpected request exceptions to internal errors" =
       "code": -32603,
       "message": "uncaught exception"
     }
+    original
+    |}]
+
+let%expect_test "dispatches custom requests in the rescript namespace" =
+  with_project (fun ~root:_ ~doc client ->
+      List.iter
+        (fun meth ->
+          let error =
+            request_error client
+              (Client_request.UnknownRequest {meth; params = None})
+          in
+          assert (error.code = Jsonrpc.Response.Error.Code.InvalidParams);
+          print_endline error.message)
+        ["rescript/openCompiled"; "rescript/createInterface"];
+      check_document client doc);
+  [%expect
+    {|
+    Invalid params for request rescript/openCompiled, expected a TextDocumentIdentifier
+    Invalid params for request rescript/createInterface, expected a TextDocumentIdentifier
     original
     |}]
 

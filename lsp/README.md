@@ -276,14 +276,19 @@ warning number. Monorepo compiler-log discovery uses `cmt_scan` build roots in
 
 | Name | Behavior |
 | --- | --- |
-| `textDocument/openCompiled` | Resolves the compiled JavaScript file for a source document. |
-| `textDocument/createInterface` | Creates an interface from compiled metadata; fails if it already exists. |
+| `rescript/openCompiled` | Custom request resolving the compiled JavaScript file for a source document. |
+| `rescript/createInterface` | Custom request creating an interface from compiled metadata; fails if it already exists. |
 | `textDocument/switchImplementationInterface` | Resolves the corresponding implementation/interface. |
 | `rescript/openCompiled` | Execute-command navigation to compiled JavaScript. |
 | `rescript/createInterface` | Execute-command interface creation and opening. |
 | `rescript/switchImplementationInterface` | Execute-command navigation between implementation and interface. |
 | `rescript/dumpServerState` | Writes a temporary `.json` dump of session state and opens it. |
 | `rescript/dumpCmt` | Writes a temporary `.txt` dump of typed metadata and opens it. |
+
+The custom requests are direct JSON-RPC methods taking a
+`TextDocumentIdentifier` and returning one. Execute commands with the same names
+are dispatched through `workspace/executeCommand` and use command arguments
+instead of request parameters.
 
 Advertised execute-command IDs and code-action commands append a random
 per-session suffix, such as `rescript/openCompiled:<instance>`, so multiple

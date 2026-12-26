@@ -68,7 +68,7 @@ let with_dependency ~in_source f =
 let open_compiled doc =
   Client_request.UnknownRequest
     {
-      meth = "textDocument/openCompiled";
+      meth = "rescript/openCompiled";
       params =
         Some
           (Jsonrpc.Structured.t_of_yojson

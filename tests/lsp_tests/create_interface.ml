@@ -4,7 +4,7 @@ open Types
 let create_interface doc =
   Client_request.UnknownRequest
     {
-      meth = "textDocument/createInterface";
+      meth = "rescript/createInterface";
       params =
         Some
           (Jsonrpc.Structured.t_of_yojson

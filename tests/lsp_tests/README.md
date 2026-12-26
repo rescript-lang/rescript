@@ -17,7 +17,7 @@ LSP positions, recalculated after removing marker lines and uncommenting code.
 | `sem`, `hig` | `semantic_tokens.ml` | `textDocument/semanticTokens/full` |
 | `hov` | `hover.ml`, `hover_jsx.ml` | `textDocument/hover` |
 | `she` | `signature_help.ml` | `textDocument/signatureHelp` |
-| `int` | `create_interface.ml` | `textDocument/createInterface` (custom) |
+| `int` | `create_interface.ml` | `rescript/createInterface` (custom) |
 | `ref` | `references.ml` | `textDocument/references` |
 | `pre` | `prepare_rename.ml` | `textDocument/prepareRename` |
 | `ren` | `rename.ml` | `textDocument/rename` |

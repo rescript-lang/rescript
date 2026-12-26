@@ -5,7 +5,7 @@ let make_error ?(code = Jsonrpc.Response.Error.Code.InternalError) message =
   Jsonrpc.Response.Error.make ~message ~code ()
 
 module Open_compiled_file = struct
-  let meth = "textDocument/openCompiled"
+  let meth = "rescript/openCompiled"
 
   (* Custom request to open compiled file
 
@@ -43,7 +43,7 @@ module Open_compiled_file = struct
 end
 
 module Create_interface_file = struct
-  let meth = "textDocument/createInterface"
+  let meth = "rescript/createInterface"
 
   let make ~uri ~cmi_uri ~(state : State.t) =
     match Document.kind_of_uri uri with
