@@ -230,42 +230,24 @@ let get_jsx_labels ~component_path ~find_type_of_value ~package ~state =
             (name, t, env))
       | _ -> []
     in
+    let rec get_props_fields (t : Types.type_expr) =
+      match t.desc with
+      | Tlink t1 | Tsubst t1 | Tpoly (t1, []) -> get_props_fields t1
+      | Tconstr (path, type_args, _) when Path.last path = "props" ->
+        get_fields ~path ~type_args
+      | _ -> []
+    in
     let rec get_labels (t : Types.type_expr) =
       match t.desc with
       | Tlink t1 | Tsubst t1 | Tpoly (t1, []) -> get_labels t1
-      | Tconstr (p, [props_type], _) when Path.name p = "React.component" -> (
-        let rec get_props_type (t : Types.type_expr) =
-          match t.desc with
-          | Tlink t1 | Tsubst t1 | Tpoly (t1, []) -> get_props_type t1
-          | Tconstr (path, type_args, _) when Path.last path = "props" ->
-            Some (path, type_args)
-          | _ -> None
-        in
-        match props_type |> get_props_type with
-        | Some (path, type_args) -> get_fields ~path ~type_args
-        | None -> [])
-      | Tarrow
-          ({lbl = Nolabel; typ = {desc = Tconstr (path, type_args, _)}} :: _, _)
-        when Path.last path = "props" ->
-        get_fields ~path ~type_args
-      | Tconstr (cl_path, [{desc = Tconstr (path, type_args, _)}; _], _)
-        when Path.name cl_path = "React.componentLike"
-             && Path.last path = "props" ->
-        (* JSX V4 external or interface *)
-        get_fields ~path ~type_args
-      | Tarrow ({lbl = Nolabel; typ} :: _, _) -> (
-        (* Component without the JSX PPX, like a make fn taking a hand-written
-           type props. *)
-        let rec dig_to_constr typ =
-          match typ.Types.desc with
-          | Tlink t1 | Tsubst t1 | Tpoly (t1, []) -> dig_to_constr t1
-          | Tconstr (path, type_args, _) when Path.last path = "props" ->
-            Some (path, type_args)
-          | _ -> None
-        in
-        match dig_to_constr typ with
-        | None -> []
-        | Some (path, type_args) -> get_fields ~path ~type_args)
+      (* [component<props>] or [componentLike<props, element>] of any JSX
+         module: which one is configured doesn't matter, since the argument
+         must be a [props] type. *)
+      | Tconstr (path, props_type :: _, _)
+        when List.mem (Path.last path) ["component"; "componentLike"] ->
+        get_props_fields props_type
+      (* A function taking [props], also when written without the JSX PPX *)
+      | Tarrow ({lbl = Nolabel; typ} :: _, _) -> get_props_fields typ
       | _ -> []
     in
     typ |> get_labels
