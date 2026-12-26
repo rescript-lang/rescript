@@ -1,0 +1,1 @@
+- Fix a runtime crash on load when recursive functions only call each other in a cycle.
