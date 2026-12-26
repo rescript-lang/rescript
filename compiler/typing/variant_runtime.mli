@@ -40,9 +40,21 @@ module Instance : sig
 
   val to_string : t -> string
 
-  val is_subclass : t -> of_:t -> bool
-  (** Whether every instance of the first is an instance of [of_] too, without
-      the two being the same class. *)
+  val of_unresolved_module : class_name -> bool
+  (** Whether the class is of a relative module, as in
+      [@module("./shapes.js")], in a file compiled without a package. In a
+      package the class names the file the path leads to ([File]). Without one
+      it keeps the path as written, which does not say which file that is, so
+      two declarations with the same path may name two classes. *)
+
+  val extends : t list -> t -> of_:t -> bool
+  (** Whether the class of the first instance is a subclass of the class of
+      [of_] by the chains of all these instances together. Two declarations
+      of a class can state different superclasses: with the chain Alpha,
+      Middle, Base of one instance and the chain Beta, Middle of another,
+      Beta is a subclass of Base too. A class [of_unresolved_module] is only
+      the same class in two chains that state the same superclasses after
+      it. Apply it to the list once and use the result for all pairs. *)
 end
 
 type block_type =

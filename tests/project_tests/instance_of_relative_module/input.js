@@ -218,6 +218,19 @@ assert.deepEqual(
   ["./shapes.js", "instance_of_relative_module/src/shapes/shapes.js"],
 );
 
+// Without a package, one relative path in two directories can name two
+// classes. Their superclasses are not combined, so they do not contradict
+// each other, also where one of them is a case, and the superclasses that
+// the chains agree on still order the checks.
+await plainImports(["left/Left.res"]);
+await plainImports(["right/Right.res"]);
+const twoMiddles = await bsc(["-I", "left", "-I", "right", "TwoMiddles.res"], {
+  cwd: plain,
+});
+assert.equal(twoMiddles.status, 0, twoMiddles.stderr);
+assert.match(twoMiddles.stdout, /if \(value instanceof Beta\)/);
+assert.match(twoMiddles.stdout, /if \(crossed instanceof ShapesJs\.Middle\)/);
+
 /**
  * `bsc` fails on a file of `plain` with `message`.
  *

@@ -8,6 +8,10 @@ globalThis.ClassIdentityElement = class ClassIdentityElement extends globalThis.
 }
 globalThis.ClassIdentityInput = class ClassIdentityInput extends globalThis.ClassIdentityElement {}
 globalThis.ClassIdentityEvent = class ClassIdentityEvent {}
+globalThis.ClassIdentityBase = class ClassIdentityBase {}
+globalThis.ClassIdentityMiddle = class ClassIdentityMiddle extends globalThis.ClassIdentityBase {}
+globalThis.ClassIdentityAlpha = class ClassIdentityAlpha extends globalThis.ClassIdentityMiddle {}
+globalThis.ClassIdentityBeta = class ClassIdentityBeta extends globalThis.ClassIdentityMiddle {}
 `)
 
 // Another package's declarations of the same classes
@@ -19,6 +23,64 @@ module View = {
 // A third package's declaration, which states no superclass
 module Slice = {
   @instanceOf("ClassIdentityElement") type element
+}
+
+// Two packages' chains of the same classes, which an untagged variant
+// combines: one says Middle extends Base, the other only that Beta extends
+// Middle. Beta is still checked before Base, although Middle has no case.
+module Chains = {
+  module One = {
+    @instanceOf("ClassIdentityBase") type base
+    @instanceOf("ClassIdentityMiddle") type middle = private base
+    @instanceOf("ClassIdentityAlpha") type alpha = private middle
+  }
+
+  module Other = {
+    @instanceOf("ClassIdentityMiddle") type middle
+    @instanceOf("ClassIdentityBeta") type beta = private middle
+
+    @new external makeBeta: unit => beta = "ClassIdentityBeta"
+  }
+
+  @unboxed type t = Base(One.base) | Alpha(One.alpha) | Beta(Other.beta)
+
+  let kind = value =>
+    switch value {
+    | Base(_) => "base"
+    | Alpha(_) => "alpha"
+    | Beta(_) => "beta"
+    }
+}
+
+// Declarations that contradict each other about Base and Middle. At most one
+// of the two is a case, so the order of the cases is still clear: Alpha and
+// Beta are subclasses of Base by either declaration.
+module ContradictingElsewhere = {
+  module Wrong = {
+    @instanceOf("ClassIdentityMiddle") type middle
+    @instanceOf("ClassIdentityBase") type base = private middle
+    @instanceOf("ClassIdentityBeta") type beta = private base
+
+    @new external makeBeta: unit => beta = "ClassIdentityBeta"
+  }
+
+  @unboxed type noCase = Alpha(Chains.One.alpha) | Beta(Wrong.beta)
+
+  let noCaseKind = value =>
+    switch value {
+    | Alpha(_) => "alpha"
+    | Beta(_) => "beta"
+    }
+
+  @unboxed
+  type oneCase = Base(Chains.One.base) | Alpha(Chains.One.alpha) | Beta(Wrong.beta)
+
+  let oneCaseKind = value =>
+    switch value {
+    | Base(_) => "base"
+    | Alpha(_) => "alpha"
+    | Beta(_) => "beta"
+    }
 }
 
 // Two packages' declarations of the classes that a module exports
@@ -73,5 +135,15 @@ describe(__MODULE__, () => {
     let cell = ref(Some(input :> View.element))
     let domCell = (cell :> ref<option<Class_identity_dom.element>>)
     ok(__LOC__, same(domCell, cell))
+  })
+
+  test("the chains of all cases order the class checks", () => {
+    eq(__LOC__, "beta", Chains.kind(Beta(Chains.Other.makeBeta())))
+  })
+
+  test("a contradiction that involves at most one case is accepted", () => {
+    open ContradictingElsewhere
+    eq(__LOC__, "beta", noCaseKind(Beta(Wrong.makeBeta())))
+    eq(__LOC__, "beta", oneCaseKind(Beta(Wrong.makeBeta())))
   })
 })

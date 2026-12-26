@@ -245,7 +245,48 @@ let check_invariant ~(consts : (Location.t * tag) list)
                ( loc,
                  InvalidUntaggedVariantDefinition (AtMostOneOfKind block_type)
                ));
-        Hashtbl.add kinds key ())
+        Hashtbl.add kinds key ());
+  (* A subclass is checked before its superclasses, so two cases cannot each be
+     a subclass of the other. Their types can say so when they come from
+     declarations that contradict each other: one says Element extends Node,
+     another that Node extends Element. A contradiction about classes that are
+     no cases leaves the order of the cases clear, so it is accepted. *)
+  let class_cases =
+    List.filter_map
+      (function
+        | ( loc,
+            Untagged {tag; block_type = InstanceType (Class {name} as instance)}
+          ) ->
+          Some (loc, tag.name, name, instance)
+        | _, (Untagged _ | Tagged _) -> None)
+      (List.rev blocks)
+  in
+  let extends =
+    Instance.extends
+      (List.filter_map
+         (function
+           | _, Untagged {block_type = InstanceType instance} -> Some instance
+           | _, (Untagged _ | Tagged _) -> None)
+         blocks)
+  in
+  List.iter
+    (fun (loc, case1, class1, instance1) ->
+      List.iter
+        (fun (_, case2, class2, instance2) ->
+          if
+            class1 <> class2
+            && extends instance1 ~of_:instance2
+            && extends instance2 ~of_:instance1
+          then
+            raise
+              (Error
+                 ( loc,
+                   InvalidUntaggedVariantDefinition
+                     (ContradictingSuperclasses
+                        ( (case1, Instance.class_name_to_string class1),
+                          (case2, Instance.class_name_to_string class2) )) )))
+        class_cases)
+    class_cases
 
 (* A constructor without [@as] is represented by its name *)
 

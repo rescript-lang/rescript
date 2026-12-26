@@ -9,11 +9,61 @@ globalThis.ClassIdentityElement = class ClassIdentityElement extends globalThis.
 }
 globalThis.ClassIdentityInput = class ClassIdentityInput extends globalThis.ClassIdentityElement {}
 globalThis.ClassIdentityEvent = class ClassIdentityEvent {}
+globalThis.ClassIdentityBase = class ClassIdentityBase {}
+globalThis.ClassIdentityMiddle = class ClassIdentityMiddle extends globalThis.ClassIdentityBase {}
+globalThis.ClassIdentityAlpha = class ClassIdentityAlpha extends globalThis.ClassIdentityMiddle {}
+globalThis.ClassIdentityBeta = class ClassIdentityBeta extends globalThis.ClassIdentityMiddle {}
 ;
 
 let View = {};
 
 let Slice = {};
+
+let One = {};
+
+let Other = {};
+
+function kind(value) {
+  if (value instanceof ClassIdentityAlpha) {
+    return "alpha";
+  } else if (value instanceof ClassIdentityBeta) {
+    return "beta";
+  } else {
+    return "base";
+  }
+}
+
+let Chains = {
+  One: One,
+  Other: Other,
+  kind: kind
+};
+
+let Wrong = {};
+
+function noCaseKind(value) {
+  if (value instanceof ClassIdentityAlpha) {
+    return "alpha";
+  } else {
+    return "beta";
+  }
+}
+
+function oneCaseKind(value) {
+  if (value instanceof ClassIdentityAlpha) {
+    return "alpha";
+  } else if (value instanceof ClassIdentityBeta) {
+    return "beta";
+  } else {
+    return "base";
+  }
+}
+
+let ContradictingElsewhere = {
+  Wrong: Wrong,
+  noCaseKind: noCaseKind,
+  oneCaseKind: oneCaseKind
+};
 
 let Three = {};
 
@@ -45,27 +95,34 @@ function same(a, b) {
 
 Mocha.describe("Class_identity_test", () => {
   Mocha.test("a class type coerces to another declaration of its class", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 58, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 59, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 60, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 120, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 121, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 122, characters 7-14", input === input);
   });
   Mocha.test("a class type coerces to a declaration that states fewer classes", () => {
-    Test_utils.ok("File \"class_identity_test.res\", line 65, characters 7-14", input === input);
-    Test_utils.ok("File \"class_identity_test.res\", line 66, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 127, characters 7-14", input === input);
+    Test_utils.ok("File \"class_identity_test.res\", line 128, characters 7-14", input === input);
   });
   Mocha.test("two declarations of a class are equal inside other types", () => {
     let elements = [input];
-    Test_utils.eq("File \"class_identity_test.res\", line 72, characters 7-14", 1, elements.length);
+    Test_utils.eq("File \"class_identity_test.res\", line 134, characters 7-14", 1, elements.length);
     let cell = {
       contents: input
     };
-    Test_utils.ok("File \"class_identity_test.res\", line 75, characters 7-14", cell === cell);
+    Test_utils.ok("File \"class_identity_test.res\", line 137, characters 7-14", cell === cell);
+  });
+  Mocha.test("the chains of all cases order the class checks", () => Test_utils.eq("File \"class_identity_test.res\", line 141, characters 7-14", "beta", kind(new ClassIdentityBeta())));
+  Mocha.test("a contradiction that involves at most one case is accepted", () => {
+    Test_utils.eq("File \"class_identity_test.res\", line 146, characters 7-14", "beta", noCaseKind(new ClassIdentityBeta()));
+    Test_utils.eq("File \"class_identity_test.res\", line 147, characters 7-14", "beta", oneCaseKind(new ClassIdentityBeta()));
   });
 });
 
 export {
   View,
   Slice,
+  Chains,
+  ContradictingElsewhere,
   Three,
   Scene,
   Shapes,
