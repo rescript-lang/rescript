@@ -572,16 +572,24 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
          })
       args
   | Pmakedict -> (
+    (* Dict literals always have this shape, a call of [Primitive_dict.make] may
+       not *)
+    let invalid_rows () =
+      Loc_report.raise_errorf ~loc
+        "Primitive_dict.make expects an array literal of pairs whose keys are \
+         string literals. Use Dict.fromArray instead."
+    in
     match args with
     | [{expression_desc = Array items}] ->
       E.obj
-        (items
-        |> List.filter_map (fun (exp : J.expression) ->
-            match exp.expression_desc with
-            | Caml_block ([{expression_desc = Str txt}; expr], _, _) ->
-              Some (Js_op.Lit txt, expr)
-            | _ -> None))
-    | _ -> assert false)
+        (List.map
+           (fun (exp : J.expression) ->
+             match exp.expression_desc with
+             | Caml_block ([{expression_desc = Str txt}; expr], _, _) ->
+               (Js_op.Lit txt, expr)
+             | _ -> invalid_rows ())
+           items)
+    | _ -> invalid_rows ())
   | Parray_spread -> E.runtime_call Primitive_modules.array "spread" args
   | Plist_spread -> E.runtime_call Primitive_modules.list "spread" args
   | Pdict_spread ->

@@ -1,0 +1,8 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/makedict_key_not_literal.res[0m:[2m1:19-59[0m
+
+  [1;31m1[0m [2m│[0m let make = key => [1;31mPrimitive_dict.make([("a", 1), (key, 2)])[0m
+  2 [2m│[0m 
+
+  Primitive_dict.make expects an array literal of pairs whose keys are string literals. Use Dict.fromArray instead.
