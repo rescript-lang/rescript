@@ -1,0 +1,1 @@
+- Clearer type errors for async functions: they no longer treat the function body as an argument of a call, and a call without `await` inside a recursive async function shows the annotated type, such as `promise<int>`.

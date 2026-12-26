@@ -40,8 +40,6 @@ let dict = "Primitive_dict"
 
 let object_ = "Primitive_object"
 
-let promise = "Primitive_promise"
-
 let module_ = "Primitive_module"
 
 let option = "Primitive_option"

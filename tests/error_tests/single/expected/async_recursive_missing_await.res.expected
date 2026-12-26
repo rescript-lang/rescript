@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/async_recursive_missing_await.res[0m:[2m1:44-51[0m
+
+  [1;31m1[0m [2m│[0m let rec f = async (n): int => n == 0 ? 0 : [1;31mf(n - 1)[0m + 1
+  2 [2m│[0m 
+
+  This has type: [1;31mpromise<int>[0m
+  But it's expected to have type: [1;33mint[0m
+
+  - Did you mean to await this promise before using it?
