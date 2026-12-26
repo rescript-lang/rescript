@@ -937,8 +937,11 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
         jsx_component_expr config ~loc internal_expression
       in
 
-      Vb.mk ~attrs:modified_binding.pvb_attributes
-        (Pat.var {txt = fn_name; loc})
+      (* The component has the location of the function it wraps, so that
+         reanalyze and the editor find it in the source. *)
+      let name_loc = binding.pvb_pat.ppat_loc in
+      Vb.mk ~loc:binding.pvb_loc ~attrs:binding.pvb_attributes
+        (Pat.var ~loc:name_loc {txt = fn_name; loc = name_loc})
         internal_expression
     in
 

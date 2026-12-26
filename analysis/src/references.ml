@@ -330,7 +330,8 @@ let rec definition ~state ~(file : File.t) ~package stamp (tip : Tip.t) =
 (* The constructors and fields of an included type have no location: use
    those of the type it copies, and [own] for any other type. *)
 and label_definition ~state ~file ~package stamp tip ~own =
-  match Process_extra.include_origin ~file stamp tip with
+  let exported_values = Process_extra.exported_values ~file in
+  match Process_extra.include_origin ~file ~exported_values stamp tip with
   | Origin origin when origin <> stamp ->
     definition ~state ~file ~package origin tip
   | Other_file (module_name, path) ->
@@ -442,11 +443,14 @@ type references = {
    origin of an origin is itself, so these are the stamps with the origin of
    [stamp]. *)
 let include_family ~(file : File.t) stamp (tip : Tip.t) =
-  let origin = Process_extra.include_origin ~file stamp tip in
+  let include_origin =
+    let exported_values = Process_extra.exported_values ~file in
+    fun stamp -> Process_extra.include_origin ~file ~exported_values stamp tip
+  in
+  let origin = include_origin stamp in
   let family = ref [stamp] in
   let add stamp _ =
-    if Process_extra.include_origin ~file stamp tip = origin then
-      family := stamp :: !family
+    if include_origin stamp = origin then family := stamp :: !family
   in
   (match tip with
   | Value -> Stamps.iter_values add file.stamps

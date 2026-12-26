@@ -1,12 +1,15 @@
 
   Scanning AsyncJsxModule.cmt Source:AsyncJsxModule.res
+  addDeclaration_ Value +make AsyncJsxModule.res:8:6 path:+AsyncJsxModule.WithProps
   addDeclaration_ RecordLabel name AsyncJsxModule.res:5:16 path:+AsyncJsxModule.WithProps.props
   addDeclaration_ RecordLabel name AsyncJsxModule.res:5:16 path:+AsyncJsxModule.WithProps.props
-  addDeclaration_ Value +make AsyncJsxModule.res:9:6 path:+AsyncJsxModule.WithProps
-  add_type_reference AsyncJsxModule.res:9:66 --> AsyncJsxModule.res:5:16
-  add_value_reference AsyncJsxModule.res:9:6 --> AsyncJsxModule.res:9:20
-  add_value_reference AsyncJsxModule.res:9:6 --> AsyncJsxModuleRuntime.res:5:0
-  add_value_reference AsyncJsxModule.res:9:6 --> AsyncJsxModuleRuntime.res:13:4
+  add_type_reference AsyncJsxModule.res:8:66 --> AsyncJsxModule.res:5:16
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModule.res:8:20
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModuleRuntime.res:5:0
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModule.res:8:6
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModuleRuntime.res:13:4
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModuleRuntime.res:4:0
+  add_value_reference AsyncJsxModule.res:11:13 --> AsyncJsxModule.res:8:6
   Scanning AsyncJsxModuleRuntime.cmt Source:AsyncJsxModuleRuntime.res
   addDeclaration_ Value +promise AsyncJsxModuleRuntime.res:13:4 path:+AsyncJsxModuleRuntime
   add_value_reference AsyncJsxModuleRuntime.res:13:4 --> AsyncJsxModuleRuntime.res:13:14
@@ -44,6 +47,108 @@
   add_type_reference _none_:1:-1 --> ComponentAsProp.res:6:20
   add_type_reference _none_:1:-1 --> ComponentAsProp.res:6:34
   add_value_reference ComponentAsProp.res:6:4 --> React.res:22:0
+  Scanning ComponentWithProps.cmt Source:ComponentWithProps.res
+  addDeclaration_ Value +make ComponentWithProps.res:9:6 path:+ComponentWithProps.Sync
+  addDeclaration_ Value +make ComponentWithProps.res:15:6 path:+ComponentWithProps.SyncInferred
+  addDeclaration_ Value +make ComponentWithProps.res:21:6 path:+ComponentWithProps.Async
+  addDeclaration_ Value +make ComponentWithProps.res:27:6 path:+ComponentWithProps.Generic
+  addDeclaration_ Value +usedByUsesHelper ComponentWithProps.res:30:4 path:+ComponentWithProps
+  addDeclaration_ Value +make ComponentWithProps.res:35:6 path:+ComponentWithProps.UsesHelper
+  addDeclaration_ Value +make ComponentWithProps.res:40:2 path:+ComponentWithProps.WithSignature
+  addDeclaration_ Value +make ComponentWithProps.res:61:6 path:+ComponentWithProps.Unused
+  addDeclaration_ Value +make ComponentWithProps.res:67:6 path:+ComponentWithProps.UnusedAsync
+  addDeclaration_ Value +make ComponentWithProps.res:73:10 path:+ComponentWithProps.UnusedRecursive
+  addDeclaration_ Value +usedByUnused ComponentWithProps.res:79:4 path:+ComponentWithProps
+  addDeclaration_ Value +make ComponentWithProps.res:84:6 path:+ComponentWithProps.UnusedWithHelper
+  addDeclaration_ RecordLabel name ComponentWithProps.res:7:16 path:+ComponentWithProps.Sync.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:7:16 path:+ComponentWithProps.Sync.props
+  add_type_reference ComponentWithProps.res:9:44 --> ComponentWithProps.res:7:16
+  add_value_reference ComponentWithProps.res:9:6 --> ComponentWithProps.res:9:14
+  add_value_reference ComponentWithProps.res:9:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:9:6 --> ComponentWithProps.res:9:6
+  add_value_reference ComponentWithProps.res:9:6 --> React.res:22:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:13:16 path:+ComponentWithProps.SyncInferred.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:13:16 path:+ComponentWithProps.SyncInferred.props
+  add_type_reference ComponentWithProps.res:15:35 --> ComponentWithProps.res:13:16
+  add_value_reference ComponentWithProps.res:15:6 --> ComponentWithProps.res:15:13
+  add_value_reference ComponentWithProps.res:15:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:15:6 --> ComponentWithProps.res:15:6
+  add_value_reference ComponentWithProps.res:15:6 --> React.res:22:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:19:16 path:+ComponentWithProps.Async.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:19:16 path:+ComponentWithProps.Async.props
+  add_type_reference ComponentWithProps.res:21:50 --> ComponentWithProps.res:19:16
+  add_value_reference ComponentWithProps.res:21:6 --> ComponentWithProps.res:21:20
+  add_value_reference ComponentWithProps.res:21:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:21:6 --> ComponentWithProps.res:21:6
+  add_value_reference ComponentWithProps.res:21:6 --> React.res:10:0
+  add_value_reference ComponentWithProps.res:21:6 --> React.res:22:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:25:16 path:+ComponentWithProps.Generic.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:25:16 path:+ComponentWithProps.Generic.props
+  add_type_reference ComponentWithProps.res:27:44 --> ComponentWithProps.res:25:16
+  add_value_reference ComponentWithProps.res:27:6 --> ComponentWithProps.res:27:14
+  add_value_reference ComponentWithProps.res:27:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:27:6 --> ComponentWithProps.res:27:6
+  add_value_reference ComponentWithProps.res:27:6 --> React.res:22:0
+  add_value_reference ComponentWithProps.res:30:4 --> ComponentWithProps.res:30:23
+  add_value_reference ComponentWithProps.res:30:4 --> React.res:9:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:33:16 path:+ComponentWithProps.UsesHelper.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:33:16 path:+ComponentWithProps.UsesHelper.props
+  add_type_reference ComponentWithProps.res:35:48 --> ComponentWithProps.res:33:16
+  add_value_reference ComponentWithProps.res:35:6 --> ComponentWithProps.res:35:14
+  add_value_reference ComponentWithProps.res:35:6 --> ComponentWithProps.res:30:4
+  add_value_reference ComponentWithProps.res:35:6 --> ComponentWithProps.res:35:6
+  add_value_reference ComponentWithProps.res:35:6 --> React.res:22:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:39:16 path:+ComponentWithProps.WithSignature.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:42:16 path:+ComponentWithProps.WithSignature.props
+  addDeclaration_ Value +make ComponentWithProps.res:44:6 path:+ComponentWithProps.WithSignature
+  add_type_reference ComponentWithProps.res:44:44 --> ComponentWithProps.res:42:16
+  add_value_reference ComponentWithProps.res:44:6 --> ComponentWithProps.res:44:14
+  add_value_reference ComponentWithProps.res:44:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:44:6 --> ComponentWithProps.res:44:6
+  add_value_reference ComponentWithProps.res:44:6 --> React.res:22:0
+  add_value_reference ComponentWithProps.res:48:3 --> ComponentWithProps.res:9:6
+  add_value_reference ComponentWithProps.res:49:3 --> ComponentWithProps.res:15:6
+  add_value_reference ComponentWithProps.res:50:3 --> ComponentWithProps.res:21:6
+  add_value_reference ComponentWithProps.res:51:3 --> ComponentWithProps.res:27:6
+  add_value_reference ComponentWithProps.res:52:3 --> ComponentWithProps.res:35:6
+  add_value_reference ComponentWithProps.res:53:3 --> ComponentWithProps.res:40:2
+  addDeclaration_ RecordLabel name ComponentWithProps.res:59:16 path:+ComponentWithProps.Unused.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:59:16 path:+ComponentWithProps.Unused.props
+  add_type_reference ComponentWithProps.res:61:44 --> ComponentWithProps.res:59:16
+  add_value_reference ComponentWithProps.res:61:6 --> ComponentWithProps.res:61:14
+  add_value_reference ComponentWithProps.res:61:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:61:6 --> ComponentWithProps.res:61:6
+  add_value_reference ComponentWithProps.res:61:6 --> React.res:22:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:65:16 path:+ComponentWithProps.UnusedAsync.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:65:16 path:+ComponentWithProps.UnusedAsync.props
+  add_type_reference ComponentWithProps.res:67:50 --> ComponentWithProps.res:65:16
+  add_value_reference ComponentWithProps.res:67:6 --> ComponentWithProps.res:67:20
+  add_value_reference ComponentWithProps.res:67:6 --> React.res:9:0
+  add_value_reference ComponentWithProps.res:67:6 --> ComponentWithProps.res:67:6
+  add_value_reference ComponentWithProps.res:67:6 --> React.res:10:0
+  add_value_reference ComponentWithProps.res:67:6 --> React.res:22:0
+  addDeclaration_ RecordLabel depth ComponentWithProps.res:71:16 path:+ComponentWithProps.UnusedRecursive.props
+  addDeclaration_ RecordLabel depth ComponentWithProps.res:71:16 path:+ComponentWithProps.UnusedRecursive.props
+  add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:10
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:22:0
+  add_type_reference ComponentWithProps.res:76:59 --> ComponentWithProps.res:71:16
+  add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:18
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:24:0
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:5:0
+  add_type_reference ComponentWithProps.res:74:4 --> ComponentWithProps.res:71:16
+  add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:18
+  add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:10
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:22:0
+  add_value_reference ComponentWithProps.res:79:4 --> ComponentWithProps.res:79:19
+  add_value_reference ComponentWithProps.res:79:4 --> React.res:9:0
+  addDeclaration_ RecordLabel name ComponentWithProps.res:82:16 path:+ComponentWithProps.UnusedWithHelper.props
+  addDeclaration_ RecordLabel name ComponentWithProps.res:82:16 path:+ComponentWithProps.UnusedWithHelper.props
+  add_type_reference ComponentWithProps.res:84:44 --> ComponentWithProps.res:82:16
+  add_value_reference ComponentWithProps.res:84:6 --> ComponentWithProps.res:84:14
+  add_value_reference ComponentWithProps.res:84:6 --> ComponentWithProps.res:79:4
+  add_value_reference ComponentWithProps.res:84:6 --> ComponentWithProps.res:84:6
+  add_value_reference ComponentWithProps.res:84:6 --> React.res:22:0
+  add_value_reference ComponentWithProps.res:40:2 --> ComponentWithProps.res:44:6
   Scanning ContextOptionalArgs.cmt Source:ContextOptionalArgs.res
   addDeclaration_ Value +dispatchNotificationContext ContextOptionalArgs.res:2:6 path:+ContextOptionalArgs.NotificationProvider
   addDeclaration_ Value +make ContextOptionalArgs.res:8:8 path:+ContextOptionalArgs.NotificationProvider.Provider
@@ -2065,6 +2170,26 @@
   BucklescriptAnnotations.res:22:1-68
   bar is never used
 
+  Warning Dead Value With Side Effects
+  ComponentWithProps.res:60:3-83
+  Unused.make is never used and could have side effects
+
+  Warning Dead Value With Side Effects
+  ComponentWithProps.res:66:3-89
+  UnusedAsync.make is never used and could have side effects
+
+  Warning Dead Value With Side Effects
+  ComponentWithProps.res:72:3-179
+  UnusedRecursive.make is never used and could have side effects
+
+  Warning Dead Value
+  ComponentWithProps.res:79:1-45
+  usedByUnused is never used
+
+  Warning Dead Value With Side Effects
+  ComponentWithProps.res:83:3-83
+  UnusedWithHelper.make is never used and could have side effects
+
   Warning Dead Exception
   DeadExn.res:7:1-15
   DeadE is never raised or passed as value
@@ -3389,4 +3514,4 @@
   VariantsWithPayload.res:96:23-32
   variant1Object.R is a variant case which is never constructed
   
-  Analysis reported 341 issues (Incorrect Dead Annotation:1, Warning Dead Exception:2, Warning Dead Module:24, Warning Dead Type:100, Warning Dead Value:181, Warning Dead Value With Side Effects:8, Warning Redundant Optional Argument:7, Warning Unused Argument:18)
+  Analysis reported 346 issues (Incorrect Dead Annotation:1, Warning Dead Exception:2, Warning Dead Module:24, Warning Dead Type:100, Warning Dead Value:182, Warning Dead Value With Side Effects:12, Warning Redundant Optional Argument:7, Warning Unused Argument:18)
