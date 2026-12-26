@@ -7593,7 +7593,17 @@ and parse_signature_item_region pending_signature_items p =
         Parser.err ~start_pos:attr_loc.loc_start ~end_pos:attr_loc.loc_end p
           (Diagnostics.message (Error_messages.attribute_without_node attr));
         Some Recover.default_signature_item
-      | _ -> None))
+      | [] -> (
+        match Parser.peek p with
+        | Lident ("external" | "exception" | "open") as token ->
+          (* Escaped, so a name, which starts no item. Returning [None] would
+             end the signature: [Grammar.is_signature_item_start] takes the
+             word for the keyword. Skip it as [parse_region] skips any other
+             token. *)
+          Parser.err p (Diagnostics.unexpected token p.breadcrumbs);
+          Parser.next p;
+          parse_signature_item_region pending_signature_items p
+        | _ -> None)))
 [@@progress Parser.next, Parser.expect]
 
 (* module rec module-name :  module-type  { and module-name:  module-type } *)

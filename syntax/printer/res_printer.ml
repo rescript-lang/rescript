@@ -1611,7 +1611,20 @@ and print_manifest ~state typ cmt_tbl =
 and print_type_declaration2 ?inline_record_definitions ~state ~rec_flag
     (td : Parsetree.type_declaration) cmt_tbl i =
   let name =
-    let doc = print_ident_like td.Parsetree.ptype_name.txt in
+    let doc =
+      match td with
+      (* [type rec] with nothing after it on its line: a name on the next
+         line would make it recursive, see [starts_type_rec] *)
+      | {
+       ptype_name = {txt = "rec"};
+       ptype_params = [];
+       ptype_kind = Ptype_abstract;
+       ptype_manifest = None;
+      }
+        when i = 0 && rec_flag = Doc.nil ->
+        Doc.text "\\\"rec\""
+      | {ptype_name = {txt}} -> print_ident_like txt
+    in
     print_comments doc cmt_tbl td.ptype_name.loc
   in
   print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign:"="
