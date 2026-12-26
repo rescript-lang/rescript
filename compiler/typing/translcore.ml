@@ -873,17 +873,9 @@ let rec cut n l =
 (* Translation of expressions *)
 
 (* JS catch can receive a ReScript exception or a raw throw. If the handler
-   inspects [fv], bind [fv] to [Primitive_exceptions.internalToException raw]
-   so matching sees a ReScript value. Pure [throw v] is not an inspect:
-   rethrow the raw JS value. *)
-let wrap_exn loc arg =
-  apply
-    (prim
-       ~primitive:(Pfield (0, Fld_module {name = "internalToException"}))
-       ~args:
-         [global_module (Ident.create_persistent Primitive_modules.exceptions)]
-       loc)
-    [arg] loc
+   inspects [fv], convert the raw value first ([Pcaught_to_exn]), so matching
+   sees a ReScript value. Pure [throw v] is not an inspect: rethrow the raw JS
+   value. *)
 let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
   let rec hit_list_snd : 'a. ('a * _) list -> bool =
    fun x -> Ext_list.exists_snd x hit
@@ -927,7 +919,10 @@ let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
 let pack_trywith_exn id handler =
   if exception_id_destructed handler id then
     let raw_id = Ident.create ("raw_" ^ id.name) in
-    (raw_id, let_ StrictOpt id (wrap_exn Location.none (var raw_id)) handler)
+    ( raw_id,
+      let_ StrictOpt id
+        (prim ~primitive:Pcaught_to_exn ~args:[var raw_id] Location.none)
+        handler )
   else (id, handler)
 
 let extract_directive_for_fn exp =

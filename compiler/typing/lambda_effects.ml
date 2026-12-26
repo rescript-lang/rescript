@@ -93,7 +93,7 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
      proxy traps *)
   | Pdict_spread | Pjs_object_get _ | Pjs_object_set _ | Pdebugger
   (* Runtime calls, like the [Lapply] they were parsed into *)
-  | Parray_spread | Plist_spread | Pjs_fn_method
+  | Parray_spread | Plist_spread | Pcaught_to_exn | Pjs_fn_method
   (* Await promise *)
   | Pawait
   (* TODO *)

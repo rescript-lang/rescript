@@ -1,0 +1,1 @@
+- Compiling a `catch` that inspects the exception no longer needs the compiled files of `Primitive_exceptions`.

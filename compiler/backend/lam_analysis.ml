@@ -70,9 +70,9 @@ let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
     | Pjsx _ | Pjs_object_get _ | Pjs_object_set _ | Praise | Pobjcomp _
     | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Parraylength
     | Parrayrefu | Parraysetu | Parrayrefs | Pdict_has | Pawait | Pimport _
-    | Pinit_mod | Pupdate_mod | Pcreate_extension _ | Praw_js_code _
-    | Pjs_fn_method | Ptagged_template _ | Pdict_spread | Parray_spread
-    | Plist_spread ->
+    | Pinit_mod | Pupdate_mod | Pcreate_extension _ | Pcaught_to_exn
+    | Praw_js_code _ | Pjs_fn_method | Ptagged_template _ | Pdict_spread
+    | Parray_spread | Plist_spread ->
       false)
   | Llet _ | Lletrec _ | Lapply _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
   | Lstaticcatch _ | Ltrywith _ | Ltryfinally _ | Lsequence _ | Lwhile _
