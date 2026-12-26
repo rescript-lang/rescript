@@ -1,4 +1,3 @@
-// Note: this is exposed to support syntax
 external mutableCell: ('a, list<'a>) => list<'a> = "#makemutablelist"
 
 @set external unsafeMutateTail: (list<'a>, list<'a>) => unit = "tl"
@@ -21,6 +20,8 @@ let concat = (left, right) =>
     result
   }
 
+// The compiler calls this for list spreads. The name is also part of the v0 AST
+// for PPXes (see compiler/ast0/ast_mapper_to0.ml), so it must not change.
 let spread = lists =>
   switch lists {
   | [] => list{}
