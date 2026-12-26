@@ -1,10 +1,6 @@
 'use strict';
 
 
-function length(prim) {
-  return prim.length;
-}
-
 function get(xs, index) {
   if (index < 0 || index >= xs.length) {
     throw {
@@ -34,7 +30,6 @@ function spread(arrays) {
   return result;
 }
 
-exports.length = length;
 exports.get = get;
 exports.spread = spread;
 /* No side effect */

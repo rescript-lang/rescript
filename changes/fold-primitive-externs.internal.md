@@ -1,0 +1,1 @@
+- Remove dead code from the runtime's `Primitive_*` modules, and fold the `Primitive_array_extern`, `Primitive_int_extern` and `Primitive_string_extern` modules into the modules that use them.
