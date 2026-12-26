@@ -35,8 +35,6 @@ module O = {
   @get_index external get_value: (t, key) => t = ""
 }
 
-let updateDummy = Primitive_object_extern.updateDummy
-
 /** [compare x y] returns [0] if [x] is equal to [y],
     a negative integer if [x] is less than [y],
     and a positive integer if [x] is greater than [y].

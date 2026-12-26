@@ -7,10 +7,6 @@ let Primitive_string = require("./Primitive_string.cjs");
 let for_in = (function(o,foo){
         for (var x in o) { foo(x) }});
 
-function updateDummy(prim0, prim1) {
-  Object.assign(prim0, prim1);
-}
-
 function compare(a, b) {
   if (a === b) {
     return 0;
@@ -338,7 +334,6 @@ function max(x, y) {
   }
 }
 
-exports.updateDummy = updateDummy;
 exports.compare = compare;
 exports.equal = equal;
 exports.notequal = notequal;

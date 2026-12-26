@@ -3,7 +3,6 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Stdlib_List from "@rescript/runtime/lib/es6/Stdlib_List.mjs";
-import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
 
 let rec_cell = {};
 
@@ -13,7 +12,7 @@ rec_cell.next = rec_cell;
 
 function f0(x) {
   let rec_cell = {};
-  Primitive_object.updateDummy(rec_cell, {
+  Object.assign(rec_cell, {
     content: (x * x | 0) - 6 | 0,
     next: rec_cell
   });
@@ -32,7 +31,7 @@ rec_cell2.next = rec_cell2;
 
 function f2(x) {
   let rec_cell2 = {};
-  Primitive_object.updateDummy(rec_cell2, {
+  Object.assign(rec_cell2, {
     TAG: "Cons",
     content: (x * x | 0) - 6 | 0,
     next: rec_cell2
@@ -71,7 +70,7 @@ rec_cell3.tl = rec_cell3;
 
 function f3(x) {
   let rec_cell3 = {};
-  Primitive_object.updateDummy(rec_cell3, {hd: (x * x | 0) - 6 | 0, tl: rec_cell3});
+  Object.assign(rec_cell3, {hd: (x * x | 0) - 6 | 0, tl: rec_cell3});
   return rec_cell3;
 }
 
