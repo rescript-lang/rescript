@@ -477,12 +477,11 @@ runGetTest({
   }),
   get: i => {
     let opt = i["a"];
-    let opt$1 = opt !== undefined ? opt.concat([
+    if (opt !== undefined) {
+      return opt.concat([
         4,
         5
-      ]) : undefined;
-    if (opt$1 !== undefined) {
-      return opt$1;
+      ]);
     } else {
       return [];
     }
