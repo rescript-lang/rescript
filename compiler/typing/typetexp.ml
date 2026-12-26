@@ -957,6 +957,40 @@ let report_error env ppf = function
         name name replacement package;
       print_other_causes ();
       spellcheck ()
+    | Lident
+        (("Dom" | "Dom_storage" | "Dom_storage2" | "Blob" | "File") as name)
+    | Ldot (Lident "Stdlib", (("Blob" | "File") as name)) ->
+      (* [Blob] and [File] were reached through the opened [Stdlib] *)
+      let advice =
+        match name with
+        | "Dom" ->
+          (* A class type coerces to another declaration of its class only
+             when it states all of that declaration's superclasses, so the
+             example states Element's *)
+          "Use a DOM binding library (with React, ReactDOM.element), or \
+           declare the classes with all their superclasses: \
+           @instanceOf(\"EventTarget\") type eventTarget, then \
+           @instanceOf(\"Node\") type node = private eventTarget, then \
+           @instanceOf(\"Element\") type element = private node. For \
+           Dom.Storage, bind localStorage and sessionStorage yourself."
+        | "Blob" ->
+          "Use the types of a DOM binding library, or declare the class, such \
+           as @instanceOf(\"Blob\") type blob."
+        | "File" ->
+          "Use the types of a DOM binding library, or declare the class as a \
+           subclass of Blob: @instanceOf(\"Blob\") type blob, then \
+           @instanceOf(\"File\") type file = private blob."
+        | _ ->
+          "Use a DOM binding library, or bind localStorage and sessionStorage \
+           yourself."
+      in
+      Format.fprintf ppf
+        "@[<v>@{<info>The module or file %a can't be found.@}@,\
+         The standard library's %s was removed in ReScript 13.@,\
+         - %s@,"
+        Printtyp.longident lid name advice;
+      print_other_causes ();
+      spellcheck ()
     | Lident (("ReactDOM" | "ReactEvent" | "RescriptReactRouter") as name) ->
       let package =
         match name with
