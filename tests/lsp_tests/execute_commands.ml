@@ -51,6 +51,11 @@ let%expect_test "opens server state as JSON in a unique temporary file" =
       let inspect content =
         let open Yojson.Safe.Util in
         let state = Yojson.Safe.from_string content in
+        let analysis_state = state |> member "analysis_state" |> to_assoc in
+        assert (
+          List.sort String.compare (List.map fst analysis_state)
+          = ["cmt_cache"; "packages_by_root"; "root_for_uri"]);
+        List.iter (fun (_, value) -> ignore (to_assoc value)) analysis_state;
         let document =
           state |> member "store" |> member (Uri.to_string doc.uri)
         in
