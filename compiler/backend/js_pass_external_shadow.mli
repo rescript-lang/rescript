@@ -24,3 +24,6 @@
 
 (* Rewrite to using globalThis when shadowing would break @val/@scope globals. *)
 val program : imports:J.module_id list -> J.program -> J.program
+
+val raw_declared : J.expression -> string list
+(** The names that an expression declares if it is a [%%raw] program. *)

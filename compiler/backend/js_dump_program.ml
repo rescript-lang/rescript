@@ -58,9 +58,13 @@ let extract_file_comments (x : J.deps_program) =
   (comments, {x with program = {x.program with block = new_block}})
 
 (* The initial scope for printing [x], reserving the raw JS names it refers
-   to so that renamed locals can't capture them. *)
+   to so that renamed locals can't capture them. Toplevel bindings avoid a
+   name that [%%raw] declares only where the program also reads it as a JS
+   global: a [%raw] snippet may read a ReScript binding of that name by its
+   name. *)
 let initial_scope (x : J.program) =
   let names = ref Set_string.empty in
+  let raw = ref Set_string.empty in
   let super = Js_record_iter.super in
   let self =
     {
@@ -68,10 +72,22 @@ let initial_scope (x : J.program) =
       ident =
         (fun _ id ->
           if Ext_ident.is_js id then names := Set_string.add id.name !names);
+      expression =
+        (fun self expr ->
+          raw :=
+            List.fold_left
+              (fun acc n -> Set_string.add n acc)
+              !raw
+              (Js_pass_external_shadow.raw_declared expr);
+          super.expression self expr);
     }
   in
   self.program self x;
-  Ext_pp_scope.reserve Ext_pp_scope.empty !names
+  (* A generated [$N] suffix or temporary must not take any name a [%%raw]
+     program declares either *)
+  Ext_pp_scope.reserve Ext_pp_scope.empty
+    ~declared:(Set_string.inter !raw !names)
+    (Set_string.union !raw !names)
 
 let program f cxt (x : J.program) =
   P.at_least_two_lines f;

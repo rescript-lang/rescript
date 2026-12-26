@@ -448,13 +448,16 @@ let compile ?on_optimized_lambda (output_prefix : string)
   |> Js_pass_tailcall_inline.tailcall_inline |> j "inline_and_shake"
   |> Js_pass_record_rest.program |> j "record_rest"
   |> Js_pass_flatten_and_mark_dead.program |> j "flatten_and_mark_dead"
+  |> Js_shake.shake_program |> j "shake"
   (* After the passes that add bindings, so that a JS global read in one of
-     them, as in [let t_0 = t_0], is not captured by the binding *)
+     them, as in [let t_0 = t_0], is not captured by the binding. After
+     [Js_shake] too: a name that a removed [%%raw] program declares is a
+     global again, as for [Js_dump_program.initial_scope] *)
   |> Js_pass_external_shadow.program
        ~imports:
          (if !((Js_config.current ()).all_module_aliases) then []
           else Lam_compile_env.side_effect_modules may_required_modules)
-  |> j "external_shadow" |> Js_shake.shake_program |> j "shake"
+  |> j "external_shadow"
   |> fun (program : J.program) ->
   let external_module_ids : Lam_module_ident.t list =
     if !((Js_config.current ()).all_module_aliases) then []
