@@ -1,0 +1,1 @@
+- Fix missing completion of the props of custom components when `jsx.module` is not React.
