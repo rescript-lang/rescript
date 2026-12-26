@@ -1,0 +1,539 @@
+{
+  "name": "DocExtractionApplied",
+  "docstrings": [],
+  "source": {
+    "filepath": "src/DocExtractionApplied.res",
+    "line": 1,
+    "col": 1
+  },
+  "items": [
+    {
+      "id": "DocExtractionApplied.Ord",
+      "name": "Ord",
+      "kind": "moduleType",
+      "docstrings": [],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 1,
+        "col": 13
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.Ord.t",
+          "kind": "type",
+          "name": "t",
+          "signature": "type t",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 2,
+            "col": 3
+          }
+        },
+        {
+          "id": "DocExtractionApplied.Ord.compare",
+          "kind": "value",
+          "name": "compare",
+          "signature": "let compare: (t, t) => int",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 3,
+            "col": 3
+          },
+          "detail": {
+            "kind": "signature",
+            "details": {
+              "parameters": [
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "t",
+                    "genericTypeParameters": []
+                  }
+                },
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "t",
+                    "genericTypeParameters": []
+                  }
+                }
+              ],
+              "returnType": {
+                "kind": "constructor",
+                "path": "int",
+                "genericTypeParameters": []
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.MakeSet",
+      "name": "MakeSet",
+      "kind": "module",
+      "docstrings": [],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 6,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.MakeSet.t",
+          "kind": "type",
+          "name": "t",
+          "signature": "type t = array<O.t>",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 7,
+            "col": 3
+          }
+        },
+        {
+          "id": "DocExtractionApplied.MakeSet.add",
+          "kind": "value",
+          "name": "add",
+          "signature": "let add: (t, O.t) => array<O.t>",
+          "docstrings": [ "Adds an item." ],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 10,
+            "col": 7
+          },
+          "detail": {
+            "kind": "signature",
+            "details": {
+              "parameters": [
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "t",
+                    "genericTypeParameters": []
+                  }
+                },
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "O.t",
+                    "genericTypeParameters": []
+                  }
+                }
+              ],
+              "returnType": {
+                "kind": "constructor",
+                "path": "array",
+                "genericTypeParameters": [
+                  {
+                    "kind": "constructor",
+                    "path": "O.t",
+                    "genericTypeParameters": []
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.IntSet",
+      "name": "IntSet",
+      "kind": "module",
+      "docstrings": [ "Sets of integers." ],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 14,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.IntSet.t",
+          "kind": "type",
+          "name": "t",
+          "signature": "type t = array<int>",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 7,
+            "col": 3
+          }
+        },
+        {
+          "id": "DocExtractionApplied.IntSet.add",
+          "kind": "value",
+          "name": "add",
+          "signature": "let add: (t, int) => array<int>",
+          "docstrings": [ "Adds an item." ],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 10,
+            "col": 7
+          },
+          "detail": {
+            "kind": "signature",
+            "details": {
+              "parameters": [
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "t",
+                    "genericTypeParameters": []
+                  }
+                },
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "int",
+                    "genericTypeParameters": []
+                  }
+                }
+              ],
+              "returnType": {
+                "kind": "constructor",
+                "path": "array",
+                "genericTypeParameters": [
+                  {
+                    "kind": "constructor",
+                    "path": "int",
+                    "genericTypeParameters": []
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.Nested",
+      "name": "Nested",
+      "kind": "module",
+      "docstrings": [],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 19,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.Nested.StringSet",
+          "name": "StringSet",
+          "kind": "module",
+          "docstrings": [ "Sets of strings." ],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 21,
+            "col": 10
+          },
+          "items": [
+            {
+              "id": "DocExtractionApplied.Nested.StringSet.t",
+              "kind": "type",
+              "name": "t",
+              "signature": "type t = array<string>",
+              "docstrings": [],
+              "source": {
+                "filepath": "src/DocExtractionApplied.res",
+                "line": 7,
+                "col": 3
+              }
+            },
+            {
+              "id": "DocExtractionApplied.Nested.StringSet.add",
+              "kind": "value",
+              "name": "add",
+              "signature": "let add: (t, string) => array<string>",
+              "docstrings": [ "Adds an item." ],
+              "source": {
+                "filepath": "src/DocExtractionApplied.res",
+                "line": 10,
+                "col": 7
+              },
+              "detail": {
+                "kind": "signature",
+                "details": {
+                  "parameters": [
+                    {
+                      "optional": false,
+                      "type": {
+                        "kind": "constructor",
+                        "path": "t",
+                        "genericTypeParameters": []
+                      }
+                    },
+                    {
+                      "optional": false,
+                      "type": {
+                        "kind": "constructor",
+                        "path": "string",
+                        "genericTypeParameters": []
+                      }
+                    }
+                  ],
+                  "returnType": {
+                    "kind": "constructor",
+                    "path": "array",
+                    "genericTypeParameters": [
+                      {
+                        "kind": "constructor",
+                        "path": "string",
+                        "genericTypeParameters": []
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.IntOrd",
+      "name": "IntOrd",
+      "kind": "module",
+      "docstrings": [],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 27,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.IntOrd.t",
+          "kind": "type",
+          "name": "t",
+          "signature": "type t = int",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 28,
+            "col": 3
+          }
+        },
+        {
+          "id": "DocExtractionApplied.IntOrd.compare",
+          "kind": "value",
+          "name": "compare",
+          "signature": "let compare: (int, int) => int",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 29,
+            "col": 7
+          },
+          "detail": {
+            "kind": "signature",
+            "details": {
+              "parameters": [
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "int",
+                    "genericTypeParameters": []
+                  }
+                },
+                {
+                  "optional": false,
+                  "type": {
+                    "kind": "constructor",
+                    "path": "int",
+                    "genericTypeParameters": []
+                  }
+                }
+              ],
+              "returnType": {
+                "kind": "constructor",
+                "path": "int",
+                "genericTypeParameters": []
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.MakePair",
+      "name": "MakePair",
+      "kind": "module",
+      "docstrings": [],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 32,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.MakePair.t",
+          "kind": "type",
+          "name": "t",
+          "signature": "type t = (A.t, B.t)",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 33,
+            "col": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.IntPair",
+      "name": "IntPair",
+      "kind": "module",
+      "docstrings": [
+        "Pairs of integers, applied to both arguments at once."
+      ],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 37,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.IntPair.t",
+          "kind": "type",
+          "name": "t",
+          "signature": "type t = (IntOrd.t, IntOrd.t)",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionApplied.res",
+            "line": 33,
+            "col": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "DocExtractionApplied.IntFirst",
+      "kind": "moduleAlias",
+      "name": "IntFirst",
+      "docstrings": [ "A partial application, still a functor." ],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 40,
+        "col": 8
+      },
+      "items": []
+    },
+    {
+      "id": "DocExtractionApplied.Remote",
+      "name": "Remote",
+      "kind": "module",
+      "docstrings": [ "Applies a functor from another file." ],
+      "source": {
+        "filepath": "src/DocExtractionApplied.res",
+        "line": 43,
+        "col": 8
+      },
+      "items": [
+        {
+          "id": "DocExtractionApplied.Remote.item",
+          "kind": "type",
+          "name": "item",
+          "signature": "type item = IntOrd.t",
+          "docstrings": [],
+          "source": {
+            "filepath": "src/DocExtractionAppliedLib.res",
+            "line": 19,
+            "col": 3
+          }
+        },
+        {
+          "id": "DocExtractionApplied.Inner",
+          "kind": "moduleAlias",
+          "name": "Inner",
+          "docstrings": [ "A local alias in the functor body." ],
+          "source": {
+            "filepath": "src/DocExtractionAppliedLib.res",
+            "line": 22,
+            "col": 10
+          },
+          "items": []
+        },
+        {
+          "id": "DocExtractionApplied.Remote.S",
+          "name": "S",
+          "kind": "module",
+          "docstrings": [ "A nested application in the functor body." ],
+          "source": {
+            "filepath": "src/DocExtractionAppliedLib.res",
+            "line": 25,
+            "col": 10
+          },
+          "items": [
+            {
+              "id": "DocExtractionApplied.Remote.S.t",
+              "kind": "type",
+              "name": "t",
+              "signature": "type t = array<IntOrd.t>",
+              "docstrings": [],
+              "source": {
+                "filepath": "src/DocExtractionAppliedLib.res",
+                "line": 7,
+                "col": 3
+              }
+            },
+            {
+              "id": "DocExtractionApplied.Remote.S.insert",
+              "kind": "value",
+              "name": "insert",
+              "signature": "let insert: (t, IntOrd.t) => array<IntOrd.t>",
+              "docstrings": [ "Inserts an item." ],
+              "source": {
+                "filepath": "src/DocExtractionAppliedLib.res",
+                "line": 10,
+                "col": 7
+              },
+              "detail": {
+                "kind": "signature",
+                "details": {
+                  "parameters": [
+                    {
+                      "optional": false,
+                      "type": {
+                        "kind": "constructor",
+                        "path": "t",
+                        "genericTypeParameters": []
+                      }
+                    },
+                    {
+                      "optional": false,
+                      "type": {
+                        "kind": "constructor",
+                        "path": "IntOrd.t",
+                        "genericTypeParameters": []
+                      }
+                    }
+                  ],
+                  "returnType": {
+                    "kind": "constructor",
+                    "path": "array",
+                    "genericTypeParameters": [
+                      {
+                        "kind": "constructor",
+                        "path": "IntOrd.t",
+                        "genericTypeParameters": []
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
