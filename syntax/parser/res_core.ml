@@ -3514,8 +3514,8 @@ and parse_braced_or_record_expr p =
           in
           Parser.expect Rbrace p;
           expr)
-      (* error case *)
-      | Lident _ ->
+      (* error case; [{x⏎open M] is a block, as when [open] was a keyword *)
+      | Lident _ when not (starts_open p || starts_exception_def p) ->
         if (Parser.position p).pos_lnum < (Parser.start_pos p).pos_lnum then (
           Parser.expect Comma p;
           let expr =
@@ -3536,7 +3536,9 @@ and parse_braced_or_record_expr p =
           expr)
       | Semicolon ->
         let expr =
-          parse_expr_block ~first:(Ast_helper.Exp.ident path_ident) p
+          parse_expr_block
+            ~first:(Ast_helper.Exp.ident ~loc:path_ident.loc path_ident)
+            p
         in
         Parser.expect Rbrace p;
         let loc = mk_loc start_pos (Parser.position p) in

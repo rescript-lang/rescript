@@ -462,10 +462,9 @@ let pattern_record_row_rhs (pattern : Parsetree.pattern) =
 
 (* Follow the printed left edge, stopping where operand rules add delimiters
    or attributes add a prefix. *)
-let rec starts_with_regexp e =
+let rec starts_with ~atom e =
   match e.Parsetree.pexp_desc with
   | _ when e.pexp_attributes <> [] -> false
-  | Pexp_regexp _ -> true
   | Pexp_apply
       {
         funct =
@@ -482,7 +481,7 @@ let rec starts_with_regexp e =
       }
   | Pexp_object_get (parent, _)
   | Pexp_object_set (parent, _, _) ->
-    starts_unwrapped (unary_expr_operand parent) parent
+    starts_unwrapped ~atom (unary_expr_operand parent) parent
   | Pexp_apply
       {
         funct = {pexp_desc = Pexp_ident {txt = Longident.Lident operator}};
@@ -497,19 +496,35 @@ let rec starts_with_regexp e =
         }
       when Parsetree_viewer.is_binary_expression lhs ->
       (not (sub_binary_expr_operand operator child_operator))
-      && starts_with_regexp lhs
+      && starts_with ~atom lhs
     | Pexp_setfield _ | Pexp_object_set _ -> false
-    | _ -> starts_unwrapped (binary_expr_operand ~is_lhs:true lhs) lhs)
-  | Pexp_apply {funct} -> starts_unwrapped (call_expr funct) funct
+    | _ -> starts_unwrapped ~atom (binary_expr_operand ~is_lhs:true lhs) lhs)
+  | Pexp_apply {funct} -> starts_unwrapped ~atom (call_expr funct) funct
   | Pexp_ternary (condition, _consequent, _alternate) ->
-    starts_unwrapped (ternary_operand ~is_condition:true condition) condition
+    starts_unwrapped ~atom
+      (ternary_operand ~is_condition:true condition)
+      condition
   | Pexp_field (obj, _) | Pexp_setfield (obj, _, _) ->
-    starts_unwrapped (field_expr obj) obj
+    starts_unwrapped ~atom (field_expr obj) obj
   | Pexp_fun {body} when Parsetree_viewer.is_underscore_apply_sugar e ->
-    starts_with_regexp body
-  | _ -> false
+    starts_with ~atom body
+  | _ -> atom e
 
-and starts_unwrapped kind e =
+and starts_unwrapped ~atom kind e =
   match kind with
-  | Nothing -> starts_with_regexp e
+  | Nothing -> starts_with ~atom e
   | Parenthesized | Braced _ -> false
+
+let starts_with_regexp =
+  starts_with ~atom:(fun e ->
+      match e.Parsetree.pexp_desc with
+      | Pexp_regexp _ -> true
+      | _ -> false)
+
+(* A lowercase name, written plain or escaped, is read as a record field after
+   another name at the start of braces: see [Res_printer]'s block rows *)
+let starts_with_lident =
+  starts_with ~atom:(fun e ->
+      match e.Parsetree.pexp_desc with
+      | Pexp_ident {txt = Lident _} -> true
+      | _ -> false)

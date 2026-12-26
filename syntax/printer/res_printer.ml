@@ -5837,12 +5837,23 @@ and print_expression_block ~state ~braces expr cmt_tbl =
       collect_rows ~protect_regexp:false ((loc, open_doc) :: acc) expr2
     | Pexp_sequence (expr1, expr2) ->
       let expr_doc =
-        let doc =
-          if is_keyword_statement expr1 then
-            print_keyword_statement expr1 cmt_tbl
-          else print_expression ~state expr1 cmt_tbl
-        in
-        print_statement_expr ~protect_regexp expr1 (Parens.expr expr1) doc
+        match expr1 with
+        (* [{x] followed by a lowercase name on the next line reads as a
+           record with a missing comma; [{(x)] can only start a block *)
+        | {pexp_desc = Pexp_ident _; pexp_attributes = []}
+          when acc = []
+               && Parens.starts_with_lident
+                    (match expr2.pexp_desc with
+                    | Pexp_sequence (next, _) -> next
+                    | _ -> expr2) ->
+          add_statement_parens (print_expression ~state expr1 cmt_tbl)
+        | _ ->
+          let doc =
+            if is_keyword_statement expr1 then
+              print_keyword_statement expr1 cmt_tbl
+            else print_expression ~state expr1 cmt_tbl
+          in
+          print_statement_expr ~protect_regexp expr1 (Parens.expr expr1) doc
       in
       collect_rows ~protect_regexp:true
         (statement_row expr1 expr_doc :: acc)
