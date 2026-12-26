@@ -221,27 +221,6 @@ let comparisons_table =
           bigintcomp = Pbigintcomp Ceq;
           simplify_constant_constructor = false;
         } );
-      (* FIXME: Core compatibility *)
-      ( "%bs_min",
-        {
-          objcomp = Pobjmin;
-          intcomp = Pintmin;
-          boolcomp = Pboolmin;
-          floatcomp = Pfloatmin;
-          stringcomp = Pstringmin;
-          bigintcomp = Pbigintmin;
-          simplify_constant_constructor = false;
-        } );
-      ( "%bs_max",
-        {
-          objcomp = Pobjmax;
-          intcomp = Pintmax;
-          boolcomp = Pboolmax;
-          floatcomp = Pfloatmax;
-          stringcomp = Pstringmax;
-          bigintcomp = Pbigintmax;
-          simplify_constant_constructor = false;
-        } );
     |]
 
 (* Builtins with no primitive form: [Lambda.mk_builtin] erases them at
@@ -277,9 +256,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%sequand", Psequand);
       ("%sequor", Psequor);
       ("%boolnot", Pnot);
-      ("%boolorder", Pboolorder);
-      ("%boolmin", Pboolmin);
-      ("%boolmax", Pboolmax);
       (* int primitives *)
       ("%negint", Pnegint);
       ("%addint", Paddint);
@@ -300,9 +276,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%leint", Pintcomp Cle);
       ("%gtint", Pintcomp Cgt);
       ("%geint", Pintcomp Cge);
-      ("%intorder", Pintorder);
-      ("%intmin", Pintmin);
-      ("%intmax", Pintmax);
       (* float primitives *)
       ("%negfloat", Pnegfloat);
       ("%addfloat", Paddfloat);
@@ -316,9 +289,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%lefloat", Pfloatcomp Cle);
       ("%gtfloat", Pfloatcomp Cgt);
       ("%gefloat", Pfloatcomp Cge);
-      ("%floatorder", Pfloatorder);
-      ("%floatmin", Pfloatmin);
-      ("%floatmax", Pfloatmax);
       (* bigint primitives *)
       ("%negbigint", Pnegbigint);
       ("%addbigint", Paddbigint);
@@ -339,14 +309,8 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%xorbigint", Pxorbigint);
       ("%lslbigint", Plslbigint);
       ("%asrbigint", Pasrbigint);
-      ("%bigintorder", Pbigintorder);
-      ("%bigintmin", Pbigintmin);
-      ("%bigintmax", Pbigintmax);
       (* string primitives *)
       ("%string_length", Pstringlength);
-      ("%stringorder", Pstringorder);
-      ("%stringmin", Pstringmin);
-      ("%stringmax", Pstringmax);
       ("%string_concat", Pstringadd);
       (* array primitives *)
       ("%array_length", Parraylength);

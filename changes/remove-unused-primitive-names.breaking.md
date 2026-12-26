@@ -1,0 +1,1 @@
+- Remove undocumented primitive names that duplicate `%compare`, `%min` and `%max`: `%bs_min`, `%bs_max` and the names for one type, such as `%intorder`, `%intmin` and `%intmax`.

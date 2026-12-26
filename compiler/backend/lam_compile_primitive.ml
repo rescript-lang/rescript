@@ -421,17 +421,12 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
   | Pboolmin -> (
     match args with
     | [({expression_desc = Bool _} as a); ({expression_desc = Bool _} as b)] ->
-      if
-        Js_analyzer.is_okay_to_duplicate a && Js_analyzer.is_okay_to_duplicate b
-      then E.econd (E.js_comp Clt a b) a b
-      else E.runtime_call Primitive_modules.bool "min" args
+      E.econd (E.js_comp Clt a b) a b
     | [_; _] -> E.runtime_call Primitive_modules.bool "min" args
     | _ -> assert false)
   | Pboolmax -> (
     match args with
-    | [({expression_desc = Bool _} as a); ({expression_desc = Bool _} as b)]
-      when Js_analyzer.is_okay_to_duplicate a
-           && Js_analyzer.is_okay_to_duplicate b ->
+    | [({expression_desc = Bool _} as a); ({expression_desc = Bool _} as b)] ->
       E.econd (E.js_comp Cgt a b) a b
     | [_; _] -> E.runtime_call Primitive_modules.bool "max" args
     | _ -> assert false)
