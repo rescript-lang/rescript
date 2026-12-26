@@ -14,7 +14,7 @@ function inOrder(v) {
     Belt_MutableStack.push(s, v$1);
     current = v$1.left;
   };
-  while (!Belt_MutableStack.isEmpty(s)) {
+  while (s.root !== undefined) {
     current = Belt_MutableStack.popOrThrow(s);
     let v$2 = current;
     Belt_MutableQueue.add(q, v$2.value);

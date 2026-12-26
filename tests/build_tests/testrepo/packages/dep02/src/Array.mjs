@@ -9,7 +9,9 @@ function includes(prim0, prim1) {
 }
 
 function head(t) {
-  return Belt_Array.get(t, 0);
+  if (0 < t.length) {
+    return Primitive_option.some(t[0]);
+  }
 }
 
 function take(t, n) {
@@ -17,7 +19,10 @@ function take(t, n) {
 }
 
 function last(t) {
-  return Belt_Array.get(t, t.length - 1 | 0);
+  let i = t.length - 1 | 0;
+  if (i >= 0 && i < t.length) {
+    return Primitive_option.some(t[i]);
+  }
 }
 
 function isEmpty(t) {
@@ -90,8 +95,8 @@ function eqBy(_xs, _ys, fn) {
   while (true) {
     let ys = _ys;
     let xs = _xs;
-    let match = Belt_Array.get(xs, 0);
-    let match$1 = Belt_Array.get(ys, 0);
+    let match = 0 < xs.length ? Primitive_option.some(xs[0]) : undefined;
+    let match$1 = 0 < ys.length ? Primitive_option.some(ys[0]) : undefined;
     if (match === undefined) {
       return match$1 === undefined;
     }
@@ -189,7 +194,7 @@ function indexOfBy(t, fn, value) {
   let _idx = 0;
   while (true) {
     let idx = _idx;
-    let value$p = Belt_Array.get(t, idx);
+    let value$p = idx >= 0 && idx < t.length ? Primitive_option.some(t[idx]) : undefined;
     if (value$p === undefined) {
       return;
     }
@@ -202,8 +207,8 @@ function indexOfBy(t, fn, value) {
 }
 
 function swapAt(t, i, j) {
-  let match = Belt_Array.get(t, i);
-  let match$1 = Belt_Array.get(t, j);
+  let match = i >= 0 && i < t.length ? Primitive_option.some(t[i]) : undefined;
+  let match$1 = j >= 0 && j < t.length ? Primitive_option.some(t[j]) : undefined;
   if (match === undefined) {
     return t;
   }

@@ -6,6 +6,7 @@ import * as Belt_Array from "@rescript/belt/src/Belt_Array.mjs";
 import * as Test_utils from "./test_utils.mjs";
 import * as Primitive_int from "@rescript/runtime/lib/es6/Primitive_int.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 function push(prim0, prim1) {
   prim0.push(prim1);
@@ -25,11 +26,11 @@ Mocha.describe("Bs_array_test", () => {
       2
     ];
     Test_utils.eq("File \"bs_array_test.res\", line 22, characters 6-13", [
-      Belt_Array.get(v, 0),
-      Belt_Array.get(v, 1),
-      Belt_Array.get(v, 2),
-      Belt_Array.get(v, 3),
-      Belt_Array.get(v, -1)
+      0 < v.length ? Primitive_option.some(v[0]) : undefined,
+      1 < v.length ? Primitive_option.some(v[1]) : undefined,
+      2 < v.length ? Primitive_option.some(v[2]) : undefined,
+      3 < v.length ? Primitive_option.some(v[3]) : undefined,
+      undefined
     ], [
       1,
       2,
@@ -68,15 +69,20 @@ Mocha.describe("Bs_array_test", () => {
       0,
       1
     ], 2, 0));
-    Test_utils.ok("File \"bs_array_test.res\", line 37, characters 7-14", !Belt_Array.set([
+    let arr = [
       1,
       2
-    ], 2, 0));
+    ];
+    Test_utils.ok("File \"bs_array_test.res\", line 37, characters 7-14", !(
+      2 < arr.length ? (arr[2] = 0, true) : false
+    ));
     let v$1 = [
       1,
       2
     ];
-    if (!Belt_Array.set(v$1, 0, 0)) {
+    if (!(
+        0 < v$1.length ? (v$1[0] = 0, true) : false
+      )) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
@@ -92,7 +98,9 @@ Mocha.describe("Bs_array_test", () => {
       1,
       2
     ];
-    if (!Belt_Array.set(v$2, 1, 0)) {
+    if (!(
+        1 < v$2.length ? (v$2[1] = 0, true) : false
+      )) {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [

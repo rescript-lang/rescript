@@ -16,42 +16,49 @@ let getOrThrow = x =>
 
 let getExn = getOrThrow
 
+@inline
 let mapWithDefault = (opt, default, f) =>
   switch opt {
   | Ok(x) => f(x)
   | Error(_) => default
   }
 
+@inline
 let map = (opt, f) =>
   switch opt {
   | Ok(x) => Ok(f(x))
   | Error(y) => Error(y)
   }
 
+@inline
 let flatMap = (opt, f) =>
   switch opt {
   | Ok(x) => f(x)
   | Error(y) => Error(y)
   }
 
+@inline
 let getWithDefault = (opt, default) =>
   switch opt {
   | Ok(x) => x
   | Error(_) => default
   }
 
+@inline
 let isOk = x =>
   switch x {
   | Ok(_) => true
   | Error(_) => false
   }
 
+@inline
 let isError = x =>
   switch x {
   | Ok(_) => false
   | Error(_) => true
   }
 
+@inline
 let eq = (a, b, f) =>
   switch (a, b) {
   | (Ok(a), Ok(b)) => f(a, b)
@@ -60,6 +67,7 @@ let eq = (a, b, f) =>
   | (Error(_), Error(_)) => true
   }
 
+@inline
 let cmp = (a, b, f) =>
   switch (a, b) {
   | (Ok(a), Ok(b)) => f(a, b)

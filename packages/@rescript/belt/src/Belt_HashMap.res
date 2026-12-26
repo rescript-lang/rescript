@@ -14,7 +14,10 @@ type id<'a, 'id> = Belt_Id.hashable<'a, 'id>
 type t<'a, 'b, 'id> = N.t<hash<'a, 'id>, eq<'a, 'id>, 'a, 'b>
 
 let clear = C.clear
+
+@inline
 let size = h => h.C.size
+
 let forEach = N.forEach
 let reduce = N.reduce
 let logStats = N.logStats
