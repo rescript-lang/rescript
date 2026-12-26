@@ -211,6 +211,7 @@ let primitive ppf = function
   | Pdict_has -> fprintf ppf "dict.has"
   | Pis_null -> fprintf ppf "is_null"
   | Pis_null_undefined -> fprintf ppf "isnullable"
+  | Pcaught_to_exn -> fprintf ppf "caught_to_exn"
   | Pcreate_extension s -> fprintf ppf "extension[%s]" s
   | Pawait -> fprintf ppf "await"
   | Pimport (Import_module {module_; path}) ->

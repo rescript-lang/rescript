@@ -267,6 +267,8 @@ type primitive =
   | Pis_null_undefined
   (* exn *)
   | Pcreate_extension of string
+  | Pcaught_to_exn
+      (** The exception for a value caught by JavaScript, which may be anything *)
   (* js *)
   | Pjscomp of comparison
   | Pnull_to_opt
@@ -535,9 +537,10 @@ let eq_primitive_approx (lhs : primitive) (rhs : primitive) =
   | Pval_from_option | Pval_from_option_not_nest | Pnull_to_opt
   | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Psome | Psome_not_nest
   | Pnot_nested_option | Pis_null_undefined | Ptypeof | Pis_poly_var_block
-  | Pdebugger | Pinit_mod | Pupdate_mod | Pduprecord | Pmakearray | Parraylength
-  | Parrayrefu | Parraysetu | Parrayrefs | Pjs_fn_method | Phash_mixstring
-  | Phash_mixint | Phash_finalmix | Precord_rest _ ->
+  | Pdebugger | Pcaught_to_exn | Pinit_mod | Pupdate_mod | Pduprecord
+  | Pmakearray | Parraylength | Parrayrefu | Parraysetu | Parrayrefs
+  | Pjs_fn_method | Phash_mixstring | Phash_mixint | Phash_finalmix
+  | Precord_rest _ ->
     rhs = lhs
   (* Reachable only via the optimizer's term-equality comparison, which the
      test suite doesn't exercise for template primitives. *)
@@ -790,10 +793,11 @@ let may_skip_operands (primitive : primitive) =
   | Pmakearray | Parraylength | Parrayrefu | Parraysetu | Parrayrefs | Pmakelist
   | Pmakedict | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod
   | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
-  | Pcreate_extension _ | Pjscomp _ | Pnull_to_opt | Pnull_undefined_to_opt
-  | Pis_null | Pis_not_none | Pval_from_option | Pval_from_option_not_nest
-  | Pis_poly_var_block | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
-  | Ptemplate _ | Pdict_spread | Parray_spread | Plist_spread ->
+  | Pcreate_extension _ | Pcaught_to_exn | Pjscomp _ | Pnull_to_opt
+  | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Pval_from_option
+  | Pval_from_option_not_nest | Pis_poly_var_block | Praw_js_code _
+  | Pjs_fn_method | Ptagged_template _ | Ptemplate _ | Pdict_spread
+  | Parray_spread | Plist_spread ->
     false
 
 (* Whether [primitive] on [args], the arguments of a call, evaluates them as

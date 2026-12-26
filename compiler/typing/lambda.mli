@@ -268,6 +268,8 @@ type primitive =
   | Pis_null_undefined
   (* exn *)
   | Pcreate_extension of string
+  | Pcaught_to_exn
+      (** The exception for a value caught by JavaScript, which may be anything *)
   (* js *)
   | Pjscomp of comparison
   | Pnull_to_opt
