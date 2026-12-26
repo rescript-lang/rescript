@@ -1,43 +1,26 @@
 module Io : sig
-  type 'a t
+  type 'a t = unit -> 'a
 
   val return : 'a -> 'a t
   val raise : exn -> 'a t
   val await : 'a t -> 'a
-  val async : (sw:Eio.Switch.t -> ('a, exn) result) -> 'a t
-
   module O : sig
     (* Consumed by the external Lsp.Io.Make functor, outside Reanalyze's scan. *)
     val ( let+ ) : 'a t -> ('a -> 'b) -> 'b t [@@live]
     val ( let* ) : 'a t -> ('a -> 'b t) -> 'b t [@@live]
   end
 end = struct
-  type 'a t = sw:Eio.Switch.t -> ('a, exn) result Eio.Promise.t
+  (* Dispatch is serialized. Deferred calls satisfy Lsp.Io.Make without a
+     scheduler or promises; libuv performs the actual blocking I/O. *)
+  type 'a t = unit -> 'a
 
-  let await t = Eio.Switch.run @@ fun sw -> Eio.Promise.await_exn (t ~sw)
-  let return value ~sw:_ = Eio.Promise.create_resolved (Ok value)
-  let error desc ~sw:_ = Eio.Promise.create_resolved (Error desc)
-
-  let async f ~sw =
-    let promise, resolver = Eio.Promise.create () in
-    ( Eio.Fiber.fork ~sw @@ fun () ->
-      try
-        let result = f ~sw in
-        Eio.Promise.resolve resolver result
-      with exn -> Eio.Promise.resolve resolver @@ Error exn );
-    promise
-
-  let bind t f =
-    async @@ fun ~sw ->
-    match Eio.Promise.await (t ~sw) with
-    | Ok value -> Eio.Promise.await @@ f value ~sw
-    | Error desc -> Error desc
-
-  let raise = error
+  let await t = t ()
+  let return value () = value
+  let raise exn () = raise exn
 
   module O = struct
-    let ( let+ ) x f = bind x @@ fun value -> return @@ f value
-    let ( let* ) = bind
+    let ( let+ ) x f () = f (x ())
+    let ( let* ) x f () = f (x ()) ()
   end
 end
 
@@ -45,65 +28,75 @@ module Chan : sig
   type input
   type output
 
-  val of_source : [> Eio__Flow.source_ty] Eio.Resource.t -> input
-  val with_sink : [> Eio__Flow.sink_ty] Eio.Resource.t -> (output -> 'a) -> 'a
+  val of_file : Luv.File.t -> input
+  val output : Luv.File.t -> output
 
   val read_line : input -> string option Io.t
   val read_exactly : input -> int -> string option Io.t
   val write : output -> string list -> unit Io.t
 end = struct
-  type input = {mutex: Eio.Mutex.t; buf: Eio.Buf_read.t}
-  type output = {mutex: Eio.Mutex.t; buf: Eio.Buf_write.t}
+  type input = {
+    file: Luv.File.t;
+    buffer: Luv.Buffer.t;
+    mutable offset: int;
+    mutable length: int;
+    mutable eof: bool;
+  }
 
-  let initial_size = 1024
-  let max_size = 1024 * 1024
+  type output = Luv.File.t
 
-  let of_source source : input =
-    let mutex = Eio.Mutex.create () in
-    let buf = Eio.Buf_read.of_flow ~initial_size ~max_size source in
-    {mutex; buf}
+  let of_file file =
+    {
+      file;
+      buffer = Luv.Buffer.create 65536;
+      offset = 0;
+      length = 0;
+      eof = false;
+    }
 
-  let with_sink sink f =
-    let mutex = Eio.Mutex.create () in
-    Eio.Buf_write.with_flow ~initial_size sink @@ fun buf -> f {mutex; buf}
+  let output file = file
 
-  let read_line (input : input) =
-    Io.async @@ fun ~sw:_ ->
-    Eio.Mutex.use_rw ~protect:true input.mutex @@ fun () ->
-    if Eio.Buf_read.eof_seen input.buf then Ok None
-    else
-      match Eio.Buf_read.line input.buf with
-      | line -> Ok (Some line)
-      | exception End_of_file -> Ok None
+  let available input =
+    if input.offset = input.length && not input.eof then (
+      input.length <- Fs.read input.file input.buffer;
+      input.offset <- 0;
+      input.eof <- input.length = 0);
+    input.length - input.offset
 
-  let read_exactly (input : input) size =
-    Io.async @@ fun ~sw:_ ->
-    Eio.Mutex.use_rw ~protect:true input.mutex @@ fun () ->
-    if Eio.Buf_read.eof_seen input.buf then Ok None
-    else
-      match
-        if size <= max_size then Eio.Buf_read.take size input.buf
-        else
-          (* [take] requires its entire argument to fit in the reader's buffer.
-             Assemble large JSON bodies in bounded chunks, consuming exactly the
-             declared length so the following header remains untouched. *)
-          let body = Buffer.create max_size in
-          let rec read_chunks remaining =
-            if remaining > 0 then (
-              let length = min remaining max_size in
-              Buffer.add_string body (Eio.Buf_read.take length input.buf);
-              read_chunks (remaining - length))
-          in
-          read_chunks size;
-          Buffer.contents body
-      with
-      | data -> Ok (Some data)
-      | exception End_of_file -> Ok None
+  let read_line input () =
+    let line = Buffer.create 80 in
+    let rec loop () =
+      if available input = 0 then
+        if Buffer.length line = 0 then None else Some (Buffer.contents line)
+      else
+        let ch = Luv.Buffer.get input.buffer input.offset in
+        input.offset <- input.offset + 1;
+        if ch = '\n' then Some (Buffer.contents line)
+        else (
+          Buffer.add_char line ch;
+          loop ())
+    in
+    loop ()
 
-  let write (output : output) (str : string list) =
-    Io.async @@ fun ~sw:_ ->
-    Eio.Mutex.use_rw ~protect:true output.mutex @@ fun () ->
-    Ok (List.iter (Eio.Buf_write.string output.buf) str)
+  let read_exactly input size () =
+    let body = Bytes.create size in
+    (* Consume only the declared body, keeping prefetched bytes for the next
+       header. The fixed read buffer does not limit the size of a message. *)
+    let rec loop offset =
+      if offset = size then Some (Bytes.unsafe_to_string body)
+      else
+        let length = min (size - offset) (available input) in
+        if length = 0 then None
+        else (
+          Luv.Buffer.blit_to_bytes
+            (Luv.Buffer.sub input.buffer ~offset:input.offset ~length)
+            body ~destination_offset:offset;
+          input.offset <- input.offset + length;
+          loop (offset + length))
+    in
+    loop 0
+
+  let write output str () = List.iter (Fs.write_all output) str
 end
 
 module Lsp_Io = Lsp.Io.Make (Io) (Chan)
@@ -218,6 +211,8 @@ let rec input_loop ~input ~state with_ =
   | Some packet ->
     let state = with_ state packet in
     input_loop ~input ~state with_
+  (* Bad packets are recoverable, but retrying a broken descriptor would spin. *)
+  | exception (Fs.Error _ as exn) -> raise exn
   | exception _ -> input_loop ~input ~state with_
   | None -> ()
 
@@ -261,9 +256,7 @@ let listen ~input ~output ~on_request ~on_notification ~on_response ~state =
             in
             (Error err, server.state)
           | Ok packed -> on_request packed server
-        with
-        | Eio.Cancel.Cancelled _ as exn -> raise exn
-        | exn -> (Error (response_error_of_exn exn), server.state)
+        with exn -> (Error (response_error_of_exn exn), server.state)
       in
       let response = Jsonrpc.Response.{id = request.id; result} in
       respond server response;
@@ -279,43 +272,40 @@ let listen ~input ~output ~on_request ~on_notification ~on_response ~state =
       match !lifecycle with
       | Awaiting_initialize | Shutdown_requested -> server.state
       | Running -> (
-        try on_notification (notification_of_jsonrpc notification) server with
-        | Eio.Cancel.Cancelled _ as exn -> raise exn
-        | exn ->
+        try on_notification (notification_of_jsonrpc notification) server
+        with exn ->
           (* A notification has no response ID. Report its failure on stderr,
              keep the current state, and continue with the next message. *)
           Format.eprintf "Uncaught error when handling notification %s: %s@."
             notification.method_ (Printexc.to_string exn);
           server.state)
   in
-  let input = Chan.of_source input in
-  Chan.with_sink output (fun channel ->
-      let request_context =
-        {next_id = 1; pending = Request_id_table.create 16}
-      in
-      input_loop ~input ~state (fun state packet ->
-          let server = {channel; state; request_context} in
-          match packet with
-          | Notification notification -> handle_notification server notification
-          | Request request -> handle_request server request
-          | Batch_call calls ->
-            List.fold_left
-              (fun state call ->
-                let server = {channel; state; request_context} in
-                match call with
-                | `Request request -> handle_request server request
-                | `Notification notification ->
-                  handle_notification server notification)
-              state calls
-          | Response response -> (
+  let input = Chan.of_file input in
+  let channel = Chan.output output in
+  let request_context = {next_id = 1; pending = Request_id_table.create 16} in
+  input_loop ~input ~state (fun state packet ->
+      let server = {channel; state; request_context} in
+      match packet with
+      | Notification notification -> handle_notification server notification
+      | Request request -> handle_request server request
+      | Batch_call calls ->
+        List.fold_left
+          (fun state call ->
+            let server = {channel; state; request_context} in
+            match call with
+            | `Request request -> handle_request server request
+            | `Notification notification ->
+              handle_notification server notification)
+          state calls
+      | Response response -> (
+        match handle_response response server with
+        | Some response -> on_response response server
+        | None -> state)
+      | Batch_response responses ->
+        List.fold_left
+          (fun state response ->
+            let server = {channel; state; request_context} in
             match handle_response response server with
             | Some response -> on_response response server
             | None -> state)
-          | Batch_response responses ->
-            List.fold_left
-              (fun state response ->
-                let server = {channel; state; request_context} in
-                match handle_response response server with
-                | Some response -> on_response response server
-                | None -> state)
-              state responses))
+          state responses)

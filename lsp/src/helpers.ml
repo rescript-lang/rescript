@@ -62,7 +62,7 @@ let config_for_uri ~(uri : Uri.t) (compiler_config : Compiler_config.t) =
     Compiler_config.Uri_map.find_opt (Uri.of_path root) compiler_config
   | None -> None
 
-let get_cmi_file ~uri ~compiler_config ~fs =
+let get_cmi_file ~uri ~compiler_config =
   match config_for_uri ~uri compiler_config with
   | Some config ->
     let open Build_system in
@@ -71,10 +71,10 @@ let get_cmi_file ~uri ~compiler_config ~fs =
         (Build_artifacts.artifact_dir config.root)
         (Source.compiler_asset_basename config (Uri.to_path uri) ^ ".cmi")
     in
-    if Fs.exists ~follow:false ~fs cmi_file then Some cmi_file else None
+    if Fs.exists ~follow:false cmi_file then Some cmi_file else None
   | None -> None
 
-let get_compiled_file ~uri ~compiler_config ~fs =
+let get_compiled_file ~uri ~compiler_config =
   match config_for_uri ~uri compiler_config with
   | Some config ->
     let open Build_system in
@@ -86,8 +86,7 @@ let get_compiled_file ~uri ~compiler_config ~fs =
         let path =
           Build_artifacts.generated_js_path config relative_path spec
         in
-        if Fs.exists ~follow:false ~fs path then Some (Uri.of_path path)
-        else None)
+        if Fs.exists ~follow:false path then Some (Uri.of_path path) else None)
   | None -> None
 
 let load_full uri (analysis_state : Analysis.Shared_types.state) =

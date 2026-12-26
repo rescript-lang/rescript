@@ -4,7 +4,8 @@
   (:standard \ rescript_language_server))
  (libraries
   lsp
-  eio
+  luv
+  integers
   analysis
   build_system
   str
@@ -18,6 +19,6 @@
 (library
  (name rescript_language_server)
  (modules rescript_language_server)
- (libraries lsp eio analysis yojson rescript_language_server_core)
+ (libraries lsp luv analysis yojson rescript_language_server_core)
  (flags
   (:standard -w +a-4-9-30-40-41-42-44-48-70)))

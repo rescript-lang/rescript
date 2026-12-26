@@ -435,7 +435,6 @@ module Open_compiled_file = struct
     let compiled_uri =
       Helpers.get_compiled_file ~uri
         ~compiler_config:(State.compiler_config state)
-        ~fs:state.fs
     in
     match compiled_uri with
     | Some uri ->
@@ -460,14 +459,12 @@ module Create_interface_file = struct
 
     let should_create =
       match Document.kind doc with
-      | Res ->
-        not (Fs.exists ~fs:state.fs ~follow:false (Uri.to_path uri ^ "i"))
+      | Res -> not (Fs.exists ~follow:false (Uri.to_path uri ^ "i"))
       | _ -> false
     in
 
     let cmi_file =
-      Helpers.get_cmi_file ~uri ~fs:state.fs
-        ~compiler_config:(State.compiler_config state)
+      Helpers.get_cmi_file ~uri ~compiler_config:(State.compiler_config state)
     in
 
     match (should_create, cmi_file) with
@@ -497,7 +494,7 @@ module Switch_implementation_interface_file = struct
     | Res ->
       let uri = Document.uri doc in
       let target = Uri.to_path uri ^ "i" in
-      if Fs.exists ~follow:false ~fs:state.fs target then
+      if Fs.exists ~follow:false target then
         let title = "Switch to interface file" in
         [
           CodeAction.create
@@ -514,7 +511,7 @@ module Switch_implementation_interface_file = struct
     | Resi ->
       let uri = Document.uri doc in
       let target = (Uri.to_path uri |> Filename.remove_extension) ^ ".res" in
-      if Fs.exists ~follow:false ~fs:state.fs target then
+      if Fs.exists ~follow:false target then
         let title = "Switch to implementation file" in
         [
           CodeAction.create

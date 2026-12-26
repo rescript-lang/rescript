@@ -3,14 +3,14 @@ module Uri_map = Map.Make (Lsp.Uri)
 
 type t = Config.t Uri_map.t
 
-let parse ~root ~fs =
+let parse ~root =
   let ( /+ ) = Filename.concat in
   let config_file =
     let rescript_json = root /+ Constants.rescript_json in
-    if Fs.exists ~follow:false ~fs rescript_json then rescript_json
+    if Fs.exists ~follow:false rescript_json then rescript_json
     else root /+ Constants.bsconfig_json
   in
-  match Fs.load ~fs config_file with
+  match Fs.load config_file with
   | Some content -> (
     try Ok (Config.of_string ~path:config_file ~root content)
     with Config.Error message -> Error message)

@@ -129,10 +129,10 @@
   (>= 5.0.0))
  (lsp
   (>= 1.22.0))
- (eio
-  (>= 1.3))
- (eio_main
-  (>= 1.3))
+ (luv
+  (= 0.5.14+rescript.1))
+ (integers
+  (= 0.8.0))
  analysis
  dune
  ppx_deriving_yojson

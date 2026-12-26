@@ -96,7 +96,6 @@ let get_updated_diagnostics_from_log (state : State.t) diagnostics =
   let workspace_root = State.workspace_root state in
   match
     Diagnostics.collect_diagnostics_from_log_using_source_dirs workspace_root
-      state.fs
   with
   | None -> None
   | Some compiler_log ->
@@ -155,9 +154,7 @@ let discover_subpackages_and_populate ~notify_errors ~workspace_root
   in
 
   let resolve_node_modules_paths =
-    match
-      Compiler_config.parse ~root:root_path ~fs:(Server.state server).fs
-    with
+    match Compiler_config.parse ~root:root_path with
     | Ok config ->
       let deps_paths, deps_errors =
         Compiler_config.get_all_dependecies_names config
@@ -218,9 +215,7 @@ let discover_project_context ~notify_errors ~workspace_root
   let compiler_config =
     analysis_state.packages_by_root |> Hashtbl.to_seq
     |> Seq.filter_map (fun (root_path, _) ->
-        match
-          Compiler_config.parse ~root:root_path ~fs:(Server.state server).fs
-        with
+        match Compiler_config.parse ~root:root_path with
         | Ok config -> Some (Uri.of_path root_path, config)
         | Error _ ->
           (* NOTE: Surface malformed package configs to the client. We ignore
@@ -779,9 +774,9 @@ let on_response
       state)
   | _ -> state
 
-let listen ~input ~output ~fs =
+let listen ~input ~output =
   let state =
     State.make ~store:(Document_store.make ())
-      ~configuration:Configuration.default ~fs
+      ~configuration:Configuration.default
   in
   Server.listen ~input ~output ~on_request ~on_notification ~on_response ~state

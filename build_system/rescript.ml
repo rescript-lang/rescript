@@ -57,18 +57,15 @@ let run_command ~poll = function
   | Cli.Compiler_args {verbosity; path} ->
     print_endline (Compiler_args_command.run ~verbosity path)
   | Cli.Lsp ->
-    Eio_main.run (fun env ->
-        let fs = Eio.Stdenv.fs env in
-        let input = Eio.Stdenv.stdin env in
-        let output = Eio.Stdenv.stdout env in
-        Rescript_language_server.listen ~input ~output ~fs)
+    Rescript_language_server.listen ~input:Luv.File.stdin
+      ~output:Luv.File.stdout
   | Cli.Clean {verbosity; folder; prod} ->
     Clean.run ~poll ~verbosity ~folder ~prod
 
 let run = function
   | Cli.Watch _ as command -> run_command ~poll:(fun () -> ()) command
   | Cli.Lsp as command ->
-    (* The Eio server does not poll the build's termination callback. Keep the
+    (* The server does not poll the build's termination callback. Keep the
        standalone server's signal behavior instead of swallowing termination
        signals in the build-only handlers. *)
     run_command ~poll:(fun () -> ()) command

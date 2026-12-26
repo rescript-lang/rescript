@@ -22,7 +22,7 @@ runs:
     # The static OCaml switch uses musl-gcc. linux-libc-dev installs Linux
     # headers under /usr/include, but musl-gcc searches the musl include dir.
     # Link the Linux headers into musl's include path so packages with C stubs
-    # such as uring can include <linux/...> headers.
+    # such as libuv can include <linux/...> headers.
     - name: Make Linux headers visible to musl-gcc
       if: runner.os == 'Linux'
       shell: bash

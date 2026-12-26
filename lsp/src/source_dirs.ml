@@ -6,8 +6,8 @@ let get_build_roots_from_json json =
     |> Option.some
   with Type_error _ -> None
 
-let get_build_roots_from_file ~fs path =
-  match Fs.load ~fs path with
+let get_build_roots_from_file path =
+  match Fs.load path with
   | Some content -> (
     match Yojson.Safe.from_string content with
     | json -> get_build_roots_from_json json

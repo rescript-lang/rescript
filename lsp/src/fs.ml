@@ -1,25 +1,69 @@
-type fs = Eio.Fs.dir_ty Eio.Path.t
+exception Error of Luv.Error.t * string
 
-let append = Eio.Path.( / )
+let () =
+  Printexc.register_printer (function
+    | Error (error, operation) ->
+      Some (Printf.sprintf "%s: %s" operation (Luv.Error.strerror error))
+    | _ -> None)
 
-let to_eio_path ~(fs : fs) (path : string) = append fs path
+let get ~operation = function
+  | Ok value -> value
+  | Error error -> raise (Error (error, operation))
 
-let protect f =
-  match f () with
-  | value -> Some value
-  | exception _ -> None
+let rec read file buffer =
+  match Luv.File.Sync.read file [buffer] with
+  | Error `EINTR -> read file buffer
+  | result -> get ~operation:"read" result |> Unsigned.Size_t.to_int
 
-let load ~fs path = protect (fun () -> Eio.Path.load (to_eio_path ~fs path))
+let write_all file content =
+  let buffer = Luv.Buffer.from_string content in
+  let rec loop offset =
+    let length = Luv.Buffer.size buffer - offset in
+    if length > 0 then
+      match
+        Luv.File.Sync.write file [Luv.Buffer.sub buffer ~offset ~length]
+      with
+      | Error `EINTR -> loop offset
+      | result ->
+        let written = get ~operation:"write" result |> Unsigned.Size_t.to_int in
+        if written = 0 then raise (Error (`EIO, "write"));
+        loop (offset + written)
+  in
+  loop 0
 
-let save ~append ~create ~fs path content =
-  Eio.Path.save ~append ~create (to_eio_path ~fs path) content
+let with_file ~path ~flags ~perm f =
+  let file =
+    Luv.File.Sync.open_ ~mode:[`NUMERIC perm] path flags |> get ~operation:path
+  in
+  Fun.protect
+    ~finally:(fun () -> ignore (Luv.File.Sync.close file))
+    (fun () -> f file)
 
-let kind ~follow ~fs path =
-  match protect (fun () -> Eio.Path.kind ~follow (to_eio_path ~fs path)) with
-  | Some `Not_found | None -> None
-  | Some kind -> Some kind
+let load path =
+  try
+    with_file ~path ~flags:[`RDONLY] ~perm:0 (fun file ->
+        let buffer = Luv.Buffer.create 65536 in
+        let content = Buffer.create 4096 in
+        let rec loop () =
+          match read file buffer with
+          | 0 -> Buffer.contents content
+          | length ->
+            Buffer.add_string content
+              (Luv.Buffer.to_string (Luv.Buffer.sub buffer ~offset:0 ~length));
+            loop ()
+        in
+        Some (loop ()))
+  with Error _ -> None
 
-let exists ~follow ~fs path =
-  match kind ~follow ~fs path with
-  | Some _ -> true
-  | None -> false
+let save ~append ~create path content =
+  let perm, flags =
+    match create with
+    | `Exclusive perm -> (perm, [`WRONLY; `CREAT; `EXCL])
+    | `Or_truncate perm -> (perm, [`WRONLY; `CREAT; `TRUNC])
+  in
+  let flags = if append then `APPEND :: flags else flags in
+  with_file ~path ~flags ~perm (fun file -> write_all file content)
+
+let exists ~follow path =
+  let stat = if follow then Luv.File.Sync.stat else Luv.File.Sync.lstat in
+  Result.is_ok (stat path)

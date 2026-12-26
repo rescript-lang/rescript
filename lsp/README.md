@@ -73,7 +73,7 @@ arbitrary nested source package. The client must handle dynamic registration of
 Editor client
   <-> JSON-RPC over stdio
 rescript lsp --stdio (build_system/rescript.ml)
-  -> Eio_main.run supplies filesystem and stdio capabilities
+  -> Luv supplies cross-platform stdio and filesystem operations
   -> Server handles transport and protocol lifecycle
   -> Rescript_language_server dispatches requests and notifications
   -> Analysis reads compiler metadata and computes editor results
@@ -90,12 +90,25 @@ aligned, but does not make stale artifacts compatible: rebuild a project after
 updating its compiler.
 
 The server library lives in `lsp/src` and has an opam package named
-`rescript-language-server`. It depends on the OCaml `lsp` library, Eio,
-Yojson, `ppx_deriving_yojson`, and the in-tree analysis and rewatch libraries.
+`rescript-language-server`. It depends on the OCaml `lsp` library, Luv,
+Yojson, `ppx_deriving_yojson`, and the in-tree analysis and build-system libraries.
 The private `rescript_language_server_core` library contains the implementation;
 the `rescript_language_server` library exposes the CLI entrypoint. Unit tests
 import the core library from `tests/lsp_unit_tests`, keeping `ppx_expect` and its
 test runtimes out of the shipped executable.
+
+Transport and filesystem access use Luv's synchronous libuv APIs, sharing the
+dependency already used by the build watcher. Requests remain serialized: the
+server reads a packet, dispatches it, writes its responses, then reads the next
+packet. There is no additional event loop or promise scheduler. Input buffering
+handles partial reads and large bodies without consuming the next message;
+output is fully written before dispatch continues. Files opened by the server
+are closed on both success and failure, while standard streams belong to the CLI.
+
+Filesystem helpers receive paths built from document URIs, package configuration,
+or the workspace root from initialization (`State.workspace_root` after
+initialization). The session does not retain a separate filesystem base path or
+depend on the CLI's working directory for project lookup.
 
 Project configuration uses rewatch's decoder, namespace rules, and artifact-path
 helpers. Only editor settings and the required `.sourcedirs.json` fields are
@@ -106,17 +119,17 @@ metadata uses Yojson directly.
 
 | Module | Responsibility |
 | --- | --- |
-| [CLI entrypoint](../build_system/rescript.ml) | Starts the server inside the `rescript` executable using Eio. |
+| [CLI entrypoint](../build_system/rescript.ml) | Starts the server inside the `rescript` executable with Luv standard streams. |
 | [server.ml](src/server.ml) | JSON-RPC framing, serialized input dispatch, initialization/shutdown lifecycle, and tracking responses to server requests. |
 | [rescript_language_server.ml](src/rescript_language_server.ml) | Advertised capabilities, request handlers, document events, package discovery, and configuration/diagnostic refresh. |
-| [state.ml](src/state.ml) | Per-session documents, settings, filesystem capability, initialization parameters, encoding, analysis state, and package configuration. |
+| [state.ml](src/state.ml) | Per-session documents, settings, initialization parameters, encoding, analysis state, and package configuration. |
 | [document.ml](src/document.ml), [document_store.ml](src/document_store.ml) | Versioned in-memory `.res`/`.resi` documents and incremental text edits using `Lsp.Text_document`. |
 | [helpers.ml](src/helpers.ml), [compiler_config.ml](src/compiler_config.ml) | Package selection, typed-artifact loading, and compiled JavaScript/interface path resolution. |
 | [compiler_log.ml](src/compiler_log.ml), [source_dirs.ml](src/source_dirs.ml) | Compiler-log parsing, build-completion detection, and `.sourcedirs.json` build-root extraction. |
 | [diagnostics.ml](src/diagnostics.ml) | Separate diagnostic sources, snapshot updates, URI/range conversion, and publication. |
 | [code_actions.ml](src/code_actions.ml), [custom_requests.ml](src/custom_requests.ml), [execute_commands.ml](src/execute_commands.ml) | Analysis actions, interface creation, compiled-file navigation, and debugging commands. |
 | [configuration.ml](src/configuration.ml) | Settings decoding and defaults. |
-| [fs.ml](src/fs.ml) | Filesystem helpers over the Eio filesystem capability. |
+| [fs.ml](src/fs.ml) | Synchronous libuv file operations and partial-write handling. |
 
 ### Project discovery and recovery
 
@@ -341,8 +354,8 @@ Tests create temporary projects, build them, edit buffers, send requests and
 notifications, and normalize workspace paths in snapshots. Coverage includes
 editor features, diagnostic ownership, build recovery, formatting, and command
 capability handling. The separate unit-test library covers configuration,
-compiler-log parsing, diagnostics, and document helpers using the production
-implementation directly.
+compiler-log parsing, diagnostics, document helpers, filesystem operations, and
+protocol framing using the production implementation directly.
 
 `Test.setup_project` writes `rescript.json` and documents and can run a build;
 `Test.with_project` provides temporary workspace setup and cleanup. Tests use

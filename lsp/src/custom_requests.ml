@@ -17,7 +17,6 @@ module Open_compiled_file = struct
       let compiled_uri =
         Helpers.get_compiled_file ~uri
           ~compiler_config:(State.compiler_config state)
-          ~fs:state.fs
       in
       match compiled_uri with
       | Some uri -> Ok uri
@@ -55,7 +54,7 @@ module Create_interface_file = struct
           (Printf.sprintf "Cannot create interface file %s: it already exists."
              resi_file)
       in
-      if Fs.exists ~fs:state.fs ~follow:false resi_file then already_exists ()
+      if Fs.exists ~follow:false resi_file then already_exists ()
       else
         match
           Analysis.Create_interface.command ~path:(Uri.to_path uri)
@@ -66,11 +65,9 @@ module Create_interface_file = struct
           try
             (* A file may appear after the availability check, including after
                a code action was offered. Never truncate an existing interface. *)
-            Fs.save ~append:false ~create:(`Exclusive 0o644) ~fs:state.fs
-              resi_file content;
+            Fs.save ~append:false ~create:(`Exclusive 0o644) resi_file content;
             Ok (Uri.of_path resi_file)
-          with Eio.Io (Eio.Fs.E (Eio.Fs.Already_exists _), _) ->
-            already_exists ())
+          with Fs.Error (`EEXIST, _) -> already_exists ())
         | Error e -> Error e)
     | _ ->
       Error
@@ -92,8 +89,7 @@ module Create_interface_file = struct
       in
       let uri = doc.uri in
       let cmi_file =
-        Helpers.get_cmi_file ~uri ~fs:state.fs
-          ~compiler_config:(State.compiler_config state)
+        Helpers.get_cmi_file ~uri ~compiler_config:(State.compiler_config state)
       in
       let result =
         match cmi_file with

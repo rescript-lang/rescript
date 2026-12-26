@@ -82,8 +82,7 @@ module Switch_implementation_interface = struct
            name)
 end
 
-let write_tmp_file ~prefix ~suffix ~content (server : State.t Server.t) =
-  let fs = (Server.state server).fs in
+let write_tmp_file ~prefix ~suffix ~content =
   let random = Random.State.make_self_init () in
   let name =
     Printf.sprintf "%s%08x%08x%s" prefix (Random.State.bits random)
@@ -91,7 +90,7 @@ let write_tmp_file ~prefix ~suffix ~content (server : State.t Server.t) =
   in
   let path = Filename.concat (Filename.get_temp_dir_name ()) name in
   try
-    Fs.save ~append:false ~create:(`Or_truncate 0o644) ~fs path content;
+    Fs.save ~append:false ~create:(`Or_truncate 0o644) path content;
     Ok (Uri.of_path path)
   with _ as exn ->
     Error ("Failed to write temporary dump: " ^ Printexc.to_string exn)
@@ -105,7 +104,6 @@ module Dump_server_state = struct
     in
     match
       write_tmp_file ~prefix:"rescript-server-state-" ~suffix:".json" ~content
-        server
     with
     | Ok uri -> request_show_document ~uri ~takeFocus:true server
     | Error _ as err -> err
@@ -122,7 +120,7 @@ module Dump_cmt = struct
       | Some full -> (
         let content = Analysis.Cmt_viewer.dump ~full in
         match
-          write_tmp_file ~prefix:"rescript-cmt-" ~suffix:".txt" ~content server
+          write_tmp_file ~prefix:"rescript-cmt-" ~suffix:".txt" ~content
         with
         | Ok uri -> request_show_document ~uri ~takeFocus:true server
         | Error _ as err -> err)

@@ -1,7 +1,7 @@
 (library
  (name rescript_lsp_tests)
  (package rescript-language-server)
- (libraries lsp jsonrpc yojson eio eio_main)
+ (libraries lsp jsonrpc yojson unix threads)
  (inline_tests
   (deps ../../build_system/rescript.exe))
  (preprocess

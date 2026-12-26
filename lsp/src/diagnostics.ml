@@ -202,7 +202,7 @@ let diagnostics_from_completed_logs contents =
     |> List.flatten |> Option.some
   else None
 
-let collect_diagnostics_from_log_using_source_dirs workspace_root fs =
+let collect_diagnostics_from_log_using_source_dirs workspace_root =
   let ( /+ ) = Filename.concat in
   let workspace_root_path = workspace_root |> Uri.to_path in
   let path =
@@ -215,12 +215,12 @@ let collect_diagnostics_from_log_using_source_dirs workspace_root fs =
      or empty, so opening a document can still publish the last known diagnostics
      from older or partial builds. *)
   let build_roots =
-    Source_dirs.get_build_roots_from_file ~fs path |> Option.value ~default:[]
+    Source_dirs.get_build_roots_from_file path |> Option.value ~default:[]
   in
   build_roots
   |> List.filter_map (fun build_root ->
       let compiler_log_path =
         workspace_root_path /+ build_root /+ Constants.compiler_log
       in
-      Fs.load ~fs compiler_log_path)
+      Fs.load compiler_log_path)
   |> diagnostics_from_completed_logs

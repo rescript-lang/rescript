@@ -60,10 +60,12 @@ let%expect_test "advertises interface creation as an executable command" =
   [%expect {| "rescript/createInterface:<instance>" |}]
 
 let%expect_test
-    "offers and executes interface creation for a saved implementation" =
+    "creates an interface in a workspace outside the server working directory" =
   Test.with_project ~name:"interface-code-action"
     ~capabilities:Execute_commands.capabilities ~text:{|let value = 42|}
     (fun ~root ~doc client ->
+      (* Client.start launches the server in the test runner's directory. *)
+      assert (Unix.realpath root <> Unix.realpath (Sys.getcwd ()));
       assert (Sys.file_exists (Uri.to_path doc.uri));
       print_interface_actions ~root client doc;
       let command =
