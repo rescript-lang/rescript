@@ -215,3 +215,116 @@ Definition src/ComponentWithProps.res 95:17
   "uri": "file:///ComponentWithProps.res"
 }
 
+References src/ComponentWithProps.res 102:6
+[
+  {
+    "range": {
+      "end": { "character": 10, "line": 102 },
+      "start": { "character": 6, "line": 102 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 18, "line": 106 },
+      "start": { "character": 14, "line": 106 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 22, "line": 108 },
+      "start": { "character": 18, "line": 108 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+
+Rename src/ComponentWithProps.res 108:18 renamed
+[
+  {
+    "edits": [
+      {
+        "newText": "renamed",
+        "range": {
+          "end": { "character": 10, "line": 102 },
+          "start": { "character": 6, "line": 102 }
+        }
+      },
+      {
+        "newText": "renamed",
+        "range": {
+          "end": { "character": 18, "line": 106 },
+          "start": { "character": 14, "line": 106 }
+        }
+      },
+      {
+        "newText": "renamed",
+        "range": {
+          "end": { "character": 22, "line": 108 },
+          "start": { "character": 18, "line": 108 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///ComponentWithProps.res", "version": 0 }
+  }
+]
+
+Hover src/ComponentWithProps.res 115:6
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nReact.component<props>\n```\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L113,3)\n"
+  }
+}
+
+References src/ComponentWithProps.res 125:10
+[
+  {
+    "range": {
+      "end": { "character": 14, "line": 125 },
+      "start": { "character": 10, "line": 125 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 28, "line": 132 },
+      "start": { "character": 24, "line": 132 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 48, "line": 129 },
+      "start": { "character": 44, "line": 129 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+
+References src/ComponentWithProps.res 129:44
+[
+  {
+    "range": {
+      "end": { "character": 14, "line": 125 },
+      "start": { "character": 10, "line": 125 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 28, "line": 132 },
+      "start": { "character": 24, "line": 132 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  },
+  {
+    "range": {
+      "end": { "character": 48, "line": 129 },
+      "start": { "character": 44, "line": 129 }
+    },
+    "uri": "file:///ComponentWithProps.res"
+  }
+]
+

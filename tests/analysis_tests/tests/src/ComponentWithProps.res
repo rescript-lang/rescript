@@ -95,3 +95,40 @@ module Included = {
 
 let _ = Included.make
 //               ^def
+
+module Annotated = {
+  type props = {name: string}
+
+  @react.componentWithProps
+  let make: props => React.element = props => React.string(props.name)
+  //  ^ref
+}
+
+let _ = <Annotated name="a" />
+
+let _ = Annotated.make
+//                ^ren renamed
+
+module AnnotatedAsync = {
+  type props = {name: string}
+
+  @react.componentWithProps
+  let make: props => promise<React.element> = async props => React.string(props.name)
+  //  ^hov
+}
+
+let _ = <AnnotatedAsync name="a" />
+
+module RecursiveShadowed = {
+  type props = {depth: int}
+
+  @react.componentWithProps
+  let rec make = (props: props) =>
+    //    ^ref
+    props.depth <= 0
+      ? React.null
+      : React.createElement(React.component(make), {depth: props.depth - 1})
+  //                                        ^ref
+
+  let make = React.memo(make)
+}

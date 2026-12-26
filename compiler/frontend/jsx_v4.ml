@@ -79,13 +79,26 @@ let jsx_component_result config ~is_async ~name_loc expr =
   else expr
 
 (* Finds the name of the variable the binding is assigned to, otherwise raises Invalid_argument *)
-let rec get_fn_name binding =
+let rec get_fn_name_with_loc binding =
   match binding with
-  | {ppat_desc = Ppat_var {txt}} -> txt
-  | {ppat_desc = Ppat_constraint (pat, _)} -> get_fn_name pat
+  | {ppat_desc = Ppat_var name} -> name
+  | {ppat_desc = Ppat_constraint (pat, _)} -> get_fn_name_with_loc pat
   | {ppat_loc} ->
     Jsx_common.raise_error ~loc:ppat_loc
       "JSX component calls cannot be destructured."
+
+let get_fn_name binding = (get_fn_name_with_loc binding).txt
+
+(* Ends the location of the variable's pattern, but not of its name, at
+   [loc_end] *)
+let rec extend_fn_pattern ~loc_end pat =
+  match pat.ppat_desc with
+  | Ppat_constraint (inner, typ) ->
+    {
+      pat with
+      ppat_desc = Ppat_constraint (extend_fn_pattern ~loc_end inner, typ);
+    }
+  | _ -> {pat with ppat_loc = {pat.ppat_loc with loc_end}}
 
 (* Lookup the filename from the location information on the AST node and turn it into a valid module identifier *)
 let filename_from_loc (pstr_loc : Location.t) =
@@ -939,9 +952,9 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
 
       (* The component has the location of the function it wraps, so that
          reanalyze and the editor find it in the source. *)
-      let name_loc = binding.pvb_pat.ppat_loc in
+      let name = get_fn_name_with_loc binding.pvb_pat in
       Vb.mk ~loc:binding.pvb_loc ~attrs:binding.pvb_attributes
-        (Pat.var ~loc:name_loc {txt = fn_name; loc = name_loc})
+        (Pat.var ~loc:name.loc name)
         internal_expression
     in
 
@@ -959,6 +972,11 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
       {
         binding with
         pvb_jsx_component = None;
+        (* The type checker tells values apart by name and location of the
+           pattern when it looks for unused ones. With the location of the
+           component, the call in the wrapper would count as a use of it. *)
+        pvb_pat =
+          extend_fn_pattern ~loc_end:binding.pvb_loc.loc_end binding.pvb_pat;
         pvb_expr = binding_expr |> constrain_jsx_return;
       },
       new_binding )
