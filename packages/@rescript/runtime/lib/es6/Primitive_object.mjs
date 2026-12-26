@@ -7,10 +7,6 @@ import * as Primitive_string from "./Primitive_string.mjs";
 let for_in = (function(o,foo){
         for (var x in o) { foo(x) }});
 
-function updateDummy(prim0, prim1) {
-  Object.assign(prim0, prim1);
-}
-
 function compare(a, b) {
   if (a === b) {
     return 0;
@@ -339,7 +335,6 @@ function max(x, y) {
 }
 
 export {
-  updateDummy,
   compare,
   equal,
   notequal,

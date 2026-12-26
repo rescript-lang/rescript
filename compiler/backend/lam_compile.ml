@@ -340,7 +340,8 @@ type initialization = J.block
 *)
 
 (* Semantic SCC already ran in [Lambda_scc.bind_rec]. JS still wants
-   functions before values so dummy / updateDummy init is well-ordered. *)
+   functions before values so that a dummy is filled in after the functions it
+   refers to are declared. *)
 let functions_before_values (group : (Ident.t * Lambda.t) list) =
   if
     List.for_all
@@ -890,7 +891,8 @@ let compile output_prefix =
             (List.append b
                [
                  S.exp
-                   (E.runtime_call Primitive_modules.object_ "updateDummy"
+                   (E.call ~info:Js_call_info.ml_full_call
+                      (E.dot (E.js_global "Object") "assign")
                       [E.var id; v]);
                ]),
           [S.define_variable ~kind:Variable id (E.dummy_obj tag_info)] )
