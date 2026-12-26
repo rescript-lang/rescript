@@ -1,7 +1,7 @@
 let generic_jsx =
-  {|type element = Jsx.element
-type component<'props> = Jsx.component<'props>
-type componentLike<'props, 'return> = Jsx.componentLike<'props, 'return>
+  {|@notUndefined type element
+type component<'props>
+type componentLike<'props, 'return> = 'props => 'return
 external component: componentLike<'props, element> => component<'props> = "%component_identity"
 @module("preact") external jsx: (component<'props>, 'props) => element = "jsx"
 @module("preact") external jsxKeyed: (component<'props>, 'props, ~key: string=?, @ignore unit) => element = "jsx"

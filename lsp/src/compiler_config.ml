@@ -1,4 +1,4 @@
-module Config = Rewatch_ocaml_lib.Config
+module Config = Build_system.Config
 module Uri_map = Map.Make (Lsp.Uri)
 
 type t = Config.t Uri_map.t

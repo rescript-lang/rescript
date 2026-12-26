@@ -72,7 +72,7 @@ arbitrary nested source package. The client must handle dynamic registration of
 ```text
 Editor client
   <-> JSON-RPC over stdio
-rescript lsp --stdio (rewatch-ocaml/rescript_ocaml.ml)
+rescript lsp --stdio (build_system/rescript.ml)
   -> Eio_main.run supplies filesystem and stdio capabilities
   -> Server handles transport and protocol lifecycle
   -> Rescript_language_server dispatches requests and notifications
@@ -106,7 +106,7 @@ metadata uses Yojson directly.
 
 | Module | Responsibility |
 | --- | --- |
-| [CLI entrypoint](../rewatch-ocaml/rescript_ocaml.ml) | Starts the server inside the `rescript` executable using Eio. |
+| [CLI entrypoint](../build_system/rescript.ml) | Starts the server inside the `rescript` executable using Eio. |
 | [server.ml](src/server.ml) | JSON-RPC framing, serialized input dispatch, initialization/shutdown lifecycle, and tracking responses to server requests. |
 | [rescript_language_server.ml](src/rescript_language_server.ml) | Advertised capabilities, request handlers, document events, package discovery, and configuration/diagnostic refresh. |
 | [state.ml](src/state.ml) | Per-session documents, settings, filesystem capability, initialization parameters, encoding, analysis state, and package configuration. |

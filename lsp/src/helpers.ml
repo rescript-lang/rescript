@@ -65,7 +65,7 @@ let config_for_uri ~(uri : Uri.t) (compiler_config : Compiler_config.t) =
 let get_cmi_file ~uri ~compiler_config ~fs =
   match config_for_uri ~uri compiler_config with
   | Some config ->
-    let open Rewatch_ocaml_lib in
+    let open Build_system in
     let cmi_file =
       Filename.concat
         (Build_artifacts.artifact_dir config.root)
@@ -77,7 +77,7 @@ let get_cmi_file ~uri ~compiler_config ~fs =
 let get_compiled_file ~uri ~compiler_config ~fs =
   match config_for_uri ~uri compiler_config with
   | Some config ->
-    let open Rewatch_ocaml_lib in
+    let open Build_system in
     let relative_path =
       Project_context.relative_to config.root (Uri.to_path uri)
     in

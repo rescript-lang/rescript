@@ -3,7 +3,7 @@ let ( // ) = Filename.concat
 (* Dune runs inline tests from this library's build directory. Resolve its
    declared CLI dependency before setup changes into temporary workspaces. *)
 let executable =
-  Sys.getcwd () // ".." // ".." // "rewatch-ocaml" // "rescript_ocaml.exe"
+  Sys.getcwd () // ".." // ".." // "build_system" // "rescript.exe"
 
 let source_root () =
   Sys.getenv_opt "DUNE_SOURCEROOT" |> Option.value ~default:(Sys.getcwd ())
@@ -440,24 +440,26 @@ let synchronize client =
   ignore (Client.read_response client id)
 
 let setup_react ~root =
-  let source =
-    source_root () // "tests" // "dependencies" // "rescript-react"
+  let copy_package name =
+    let source = source_root () // "packages" // "rescript-react" // name in
+    let destination = root // "node_modules" // "@rescript" // name in
+    let sources =
+      Sys.readdir (source // "src")
+      |> Array.to_list
+      |> List.filter (fun name ->
+          Filename.check_suffix name ".res"
+          || Filename.check_suffix name ".resi")
+      |> List.map (Filename.concat "src")
+    in
+    List.iter
+      (fun path ->
+        let content =
+          In_channel.with_open_bin (source // path) In_channel.input_all
+        in
+        write_file (destination // path) content)
+      ("rescript.json" :: "package.json" :: sources)
   in
-  let destination = root // "node_modules" // "@rescript" // "react" in
-  let sources =
-    Sys.readdir (source // "src")
-    |> Array.to_list
-    |> List.filter (fun name ->
-        Filename.check_suffix name ".res" || Filename.check_suffix name ".resi")
-    |> List.map (Filename.concat "src")
-  in
-  List.iter
-    (fun path ->
-      let content =
-        In_channel.with_open_bin (source // path) In_channel.input_all
-      in
-      write_file (destination // path) content)
-    ("rescript.json" :: "package.json" :: sources)
+  List.iter copy_package ["react"; "react-dom"]
 
 let rec remove_project path =
   if (Unix.lstat path).st_kind = Unix.S_DIR then (
@@ -485,7 +487,7 @@ let with_project ?(files = []) ?(run_build = true) ?(jsx = false) ?rescript_json
         match rescript_json with
         | Some config -> config
         | None when jsx ->
-          {|{"name":"lsp-test","sources":{"dir":"."},"dependencies":["@rescript/react"],"jsx":{"version":4},"package-specs":{"module":"esmodule","in-source":false},"suffix":".res.js"}|}
+          {|{"name":"lsp-test","sources":{"dir":"."},"dependencies":["@rescript/react","@rescript/react-dom"],"jsx":{"version":4},"package-specs":{"module":"esmodule","in-source":false},"suffix":".res.js"}|}
         | None ->
           {|{"name":"lsp-test","sources":{"dir":"."},"package-specs":{"module":"esmodule","in-source":false},"suffix":".res.js"}|}
       in

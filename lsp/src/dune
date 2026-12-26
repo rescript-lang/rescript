@@ -6,7 +6,7 @@
   lsp
   eio
   analysis
-  rewatch_ocaml_lib
+  build_system
   str
   yojson
   ppx_deriving_yojson.runtime)

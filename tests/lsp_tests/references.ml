@@ -133,20 +133,6 @@ let second = <Comp />
       },
       {
         "range": {
-          "end": { "character": 10, "line": 2 },
-          "start": { "character": 6, "line": 2 }
-        },
-        "uri": "file:///workspace/Test.res"
-      },
-      {
-        "range": {
-          "end": { "character": 10, "line": 2 },
-          "start": { "character": 6, "line": 2 }
-        },
-        "uri": "file:///workspace/Test.res"
-      },
-      {
-        "range": {
           "end": { "character": 17, "line": 4 },
           "start": { "character": 13, "line": 4 }
         },
