@@ -34,7 +34,17 @@ let new_bs_package ~root_path =
         match jsx_config with
         | Some jsx_config -> (
           match jsx_config |> Yojson_helpers.get "module" with
-          | Some (`String m) when String.lowercase_ascii m <> "react" -> Some m
+          | Some (`String m) when String.lowercase_ascii m <> "react" ->
+            (* As the JSX transform does *)
+            Some (String.capitalize_ascii m)
+          | _ -> None)
+        | None -> None
+      in
+      let jsx_elements_module =
+        match config |> Yojson_helpers.get "jsx" with
+        | Some jsx_config -> (
+          match jsx_config |> Yojson_helpers.get "elements" with
+          | Some (`String m) -> Some (String.capitalize_ascii m)
           | _ -> None)
         | None -> None
       in
@@ -154,6 +164,7 @@ let new_bs_package ~root_path =
            in
            {
              generic_jsx_module;
+             jsx_elements_module;
              suffix;
              root_path;
              project_files;

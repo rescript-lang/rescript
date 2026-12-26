@@ -309,15 +309,14 @@ Path event
 ContextPath CArgument CJsxPropValue [div] onMouseEnter($0)
 ContextPath CJsxPropValue [div] onMouseEnter
 Path ReactDOM.domProps
-Path JsxDOM.domProps
-CPPipe path_from_env:JsxEvent.Mouse found:false
-Path JsxEvent.Mouse.pr
+CPPipe path_from_env:ReactEvent.Mouse found:false
+Path ReactEvent.Mouse.pr
 Path pr
 [
   {
     "detail": "t => unit",
     "kind": 12,
-    "label": "JsxEvent.Mouse.preventDefault",
+    "label": "ReactEvent.Mouse.preventDefault",
     "tags": []
   }
 ]
@@ -336,33 +335,33 @@ Path event
 ContextPath CArgument CJsxPropValue [Div] onMouseEnter($0)
 ContextPath CJsxPropValue [Div] onMouseEnter
 Path Div.make
-CPPipe path_from_env:JsxEvent.Mouse found:false
-Path JsxEvent.Mouse.pr
+CPPipe path_from_env:ReactEvent.Mouse found:false
+Path ReactEvent.Mouse.pr
 Path pr
 [
   {
     "detail": "t => unit",
     "kind": 12,
-    "label": "JsxEvent.Mouse.preventDefault",
+    "label": "ReactEvent.Mouse.preventDefault",
     "tags": []
   }
 ]
 
-Complete src/CompletionInferValues.res 47:87
-pos_cursor:[47:87] pos_no_white:[47:86] Found expr:[47:11->47:93]
-JSX <div:[47:12->47:15] onMouseEnter[47:16->47:28]=...[47:36->47:89]> _children:None
-pos_cursor:[47:87] pos_no_white:[47:86] Found expr:[47:36->47:89]
-pos_cursor:[47:87] pos_no_white:[47:86] Found expr:[47:41->47:87]
-pos_cursor:[47:87] pos_no_white:[47:86] Found expr:[47:81->47:87]
+Complete src/CompletionInferValues.res 47:89
+pos_cursor:[47:89] pos_no_white:[47:88] Found expr:[47:11->47:95]
+JSX <div:[47:12->47:15] onMouseEnter[47:16->47:28]=...[47:36->47:91]> _children:None
+pos_cursor:[47:89] pos_no_white:[47:88] Found expr:[47:36->47:91]
+pos_cursor:[47:89] pos_no_white:[47:88] Found expr:[47:41->47:89]
+pos_cursor:[47:89] pos_no_white:[47:88] Found expr:[47:83->47:89]
 Completable: Cpath Value[btn]->t <<jsx>>
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
 ContextPath Value[btn]->t <<jsx>>
 ContextPath Value[btn]
 Path btn
-ContextPath Value[JsxEvent, Mouse, button](Nolabel)
-ContextPath Value[JsxEvent, Mouse, button]
-Path JsxEvent.Mouse.button
+ContextPath Value[ReactEvent, Mouse, button](Nolabel)
+ContextPath Value[ReactEvent, Mouse, button]
+Path ReactEvent.Mouse.button
 Path Stdlib.Int.t
 Path t
 [
@@ -428,12 +427,12 @@ Path t
   }
 ]
 
-Complete src/CompletionInferValues.res 50:103
-pos_cursor:[50:103] pos_no_white:[50:102] Found expr:[50:11->50:109]
-JSX <div:[50:12->50:15] onMouseEnter[50:16->50:28]=...[50:36->50:105]> _children:None
-pos_cursor:[50:103] pos_no_white:[50:102] Found expr:[50:36->50:105]
-pos_cursor:[50:103] pos_no_white:[50:102] Found expr:[50:41->50:103]
-pos_cursor:[50:103] pos_no_white:[50:102] Found expr:[50:95->50:103]
+Complete src/CompletionInferValues.res 50:105
+pos_cursor:[50:105] pos_no_white:[50:104] Found expr:[50:11->50:111]
+JSX <div:[50:12->50:15] onMouseEnter[50:16->50:28]=...[50:36->50:107]> _children:None
+pos_cursor:[50:105] pos_no_white:[50:104] Found expr:[50:36->50:107]
+pos_cursor:[50:105] pos_no_white:[50:104] Found expr:[50:41->50:105]
+pos_cursor:[50:105] pos_no_white:[50:104] Found expr:[50:97->50:105]
 Completable: Cpath Value[btn]->spl <<jsx>>
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
@@ -445,12 +444,12 @@ ContextPath Value[Int, toString]
 Path Int.toString
 []
 
-Complete src/CompletionInferValues.res 53:121
-pos_cursor:[53:121] pos_no_white:[53:120] Found expr:[53:11->53:127]
-JSX <div:[53:12->53:15] onMouseEnter[53:16->53:28]=...[53:36->53:123]> _children:None
-pos_cursor:[53:121] pos_no_white:[53:120] Found expr:[53:36->53:123]
-pos_cursor:[53:121] pos_no_white:[53:120] Found expr:[53:41->53:121]
-pos_cursor:[53:121] pos_no_white:[53:120] Found expr:[53:114->53:121]
+Complete src/CompletionInferValues.res 53:123
+pos_cursor:[53:123] pos_no_white:[53:122] Found expr:[53:11->53:129]
+JSX <div:[53:12->53:15] onMouseEnter[53:16->53:28]=...[53:36->53:125]> _children:None
+pos_cursor:[53:123] pos_no_white:[53:122] Found expr:[53:36->53:125]
+pos_cursor:[53:123] pos_no_white:[53:122] Found expr:[53:41->53:123]
+pos_cursor:[53:123] pos_no_white:[53:122] Found expr:[53:116->53:123]
 Completable: Cpath Value[btn]->ma <<jsx>>
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib

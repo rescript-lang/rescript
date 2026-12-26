@@ -3076,7 +3076,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     in
     let labels_missing =
       (* Records whose labels are all optional, like the hundreds of host
-         element props in JsxDOM.domProps, can't miss a label: check that
+         element props in ReactDOM.domProps, can't miss a label: check that
          first, without allocating for each label. Records with a required
          label, like most component props, take the general path. *)
       if Array.for_all label_is_optional label_descriptions then []

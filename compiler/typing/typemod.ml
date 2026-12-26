@@ -1800,8 +1800,12 @@ and type_structure funct_body anchor env sstr =
       raise
         (Error_forward
            (Builtin_attributes.uninterpreted_extension ~loc:name_loc "raw"))
-    | Pstr_attribute x ->
+    | Pstr_attribute (({txt}, payload) as x) ->
       Builtin_attributes.warning_attribute x;
+      (if txt = "jsxConfig" then
+         match Ast_payload.jsx_config_module payload with
+         | Some name -> Error_message_utils.set_configured_jsx_module name
+         | None -> ());
       (Tstr_attribute x, [], env)
   in
   let rec type_struct env sstr =
@@ -1820,7 +1824,13 @@ and type_structure funct_body anchor env sstr =
   in
   let previous_saved_types = Cmt_format.get_saved_types () in
   let run () =
+    let jsx_module = Error_message_utils.configured_jsx_module () in
+    let outer_jsx_module = !jsx_module in
     let items, sg, final_env = type_struct env sstr in
+    (* As in the JSX transform, a [@@jsxConfig] applies to the items after it
+       in its structure. An error leaves the module as it is where the error
+       occurred: the message is printed later and names it. *)
+    jsx_module := outer_jsx_module;
     let str = {str_items = items; str_type = sg; str_final_env = final_env} in
     Cmt_format.set_saved_types
       (Cmt_format.Partial_structure str :: previous_saved_types);

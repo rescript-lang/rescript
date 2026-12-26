@@ -115,6 +115,10 @@ jsx	module-null	accept	{"name":"config-shape","jsx":{"module":null}}
 jsx	module-react-constructor	accept	{"name":"config-shape","jsx":{"module":"React"}}
 jsx	module-react-lowercase	accept	{"name":"config-shape","jsx":{"module":"react"}}
 jsx	module-custom	accept	{"name":"config-shape","jsx":{"module":"Voby.JSX"}}
+jsx	module-kebab-case	accept	{"name":"config-shape","jsx":{"module":"my-jsx"}}
+jsx	elements-null	accept	{"name":"config-shape","jsx":{"elements":null}}
+jsx	elements-custom	accept	{"name":"config-shape","jsx":{"module":"MyLib.Jsx","elements":"MyLibDom.HostElements"}}
+jsx	elements-lowercase	accept	{"name":"config-shape","jsx":{"elements":"ownDom"}}
 jsx	mode-null	accept	{"name":"config-shape","jsx":{"mode":null}}
 jsx	mode-classic	accept	{"name":"config-shape","jsx":{"mode":"classic"}}
 jsx	mode-automatic	accept	{"name":"config-shape","jsx":{"mode":"automatic"}}
@@ -128,6 +132,13 @@ jsx	boolean-outer	reject	{"name":"config-shape","jsx":true}
 jsx	version-three	reject	{"name":"config-shape","jsx":{"version":3}}
 jsx	string-version	reject	{"name":"config-shape","jsx":{"version":"4"}}
 jsx	boolean-module	reject	{"name":"config-shape","jsx":{"module":true}}
+jsx	file-path-module	reject	{"name":"config-shape","jsx":{"module":"./OwnJsx"}}
+jsx	empty-module	reject	{"name":"config-shape","jsx":{"module":""}}
+jsx	boolean-elements	reject	{"name":"config-shape","jsx":{"elements":true}}
+jsx	file-path-elements	reject	{"name":"config-shape","jsx":{"elements":"./OwnDom"}}
+jsx	package-elements	reject	{"name":"config-shape","jsx":{"elements":"@rescript/react-dom"}}
+jsx	trailing-dot-elements	reject	{"name":"config-shape","jsx":{"elements":"MyLib."}}
+jsx	lowercase-submodule-elements	reject	{"name":"config-shape","jsx":{"elements":"MyLib.elements"}}
 jsx	unknown-mode	accept	{"name":"config-shape","jsx":{"mode":"modern"}}
 jsx	boolean-mode	accept	{"name":"config-shape","jsx":{"mode":true}}
 jsx	string-v3-dependencies	accept	{"name":"config-shape","jsx":{"v3-dependencies":"react"}}
@@ -135,6 +146,7 @@ jsx	mixed-v3-dependencies	accept	{"name":"config-shape","jsx":{"v3-dependencies"
 jsx	string-preserve	reject	{"name":"config-shape","jsx":{"preserve":"true"}}
 jsx	duplicate-version	reject	{"name":"config-shape","jsx":{"version":4,"version":null}}
 jsx	duplicate-module	reject	{"name":"config-shape","jsx":{"module":"react","module":"voby"}}
+jsx	duplicate-elements	reject	{"name":"config-shape","jsx":{"elements":"OwnDom","elements":"OtherDom"}}
 jsx	duplicate-mode	accept	{"name":"config-shape","jsx":{"mode":"classic","mode":"automatic"}}
 jsx	duplicate-v3-dependencies	accept	{"name":"config-shape","jsx":{"v3-dependencies":[],"v3-dependencies":["react"]}}
 jsx	duplicate-preserve	reject	{"name":"config-shape","jsx":{"preserve":true,"preserve":false}}

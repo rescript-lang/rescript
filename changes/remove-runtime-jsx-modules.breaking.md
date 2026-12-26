@@ -1,0 +1,1 @@
+- Remove the modules `Jsx`, `JsxDOM`, `JsxDOMStyle` and `JsxEvent` from the standard library. JSX libraries now declare these types themselves: with React, use `React` from `@rescript/react`, and `ReactDOM` and `ReactEvent` from `@rescript/react-dom`, which a project with host elements such as `<div>` must now list in its `dependencies`.

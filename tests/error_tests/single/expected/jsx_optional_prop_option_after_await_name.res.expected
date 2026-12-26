@@ -1,15 +1,15 @@
 
   [1;31mWe've found a bug for you![0m
-  [36m/.../fixtures/jsx_optional_prop_option_after_await_name.res[0m:[2m17:65-68[0m
+  [36m/.../fixtures/jsx_optional_prop_option_after_await_name.res[0m:[2m22:65-68[0m
 
-  15 [2m│[0m 
-  16 [2m│[0m // The name of the prop before the value ends in `await`
-  [1;31m17[0m [2m│[0m let f = (noawait, icon: option<React.element>) => <Card noawait [1;31micon[0m />
-  18 [2m│[0m 
+  20 [2m│[0m 
+  21 [2m│[0m // The name of the prop before the value ends in `await`
+  [1;31m22[0m [2m│[0m let f = (noawait, icon: option<React.element>) => <Card noawait [1;31micon[0m />
+  23 [2m│[0m 
 
   This has type: [1;31moption<React.element>[0m
   But the component prop [1;33micon[0m is expected to have type:
-    [1;33mReact.element[0m [2m(defined as[0m [1;33mJsx.element[0m[2m)[0m
+    [1;33mReact.element[0m [2m(defined as[0m [1;33mJsxTypes.element[0m[2m)[0m
   
   [1;33micon[0m is an optional component prop, and you're passing an optional value to it.
   Values passed to an optional component prop don't need to be wrapped in an option. You might need to adjust the type of the value supplied.

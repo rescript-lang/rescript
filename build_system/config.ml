@@ -213,7 +213,13 @@ let decode_jsx path fields =
     let module_ =
       match optional_member "module" jsx with
       | None -> []
-      | Some value -> ["-bs-jsx-module"; string path "jsx.module" value]
+      | Some value -> ["-bs-jsx-module"; module_path path "jsx.module" value]
+    in
+    let elements =
+      match optional_member "elements" jsx with
+      | None -> []
+      | Some value ->
+        ["-bs-jsx-elements"; module_path path "jsx.elements" value]
     in
     let preserve =
       match optional_member "preserve" jsx with
@@ -221,7 +227,7 @@ let decode_jsx path fields =
       | Some (`Bool true) -> ["-bs-jsx-preserve"]
       | Some _ -> fail path "field \"jsx.preserve\" must be a boolean"
     in
-    version @ module_ @ preserve
+    version @ module_ @ elements @ preserve
   | Some _ -> fail path "field \"jsx\" must be an object"
 
 (* Returns the compiler arguments and whether source maps are emitted only for

@@ -46,6 +46,9 @@ type t = {
   force_cmj: bool ref;
   jsx_version: jsx_version option ref;
   jsx_module: jsx_module ref;
+  jsx_elements: string option ref;
+      (** The module of the host elements, such as [<div>]. [None] for the
+          JSX module's default. *)
   source_map: source_map ref;
   source_map_sources_content: bool ref;
   source_map_root: string ref;

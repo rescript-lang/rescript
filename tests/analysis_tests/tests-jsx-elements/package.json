@@ -1,0 +1,11 @@
+{
+  "name": "@tests/jsx-elements",
+  "private": true,
+  "scripts": {
+    "build": "rescript build",
+    "clean": "rescript clean"
+  },
+  "dependencies": {
+    "rescript": "workspace:^"
+  }
+}

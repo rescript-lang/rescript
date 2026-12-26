@@ -804,7 +804,6 @@ Completable: Cjsx([h1], hidd, [hidd])
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
 Path ReactDOM.domProps
-Path JsxDOM.domProps
 [ { "detail": "bool", "kind": 4, "label": "hidden", "tags": [] } ]
 
 Complete src/CompletionJsx.res 61:30

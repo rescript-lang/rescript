@@ -10,6 +10,7 @@
   "dependencies": {
     "@rescript/belt": "workspace:^",
     "@rescript/react": "workspace:^",
+    "@rescript/react-dom": "workspace:^",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "rescript": "workspace:^"

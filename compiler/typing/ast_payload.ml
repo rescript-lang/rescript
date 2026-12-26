@@ -41,6 +41,29 @@ let semantic_string_of_expression (expression : Parsetree.expression) =
       Loc_report.raise_errorf ~loc:pexp_loc "Invalid string escape sequence")
   | _ -> None
 
+let record_fields_of_payload payload =
+  match unwrap_payload_expression payload with
+  | Parsetree.PStr
+      ({
+         pstr_desc =
+           Pstr_eval ({pexp_desc = Pexp_record (record_fields, None)}, _);
+       }
+      :: _) ->
+    record_fields
+  | _ -> []
+
+let jsx_config_string key payload =
+  List.find_map
+    (fun ({lid; x = expression} : _ Parsetree.record_element) ->
+      match lid.txt with
+      | Longident.Lident name when name = key ->
+        semantic_string_of_expression expression
+      | _ -> None)
+    (record_fields_of_payload payload)
+
+let jsx_config_module = jsx_config_string "module_"
+let jsx_config_elements = jsx_config_string "elements"
+
 let string_literal_of_expression (expression : Parsetree.expression) =
   match unwrap_braces expression with
   | {pexp_desc = Pexp_constant (Pconst_string payload); _} -> Some payload

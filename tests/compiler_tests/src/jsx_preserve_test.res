@@ -36,7 +36,7 @@ let _unary_element_with_props = <input type_="text" className="foo" />
 let _container_element_with_props_and_children =
   <div title="foo" className="foo">{React.string("Hello, world!")}</div>
 
-let baseProps: JsxDOM.domProps = {
+let baseProps: ReactDOM.domProps = {
   title: "foo",
   className: "foo",
 }
@@ -44,7 +44,7 @@ let baseProps: JsxDOM.domProps = {
 let _unary_element_with_spread_props = <input {...baseProps} type_="text" />
 
 // Props that are a dict are spread as one object, whatever its keys
-let otherProps: JsxDOM.domProps = {
+let otherProps: ReactDOM.domProps = {
   id: "bar",
 }
 
@@ -161,7 +161,7 @@ let _props_with_hyphen = <label ariaLabel={"close sidebar"} dataTestId="test" />
 
 let _empty_fragment = <></>
 
-let _fragment = <>{Jsx.string("Hello, world!")}</>
+let _fragment = <>{React.string("Hello, world!")}</>
 
 let _youtube_iframe =
   <iframe

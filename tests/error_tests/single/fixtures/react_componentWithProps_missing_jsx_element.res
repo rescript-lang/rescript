@@ -1,4 +1,8 @@
-@@jsxConfig({version: 4, module_: "Jsx"})
+module React = {
+  @notUndefined type element
+  @notUndefined type component<-'props>
+  external component: ('props => element) => component<'props> = "%component_identity"
+}
 
 type props<'a> = {value: 'a}
 

@@ -79,6 +79,36 @@ Path color
   },
   {
     "data": {
+      "modulePath": "ReactDOMProps",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMProps",
+    "kind": 9,
+    "label": "ReactDOMProps",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactDOMServer",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMServer",
+    "kind": 9,
+    "label": "ReactDOMServer",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactDOMStatic",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMStatic",
+    "kind": 9,
+    "label": "ReactDOMStatic",
+    "tags": []
+  },
+  {
+    "data": {
       "modulePath": "ReactDOMStyle",
       "filePath": "src/CompletionDictExpression.res"
     },
@@ -89,12 +119,52 @@ Path color
   },
   {
     "data": {
+      "modulePath": "ReactDOMStyleProps",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMStyleProps",
+    "kind": 9,
+    "label": "ReactDOMStyleProps",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactDOMTypes",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMTypes",
+    "kind": 9,
+    "label": "ReactDOMTypes",
+    "tags": []
+  },
+  {
+    "data": {
       "modulePath": "ReactEvent",
       "filePath": "src/CompletionDictExpression.res"
     },
     "detail": "module ReactEvent",
     "kind": 9,
     "label": "ReactEvent",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactSyntheticEvent",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactSyntheticEvent",
+    "kind": 9,
+    "label": "ReactSyntheticEvent",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactTestUtils",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactTestUtils",
+    "kind": 9,
+    "label": "ReactTestUtils",
     "tags": []
   },
   {
@@ -215,16 +285,6 @@ Path color
     "detail": "module RescriptReactErrorBoundary",
     "kind": 9,
     "label": "RescriptReactErrorBoundary",
-    "tags": []
-  },
-  {
-    "data": {
-      "modulePath": "RescriptReactRouter",
-      "filePath": "src/CompletionDictExpression.res"
-    },
-    "detail": "module RescriptReactRouter",
-    "kind": 9,
-    "label": "RescriptReactRouter",
     "tags": []
   },
   {
@@ -804,6 +864,36 @@ Path color
   },
   {
     "data": {
+      "modulePath": "ReactDOMProps",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMProps",
+    "kind": 9,
+    "label": "ReactDOMProps",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactDOMServer",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMServer",
+    "kind": 9,
+    "label": "ReactDOMServer",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactDOMStatic",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMStatic",
+    "kind": 9,
+    "label": "ReactDOMStatic",
+    "tags": []
+  },
+  {
+    "data": {
       "modulePath": "ReactDOMStyle",
       "filePath": "src/CompletionDictExpression.res"
     },
@@ -814,12 +904,52 @@ Path color
   },
   {
     "data": {
+      "modulePath": "ReactDOMStyleProps",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMStyleProps",
+    "kind": 9,
+    "label": "ReactDOMStyleProps",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactDOMTypes",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactDOMTypes",
+    "kind": 9,
+    "label": "ReactDOMTypes",
+    "tags": []
+  },
+  {
+    "data": {
       "modulePath": "ReactEvent",
       "filePath": "src/CompletionDictExpression.res"
     },
     "detail": "module ReactEvent",
     "kind": 9,
     "label": "ReactEvent",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactSyntheticEvent",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactSyntheticEvent",
+    "kind": 9,
+    "label": "ReactSyntheticEvent",
+    "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "ReactTestUtils",
+      "filePath": "src/CompletionDictExpression.res"
+    },
+    "detail": "module ReactTestUtils",
+    "kind": 9,
+    "label": "ReactTestUtils",
     "tags": []
   },
   {
@@ -940,16 +1070,6 @@ Path color
     "detail": "module RescriptReactErrorBoundary",
     "kind": 9,
     "label": "RescriptReactErrorBoundary",
-    "tags": []
-  },
-  {
-    "data": {
-      "modulePath": "RescriptReactRouter",
-      "filePath": "src/CompletionDictExpression.res"
-    },
-    "detail": "module RescriptReactRouter",
-    "kind": 9,
-    "label": "RescriptReactRouter",
     "tags": []
   },
   {

@@ -714,10 +714,10 @@ too, so it stays distinct from `None`.
 | `@as("n") UONone \| UOption(unboxedOption)` with `@unboxed type unboxedOption = {x: option<int>}` | `Primitive_option.some(v)` |
 | `@as("n") USNone \| UString(unboxedString)` with `@unboxed type unboxedString = {s: string}` | `v` |
 
-The stdlib's annotated types (rule 5) cannot hold `undefined`. It marks the
-JSX element and component types, `Iterator.t`, `AsyncIterator.t`,
-`TypedArray.t`, `Intl.Segments.t`, `Intl.NumberFormat.Grouping.t` and
-`Lazy.t` with `@notUndefined`.
+The stdlib's annotated types (rule 5) cannot hold `undefined`. It marks
+`Iterator.t`, `AsyncIterator.t`, `TypedArray.t`, `Intl.Segments.t`,
+`Intl.NumberFormat.Grouping.t` and `Lazy.t` with `@notUndefined`. JSX
+libraries such as `@rescript/react` mark their element and component types.
 
 Rule 5 keeps an annotated abbreviation from claiming this of a type that can
 hold `undefined`.

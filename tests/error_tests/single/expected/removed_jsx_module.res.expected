@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/removed_jsx_module.res[0m:[2m1:24-34[0m
+
+  [1;31m1[0m [2m│[0m let render = (element: [1;31mJsx.element[0m) => element
+  2 [2m│[0m 
+
+  [1;33mThe module or file Jsx can't be found.[0m
+  The standard library's Jsx was removed in ReScript 13. JSX libraries now declare these types themselves.
+  - With React, use [1;33mReact[0m from @rescript/react instead.
+  - If the error is in a dependency, update it to a version for ReScript 13.
+  - If it's a module of your project, did you include the file's directory to the "sources" in rescript.json?
