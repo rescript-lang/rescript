@@ -552,25 +552,30 @@ let is_valid_numeric_polyvar_number (x : string) =
       | _ -> false)
   else a >= 48
 
-(* Exotic identifiers in poly-vars have a "lighter" syntax: #"ease-in" *)
-let print_poly_var_ident txt =
-  (* numeric poly-vars don't need quotes: #644 *)
-  if is_valid_numeric_polyvar_number txt then Doc.text txt
-  else
-    match classify_ident_content ~allow_uident:true txt with
-    | UppercaseExoticIdent ->
-      let len = String.length txt in
-      (* UppercaseExoticIdent follows the \"..." format,
-         so removing the leading backslash is enough to transform it into polyvar style *)
-      Doc.text ((String.sub [@doesNotThrow]) txt 1 (len - 1))
-    | ExoticIdent -> Doc.concat [Doc.text "\""; Doc.text txt; Doc.text "\""]
-    | NormalIdent -> (
-      match txt with
-      | "" -> Doc.concat [Doc.text "\""; Doc.text txt; Doc.text "\""]
-      | _ -> Doc.text txt)
+(* The key of a dict or the name of an object field, as it was written *)
+let print_quoted_name name =
+  Doc.concat
+    [Doc.text "\""; Doc.text (String_literal.string_source name); Doc.text "\""]
 
-let polyvar_ident_to_string poly_var_ident =
-  Doc.concat [Doc.text "#"; print_poly_var_ident poly_var_ident]
+(* The name of a polymorphic variant, as it was written, without the quotes if
+   it needs none: #"ease-in", #easeIn, #1 *)
+let print_poly_var_ident name =
+  let source = String_literal.string_source name in
+  (* numeric poly-vars don't need quotes: #644 *)
+  if is_valid_numeric_polyvar_number source then Doc.text source
+  else
+    match classify_ident_content ~allow_uident:true source with
+    | NormalIdent when source <> "" -> Doc.text source
+    | NormalIdent | ExoticIdent
+    | UppercaseExoticIdent (* starts with an escape *) ->
+      print_quoted_name name
+
+let polyvar_ident_to_string name =
+  Doc.concat
+    [
+      Doc.text "#";
+      print_poly_var_ident (String_literal.string_from_semantic name);
+    ]
   |> Doc.to_string ~width:80
 
 let find_inline_record_definition inline_record_name
@@ -1660,8 +1665,7 @@ and collect_literal_dict_rows (e : Parsetree.expression) =
        Pexp_tuple
          [{pexp_desc = Pexp_constant (Pconst_string payload); pexp_loc}; value];
     } ->
-      let source = String_literal.string_source payload in
-      Some ((Location.mkloc source pexp_loc, value), e)
+      Some ((Location.mkloc payload pexp_loc, value), e)
     | _ -> None
   in
   match e with
@@ -1675,7 +1679,8 @@ and print_literal_dict_rows ~state rows cmt_tbl =
     ~sep:(Doc.concat [Doc.text ","; Doc.line])
     (List.map
        (fun ((row, e) :
-              (string Location.loc * Parsetree.expression)
+              (String_literal.string_literal Location.loc
+              * Parsetree.expression)
               * Parsetree.expression) ->
          let doc = print_bs_object_row ~state row cmt_tbl in
          print_comments doc cmt_tbl e.pexp_loc)
@@ -2334,8 +2339,7 @@ and print_object_field ~state (field : Parsetree.object_field) cmt_tbl =
   match field with
   | Otag (label_loc, attrs, typ) ->
     let lbl =
-      let doc = Doc.text ("\"" ^ label_loc.txt ^ "\"") in
-      print_comments doc cmt_tbl label_loc.loc
+      print_comments (print_quoted_name label_loc.txt) cmt_tbl label_loc.loc
     in
     let doc =
       Doc.concat
@@ -3076,16 +3080,7 @@ and print_pattern_dict_row ~state
     in
     if opt then Doc.concat [Doc.text "?"; doc] else doc
   in
-  let lbl_doc =
-    print_comments
-      (Doc.concat
-         [
-           Doc.text "\"";
-           Doc.text (String_literal.string_source key.txt);
-           Doc.text "\"";
-         ])
-      cmt_tbl key.loc
-  in
+  let lbl_doc = print_comments (print_quoted_name key.txt) cmt_tbl key.loc in
   let doc =
     Doc.group
       (Doc.concat
@@ -3272,8 +3267,8 @@ and print_object_set_expr ~state obj member rhs cmt_tbl =
          print_assignment_rhs ~operator:" =" rhs rhs_doc;
        ])
 
-and print_object_get_doc ~state parent_expr (label : string Location.loc)
-    cmt_tbl =
+and print_object_get_doc ~state parent_expr
+    (label : String_literal.string_literal Location.loc) cmt_tbl =
   let parent_doc =
     let doc = print_expression_with_comments ~state parent_expr cmt_tbl in
     match Parens.unary_expr_operand parent_expr with
@@ -3282,7 +3277,11 @@ and print_object_get_doc ~state parent_expr (label : string Location.loc)
     | Nothing -> doc
   in
   let member =
-    let member_doc = print_comments (Doc.text label.txt) cmt_tbl label.loc in
+    let member_doc =
+      print_comments
+        (Doc.text (String_literal.string_source label.txt))
+        cmt_tbl label.loc
+    in
     Doc.concat [Doc.text "\""; member_doc; Doc.text "\""]
   in
   Doc.group (Doc.concat [parent_doc; Doc.lbracket; member; Doc.rbracket])
@@ -5873,14 +5872,11 @@ and print_expression_record_row ~state {lid = lbl; x = expr; opt = optional}
   in
   print_comments doc cmt_tbl cmt_loc
 
-(* A row of an object or dict literal, whose key is the source between the
-   quotes *)
-and print_bs_object_row ~state ((lbl : string Location.loc), expr) cmt_tbl =
+(* A row of an object or dict literal *)
+and print_bs_object_row ~state
+    ((lbl : String_literal.string_literal Location.loc), expr) cmt_tbl =
   let cmt_loc = {lbl.loc with loc_end = expr.pexp_loc.loc_end} in
-  let lbl_doc =
-    let doc = Doc.concat [Doc.text "\""; Doc.text lbl.txt; Doc.text "\""] in
-    print_comments doc cmt_tbl lbl.loc
-  in
+  let lbl_doc = print_comments (print_quoted_name lbl.txt) cmt_tbl lbl.loc in
   let doc =
     Doc.concat
       [

@@ -428,6 +428,9 @@ and transl_type_aux env policy styp =
     in
     ctyp (Ttyp_alias (cty, alias)) cty.ctyp_type
   | Ptyp_variant (fields, closed, present) ->
+    let present =
+      Option.map (List.map String_literal.string_semantic) present
+    in
     let name = ref None in
     let mkfield l f =
       newty
@@ -454,6 +457,7 @@ and transl_type_aux env policy styp =
     in
     let add_field = function
       | Rtag (l, attrs, c, groups) ->
+        let l = {l with txt = String_literal.string_semantic l.txt} in
         name := None;
         let stl =
           List.map
@@ -617,6 +621,7 @@ and transl_fields env policy o fields =
   in
   let add_field = function
     | Otag (s, a, ty1) ->
+      let s = {s with txt = String_literal.string_semantic s.txt} in
       Runtime_attributes.check_runtime_field_name ~loc:s.loc s.txt;
       let ty1 =
         Builtin_attributes.warning_scope a (fun () ->
@@ -849,9 +854,11 @@ let report_error env ppf = function
         | ppf -> fprintf ppf "This alias is bound to type")
       (function ppf -> fprintf ppf "but is used as an instance of type")
   | Present_has_conjunction l ->
-    fprintf ppf "The present constructor %s has a conjunctive type" l
+    fprintf ppf "The present constructor %s has a conjunctive type"
+      (Res_printer.polyvar_ident_to_string l)
   | Present_has_no_type l ->
-    fprintf ppf "The present constructor %s has no type" l
+    fprintf ppf "The present constructor %s has no type"
+      (Res_printer.polyvar_ident_to_string l)
   | Constructor_mismatch (ty, ty') ->
     wrap_printing_env env (fun () ->
         Printtyp.reset_and_mark_loops_list [ty; ty'];
@@ -884,7 +891,8 @@ let report_error env ppf = function
   | Method_mismatch (l, ty, ty') ->
     wrap_printing_env env (fun () ->
         Printtyp.reset_and_mark_loops_list [ty; ty'];
-        fprintf ppf "@[<hov>Method '%s' has type %a,@ which should be %a@]" l
+        fprintf ppf "@[<hov>Method '%s' has type %a,@ which should be %a@]"
+          (String_literal.encode_js_string l)
           Printtyp.type_expr ty Printtyp.type_expr ty')
   | Unbound_value lid -> (
     (* modified *)

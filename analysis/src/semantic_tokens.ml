@@ -355,11 +355,12 @@ let command ~debug ~emitter ~source ~kind_file =
       Ast_iterator.default_iterator.expr iterator e
     | Pexp_object_literal fields ->
       fields
-      |> List.iter (fun ((s : string Asttypes.loc), _) ->
-          if not (Utils.is_first_char_uppercase s.txt) then
+      |> List.iter (fun ((s : String_literal.string_literal Asttypes.loc), _) ->
+          let name = String_literal.string_source s.txt in
+          if not (Utils.is_first_char_uppercase name) then
             emitter
             |> emit_record_label
-                 ~label:{Asttypes.txt = Longident.Lident s.txt; loc = s.loc}
+                 ~label:{s with txt = Longident.Lident name}
                  ~debug);
       Ast_iterator.default_iterator.expr iterator e
     | Pexp_record (cases, _) ->

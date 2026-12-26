@@ -86,7 +86,9 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
   | Ppat_construct ({txt = Lident prefix}, {txt = []}) ->
     some_if_has_cursor (prefix, pattern_path) "Ppat_construct(Lident)"
   | Ppat_variant (prefix, {txt = []}) ->
-    some_if_has_cursor ("#" ^ prefix, pattern_path) "Ppat_variant"
+    some_if_has_cursor
+      ("#" ^ String_literal.string_source prefix, pattern_path)
+      "Ppat_variant"
   | Ppat_array array_patterns ->
     let next_pattern_path = [Completable.NArray] @ pattern_path in
     if List.length array_patterns = 0 && loc_has_cursor pat.ppat_loc then
@@ -256,7 +258,11 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
       ( "",
         [
           Completable.NPolyvariantPayload
-            {constructor_name = txt; item_num = 0; source_arity = 1};
+            {
+              constructor_name = String_literal.string_semantic txt;
+              item_num = 0;
+              source_arity = 1;
+            };
         ]
         @ pattern_path )
   | Ppat_variant (txt, {txt = patterns}) when loc_has_cursor pat.ppat_loc ->
@@ -267,7 +273,7 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num;
                  source_arity = List.length patterns;
                };
@@ -277,7 +283,7 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num = item_num + 1;
                  source_arity = List.length patterns;
                };

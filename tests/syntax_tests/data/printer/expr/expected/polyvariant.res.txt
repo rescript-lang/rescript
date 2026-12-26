@@ -147,3 +147,11 @@ let x = #a()
 
 let oneString = #1("payload")
 let twoIntString = #2(3, "payload")
+
+// The spelling of a name is kept
+let x = #"a\nb"
+let x = #"\"q\""(1)
+let x = #"\u0041"
+let x = #Foo
+let x = #"a\nb"
+let x = #easeIn

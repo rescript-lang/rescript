@@ -172,7 +172,7 @@ let rec core_type i ppf x =
     List.iter
       (function
         | OTtag (s, attrs, t) ->
-          line i ppf "method %s\n" s.txt;
+          line i ppf "method %S\n" s.txt;
           attributes i ppf attrs;
           core_type (i + 1) ppf t
         | OTinherit ct ->
@@ -391,17 +391,17 @@ and expression i ppf x =
     expression i ppf tag;
     List.iter (expression i ppf) values
   | Texp_object_get (e, s) ->
-    line i ppf "Texp_object_get \"%s\"\n" s.txt;
+    line i ppf "Texp_object_get %S\n" s.txt;
     expression i ppf e
   | Texp_object_set (e, s, v) ->
-    line i ppf "Texp_object_set \"%s\"\n" s.txt;
+    line i ppf "Texp_object_set %S\n" s.txt;
     expression i ppf e;
     expression i ppf v
   | Texp_object_literal fields ->
     line i ppf "Texp_object_literal\n";
     List.iter
       (fun ((s : string Asttypes.loc), e) ->
-        line i ppf "field \"%s\"\n" s.txt;
+        line i ppf "field %S\n" s.txt;
         expression i ppf e)
       fields
   | Texp_letmodule (s, _, me, e) ->
@@ -751,7 +751,7 @@ and label_x_expression i ppf (l, e) =
 and label_x_bool_x_core_type_list i ppf x =
   match x with
   | Ttag (l, attrs, b, ctl) ->
-    line i ppf "Ttag \"%s\" %s\n" l.txt (string_of_bool b);
+    line i ppf "Ttag %S %s\n" l.txt (string_of_bool b);
     attributes (i + 1) ppf attrs;
     list (i + 1) core_type ppf ctl
   | Tinherit ct ->

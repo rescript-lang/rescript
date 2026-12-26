@@ -105,7 +105,8 @@ let rec print_pattern pattern ~pos ~indentation =
       |> String.concat "")
     ^ ")"
   | Ppat_variant (label, {txt = patterns}) ->
-    "Ppat_variant(" ^ str label
+    "Ppat_variant("
+    ^ str (String_literal.string_source label)
     ^ (patterns
       |> List.map (fun pat -> "," ^ print_pattern pat ~pos ~indentation)
       |> String.concat "")
@@ -298,7 +299,8 @@ and print_expr_item expr ~pos ~indentation =
       |> String.concat "")
     ^ ")"
   | Pexp_variant (label, {txt = exprs}) ->
-    "Pexp_variant(" ^ str label
+    "Pexp_variant("
+    ^ str (String_literal.string_source label)
     ^ (exprs
       |> List.map (fun expr -> "," ^ print_expr_item expr ~pos ~indentation)
       |> String.concat "")

@@ -40,7 +40,7 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
   | Pexp_construct ({txt = Lident txt}, {txt = []}) ->
     some_if_has_cursor (txt, expr_path)
   | Pexp_variant (label, {txt = []}) ->
-    some_if_has_cursor ("#" ^ label, expr_path)
+    some_if_has_cursor ("#" ^ String_literal.string_source label, expr_path)
   | Pexp_array array_patterns -> (
     let next_expr_path = [Completable.NArray] @ expr_path in
     (* No fields but still has cursor = empty completion *)
@@ -250,7 +250,11 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
       ( "",
         [
           Completable.NPolyvariantPayload
-            {constructor_name = txt; item_num = 0; source_arity = 1};
+            {
+              constructor_name = String_literal.string_semantic txt;
+              item_num = 0;
+              source_arity = 1;
+            };
         ]
         @ expr_path )
   | Pexp_variant (txt, {txt = args}) when loc_has_cursor exp.pexp_loc ->
@@ -260,7 +264,7 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num;
                  source_arity = List.length args;
                };
@@ -270,7 +274,7 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num = item_num + 1;
                  source_arity = List.length args;
                };

@@ -132,7 +132,8 @@ and core_type_desc =
        < l1:T1; ...; ln:Tn; .. > (flag = Open)
     *)
   | Ptyp_alias of core_type * string (* T as 'a *)
-  | Ptyp_variant of row_field list * closed_flag * label list option
+  | Ptyp_variant of
+      row_field list * closed_flag * String_literal.string_literal list option
     (* [ `A|`B ]         (flag = Closed; labels = None)
        [> `A|`B ]        (flag = Open;   labels = None)
        [< `A|`B ]        (flag = Closed; labels = Some [])
@@ -168,8 +169,14 @@ and package_type = Longident.t loc * (Longident.t loc * core_type) list
        *)
 
 and row_field =
-  | Rtag of label loc * attributes * bool * variant_type_args list
-    (* [`A]                   ( true,  [] )
+  | Rtag of
+      String_literal.string_literal loc
+      * attributes
+      * bool
+      * variant_type_args list
+    (* The name keeps its source spelling, like a string constant.
+
+       [`A]                   ( true,  [] )
         [`A of T]              ( false, [{txt = [T]}] )
         [`A of T1 & .. & Tn]   ( false, [{txt = [T1]};...;{txt = [Tn]}] )
         [`A of & T1 & .. & Tn] ( true,  [{txt = [T1]};...;{txt = [Tn]}] )
@@ -191,7 +198,8 @@ and row_field =
 and variant_type_args = core_type list loc
 
 and object_field =
-  | Otag of label loc * attributes * core_type
+  | Otag of String_literal.string_literal loc * attributes * core_type
+    (* "x": T. The name keeps its source spelling, like a string constant. *)
   | Oinherit of core_type
 
 (* Patterns *)
@@ -243,7 +251,7 @@ and pattern_desc =
        This list preserves syntax, not the declared constructor arity.
        Type checking normalizes tuple grouping using the resolved constructor.
     *)
-  | Ppat_variant of label * pattern list loc
+  | Ppat_variant of String_literal.string_literal * pattern list loc
     (* #A                  []
        #A(P)               [P]
        #A(P1, ..., Pn)     [P1; ...; Pn]
@@ -344,7 +352,7 @@ and expression_desc =
        This list preserves syntax, not the declared constructor arity.
        Type checking normalizes tuple grouping using the resolved constructor.
     *)
-  | Pexp_variant of label * expression list loc
+  | Pexp_variant of String_literal.string_literal * expression list loc
     (* #A                  []
        #A(E)               [E]
        #A(E1, ..., En)     [E1; ...; En]
@@ -381,9 +389,13 @@ and expression_desc =
     *)
   | Pexp_constraint of expression * core_type (* (E : T) *)
   | Pexp_coerce of expression * core_type (* (E :> T) *)
-  | Pexp_object_get of expression * label loc (* obj["x"] *)
-  | Pexp_object_set of expression * label loc * expression (* obj["x"] = v *)
-  | Pexp_object_literal of (label loc * expression) list
+  | Pexp_object_get of
+      expression * String_literal.string_literal loc (* obj["x"] *)
+  | Pexp_object_set of
+      expression
+      * String_literal.string_literal loc
+      * expression (* obj["x"] = v *)
+  | Pexp_object_literal of (String_literal.string_literal loc * expression) list
     (* {"a": 1, "b": true} *)
   | Pexp_letmodule of string loc * module_expr * expression
     (* let module M = ME in E *)

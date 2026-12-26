@@ -138,6 +138,32 @@ let string_literal_of_source ~loc source =
   | Some payload -> payload
   | None -> Loc_report.raise_errorf ~loc "Invalid string escape sequence"
 
+(* Whether a name is a quoted identifier with its quotes, [\"Name"]. The source
+   of a string can start in the same way, but the quote at its end is escaped:
+   [\"q\"] is the source of ["\"q\""]. *)
+let is_quoted_identifier name =
+  let rec backslashes_before index count =
+    if index > 0 && name.[index - 1] = '\\' then
+      backslashes_before (index - 1) (count + 1)
+    else count
+  in
+  Ext_ident.unwrap_uppercase_exotic name <> name
+  && backslashes_before (String.length name - 1) 0 mod 2 = 0
+
+(* The name of an object field or a polymorphic variant, which v0 stores as a
+   plain string: the source between the quotes, as the parser writes it. A PPX
+   can also pass a quoted identifier or a name that is no valid source, which are
+   taken as they are. *)
+let quoted_name name =
+  if is_quoted_identifier name then
+    String_literal.string_from_semantic (Ext_ident.unwrap_uppercase_exotic name)
+  else
+    match String_literal.string_from_source name with
+    | Some name -> name
+    | None -> String_literal.string_from_semantic name
+
+let quoted_name_loc {Location.txt; loc} = {Location.txt = quoted_name txt; loc}
+
 let source_string ~loc source =
   Pt.Pconst_string (string_literal_of_source ~loc source)
 
@@ -358,12 +384,18 @@ module T = struct
         {loc = typ.ptyp_loc; txt}
       in
       Pt.Rtag
-        (map_loc sub l, sub.attributes sub attrs, b, List.map map_group types)
+        ( quoted_name_loc (map_loc sub l),
+          sub.attributes sub attrs,
+          b,
+          List.map map_group types )
     | Rinherit t -> Rinherit (sub.typ sub t)
 
   let object_field sub = function
     | Otag (l, attrs, t) ->
-      Pt.Otag (map_loc sub l, sub.attributes sub attrs, sub.typ sub t)
+      Pt.Otag
+        ( quoted_name_loc (map_loc sub l),
+          sub.attributes sub attrs,
+          sub.typ sub t )
     | Oinherit t -> Oinherit (sub.typ sub t)
 
   let map sub {ptyp_desc = desc; ptyp_loc = loc; ptyp_attributes = attrs} =
@@ -408,7 +440,7 @@ module T = struct
         let arity_from_type (typ : Parsetree.core_type) =
           match typ.ptyp_desc with
           | Ptyp_variant ([Rtag ({txt}, _, _, _)], _, _) ->
-            decode_arity_string txt
+            decode_arity_string (String_literal.string_semantic txt)
           | _ -> assert false
         in
         let arity = arity_from_type t_arity in
@@ -438,7 +470,10 @@ module T = struct
     | Ptyp_class () -> assert false
     | Ptyp_alias (t, s) -> Typ.alias ~loc ~attrs (sub.typ sub t) s
     | Ptyp_variant (rl, b, ll) ->
-      Typ.variant ~loc ~attrs (List.map (row_field sub) rl) b ll
+      Typ.variant ~loc ~attrs
+        (List.map (row_field sub) rl)
+        b
+        (Option.map (List.map quoted_name) ll)
     | Ptyp_poly (sl, t) ->
       Typ.poly ~loc ~attrs (List.map (map_loc sub) sl) (sub.typ sub t)
     | Ptyp_package (lid, l) ->
@@ -1024,7 +1059,9 @@ module E = struct
             (Asttypes.Noloc.Nolabel, v);
           ] ) ->
       (* Decode the v0 encoding of property assignment. *)
-      object_set ~loc ~attrs (sub.expr sub e) (map_loc sub s) (sub.expr sub v)
+      object_set ~loc ~attrs (sub.expr sub e)
+        (quoted_name_loc (map_loc sub s))
+        (sub.expr sub v)
     | Pexp_apply ({pexp_desc = Pexp_ident tag_name}, args)
       when has_jsx_attribute () -> (
       let attrs = attrs |> List.filter (fun ({txt}, _) -> txt <> "JSX") in
@@ -1303,7 +1340,7 @@ module E = struct
             | _ -> None)
           ~split_tuple:has_constructor_args arg
       in
-      variant ~loc ~attrs lab {txt = args; loc = args_loc}
+      variant ~loc ~attrs (quoted_name lab) {txt = args; loc = args_loc}
     | Pexp_record (l, eo) ->
       record ~loc ~attrs
         (List.map
@@ -1362,7 +1399,7 @@ module E = struct
     | Pexp_constraint (e, t) ->
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
     | Pexp_send (e, s) ->
-      object_get ~loc ~attrs (sub.expr sub e) (map_loc sub s)
+      object_get ~loc ~attrs (sub.expr sub e) (quoted_name_loc (map_loc sub s))
     | Pexp_extension
         ( {txt = "obj"},
           PStr
@@ -1387,7 +1424,7 @@ module E = struct
                | Longident.Lident name -> name
                | _ -> assert false
              in
-             ({txt = name; loc = lid.loc}, sub.expr sub e))
+             (quoted_name_loc {txt = name; loc = lid.loc}, sub.expr sub e))
            rows)
     | Pexp_new _ -> failwith "Pexp_new is no longer present in ReScript"
     | Pexp_setinstvar _ ->
@@ -1568,7 +1605,7 @@ module P = struct
             | _ -> None)
           ~split_tuple:has_constructor_args arg
       in
-      variant ~loc ~attrs l {txt = args; loc = args_loc}
+      variant ~loc ~attrs (quoted_name l) {txt = args; loc = args_loc}
     | Ppat_record (lpl, Open)
       when List.exists (fun ({txt}, _) -> txt = "res.dictPattern") attrs
            && List.for_all

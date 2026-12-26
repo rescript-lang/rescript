@@ -43,3 +43,7 @@ type polyTaggedUser2 = [
 type u<'a> = {.. ...hi} as 'a
 type u<'a> = {.. ...hi, "superLongFieldName": string, "superLongFieldName22222222222": int} as 'a
 type u<'a> = {.. ...hi, "superLongFieldName": string, ...hi, "superLongFieldName22222222222": int, ...hi} as 'a
+
+// The spelling of a name is kept
+type t = {...a, "a\nb": int, @attr "\"q\"": int, ...b, "\u0041": int}
+type t = User({...a, "\u0041": int, @attr "\"q\"": int})

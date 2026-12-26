@@ -31,11 +31,11 @@ type case = {label_js: label_js}
 let is_js_safe_property_name name =
   name = ""
   || (match name.[0] [@doesNotThrow] with
-       | 'A' .. 'z' -> true
+       | 'A' .. 'Z' | 'a' .. 'z' | '_' -> true
        | _ -> false)
      && name
         |> String.for_all (function
-          | 'A' .. 'z' | '0' .. '9' -> true
+          | 'A' .. 'Z' | 'a' .. 'z' | '_' | '0' .. '9' -> true
           | _ -> false)
 
 let is_number s =
@@ -52,6 +52,11 @@ let is_number s =
     | _ -> res := false
   done;
   res.contents
+
+(* The runtime value of a polymorphic variant without a payload *)
+let label_js_of_polyvar label =
+  if is_number label then IntLabel label
+  else StringLabel (Emit_text.escape_string_contents label)
 
 let label_js_to_string case =
   match case.label_js with

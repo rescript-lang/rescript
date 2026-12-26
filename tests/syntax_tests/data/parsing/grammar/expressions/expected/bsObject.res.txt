@@ -13,3 +13,4 @@ let x =
 let x =
   {{js|age|js} ? true : false; (let foo = 1 in let bar = 2 in foo + bar)}
 let x = {{js|age|js}.(0); (let foo = 1 in let bar = 2 in foo + bar)}
+let x = {"\u0041": o["\"q\""], "a\nb": a\nb}

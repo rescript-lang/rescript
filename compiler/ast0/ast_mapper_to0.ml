@@ -124,6 +124,11 @@ let remove_ppx_context_string_attr attrs =
 
 let map_loc sub {loc; txt} = {loc = sub.location sub loc; txt}
 
+(* v0 has the source of the name of an object field or a polymorphic variant,
+   between the quotes *)
+let quoted_name_loc sub {loc; txt} =
+  map_loc sub {loc; txt = String_literal.string_source txt}
+
 (* v0 has no array or list literals with spreads, [Pexp_spread]: they're the
    calls of [Primitive_array.spread] and [Primitive_list.spread] they used to be
    parsed into, whose [spread] carries the [res.spread] marker. The argument is
@@ -188,12 +193,15 @@ module T = struct
           }
       in
       Pt.Rtag
-        (map_loc sub l, sub.attributes sub attrs, b, List.map map_group groups)
+        ( quoted_name_loc sub l,
+          sub.attributes sub attrs,
+          b,
+          List.map map_group groups )
     | Rinherit t -> Rinherit (sub.typ sub t)
 
   let object_field sub = function
     | Otag (l, attrs, t) ->
-      Pt.Otag (map_loc sub l, sub.attributes sub attrs, sub.typ sub t)
+      Pt.Otag (quoted_name_loc sub l, sub.attributes sub attrs, sub.typ sub t)
     | Oinherit t -> Oinherit (sub.typ sub t)
 
   let map sub {ptyp_desc = desc; ptyp_loc = loc; ptyp_attributes = attrs} =
@@ -282,7 +290,10 @@ module T = struct
       object_ ~loc ~attrs (List.map (object_field sub) l) o
     | Ptyp_alias (t, s) -> alias ~loc ~attrs (sub.typ sub t) s
     | Ptyp_variant (rl, b, ll) ->
-      variant ~loc ~attrs (List.map (row_field sub) rl) b ll
+      variant ~loc ~attrs
+        (List.map (row_field sub) rl)
+        b
+        (Option.map (List.map String_literal.string_source) ll)
     | Ptyp_poly (sl, t) ->
       poly ~loc ~attrs (List.map (map_loc sub) sl) (sub.typ sub t)
     | Ptyp_package (lid, l) ->
@@ -703,7 +714,7 @@ module E = struct
           ~tuple:(fun args -> Ast_helper0.Exp.tuple ~loc:args_loc args)
           ~attrs ~mark_args:true args
       in
-      variant ~loc ~attrs lab arg
+      variant ~loc ~attrs (String_literal.string_source lab) arg
     | Pexp_record (l, eo) ->
       record ~loc ~attrs
         (List.map
@@ -841,10 +852,10 @@ module E = struct
     | Pexp_constraint (e, t) ->
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
     | Pexp_object_get (e, s) ->
-      send ~loc ~attrs (sub.expr sub e) (map_loc sub s)
+      send ~loc ~attrs (sub.expr sub e) (quoted_name_loc sub s)
     | Pexp_object_set (e, s, v) ->
       (* v0 encoding: application of the "#=" operator to a send. *)
-      let s = map_loc sub s in
+      let s = quoted_name_loc sub s in
       apply ~loc ~attrs
         (Ast_helper0.Exp.ident ~loc {txt = Longident.Lident "#="; loc})
         [
@@ -856,7 +867,7 @@ module E = struct
       let rows =
         List.map
           (fun (s, e) ->
-            let s = map_loc sub s in
+            let s = quoted_name_loc sub s in
             ({s with txt = Longident.Lident s.txt}, sub.expr sub e))
           fields
       in
@@ -994,7 +1005,7 @@ module P = struct
           ~tuple:(fun args -> Ast_helper0.Pat.tuple ~loc:args_loc args)
           ~attrs ~mark_args:true args
       in
-      variant ~loc ~attrs l arg
+      variant ~loc ~attrs (String_literal.string_source l) arg
     | Ppat_dict entries ->
       (* v0 has no dict patterns: they're record patterns with a marker, whose
          labels are the source of the keys *)

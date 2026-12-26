@@ -281,7 +281,8 @@ let rec expr_to_context_path_inner ~(in_jsx_context : bool)
   | Pexp_object_get (e1, {txt}) -> (
     match expr_to_context_path ~in_jsx_context e1 with
     | None -> None
-    | Some contex_path -> Some (CPObj (contex_path, txt)))
+    | Some contex_path ->
+      Some (CPObj (contex_path, String_literal.string_source txt)))
   | Pexp_apply
       {
         funct =
@@ -520,7 +521,7 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
               (NPolyvariantPayload
                  {
                    item_num = index;
-                   constructor_name = txt;
+                   constructor_name = String_literal.string_semantic txt;
                    source_arity = List.length patterns;
                  }
               :: pattern_path)
@@ -1663,7 +1664,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
           (* e["txt"]
              If the string for txt is not closed, it could go over several lines.
              Only take the first like to represent the label *)
-          let txt_lines = txt |> String.split_on_char '\n' in
+          let txt_lines =
+            String_literal.string_source txt |> String.split_on_char '\n'
+          in
           let label = List.hd txt_lines in
           let label =
             if label <> "" && label.[String.length label - 1] = '\r' then

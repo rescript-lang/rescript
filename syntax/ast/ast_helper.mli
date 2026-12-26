@@ -75,7 +75,7 @@ module Typ : sig
     ?attrs:attrs ->
     row_field list ->
     closed_flag ->
-    label list option ->
+    String_literal.string_literal list option ->
     core_type
   val poly : loc:loc -> ?attrs:attrs -> str list -> core_type -> core_type
   val package :
@@ -101,7 +101,11 @@ module Pat : sig
   val construct :
     ?loc:loc -> ?attrs:attrs -> lid -> pattern list Location.loc -> pattern
   val variant :
-    ?loc:loc -> ?attrs:attrs -> label -> pattern list Location.loc -> pattern
+    ?loc:loc ->
+    ?attrs:attrs ->
+    String_literal.string_literal ->
+    pattern list Location.loc ->
+    pattern
   val record :
     ?loc:loc ->
     ?attrs:attrs ->
@@ -170,7 +174,7 @@ module Exp : sig
   val variant :
     ?loc:loc ->
     ?attrs:attrs ->
-    label ->
+    String_literal.string_literal ->
     expression list Location.loc ->
     expression
   val record :
@@ -232,13 +236,26 @@ module Exp : sig
   val coerce : ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
   val constraint_ :
     ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
-  val object_get : ?loc:loc -> ?attrs:attrs -> expression -> str -> expression
+  val object_get :
+    ?loc:loc ->
+    ?attrs:attrs ->
+    expression ->
+    String_literal.string_literal Location.loc ->
+    expression
 
   val object_set :
-    ?loc:loc -> ?attrs:attrs -> expression -> str -> expression -> expression
+    ?loc:loc ->
+    ?attrs:attrs ->
+    expression ->
+    String_literal.string_literal Location.loc ->
+    expression ->
+    expression
 
   val object_literal :
-    ?loc:loc -> ?attrs:attrs -> (str * expression) list -> expression
+    ?loc:loc ->
+    ?attrs:attrs ->
+    (String_literal.string_literal Location.loc * expression) list ->
+    expression
 
   val regexp : ?loc:loc -> ?attrs:attrs -> string -> string -> expression
 

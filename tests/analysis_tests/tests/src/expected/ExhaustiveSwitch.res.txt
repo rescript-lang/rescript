@@ -188,3 +188,48 @@ Path withSomeVarian
   }
 ]
 
+Complete src/ExhaustiveSwitch.res 44:20
+XXX Not found!
+Completable: CexhaustiveSwitch Value[escapedPol]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[escapedPol]
+Path escapedPol
+[
+  {
+    "detail": "[#\"\\\"q\\\"\"(int) | #A | #\"a\\nb\"]",
+    "kind": 12,
+    "label": "escapedPoly",
+    "tags": []
+  },
+  {
+    "detail": "insert exhaustive switch for value",
+    "filterText": "escapedPoly",
+    "insertText": "escapedPoly {\n   | #\"a\\nb\" => ${1:%todo}\n   | #A => ${2:%todo}\n   | #\"\\\"q\\\"\"(_) => ${3:%todo}\n   }",
+    "insertTextFormat": 2,
+    "kind": 15,
+    "label": "escapedPoly (exhaustive switch)",
+    "tags": []
+  }
+]
+
+Xform src/ExhaustiveSwitch.res 49:2
+pos_cursor:[47:15] pos_no_white:[47:13] Found expr:[47:8->51:1]
+Completable: Cpath Value[escapedPoly]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[escapedPoly]
+Path escapedPoly
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Hit: Expand catch-all
+
+TextDocumentEdit: ExhaustiveSwitch.res
+{
+  "end": { "character": 3, "line": 49 },
+  "start": { "character": 2, "line": 49 }
+}
+newText:
+  <--here
+  #A | #"\"q\""(_)
+
