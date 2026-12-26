@@ -23,6 +23,8 @@ val reject_duplicates : string -> string -> (string * 'a) list -> unit
 
 val string : string -> string -> Yojson.Safe.t -> string
 val strings : string -> string -> Yojson.Safe.t -> string list
+val decode_module_variants :
+  string -> (string * Yojson.Safe.t) list -> string list
 
 val pascal_case : string -> string
 val is_upper_flat_case : string -> bool

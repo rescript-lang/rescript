@@ -30,20 +30,33 @@ let ast_source path =
 let read_source_dirs ~root ~artifact_dir names =
   let prefix = root ^ Filename.dir_sep in
   let source_dirs = Hashtbl.create 64 in
+  let read name =
+    match ast_source (artifact_dir +++ name) with
+    | Some source when String.starts_with ~prefix source ->
+      let relative =
+        String.sub source (String.length prefix)
+          (String.length source - String.length prefix)
+      in
+      let dir = Filename.dirname relative in
+      Hashtbl.replace source_dirs
+        (Filename.remove_extension name)
+        (if dir = Filename.current_dir_name then "" else dir)
+    | Some _ | None -> ()
+  in
+  let interfaces = ref [] in
   names
   |> Array.iter (fun name ->
-      if Filename.check_suffix name ".ast" then
-        match ast_source (artifact_dir +++ name) with
-        | Some source when String.starts_with ~prefix source ->
-          let relative =
-            String.sub source (String.length prefix)
-              (String.length source - String.length prefix)
-          in
-          let dir = Filename.dirname relative in
-          Hashtbl.replace source_dirs
-            (Filename.chop_suffix name ".ast")
-            (if dir = Filename.current_dir_name then "" else dir)
-        | Some _ | None -> ());
+      if Filename.check_suffix name ".ast" then read name
+      else if Filename.check_suffix name ".iast" then
+        interfaces := name :: !interfaces);
+  (* Ordinary interfaces and implementations are paired in the same source
+     directory. Read an interface header only if its implementation did not
+     provide a mapping (e.g. a variant family without a default body). *)
+  List.iter
+    (fun name ->
+      if not (Hashtbl.mem source_dirs (Filename.remove_extension name)) then
+        read name)
+    !interfaces;
   source_dirs
 
 (* Every gentype compile of a build resolves the same dependencies, and their

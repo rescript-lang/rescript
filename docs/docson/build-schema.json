@@ -458,6 +458,17 @@
       },
       "description": "Feature declarations: each key is a feature name, and its value lists the other features it implies. Features without implications don't need to be declared; any name used as a source's `feature` is recognized."
     },
+    "module-variants": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$",
+        "not": { "enum": ["default"] }
+      },
+      "uniqueItems": true,
+      "examples": [["ios", "android", "native"]],
+      "description": "Recognize module filename suffixes such as ios, android and native. Device.ios.res, Device.android.res, Device.native.res and an optional Device.res are all checked against the shared Device.resi. ReScript emits extensionless imports for Device; the bundler or JavaScript resolver selects the implementation, not the order of these labels."
+    },
     "generators": {
       "type": "array",
       "items": {

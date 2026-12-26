@@ -201,6 +201,8 @@ let alternate_full ~state ~(file : File.t) ~package =
       ("alternate_full for " ^ file.module_name ^ " has both resi and res");
     let alternate_uri = if Uri.is_interface file.uri then res else resi in
     Cmt.full_from_uri ~state ~uri:(Uri.from_path alternate_uri)
+  | Some (VariantFamily {resi}) when not (Uri.is_interface file.uri) ->
+    Cmt.full_from_uri ~state ~uri:(Uri.from_path resi)
   | Some _ | None ->
     maybe_log ("alternate_full for " ^ file.module_name ^ " not found");
     None
@@ -580,20 +582,45 @@ let families_in_file ~full stamps tip =
 (* The visible members among [stamps] of [full], in the other file of the same
    module (.res or .resi). *)
 let alternate_stamps ~state ~(full : full) stamps tip =
-  match alternate_full ~state ~file:full.file ~package:full.package with
-  | None -> None
-  | Some alternate ->
-    let alternate_stamps =
-      stamps
-      |> List.filter_map (fun stamp ->
-          match declared_for_tip ~stamps:full.file.stamps stamp tip with
-          | Some declared when is_visible declared ->
-            alternate_member ~state ~package:full.package ~alternate declared
-              tip
-            |> Option.map (fun (declared : _ Declared.t) -> declared.stamp)
-          | Some _ | None -> None)
-    in
-    Some (alternate, alternate_stamps)
+  let match_in ~(source : full) ~(alternate : full) stamps =
+    stamps
+    |> List.filter_map (fun stamp ->
+        match declared_for_tip ~stamps:source.file.stamps stamp tip with
+        | Some declared when is_visible declared ->
+          alternate_member ~state ~package:source.package ~alternate declared
+            tip
+          |> Option.map (fun (declared : _ Declared.t) -> declared.stamp)
+        | Some _ | None -> None)
+  in
+  let match_implementations source stamps implementations =
+    implementations
+    |> List.filter_map (fun (res, _) ->
+        let uri = Uri.from_path res in
+        if uri = full.file.uri then None
+        else
+          Cmt.full_from_uri ~state ~uri
+          |> Option.map (fun alternate ->
+              (alternate, match_in ~source ~alternate stamps)))
+  in
+  match
+    Hashtbl.find_opt full.package.paths_for_module full.file.module_name
+  with
+  | Some (VariantFamily {implementations}) when Uri.is_interface full.file.uri
+    ->
+    match_implementations full stamps implementations
+  | Some (VariantFamily {implementations}) -> (
+    (* Siblings only match through a shared contract member, never by
+       accidentally giving two private declarations the same name. *)
+    match alternate_full ~state ~file:full.file ~package:full.package with
+    | None -> []
+    | Some interface ->
+      let shared_stamps = match_in ~source:full ~alternate:interface stamps in
+      (interface, shared_stamps)
+      :: match_implementations interface shared_stamps implementations)
+  | _ -> (
+    match alternate_full ~state ~file:full.file ~package:full.package with
+    | None -> []
+    | Some alternate -> [(alternate, match_in ~source:full ~alternate stamps)])
 
 (* The references to [stamp], its included copies and the member they copy
    that are found in their own files, and the keys of their uses in other
@@ -607,24 +634,25 @@ let rec family_references ~state ~visited ~full stamp tip =
   let stamps, locs, keys, sources = families_in_file ~full [stamp] tip in
   mark_visited full.file stamps;
   let alternate_locs, alternate_keys, alternate_sources =
-    match alternate_stamps ~state ~full stamps tip with
-    | None -> ([], [], [])
-    | Some (alternate, alternate_stamps) ->
-      let alternate_family, locs, alternate_keys, sources =
-        families_in_file ~full:alternate alternate_stamps tip
-      in
-      mark_visited alternate.file alternate_family;
-      (* A member of the other file at another path, such as S.s for N.s in
-         `module N: S`, is shared with other modules, so uses that resolve to
-         it are not uses of this member. *)
-      let alternate_keys =
-        alternate_keys
-        |> List.map (fun alternate_key ->
-            if List.exists (fun key -> key.path = alternate_key.path) keys then
-              alternate_key
-            else {alternate_key with declaration = None})
-      in
-      (locs, alternate_keys, sources)
+    alternate_stamps ~state ~full stamps tip
+    |> List.fold_left
+         (fun (all_locs, all_keys, all_sources) (alternate, alternate_stamps) ->
+           let alternate_family, locs, alternate_keys, sources =
+             families_in_file ~full:alternate alternate_stamps tip
+           in
+           mark_visited alternate.file alternate_family;
+           (* A member of another file at a different path, such as S.s for N.s in
+         `module N: S`, is shared with other modules. Uses of that shared
+         member are not uses of this particular member. *)
+           let alternate_keys =
+             alternate_keys
+             |> List.map (fun alternate_key ->
+                 if List.exists (fun key -> key.path = alternate_key.path) keys
+                 then alternate_key
+                 else {alternate_key with declaration = None})
+           in
+           (all_locs @ locs, all_keys @ alternate_keys, all_sources @ sources))
+         ([], [], [])
   in
   let source_locs, source_keys =
     List.sort_uniq compare (sources @ alternate_sources)
@@ -667,8 +695,11 @@ let all_references_for_loc_item ~state ~full:({file; package} as full) loc_item
   | TopLevelModule module_name ->
     let other_modules_references =
       package.project_files |> File_set.elements
-      |> List.filter_map (fun module_name ->
-          Cmt.full_from_module ~package ~module_name)
+      |> List.concat_map (fun module_name ->
+          match Hashtbl.find_opt package.paths_for_module module_name with
+          | Some (VariantFamily _) ->
+            Cmt.fulls_from_module ~package ~module_name
+          | _ -> Cmt.full_from_module ~package ~module_name |> Option.to_list)
       |> List.map (fun full ->
           match Hashtbl.find_opt full.extra.file_references module_name with
           | None -> []

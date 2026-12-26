@@ -45,6 +45,7 @@ let carry_forward_compile_dirtiness previous next_session next_state =
       | Some previous_node, Some next_node ->
         previous_node.Module_graph.package_root = next_node.package_root
         && previous_node.source_path = next_node.source_path
+        && previous_node.kind = next_node.kind
       | Some _, None | None, _ -> false
     in
     Build_state.carry_forward_compile_dirty
@@ -106,8 +107,15 @@ let incremental_sources (previous : retained_build) changes =
           | Some package -> package
           | None -> raise Full_rebuild_required
         in
-        let key =
+        let logical_key =
           Source.compiler_basename package.compile_config source.module_.name
+        in
+        let key =
+          match
+            Module_graph.task_for_source source.module_ source.relative_path
+          with
+          | Some task -> Module_graph.task_key ~logical_key task.kind
+          | None -> raise Full_rebuild_required
         in
         sources := {package; source; key} :: !sources
       | None -> raise Full_rebuild_required)
@@ -138,7 +146,12 @@ let prepare_incremental previous changes (attempt : Build_attempt.t)
         true)
     sources;
   sources
-  |> List.map (fun source -> source.key)
+  |> List.map (fun source ->
+      match Build_session.find_global_module attempt.session source.key with
+      | Some {kind = Module_graph.Implementation _; source_path; _} ->
+        Filename.basename source_path |> Filename.remove_extension
+      | Some {kind = Module_graph.Ordinary | Module_graph.Contract; _} | None ->
+        source.key)
   |> List.sort_uniq String.compare
   |> List.iter (fun name ->
       Output.debug ~verbosity:attempt.verbosity
@@ -174,25 +187,24 @@ let prepare_incremental previous changes (attempt : Build_attempt.t)
       let parse_failed = not (Process.succeeded result) in
       let parse_failed =
         match Hashtbl.find_opt affected_modules source.key with
-        | Some (_, _, previous_failed) -> previous_failed || parse_failed
+        | Some (_, previous_failed) -> previous_failed || parse_failed
         | None -> parse_failed
       in
-      Hashtbl.replace affected_modules source.key
-        (source.package, source.source.module_, parse_failed))
+      Hashtbl.replace affected_modules source.key (source.package, parse_failed))
     sources results;
   Hashtbl.iter
-    (fun key (package, module_, changed_parse_failed) ->
+    (fun key (package, changed_parse_failed) ->
       if not changed_parse_failed then
-        let raw_dependencies =
-          Module_graph.raw_dependencies
-            ~artifact_dir:package.Package_plan.artifact_dir
-            ~parse_failed:(fun _ -> false)
-            module_
-        in
         let node =
           match Build_session.find_global_module attempt.session key with
           | Some node -> node
           | None -> raise Full_rebuild_required
+        in
+        let raw_dependencies =
+          Module_graph.raw_dependencies
+            ~artifact_dir:package.Package_plan.artifact_dir
+            ~parse_failed:(fun _ -> false)
+            node.source_paths
         in
         if node.raw_dependencies <> raw_dependencies then
           dependency_updates :=
@@ -422,6 +434,12 @@ let run_with_warning_state ~poll ~warning_state ~request ~no_timing ~verbosity
       in
       if one_shot then Build_report.report_completion report diagnostics;
       Build_attempt.cleanup_artifacts attempt;
+      (* Pending logical-contract transitions are durable across failed or
+         interrupted attempts. Retire their receipts only once every active
+         task succeeded, while this build still owns the project lock. *)
+      Build_session.package_plan_values attempt.session
+      |> Seq.iter (fun (package : Package_plan.t) ->
+          Build_artifacts.clear_variant_transitions ~root:package.root);
       release_build_lock ();
       Option.iter
         (fun command -> After_build.run ?poll:process_poll ~root command)
@@ -446,16 +464,33 @@ let run ~poll ~verbosity ~folder ~prod ~features ~warn_error ~after_build
     |> ignore
   with Reported_failure message -> raise (Error message)
 
-let remove_compile_warning_freshness warning_state =
+let remove_compile_warning_freshness session warning_state =
   Warning_state.entries warning_state
   |> List.iter (fun (entry : Warning_state.entry) ->
-      let implementation =
-        if Filename.check_suffix entry.path ".resi" then
-          Filename.chop_suffix entry.path "i"
-        else entry.path
+      let fallback_paths () =
+        let implementation =
+          if Filename.check_suffix entry.path ".resi" then
+            Filename.chop_suffix entry.path "i"
+          else entry.path
+        in
+        [implementation; implementation ^ "i"]
+      in
+      let normalized_path =
+        Filename.concat entry.package_root entry.path
+        |> Platform.normalize_path_for_comparison
+      in
+      let paths =
+        match Build_session.find_source_reference session normalized_path with
+        | Some source -> (
+          match
+            Module_graph.task_for_source source.module_ source.relative_path
+          with
+          | Some task -> task.paths
+          | None -> fallback_paths ())
+        | None -> fallback_paths ()
       in
       let artifact_dir = Build_artifacts.artifact_dir entry.package_root in
-      [implementation; implementation ^ "i"]
+      paths
       |> List.iter (fun source ->
           Build_artifacts.invalidate_ast
             (Build_artifacts.ast_path ~artifact_dir source)))
@@ -534,6 +569,7 @@ let watch ~verbosity ~folder ~prod ~features ~warn_error ~after_build ~filter
              so give up after about two seconds. *)
           try
             Build_lock.with_build ~attempts:40 state.build_lock_root
-              (fun ~release:_ -> remove_compile_warning_freshness warning_state)
+              (fun ~release:_ ->
+                remove_compile_warning_freshness state.session warning_state)
           with Project_context.Error _ -> ())
         | None -> ())

@@ -35,10 +35,17 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
       ~package_output_specs:
         (Compiler_info.package_output_specs workspace_config)
   in
+  let variant_directories =
+    package_plans
+    |> List.filter_map (fun (package : Package_plan.t) ->
+        if List.exists Source.is_variant_family package.modules then
+          Some package.artifact_dir
+        else None)
+  in
   let previous_compile_assets =
     package_plans
     |> List.map (fun (package : Package_plan.t) -> package.artifact_dir)
-    |> Compile_assets.create
+    |> Compile_assets.create ~variant_directories
   in
   let dependents_by_raw_dependency = Hashtbl.create 64 in
   package_plans
@@ -70,15 +77,23 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
       Build_attempt.register_cleanup attempt (fun () ->
           List.iter Build_artifacts.invalidate_ast dependent_asts))
   in
+  let transitioned_by_package = ref [] in
   let cleanup_stale (package : Package_plan.t) =
-    Build_artifacts.cleanup_stale
-      ~artifact_files:
-        (Compile_assets.files previous_compile_assets package.artifact_dir)
-      ~ast_sources:
-        (Compile_assets.ast_sources previous_compile_assets package.artifact_dir)
-      ~root:package.root ~present_source_files:package.present_source_files
-      ~on_removed_module:invalidate_removed_module package.compile_config
-      package.modules
+    let cleanup =
+      Build_artifacts.cleanup_stale
+        ~artifact_files:
+          (Compile_assets.files previous_compile_assets package.artifact_dir)
+        ~ast_sources:
+          (Compile_assets.ast_sources previous_compile_assets
+             package.artifact_dir)
+        ~root:package.root ~present_source_files:package.present_source_files
+        ~on_removed_module:invalidate_removed_module package.compile_config
+        package.modules
+    in
+    if cleanup.transitioned_modules <> [] then
+      transitioned_by_package :=
+        (package, cleanup.transitioned_modules) :: !transitioned_by_package;
+    cleanup
   in
   (* Outputs written under the previous package-specs are removed before the
      package is cleaned, because the new specs no longer name them. *)
@@ -90,9 +105,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
             previous_specs
         in
         let previous_implementations =
-          List.map
-            (fun (module_ : Source.module_) -> module_.implementation)
-            package.modules
+          List.concat_map Source.implementation_paths package.modules
           @ (Compile_assets.ast_sources previous_compile_assets
                package.artifact_dir
             |> List.filter_map (fun (source : Compile_assets.ast_source) ->
@@ -120,7 +133,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
           if Compiler_info.needs_clean package_context package.config then (
             remove_previous_spec_outputs package package_context;
             let cleanup = cleanup_stale package in
-            Compiler_info.clean_package package.config;
+            Build_artifacts.clean ~preserve_transitions:true package.config.root;
             attempt.compiler_cleaned <- true;
             Some cleanup)
           else None
@@ -147,7 +160,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
     then
       package_plans
       |> List.map (fun (package : Package_plan.t) -> package.artifact_dir)
-      |> Compile_assets.create
+      |> Compile_assets.create ~variant_directories
     else previous_compile_assets
   in
   on_cleanup (Unix.gettimeofday () -. cleanup_started);
@@ -157,10 +170,7 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
     |> List.concat_map (fun (package : Package_plan.t) ->
         package.modules
         |> List.concat_map (fun module_ ->
-            let paths =
-              module_.Source.implementation
-              :: Option.to_list module_.Source.interface
-            in
+            let paths = Source.source_paths module_ in
             let dirty_paths =
               paths
               |> List.filter (fun path ->
@@ -221,6 +231,22 @@ let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
   let nodes = graph.nodes in
   let namespace_maps = graph.namespace_maps in
   let build_state = graph.build_state in
+  (* A logical contract change can invalidate consumers which had previously
+     copied an implementation value through another module, even when public
+     type signatures are unchanged. The transition receipt survives a failed or
+     interrupted build, so this closure is recomputed until the build succeeds. *)
+  List.iter
+    (fun ((package : Package_plan.t), transitioned) ->
+      List.iter
+        (fun name ->
+          let key = Source.compiler_basename package.compile_config name in
+          Build_state.find build_state key
+          |> Option.iter (fun (state : Build_state.module_) ->
+              state.compile_dirty <- true;
+              Build_state.mark_transitive_dependents_compile_dirty build_state
+                state))
+        transitioned)
+    !transitioned_by_package;
   let packages = Hashtbl.create (List.length package_plans) in
   List.iter
     (fun (package : Package_plan.t) ->
