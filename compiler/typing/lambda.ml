@@ -394,6 +394,7 @@ and lambda_apply = {
   ap_func: t;
   ap_args: t list;
   ap_loc: Location.t;
+  ap_tailcall: Tailcall_check.t option;
   ap_result_not_nested: bool;
       (* The call's own type is [option<t>], where [t] cannot be [undefined]:
          a body inlined here returns a [Some(v)] as [v], without
@@ -1185,11 +1186,20 @@ let prim ~primitive:(prim : primitive) ~args loc : t =
 let lfunction_can_be_inlined (lfunction : lfunction) =
   (not lfunction.attr.async) && lfunction.attr.directive = None
 
-let rec apply ?(result_not_nested = false) fn args (ap_loc : Location.t) : t =
-  let ap_result_not_nested = result_not_nested in
+let rec apply ?tailcall ?(result_not_nested = false) fn args
+    (ap_loc : Location.t) : t =
+  let call () =
+    Lapply
+      {
+        ap_func = fn;
+        ap_args = args;
+        ap_loc;
+        ap_tailcall = tailcall;
+        ap_result_not_nested = result_not_nested;
+      }
+  in
   match fn with
-  | Lfunction lfunction when not (lfunction_can_be_inlined lfunction) ->
-    Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested}
+  | Lfunction lfunction when not (lfunction_can_be_inlined lfunction) -> call ()
   | Lfunction
       {
         params;
@@ -1208,15 +1218,13 @@ let rec apply ?(result_not_nested = false) fn args (ap_loc : Location.t) : t =
       prim ~primitive:wrap
         ~args:[prim ~primitive:primitive_call.primitive ~args ap_loc]
         ap_loc
-    | exception Not_simple_form ->
-      Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested})
+    | exception Not_simple_form -> call ())
   | Lfunction
       {params; body = Lprim ({primitive; args = inner_args} as primitive_call)}
     when evaluates_args_as_call primitive args -> (
     match is_eta_conversion_exn params inner_args args with
     | args -> prim ~primitive:primitive_call.primitive ~args ap_loc
-    | exception _ ->
-      Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested})
+    | exception _ -> call ())
   | Lfunction
       {
         params;
@@ -1229,17 +1237,22 @@ let rec apply ?(result_not_nested = false) fn args (ap_loc : Location.t) : t =
     match is_eta_conversion_exn params inner_args args with
     | args -> seq (prim ~primitive:primitive_call.primitive ~args ap_loc) const
     | exception _ ->
-      Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested}
+      call ()
       (* | Lfunction {params;body} when Ext_list.same_length params args ->
           Ext_list.fold_right2 (fun p arg acc ->
             Llet(Strict,p,arg,acc)
           ) params args body *)
       (* TODO: more rigirous analysis on [let_kind] *))
   | Llet (kind, id, e, (Lfunction _ as fn)) ->
-    let_ kind id e (apply ~result_not_nested fn args ap_loc)
+    let_ kind id e (apply ?tailcall ~result_not_nested fn args ap_loc)
   (* | Llet (kind0, id0, e0, Llet (kind,id, e, (Lfunction _ as fn))) ->
      Llet(kind0,id0,e0,Llet (kind, id, e, apply fn args loc status)) *)
-  | _ -> Lapply {ap_func = fn; ap_args = args; ap_loc; ap_result_not_nested}
+  | _ -> call ()
+
+let reapply ?(result_not_nested = false) ap fn args =
+  apply ?tailcall:ap.ap_tailcall
+    ~result_not_nested:(result_not_nested || ap.ap_result_not_nested)
+    fn args ap.ap_loc
 
 let not_ loc x : t =
   match x with
