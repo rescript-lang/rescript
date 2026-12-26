@@ -476,6 +476,7 @@ The type checker rejects an untagged variant, with
 | two symbol cases | At most one case can be a symbol type. | `untagged_two_symbols.res` |
 | an unknown case beside another case with a payload | Case A has a payload that is not of one of the recognized shapes ... | `UntaggedOnlyOneUnknown.res`, `UntaggedUnknown.res` |
 | a `bool` case when both `true` and `false` are literal cases | Case B can never match ... | `UntaggedUnreachableBoolean.res` |
+| two class cases that are each other's subclass by the chains (rule 5) of all cases together | The types of its cases contradict each other about cases Node and Element. They make Node a subclass of Element, but also Element a subclass of Node. ... | `untagged_contradicting_superclasses.res`, `untagged_contradicting_superclasses_without_case.res` |
 | two nullary cases with the same literal | Duplicate literal x. | `UntaggedDuplicateLiteral.res` |
 | two nullary cases whose literals are spelled differently but are the same JavaScript value | The literal 1.0 is the same JavaScript value as 1. | `untagged_literal_same_number.res`, `untagged_literal_same_int32.res`, `untagged_literal_same_bigint.res` |
 
@@ -570,7 +571,16 @@ primitive kinds (string, number, bigint, boolean, symbol), an `if` for one
 kind, whose default is an `if` chain over the other arms:
 
 1. the instance cases (arrays, tuples and classes), a subclass before its
-   superclasses (rule 5), otherwise in declaration order;
+   superclasses (rule 5), otherwise in declaration order. Which class is a
+   subclass of which comes from the chains of all cases together: with
+   `Alpha -> Middle -> Base` in one case's chain and `Beta -> Middle` in
+   another's, a Beta case is checked before a Base case
+   (`Untagged_dispatch.subclasses_first`). Without a package, the same path
+   of a relative module can name two classes (rule 5), so two chains share
+   such a class only where both state the same superclasses after it, as
+   every chain through one declaration does. The chains never make two
+   cases each other's subclass, since rule 6 rejects such a variant. They can still contradict each other about classes that
+   are no cases, which leaves the order of the cases clear;
 2. the function case, `typeof x === "function"`;
 3. the object case, `typeof x === "object"`;
 4. the unknown-kind case, unchecked.
@@ -617,7 +627,10 @@ context, where they are labeled; an arm of an `if` is not
   `MergeCases`); `tests/compiler_tests/src/untagged_runtime_annotations_test.res`
   (subclasses, the function case, a missing class);
   `untagged_default_arm_test.res` (`Symbol.hasInstance`, incomplete
-  matches); `untagged_loop_control_test.res` (`break`, `continue`).
+  matches); `untagged_loop_control_test.res` (`break`, `continue`);
+  `class_identity_test.res` (the order of class checks when declarations
+  state different chains); `tests/project_tests/instance_of_relative_module`
+  (`TwoMiddles.res`, one relative path that names two classes).
 - Shaped by #6103, #6383, #6792, #7144, #7149.
 
 ### 9. `null` and arrays are not objects
@@ -778,8 +791,11 @@ had to answer, and the answers of rule 5:
 1. **Unchecked claims.** An annotation is trusted, as the type of an external
    is, but checked against the type it abbreviates (rule 5).
 2. **Subclasses.** A class's superclasses are the classes annotated further
-   down its chain of private abbreviations. A superclass case excludes its subclass cases in
-   any order, and an upcast value lands in the subclass case (rule 8). The
+   down its chain of private abbreviations. For the order of an untagged
+   variant's checks, the chains of all its cases are combined, so a class is
+   also a subclass of what another case's chain says its superclass extends.
+   A superclass case excludes its subclass cases in any order, and an upcast
+   value lands in the subclass case (rule 8). The
    relation must be visible where the variant is declared: an interface that
    hides it is rejected (rule 5).
 3. **Overlaps across kinds.** `Object`, `Function`, `Array` and the wrappers
