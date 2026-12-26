@@ -643,8 +643,18 @@ let print_field_lident l =
         print_label_like txt;
       ]
 
-let print_field_lident_path path cmt_tbl =
-  print_comments (print_field_lident path.Location.txt) cmt_tbl path.loc
+(* With [after_dot], the field of [r.type] or [r.type = v]. A leading comment
+   can put the field on a line after the [.], where the parser reads a
+   reserved word as a keyword, not a name: the field keeps its escape then. *)
+let print_field_lident_path ?(after_dot = false) path cmt_tbl =
+  let doc =
+    match path.Location.txt with
+    | Longident.Lident _ when after_dot && has_leading_comments cmt_tbl path.loc
+      ->
+      print_lident path.txt
+    | txt -> print_field_lident txt
+  in
+  print_comments doc cmt_tbl path.loc
 
 let print_longident_location l cmt_tbl =
   let doc = print_longident l.Location.txt in
@@ -3632,7 +3642,12 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
         | Braced braces -> print_braces doc expr braces
         | Nothing -> doc
       in
-      Doc.concat [lhs; Doc.dot; print_field_lident_path longident_loc cmt_tbl]
+      Doc.concat
+        [
+          lhs;
+          Doc.dot;
+          print_field_lident_path ~after_dot:true longident_loc cmt_tbl;
+        ]
     | Pexp_setfield (expr1, longident_loc, expr2) ->
       print_set_field_expr ~state e.pexp_attributes expr1 longident_loc expr2
         e.pexp_loc cmt_tbl
@@ -4019,7 +4034,7 @@ and print_set_field_expr ~state attrs lhs longident_loc rhs loc cmt_tbl =
          [
            lhs_doc;
            Doc.dot;
-           print_field_lident_path longident_loc cmt_tbl;
+           print_field_lident_path ~after_dot:true longident_loc cmt_tbl;
            print_assignment_rhs ~operator:" =" rhs rhs_doc;
          ])
   in

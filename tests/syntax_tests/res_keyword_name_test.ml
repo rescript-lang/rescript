@@ -15,7 +15,9 @@
    - formatting adds no escaped reserved word: the escape is only needed for a
      variable, and the bare spelling already writes every other one bare.
    A shorthand with a bare reserved word ([{type}], [~type], [<a type />])
-   stands for a variable of that name and must be rejected.
+   stands for a variable of that name and must be rejected. A reserved word on
+   the line after an unfinished name ([r.], [#], [<]) is not that name: it
+   starts the next declaration being written.
 
    The generator is seeded, so a failure reproduces; the seed and the program
    are printed. *)
@@ -347,6 +349,85 @@ let missing_commas word =
     Printf.sprintf "type t = {a: int %s: int}" word;
   ]
 
+(* A name position left unfinished at the end of a line *)
+let unfinished_names =
+  [
+    "let v = r.";
+    "let v = r.M.";
+    "let v = f(~";
+    "let v = #";
+    "let v = switch x {| #";
+    "type t = [#";
+    "let v = <";
+    "let v = <div></";
+    "let v = <div data-";
+    "let v = {a: 1, M.";
+  ]
+
+(* Whether [word] is a field, label, tag or JSX name in the parse tree *)
+let names_word word (result : _ Res_driver.parse_result) =
+  let found = ref false in
+  let check name =
+    let suffix = "-" ^ word in
+    let n = String.length name and k = String.length suffix in
+    if name = word || (n > k && String.sub name (n - k) k = suffix) then
+      found := true
+  in
+  let check_lid lid = check (Longident.last lid) in
+  let check_tag = function
+    | Parsetree.JsxLowerTag name | JsxQualifiedLowerTag {name} -> check name
+    | JsxUpperTag _ | JsxTagInvalid _ -> ()
+  in
+  let check_label = function
+    | Asttypes.Labelled {txt} | Optional {txt} -> check txt
+    | Nolabel -> ()
+  in
+  let open Ast_iterator in
+  let expr iterator (e : Parsetree.expression) =
+    (match e.pexp_desc with
+    | Pexp_variant (tag, _) -> check tag
+    | Pexp_field (_, {txt}) | Pexp_setfield (_, {txt}, _) -> check_lid txt
+    | Pexp_record (fields, _) ->
+      List.iter (fun {Parsetree.lid} -> check_lid lid.txt) fields
+    | Pexp_apply {args} -> List.iter (fun (l, _) -> check_label l) args
+    | Pexp_jsx_element (Jsx_unary_element {jsx_unary_element_tag_name = tag}) ->
+      check_tag tag.txt
+    | Pexp_jsx_element
+        (Jsx_container_element
+           {
+             jsx_container_element_tag_name_start = tag;
+             jsx_container_element_closing_tag = closing;
+           }) -> (
+      check_tag tag.txt;
+      match closing with
+      | Some {jsx_closing_container_tag_name = tag} -> check_tag tag.txt
+      | None -> ())
+    | _ -> ());
+    default_iterator.expr iterator e
+  in
+  let pat iterator (p : Parsetree.pattern) =
+    (match p.ppat_desc with
+    | Ppat_variant (tag, _) -> check tag
+    | Ppat_record (fields, _, _) ->
+      List.iter (fun {Parsetree.lid} -> check_lid lid.txt) fields
+    | _ -> ());
+    default_iterator.pat iterator p
+  in
+  let typ iterator (t : Parsetree.core_type) =
+    (match t.ptyp_desc with
+    | Ptyp_variant (rows, _, _) ->
+      List.iter
+        (function
+          | Parsetree.Rtag ({txt}, _, _, _) -> check txt
+          | Rinherit _ -> ())
+        rows
+    | _ -> ());
+    default_iterator.typ iterator t
+  in
+  let iterator = {default_iterator with expr; pat; typ} in
+  iterator.structure iterator result.parsetree;
+  !found
+
 let run () =
   let programs = 2000 in
   for seed = 1 to programs do
@@ -366,6 +447,14 @@ let run () =
           if not (parse source).invalid then
             fail ~seed:0 ~what:"a missing comma before a field is accepted"
               ~source "")
-        (missing_commas word))
+        (missing_commas word);
+      List.iter
+        (fun prefix ->
+          let source = Printf.sprintf "%s\n%s\n" prefix word in
+          if names_word word (parse source) then
+            fail ~seed:0
+              ~what:"a reserved word on the next line completes a name" ~source
+              "")
+        unfinished_names)
     reserved_words;
   Printf.printf "✅ reserved words as names (%d random programs)\n" programs

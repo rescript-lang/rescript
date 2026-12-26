@@ -693,7 +693,8 @@ let parse_hash_ident ~start_pos p =
     Parser.err ~start_pos p
       (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
     ("", mk_loc start_pos (Parser.position p))
-  | token when is_keyword_name token ->
+  (* Only on the line of the [#], see [parse_label_name] *)
+  | token when is_keyword_name token && on_same_line p ->
     let name, _ = take_keyword_name p in
     (name, mk_loc start_pos (Parser.position p))
   | _ -> parse_ident ~start_pos ~msg:Error_messages.variant_ident p
@@ -740,8 +741,10 @@ let field_keyword_here ~after_dot p =
   is_keyword_name (Parser.peek p) && ((not after_dot) || on_same_line p)
 
 (* The segments after [M]: [parse_value_path]'s loop, with a reserved word
-   allowed last *)
-let rec parse_field_path_tail ~after_dot p path =
+   allowed last. As after the [.] of a field access, the reserved word is
+   taken only on the line of its [.]: [{a: 1, M.] at the end of a line being
+   written must not swallow the [let] on the next line. *)
+let rec parse_field_path_tail p path =
   let start_pos = Parser.start_pos p in
   let token = Parser.peek p in
   Parser.next p;
@@ -751,9 +754,8 @@ let rec parse_field_path_tail ~after_dot p path =
     | Lident ident ->
       Parser.next p;
       (Longident.Ldot (path, ident), false)
-    | Uident uident ->
-      parse_field_path_tail ~after_dot p (Longident.Ldot (path, uident))
-    | _ when field_keyword_here ~after_dot p ->
+    | Uident uident -> parse_field_path_tail p (Longident.Ldot (path, uident))
+    | token when is_keyword_name token && on_same_line p ->
       (Longident.Ldot (path, fst (take_keyword_name p)), true)
     | token ->
       Parser.err p (Diagnostics.unexpected token p.breadcrumbs);
@@ -778,7 +780,7 @@ let parse_field_path ?(after_dot = false) p =
     | Lident ident ->
       Parser.next p;
       (Longident.Lident ident, false)
-    | Uident ident -> parse_field_path_tail ~after_dot p (Lident ident)
+    | Uident ident -> parse_field_path_tail p (Lident ident)
     | _ when field_keyword_here ~after_dot p ->
       (Longident.Lident (fst (take_keyword_name p)), true)
     | token ->
@@ -886,8 +888,9 @@ let rec read_hyphen_chain (p : Parser.t) (buf : Buffer.t)
   match Parser.peek p with
   | Minus -> (
     Parser.next p;
-    (* after '-' *)
-    match peek_ident ~keywords:true p with
+    (* after '-'; a reserved word only on the line of the '-', see
+       [parse_label_name] *)
+    match peek_ident ~keywords:(on_same_line p) p with
     | Some (txt, _loc, _) ->
       Buffer.add_char buf '-';
       Buffer.add_string buf txt;
@@ -928,7 +931,9 @@ let longident_of_segments (segs : string list) : Longident.t =
 (* Read a JSX tag name and return a jsx_tag_name; does not mutate tokens beyond what it consumes *)
 let read_jsx_tag_name (p : Parser.t) :
     (Parsetree.jsx_tag_name Location.loc, string) result =
-  match peek_ident ~keywords:true p with
+  (* A reserved word is a tag name only on the line of the [<] or [</], see
+     [parse_label_name] *)
+  match peek_ident ~keywords:(on_same_line p) p with
   | None -> Error ""
   | Some (_, _, `Lower) ->
     read_local_jsx_name p
@@ -1376,7 +1381,8 @@ let rec parse_pattern ?(alias = true) ?(or_ = true) p =
             Parser.err ~start_pos p
               (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
             ("", mk_loc start_pos (Parser.position p))
-          | token when is_keyword_name token ->
+          (* Only on the line of the [#], see [parse_label_name] *)
+          | token when is_keyword_name token && on_same_line p ->
             let name, _ = take_keyword_name p in
             (name, mk_loc start_pos (Parser.position p))
           | _ -> parse_ident ~msg:Error_messages.variant_ident ~start_pos p
@@ -2901,8 +2907,9 @@ and parse_jsx_opening_or_self_closing_element (* start of the opening < *)
     | token
       when match token with
            | Lident _ | Uident _ -> true
-           | token -> closing_tag_start <> None && is_jsx_keyword_name token
-      -> (
+           | token ->
+             closing_tag_start <> None && is_jsx_keyword_name token
+             && on_same_line p -> (
       (* Consume the closing name without mutating tokens beforehand *)
       let closing_name_res = read_jsx_tag_name p in
       match closing_name_res with
@@ -3010,7 +3017,8 @@ and parse_jsx p =
     match Parser.peek p with
     | Lident _ | Uident _ ->
       parse_jsx_opening_or_self_closing_element ~start_pos p
-    | token when is_jsx_keyword_name token ->
+    (* [<switch>]; only on the line of the [<], see [parse_label_name] *)
+    | token when is_jsx_keyword_name token && on_same_line p ->
       parse_jsx_opening_or_self_closing_element ~start_pos p
     | GreaterThan ->
       (* fragment: <> foo </> *)
