@@ -21,16 +21,20 @@ let max = (x: int, y: int): int =>
     y
   }
 
+external divUnsafe: (int, int) => int = "%divint"
+
 let div = (x: int, y: int) =>
   if y == 0 {
     throw(Division_by_zero)
   } else {
-    Primitive_int_extern.div(x, y)
+    divUnsafe(x, y)
   }
+
+external modUnsafe: (int, int) => int = "%modint"
 
 let mod_ = (x: int, y: int) =>
   if y == 0 {
     throw(Division_by_zero)
   } else {
-    Primitive_int_extern.mod_(x, y)
+    modUnsafe(x, y)
   }

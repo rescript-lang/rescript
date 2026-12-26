@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-module Array = Primitive_array_extern
+module Array = Primitive_array
 
 type t = Primitive_object_extern.t
 
@@ -37,8 +37,7 @@ module O = {
 
 let updateDummy = Primitive_object_extern.updateDummy
 
-/** TODO: investigate total
-    [compare x y] returns [0] if [x] is equal to [y],
+/** [compare x y] returns [0] if [x] is equal to [y],
     a negative integer if [x] is less than [y],
     and a positive integer if [x] is greater than [y].
     The ordering implemented by compare is compatible with the comparison
@@ -86,7 +85,7 @@ let rec compare = (a: t, b: t): int =>
       } else {
         /* Some (Some ..) < x */
         -1
-      } /* Integer < Block in OCaml runtime GPR #1195, except Some.. */
+      }
     | (_, "number") =>
       if a === repr(Primitive_js_extern.null) || Primitive_option.isNested(a) {
         -1
@@ -107,11 +106,7 @@ let rec compare = (a: t, b: t): int =>
         } else {
           1
         }
-      } else if (
-        /* double_array_tag: 254
-         */
-        Primitive_option.isNested(a)
-      ) {
+      } else if Primitive_option.isNested(a) {
         if Primitive_option.isNested(b) {
           aux_obj_compare(a, b)
         } else {

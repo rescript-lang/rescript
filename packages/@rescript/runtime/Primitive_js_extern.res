@@ -5,8 +5,6 @@ type undefined<+'a>
 
 @unboxed type nullable<+'a> = Value('a) | @as(null) Null | @as(undefined) Undefined
 
-type null_undefined<+'a> = nullable<'a>
-
 external null: null<'a> = "%null"
 
 external undefined: undefined<'a> = "%undefined"

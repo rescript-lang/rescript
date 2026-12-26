@@ -7,7 +7,7 @@
 module Float = Primitive_float_extern
 module Int = Stdlib_Int
 module Obj = Primitive_object_extern
-module String = Primitive_string_extern
+module String = Primitive_string
 
 let typeof = Primitive_js_extern.typeof
 

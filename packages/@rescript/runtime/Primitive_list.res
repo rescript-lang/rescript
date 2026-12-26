@@ -27,10 +27,10 @@ let spread = lists =>
   | [] => list{}
   | [list] => list
   | _ =>
-    let length = Primitive_array_extern.length(lists)
-    let result = ref(Primitive_array_extern.getUnsafe(lists, length - 1))
+    let length = Primitive_array.length(lists)
+    let result = ref(Primitive_array.getUnsafe(lists, length - 1))
     for i in length - 2 downto 0 {
-      result.contents = concat(Primitive_array_extern.getUnsafe(lists, i), result.contents)
+      result.contents = concat(Primitive_array.getUnsafe(lists, i), result.contents)
     }
     result.contents
   }

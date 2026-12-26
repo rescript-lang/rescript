@@ -21,9 +21,12 @@ let max = (x: string, y: string): string =>
     y
   }
 
+external length: string => int = "%string_length"
+@send external codePointAt: (string, int) => option<int> = "codePointAt"
+
 let getChar = (s, i) =>
-  if i >= Primitive_string_extern.length(s) || i < 0 {
+  if i >= length(s) || i < 0 {
     throw(Invalid_argument("index out of bounds"))
   } else {
-    Primitive_string_extern.getChar(s, i)
+    s->codePointAt(i)
   }
