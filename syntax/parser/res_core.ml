@@ -888,9 +888,9 @@ let parse_open_description ~attrs p =
 (* constant	::=	integer-literal   *)
 (* ∣	 float-literal   *)
 (* ∣	 string-literal   *)
-let parse_string_constant (p : Parser.t) ~start_pos ~end_pos source =
+let parse_string_literal (p : Parser.t) ~start_pos ~end_pos source =
   match String_literal.string_from_source source with
-  | Some payload -> Parsetree.Pconst_string payload
+  | Some payload -> payload
   | None ->
     let has_literal_diagnostic =
       Parser.has_diagnostic p (fun diagnostic ->
@@ -904,7 +904,19 @@ let parse_string_constant (p : Parser.t) ~start_pos ~end_pos source =
            (if String_literal.is_valid_utf8 source then
               "Invalid string escape sequence"
             else "Invalid code point"));
-    Parsetree.Pconst_string (String_literal.invalid_string_for_recovery source)
+    String_literal.invalid_string_for_recovery source
+
+let parse_string_constant p ~start_pos ~end_pos source =
+  Parsetree.Pconst_string (parse_string_literal p ~start_pos ~end_pos source)
+
+(* The key of a dict row. The current token is the string [source]. *)
+let parse_dict_key (p : Parser.t) source =
+  let start_pos = Parser.start_pos p in
+  let end_pos = Parser.end_pos p in
+  Parser.next p;
+  Location.mkloc
+    (parse_string_literal p ~start_pos ~end_pos source)
+    (mk_loc start_pos end_pos)
 
 (* A bigint literal may only be written in decimal, with an optional sign and
    underscores. *)
@@ -1613,17 +1625,11 @@ and parse_list_pattern ~start_pos ~attrs p =
 and parse_dict_pattern_row p =
   match Parser.peek p with
   | String s ->
-    let loc = mk_loc (Parser.start_pos p) (Parser.end_pos p) in
-    Parser.next p;
+    let pdp_key = parse_dict_key p s in
     Parser.expect Colon p;
     let optional = parse_optional_label p in
     let pat = parse_pattern p in
-    Some
-      {
-        Parsetree.pdp_key = Location.mkloc s loc;
-        pdp_pattern = pat;
-        pdp_optional = optional;
-      }
+    Some {Parsetree.pdp_key; pdp_pattern = pat; pdp_optional = optional}
   | _ -> None
 
 and parse_dict_pattern ~start_pos ~attrs (p : Parser.t) =
@@ -3404,9 +3410,7 @@ and parse_dict_expr_part p =
     let spread_expr = parse_constrained_or_coerced_expr p in
     Some (Parsetree.Pdict_spread spread_expr)
   | String s -> (
-    let loc = mk_loc (Parser.start_pos p) (Parser.end_pos p) in
-    Parser.next p;
-    let key = Location.mkloc s loc in
+    let key = parse_dict_key p s in
     match Parser.peek p with
     | Colon ->
       Parser.next p;
@@ -3419,11 +3423,13 @@ and parse_dict_expr_part p =
       let field_expr = parse_expr p in
       Some (Pdict_entry (key, field_expr))
     | _ ->
+      (* The escapes of a quoted identifier aren't decoded, so [dict{"a\nb"}]
+         is [dict{"a\nb": \"a\nb"}] with the key's source as the name *)
       Some
         (Pdict_entry
            ( key,
-             Ast_helper.Exp.ident ~loc (Location.mkloc (Longident.Lident s) loc)
-           )))
+             Ast_helper.Exp.ident ~loc:key.loc
+               {key with txt = Longident.Lident s} )))
   | _ -> None
 
 and parse_record_expr_with_string_keys ~start_pos first_row p =

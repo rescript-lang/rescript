@@ -507,7 +507,8 @@ and simple_pattern ctxt (f : Format.formatter) (x : pattern) : unit =
     | Ppat_variant_spread li -> pp f "...%a" longident_loc li
     | Ppat_dict entries ->
       let entry f {pdp_key; pdp_pattern; pdp_optional} =
-        pp f "@[<2>%S:@;%s%a@]" pdp_key.txt
+        pp f "@[<2>\"%a\":@;%s%a@]" print_string_with_byte_width
+          (String_literal.string_source pdp_key.txt)
           (if pdp_optional then "?" else "")
           (pattern1 ctxt) pdp_pattern
       in
@@ -909,7 +910,9 @@ and simple_expr ctxt f x =
     | Pexp_dict entries ->
       let dict_entry f = function
         | Pdict_entry (key, e) ->
-          pp f "@[<hov2>%S:@;%a@]" key.txt (simple_expr ctxt) e
+          pp f "@[<hov2>\"%a\":@;%a@]" print_string_with_byte_width
+            (String_literal.string_source key.txt)
+            (simple_expr ctxt) e
         | Pdict_spread e -> pp f "...%a" (simple_expr ctxt) e
       in
       pp f "@[<hv2>dict{%a}@]" (list dict_entry ~sep:",@;") entries

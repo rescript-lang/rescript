@@ -1669,11 +1669,15 @@ and type_pat_aux ~constrs ~labels ~no_existentials ~mode ~explode ~env sp
        absent, like an optional record field *)
     let seen = Hashtbl.create 7 in
     List.iter
-      (fun {pdp_key} ->
-        if Hashtbl.mem seen pdp_key.txt then
+      (fun {pdp_key = {txt; loc}} ->
+        let key = String_literal.string_semantic txt in
+        if Hashtbl.mem seen key then
           raise
-            (Error (pdp_key.loc, !env, Dict_key_multiply_defined pdp_key.txt))
-        else Hashtbl.add seen pdp_key.txt ())
+            (Error
+               ( loc,
+                 !env,
+                 Dict_key_multiply_defined (String_literal.string_source txt) ))
+        else Hashtbl.add seen key ())
       entries;
     let ty_value = newvar () in
     let ty_option =
@@ -1685,7 +1689,13 @@ and type_pat_aux ~constrs ~labels ~no_existentials ~mode ~explode ~env sp
         else wrap_some pdp_pattern
       in
       type_pat sarg ty_option (fun tdp_pattern ->
-          k {tdp_key = pdp_key; tdp_pattern; tdp_optional = pdp_optional})
+          k
+            {
+              tdp_key =
+                {pdp_key with txt = String_literal.string_semantic pdp_key.txt};
+              tdp_pattern;
+              tdp_optional = pdp_optional;
+            })
     in
     map_fold_cont type_entry entries (fun entries ->
         unify_pat_types loc !env
@@ -3256,7 +3266,9 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       List.map
         (function
           | Pdict_entry (key, svalue) ->
-            Tdict_entry (key, type_expect ~context:None env svalue ty)
+            Tdict_entry
+              ( {key with txt = String_literal.string_semantic key.txt},
+                type_expect ~context:None env svalue ty )
           | Pdict_spread sspread ->
             Tdict_spread (type_expect ~context:None env sspread (dict_type ty)))
         entries

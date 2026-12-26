@@ -42,22 +42,20 @@ let parts dict_entries = group (entries dict_entries)
 let mk_loc loc_start loc_end = {Location.loc_start; loc_end; loc_ghost = false}
 
 (* From the first key to the last value *)
-let rows_loc ~loc (rows : (string Location.loc * expression) list) =
+let rows_loc ~loc
+    (rows : (String_literal.string_literal Location.loc * expression) list) =
   match (rows, List.rev rows) with
   | (first_key, _) :: _, (_, last_value) :: _ ->
     mk_loc first_key.loc.loc_start last_value.pexp_loc.loc_end
   | _ -> loc
 
 (* [[("a", 1), ...]], the argument of [Primitive_dict.make] *)
-let rows_array ~loc (rows : (string Location.loc * expression) list) =
+let rows_array ~loc
+    (rows : (String_literal.string_literal Location.loc * expression) list) =
   Ast_helper.Exp.array ~loc
     (List.map
-       (fun ((key : string Location.loc), value) ->
+       (fun ((key : String_literal.string_literal Location.loc), value) ->
          Ast_helper.Exp.tuple
            ~loc:(mk_loc key.loc.loc_start value.pexp_loc.loc_end)
-           [
-             Ast_helper.Exp.constant ~loc:key.loc
-               (Ast_helper.Const.string key.txt);
-             value;
-           ])
+           [Ast_helper.Exp.constant ~loc:key.loc (Pconst_string key.txt); value])
        rows)

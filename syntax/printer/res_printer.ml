@@ -1660,8 +1660,8 @@ and collect_literal_dict_rows (e : Parsetree.expression) =
        Pexp_tuple
          [{pexp_desc = Pexp_constant (Pconst_string payload); pexp_loc}; value];
     } ->
-      let name = String_literal.string_semantic payload in
-      Some ((Location.mkloc (Longident.Lident name) pexp_loc, value), e)
+      let source = String_literal.string_source payload in
+      Some ((Location.mkloc source pexp_loc, value), e)
     | _ -> None
   in
   match e with
@@ -1675,7 +1675,7 @@ and print_literal_dict_rows ~state rows cmt_tbl =
     ~sep:(Doc.concat [Doc.text ","; Doc.line])
     (List.map
        (fun ((row, e) :
-              (Longident.t Location.loc * Parsetree.expression)
+              (string Location.loc * Parsetree.expression)
               * Parsetree.expression) ->
          let doc = print_bs_object_row ~state row cmt_tbl in
          print_comments doc cmt_tbl e.pexp_loc)
@@ -3079,7 +3079,11 @@ and print_pattern_dict_row ~state
   let lbl_doc =
     print_comments
       (Doc.concat
-         [Doc.text "\""; print_longident (Lident key.txt); Doc.text "\""])
+         [
+           Doc.text "\"";
+           Doc.text (String_literal.string_source key.txt);
+           Doc.text "\"";
+         ])
       cmt_tbl key.loc
   in
   let doc =
@@ -3551,10 +3555,7 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
                     Doc.join
                       ~sep:(Doc.concat [Doc.text ","; Doc.line])
                       (List.map
-                         (fun ((s : string Asttypes.loc), e) ->
-                           print_bs_object_row ~state
-                             (Location.mkloc (Longident.Lident s.txt) s.loc, e)
-                             cmt_tbl)
+                         (fun row -> print_bs_object_row ~state row cmt_tbl)
                          fields);
                   ]);
              Doc.trailing_comma;
@@ -5872,12 +5873,12 @@ and print_expression_record_row ~state {lid = lbl; x = expr; opt = optional}
   in
   print_comments doc cmt_tbl cmt_loc
 
-and print_bs_object_row ~state (lbl, expr) cmt_tbl =
+(* A row of an object or dict literal, whose key is the source between the
+   quotes *)
+and print_bs_object_row ~state ((lbl : string Location.loc), expr) cmt_tbl =
   let cmt_loc = {lbl.loc with loc_end = expr.pexp_loc.loc_end} in
   let lbl_doc =
-    let doc =
-      Doc.concat [Doc.text "\""; print_longident lbl.txt; Doc.text "\""]
-    in
+    let doc = Doc.concat [Doc.text "\""; Doc.text lbl.txt; Doc.text "\""] in
     print_comments doc cmt_tbl lbl.loc
   in
   let doc =

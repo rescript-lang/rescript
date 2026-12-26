@@ -2149,7 +2149,11 @@ let test_dict_pattern_through_ast0 _ =
   let key_loc = source_loc 5 8 in
   let entry ~key_loc key pattern optional =
     {
-      Parsetree.pdp_key = located_string ~loc:key_loc key;
+      Parsetree.pdp_key =
+        {
+          txt = Option.get (String_literal.string_from_source key);
+          loc = key_loc;
+        };
       pdp_pattern = pattern;
       pdp_optional = optional;
     }
@@ -2165,6 +2169,9 @@ let test_dict_pattern_through_ast0 _ =
         entry ~key_loc:(source_loc 13 18) "b-c"
           (Ast_helper.Pat.any ~loc:(source_loc 21 22) ())
           true;
+        entry ~key_loc:(source_loc 23 27) {|\u0041\n|}
+          (Ast_helper.Pat.any ~loc:(source_loc 28 29) ())
+          false;
       ]
   in
   let wire = map_pat_to0 dict in
@@ -2173,6 +2180,8 @@ let test_dict_pattern_through_ast0 _ =
       ( [
           ({txt = Longident.Lident "a"; loc = a_loc}, _);
           ({txt = Longident.Lident "b-c"}, _);
+          (* The source of the key, so that its spelling comes back *)
+          ({txt = Longident.Lident {|\u0041\n|}}, _);
         ],
         Open ) ->
     OUnit.assert_equal ~msg:"key location" key_loc a_loc
@@ -2218,11 +2227,52 @@ let test_dict_literal_through_ast0 _ =
       ("dict{}", "make");
       ({|dict{"a": 1, "b": "x"}|}, "make");
       ({|dict{"a\"b": 1}|}, "make");
+      ({|dict{"\u0041\n": 1}|}, "make");
       ("dict{...a}", "spread");
+      ({|dict{"\u0041\n": 1, ...a, "\"q\"": 2}|}, "spread");
       ({|dict{"a": 1, ...b, "c": 3, ...d}|}, "spread");
       ({|dict{"a": 1, ...dict{"b": 2}}|}, "spread");
       ({|dict{...dict{"b": 2, ...dict{}}, "c": 3}|}, "spread");
     ];
+  (* The keys are the string constants of the source *)
+  (match
+     (map_expr_to0
+        (Ast_helper.Exp.dict ~loc
+           [
+             Pdict_entry
+               ( {
+                   txt =
+                     Option.get (String_literal.string_from_source {|\u0041|});
+                   loc;
+                 },
+                 Ast_helper.Exp.constant ~loc (Ast_helper.Const.int 1) );
+           ]))
+       .pexp_desc
+   with
+  | Parsetree0.Pexp_apply
+      ( _,
+        [
+          ( _,
+            {
+              pexp_desc =
+                Pexp_array
+                  [
+                    {
+                      pexp_desc =
+                        Pexp_tuple
+                          [
+                            {
+                              pexp_desc =
+                                Pexp_constant (Pconst_string (key, Some "js"));
+                            };
+                            _;
+                          ];
+                    };
+                  ];
+            } );
+        ] ) ->
+    OUnit.assert_equal ~printer:Fun.id {|\u0041|} key
+  | _ -> assert_failure "Expected a row with a string constant key");
   (* A call without the marker, as written in the source or by a PPX, stays a
      call *)
   let make =

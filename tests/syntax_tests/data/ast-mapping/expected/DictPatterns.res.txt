@@ -10,3 +10,4 @@ let f = d =>
   }
 
 let dict{"a": ?a} = someDict
+let dict{"a\nb": ?a, "\"q\"": ?b, "\u0041": ?c, "é": ?d} = someDict
