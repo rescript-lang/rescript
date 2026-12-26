@@ -55,9 +55,8 @@ let to_method_callback ~async ~newtypes ~fun_attrs loc
     let result = self.expr self body in
     let arity = List.length mapped_params in
     let body =
-      Ast_async.make_function_async ~async
-        (Ast_helper.Exp.fun_ ~loc ~attrs:fun_attrs ~async ~newtypes
-           mapped_params result)
+      Ast_helper.Exp.fun_ ~loc ~attrs:fun_attrs ~async ~newtypes mapped_params
+        result
     in
     let arity_s = string_of_int arity in
     Stack.pop (Js_config.current ()).self_stack |> ignore;
