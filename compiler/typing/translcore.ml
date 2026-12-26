@@ -321,7 +321,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%makedict", Pmakedict);
       ("%dict_has", Pdict_has);
       (* promise *)
-      ("%await", Pawait);
       (* module *)
       (* hash *)
       ("%hash_mix_int", Phash_mixint);
@@ -1606,6 +1605,8 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     for_of param (transl_exp iterable) (transl_exp body)
   | Texp_for_await_of (param, _, iterable, body) ->
     for_await_of param (transl_exp iterable) (transl_exp body)
+  | Texp_await promise ->
+    prim ~primitive:Pawait ~args:[transl_exp promise] e.exp_loc
   | Texp_object_literal fields ->
     let labels =
       List.map

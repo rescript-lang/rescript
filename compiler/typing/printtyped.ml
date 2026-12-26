@@ -382,6 +382,9 @@ and expression i ppf x =
              (String_literal.template_semantic segment)))
       segments;
     List.iter (expression i ppf) values
+  | Texp_await e ->
+    line i ppf "Texp_await\n";
+    expression i ppf e
   | Texp_tagged_template {tag; raw_sources; values} ->
     line i ppf "Texp_tagged_template raw_sources=%a\n"
       (Format.pp_print_list
