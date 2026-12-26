@@ -1,0 +1,1 @@
+- Fix an unused `let` binding of `import()` never loading the module.
