@@ -10,12 +10,12 @@ function loop(c, xs) {
   if (c) {
     let n = 0;
     let i = 0;
-    loop_0: while (i < 10) {
+    loop_1: while (i < 10) {
       let match = xs[i];
       if (match !== undefined) {
         switch (match) {
           case 1 :
-            break loop_0;
+            break loop_1;
           case 2 :
             i = i + 2 | 0;
             break;
@@ -76,9 +76,96 @@ function emptyRec(c, y) {
   return h(1, c ? y + 1 | 0 : 0);
 }
 
+function g(x) {
+  return (x << 1);
+}
+
+function inCall(c, d, i) {
+  let tmp;
+  if (c) {
+    let tmp$1;
+    if (d) {
+      tmp$1 = i;
+    } else {
+      let z = (i << 1);
+      tmp$1 = z + z | 0;
+    }
+    tmp = (tmp$1 << 1);
+  } else {
+    let z$1 = (i << 1);
+    tmp = z$1 + z$1 | 0;
+  }
+  return (tmp << 1);
+}
+
+function nestedValues(c, d) {
+  return h(1, c ? (
+      d ? 1 : 2
+    ) : 3);
+}
+
+let apply = ((f, x) => f(x));
+
+function withFunction(c, d, y) {
+  return apply(c ? x => {
+      if (!d) {
+        return x;
+      }
+      let z = (x << 1);
+      return z + z | 0;
+    } : x => x + 1 | 0, y);
+}
+
+let log = [];
+
+function statement(c, d, i) {
+  if (c) {
+    if (d) {
+      let z = (i << 1);
+      log.push(z);
+      log.push(z + 1 | 0);
+    } else {
+      log.push(2);
+    }
+  } else {
+    log.push(3);
+  }
+  return log.length;
+}
+
+function count(c, _n, _acc) {
+  while (true) {
+    let acc = _acc;
+    let n = _n;
+    if (n <= 0) {
+      return acc;
+    }
+    if (c) {
+      _n = n - 1 | 0;
+      _acc = acc + 1 | 0;
+      continue;
+    }
+    let z = (acc << 1);
+    return z + n | 0;
+  };
+}
+
 Mocha.describe("If_branch_value_test", () => {
+  Mocha.test("nested ifs", () => {
+    Test_utils.eq("File \"if_branch_value_test.res\", line 190, characters 7-14", inCall(true, true, 3), 12);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 191, characters 7-14", inCall(true, false, 3), 48);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 192, characters 7-14", inCall(false, true, 3), 24);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 193, characters 7-14", nestedValues(true, false), 12);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 194, characters 7-14", withFunction(true, false, 4), 4);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 195, characters 7-14", withFunction(true, true, 4), 16);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 196, characters 7-14", withFunction(false, true, 4), 5);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 197, characters 7-14", statement(true, true, 1), 2);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 198, characters 7-14", statement(false, true, 1), 3);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 199, characters 7-14", count(true, 3, 0), 3);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 200, characters 7-14", count(false, 3, 1), 5);
+  });
   Mocha.test("loop", () => {
-    Test_utils.eq("File \"if_branch_value_test.res\", line 104, characters 7-14", loop(true, [
+    Test_utils.eq("File \"if_branch_value_test.res\", line 203, characters 7-14", loop(true, [
       0,
       2,
       0,
@@ -86,15 +173,15 @@ Mocha.describe("If_branch_value_test", () => {
       0,
       1
     ]), 3);
-    Test_utils.eq("File \"if_branch_value_test.res\", line 105, characters 7-14", loop(false, []), 1);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 204, characters 7-14", loop(false, []), 1);
   });
   Mocha.test("record spread", () => {
-    Test_utils.eq("File \"if_branch_value_test.res\", line 108, characters 7-14", spread(true, big), 20);
-    Test_utils.eq("File \"if_branch_value_test.res\", line 109, characters 7-14", spread(false, big), 19);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 207, characters 7-14", spread(true, big), 20);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 208, characters 7-14", spread(false, big), 19);
   });
   Mocha.test("empty let rec", () => {
-    Test_utils.eq("File \"if_branch_value_test.res\", line 112, characters 7-14", emptyRec(true, 4), 15);
-    Test_utils.eq("File \"if_branch_value_test.res\", line 113, characters 7-14", emptyRec(false, 4), 10);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 211, characters 7-14", emptyRec(true, 4), 15);
+    Test_utils.eq("File \"if_branch_value_test.res\", line 212, characters 7-14", emptyRec(false, 4), 10);
   });
 });
 
@@ -105,5 +192,13 @@ export {
   sum,
   spread,
   emptyRec,
+  g,
+  inCall,
+  nestedValues,
+  apply,
+  withFunction,
+  log,
+  statement,
+  count,
 }
 /*  Not a pure module */
