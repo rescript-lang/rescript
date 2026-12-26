@@ -6,6 +6,8 @@ import * as Test_utils from "./test_utils.mjs";
 function End_finish() { return 1 }
 function i_finish() { return 3 }
 function j_start() { return 1 }
+function k_finish() { return 2 }
+function m_finish() { return 10 }
 ;
 
 function uppercaseExotic() {
@@ -39,19 +41,46 @@ function startBeforeStatements(g) {
   return fs.map(f => f());
 }
 
+function rawFinish() {
+  let fs = [];
+  for (let k = 1, k_finish$1 = (k_finish()); k <= k_finish$1; ++k) {
+    fs.push(() => k);
+  }
+  return fs.map(f => f());
+}
+
+function rawInBody(xs) {
+  let ys = [];
+  for (let m = 0, m_finish$1 = xs.length; m < m_finish$1; ++m) {
+    ys.push(m + (m_finish()) | 0);
+  }
+  return ys;
+}
+
 Mocha.describe("For_loop_finish_global_test", () => {
-  Mocha.test("uppercase exotic loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 54, characters 7-14", uppercaseExotic(), [
+  Mocha.test("uppercase exotic loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 73, characters 7-14", uppercaseExotic(), [
     0,
     1
   ]));
-  Mocha.test("lowercase loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 57, characters 7-14", lowercase(), [
+  Mocha.test("lowercase loop variable", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 76, characters 7-14", lowercase(), [
     2,
     3
   ]));
-  Mocha.test("start calling a raw function named like its temporary", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 60, characters 7-14", startBeforeStatements(() => 3), [
+  Mocha.test("start calling a raw function named like its temporary", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 79, characters 7-14", startBeforeStatements(() => 3), [
     1,
     2,
     3
+  ]));
+  Mocha.test("raw end calling a raw function named like its temporary", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 82, characters 7-14", rawFinish(), [
+    1,
+    2
+  ]));
+  Mocha.test("raw body calling a raw function named like the end's temporary", () => Test_utils.eq("File \"for_loop_finish_global_test.res\", line 85, characters 7-14", rawInBody([
+    5,
+    6
+  ]), [
+    10,
+    11
   ]));
 });
 
@@ -59,5 +88,7 @@ export {
   uppercaseExotic,
   lowercase,
   startBeforeStatements,
+  rawFinish,
+  rawInBody,
 }
 /*  Not a pure module */

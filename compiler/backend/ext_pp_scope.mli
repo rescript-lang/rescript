@@ -35,7 +35,8 @@ val empty : t
 
 val reserve : t -> Set_string.t -> t
 (** [reserve cxt names] keeps generated [$N] suffixes from producing any of
-    [names], the raw JS names (globals, externals) the program refers to. *)
+    [names], the raw JS names (globals, externals) the program refers to and
+    the words of its raw code. *)
 
 val sub_scope : t -> Set_ident.t -> t
 
