@@ -14,7 +14,7 @@ let switch_on_global () =
   let read_global =
     statement
       (Exp
-         (E.call ~info:Js_call_info.na_full_call (E.js_global "f")
+         (E.call ~info:Js_call_info.js_call (E.js_global "f")
             [E.var local; E.js_global "g"]))
   in
   let body =
@@ -42,7 +42,7 @@ let read_global_with_import ~dynamic_import =
         [
           statement
             (Exp
-               (E.call ~info:Js_call_info.na_full_call (E.js_global "f")
+               (E.call ~info:Js_call_info.js_call (E.js_global "f")
                   [E.js_global "g"]));
         ];
       exports = [];
@@ -79,9 +79,7 @@ let suites =
            in
            OUnit.assert_equal ~printer:Fun.id "new ns.Box()"
              (construct (E.js_global "ns"));
-           let call =
-             E.call ~info:Js_call_info.na_full_call (E.js_global "f") []
-           in
+           let call = E.call ~info:Js_call_info.js_call (E.js_global "f") [] in
            OUnit.assert_equal ~printer:Fun.id "new (f().Box)()" (construct call)
          );
          ( "switch discriminant is read outside the scope of the cases"

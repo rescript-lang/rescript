@@ -318,7 +318,7 @@ let instanceof (e0 : t) (e1 : t) : t =
 let is_array (e0 : t) : t =
   let f = dot (js_global "Array") "isArray" in
   {
-    expression_desc = Call (f, [e0], Js_call_info.ml_full_call);
+    expression_desc = Call (f, [e0], Js_call_info.js_call);
     comment = None;
     source_loc = None;
   }
