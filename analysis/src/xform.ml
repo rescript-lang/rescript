@@ -10,7 +10,8 @@ let extract_type_from_expr ~state expr ~debug ~source ~kind_file ~full ~pos =
          ~pos_cursor:(Pos.of_lexing expr.Parsetree.pexp_loc.loc_start)
   with
   | Some (completable, scope) -> (
-    let env = Shared_types.Query_env.from_file full.Shared_types.file in
+    let full = Scope.apply_jsx_config scope full in
+    let env = Shared_types.Query_env.from_file full.file in
     let completions =
       completable
       |> Completion_back_end.process_completable ~state ~debug ~full ~pos ~scope
