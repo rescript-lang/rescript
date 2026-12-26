@@ -260,7 +260,8 @@ and print_out_variant variant =
                  (Doc.concat
                     [
                       Doc.text "#";
-                      Printer.print_poly_var_ident name;
+                      Printer.print_poly_var_ident
+                        (String_literal.string_from_semantic name);
                       (match types with
                       | [] -> Doc.nil
                       | types ->

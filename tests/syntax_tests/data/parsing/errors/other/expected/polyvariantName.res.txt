@@ -1,0 +1,11 @@
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/other/polyvariantName.res:2:10-14
+
+  1 │ // A quote can't be escaped in a quoted identifier
+  2 │ let x = #\"a\"
+  3 │ 
+
+  Invalid string escape sequence
+
+let x = `a\

@@ -1623,7 +1623,8 @@ and type_pat_aux ~constrs ~labels ~no_existentials ~mode ~explode ~env sp
             pat_attributes = sp.ppat_attributes;
             pat_env = !env;
           })
-  | Ppat_variant (l, {txt = sargs; loc = args_loc}) -> (
+  | Ppat_variant (name, {txt = sargs; loc = args_loc}) -> (
+    let l = String_literal.string_semantic name in
     check_polyvar_name !env loc l;
     let sarg =
       match sargs with
@@ -2971,7 +2972,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       }
   | Pexp_construct (lid, sargs) ->
     type_construct ~context env loc lid sargs ty_expected sexp.pexp_attributes
-  | Pexp_variant (l, {txt = sargs; loc = args_loc}) -> (
+  | Pexp_variant (name, {txt = sargs; loc = args_loc}) -> (
+    let l = String_literal.string_semantic name in
     check_polyvar_name env loc l;
     let sarg =
       match sargs with

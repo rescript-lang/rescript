@@ -2327,7 +2327,7 @@ let explain_unbound_single ppf tv ty =
           | Reither (_, tl, _, _) -> Btype.newgenty (Ttuple tl)
           | _ -> Btype.newgenty (Ttuple []))
         "case"
-        (fun (lab, _) -> "`" ^ lab ^ " of ")
+        (fun (lab, _) -> Res_printer.polyvar_ident_to_string lab ^ " of ")
   | _ -> trivial ty
 
 let tys_of_constr_args = function

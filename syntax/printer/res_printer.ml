@@ -552,30 +552,30 @@ let is_valid_numeric_polyvar_number (x : string) =
       | _ -> false)
   else a >= 48
 
-(* Exotic identifiers in poly-vars have a "lighter" syntax: #"ease-in" *)
-let print_poly_var_ident txt =
-  (* numeric poly-vars don't need quotes: #644 *)
-  if is_valid_numeric_polyvar_number txt then Doc.text txt
-  else
-    match classify_ident_content ~allow_uident:true txt with
-    | UppercaseExoticIdent ->
-      let len = String.length txt in
-      (* UppercaseExoticIdent follows the \"..." format,
-         so removing the leading backslash is enough to transform it into polyvar style *)
-      Doc.text ((String.sub [@doesNotThrow]) txt 1 (len - 1))
-    | ExoticIdent -> Doc.concat [Doc.text "\""; Doc.text txt; Doc.text "\""]
-    | NormalIdent -> (
-      match txt with
-      | "" -> Doc.concat [Doc.text "\""; Doc.text txt; Doc.text "\""]
-      | _ -> Doc.text txt)
-
 (* The key of a dict or the name of an object field, as it was written *)
 let print_quoted_name name =
   Doc.concat
     [Doc.text "\""; Doc.text (String_literal.string_source name); Doc.text "\""]
 
-let polyvar_ident_to_string poly_var_ident =
-  Doc.concat [Doc.text "#"; print_poly_var_ident poly_var_ident]
+(* The name of a polymorphic variant, as it was written, without the quotes if
+   it needs none: #"ease-in", #easeIn, #1 *)
+let print_poly_var_ident name =
+  let source = String_literal.string_source name in
+  (* numeric poly-vars don't need quotes: #644 *)
+  if is_valid_numeric_polyvar_number source then Doc.text source
+  else
+    match classify_ident_content ~allow_uident:true source with
+    | NormalIdent when source <> "" -> Doc.text source
+    | NormalIdent | ExoticIdent
+    | UppercaseExoticIdent (* starts with an escape *) ->
+      print_quoted_name name
+
+let polyvar_ident_to_string name =
+  Doc.concat
+    [
+      Doc.text "#";
+      print_poly_var_ident (String_literal.string_from_semantic name);
+    ]
   |> Doc.to_string ~width:80
 
 let find_inline_record_definition inline_record_name

@@ -39,3 +39,14 @@ let vvv = Some(x->getV)
 
 // switch withSomeVarian
 //                      ^com
+
+let escapedPoly: [#"a\nb" | #"\"q\""(int) | #A] = #A
+
+// switch escapedPol
+//                  ^com
+
+let _ = switch escapedPoly {
+| #"a\u000ab" => 1
+| _ => 2
+//^xfm
+}

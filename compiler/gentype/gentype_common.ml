@@ -53,6 +53,11 @@ let is_number s =
   done;
   res.contents
 
+(* The runtime value of a polymorphic variant without a payload *)
+let label_js_of_polyvar label =
+  if is_number label then IntLabel label
+  else StringLabel (Emit_text.escape_string_contents label)
+
 let label_js_to_string case =
   match case.label_js with
   | NullLabel -> "null"

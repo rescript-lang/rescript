@@ -131,3 +131,7 @@ type color = [
 
 type t = [#A | b]
 type u = [b | #A]
+
+// The spelling of a name is kept
+type t = [#"a\nb" | #"\"q\""(int) | #"\u0041" | #\"Foo" | #"easeIn"]
+type t = [< #"a\nb" | #"\u0041" > #"a\nb" #"\u0041"]

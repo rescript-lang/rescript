@@ -299,7 +299,7 @@ let private_flag f = function
 let constant_string = print_quoted_string_with_byte_width
 let tyvar f str = pp f "'%s" str
 let tyvar_loc f str = pp f "'%s" str.txt
-let string_quot f x = pp f "`%s" x
+let string_quot f x = pp f "`%s" (String_literal.string_source x)
 
 let rec type_with_label ctxt f arg =
   let attrs, lbl, typ =
@@ -482,7 +482,7 @@ and pattern1 ctxt (f : Format.formatter) (x : pattern) : unit =
         | [arg] -> arg
         | args -> Ast_helper.Pat.tuple ~loc:x.ppat_loc args
       in
-      pp f "@[<2>`%s@;%a@]" l (simple_pattern ctxt) payload
+      pp f "@[<2>%a@;%a@]" string_quot l (simple_pattern ctxt) payload
     | Ppat_construct ({txt = Lident ("()" | "[]"); _}, _) ->
       simple_pattern ctxt f x
     | Ppat_construct (({txt; _} as li), {txt = po}) -> (
@@ -545,7 +545,7 @@ and simple_pattern ctxt (f : Format.formatter) (x : pattern) : unit =
       pp f "@[<1>(%a)@]" (list ~sep:",@;" (pattern1 ctxt)) l (* level1*)
     | Ppat_constant c -> pp f "%a" constant c
     | Ppat_interval (c1, c2) -> pp f "%a..%a" constant c1 constant c2
-    | Ppat_variant (l, {txt = []}) -> pp f "`%s" l
+    | Ppat_variant (l, {txt = []}) -> string_quot f l
     | Ppat_constraint (p, ct) ->
       pp f "@[<2>(%a@;:@;%a)@]" (pattern1 ctxt) p (core_type ctxt) ct
     | Ppat_exception p -> pp f "@[<2>exception@;%a@]" (pattern1 ctxt) p
@@ -810,7 +810,7 @@ and expression ctxt f x =
         | [arg] -> arg
         | args -> Ast_helper.Exp.tuple ~loc:x.pexp_loc args
       in
-      pp f "@[<2>`%s@;%a@]" l (simple_expr ctxt) payload
+      pp f "@[<2>%a@;%a@]" string_quot l (simple_expr ctxt) payload
     | Pexp_extension e -> extension ctxt f e
     | Pexp_raw {kind; name_loc; source} ->
       extension ctxt f
@@ -894,7 +894,7 @@ and simple_expr ctxt f x =
       pp f "(%a :@ %a)" (expression ctxt) e (core_type ctxt) ct
     | Pexp_coerce (e, ct) ->
       pp f "(%a :> %a)" (expression ctxt) e (core_type ctxt) ct
-    | Pexp_variant (l, {txt = []}) -> pp f "`%s" l
+    | Pexp_variant (l, {txt = []}) -> string_quot f l
     | Pexp_record (l, eo) ->
       let longident_x_expression f {lid = li; x = e; opt} =
         let opt_str = if opt then "?" else "" in

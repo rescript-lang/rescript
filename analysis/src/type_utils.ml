@@ -441,7 +441,8 @@ let rec extract_type ?(print_opening_debug = true)
           {
             name = label;
             display_name =
-              Res_printer.print_poly_var_ident label
+              Res_printer.print_poly_var_ident
+                (String_literal.string_from_semantic label)
               |> Res_doc.to_string ~width:80;
             args =
               (* Multiple arguments are represented as a Ttuple, while a single argument is just the type expression itself. *)
@@ -1017,7 +1018,8 @@ module Codegen = struct
          | Some payload -> [payload]))
 
   let mk_tag_pat ?payload name =
-    Ast_helper.Pat.variant name
+    Ast_helper.Pat.variant
+      (String_literal.string_from_semantic name)
       (Location.mknoloc
          (match payload with
          | None -> []

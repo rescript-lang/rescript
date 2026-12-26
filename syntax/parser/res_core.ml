@@ -601,27 +601,60 @@ let parse_ident ~msg ~start_pos p =
     Parser.next p;
     ("", mk_loc start_pos (Parser.position p))
 
+let parse_string_literal (p : Parser.t) ~start_pos ~end_pos source =
+  match String_literal.string_from_source source with
+  | Some payload -> payload
+  | None ->
+    let has_literal_diagnostic =
+      Parser.has_diagnostic p (fun diagnostic ->
+          let diagnostic_start = Diagnostics.get_start_pos diagnostic in
+          diagnostic_start.Lexing.pos_cnum >= start_pos.Lexing.pos_cnum
+          && diagnostic_start.Lexing.pos_cnum <= end_pos.Lexing.pos_cnum)
+    in
+    if not has_literal_diagnostic then
+      Parser.err ~start_pos ~end_pos p
+        (Diagnostics.message
+           (if String_literal.is_valid_utf8 source then
+              "Invalid string escape sequence"
+            else "Invalid code point"));
+    String_literal.invalid_string_for_recovery source
+
+(* The name of a polymorphic variant, after its [#]. [#\"Name"] is another
+   spelling of [#"Name"]. *)
+let parse_poly_variant_name ~start_pos (p : Parser.t) =
+  let name_start_pos = Parser.start_pos p in
+  let name_end_pos = Parser.end_pos p in
+  let source, loc =
+    match Parser.peek p with
+    | String source ->
+      Parser.next p;
+      (source, mk_loc start_pos (Parser.position p))
+    | Int {i; suffix} ->
+      let () =
+        match suffix with
+        | Some _ ->
+          Parser.err p
+            (Diagnostics.message (Error_messages.poly_var_int_with_suffix i))
+        | None -> ()
+      in
+      Parser.next p;
+      (i, mk_loc start_pos (Parser.position p))
+    | Eof ->
+      Parser.err ~start_pos p
+        (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
+      ("", mk_loc start_pos (Parser.position p))
+    | _ ->
+      let ident, loc =
+        parse_ident ~start_pos ~msg:Error_messages.variant_ident p
+      in
+      (Scanner.unwrap_uppercase_exotic ident, loc)
+  in
+  ( parse_string_literal p ~start_pos:name_start_pos ~end_pos:name_end_pos source,
+    loc )
+
 let parse_hash_ident ~start_pos p =
   Parser.expect Hash p;
-  match Parser.peek p with
-  | String text ->
-    Parser.next p;
-    (text, mk_loc start_pos (Parser.position p))
-  | Int {i; suffix} ->
-    let () =
-      match suffix with
-      | Some _ ->
-        Parser.err p
-          (Diagnostics.message (Error_messages.poly_var_int_with_suffix i))
-      | None -> ()
-    in
-    Parser.next p;
-    (i, mk_loc start_pos (Parser.position p))
-  | Eof ->
-    Parser.err ~start_pos p
-      (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
-    ("", mk_loc start_pos (Parser.position p))
-  | _ -> parse_ident ~start_pos ~msg:Error_messages.variant_ident p
+  parse_poly_variant_name ~start_pos p
 
 (* Ldot (Ldot (Lident "Foo", "Bar"), "baz") *)
 let parse_value_path p =
@@ -888,24 +921,6 @@ let parse_open_description ~attrs p =
 (* constant	::=	integer-literal   *)
 (* ∣	 float-literal   *)
 (* ∣	 string-literal   *)
-let parse_string_literal (p : Parser.t) ~start_pos ~end_pos source =
-  match String_literal.string_from_source source with
-  | Some payload -> payload
-  | None ->
-    let has_literal_diagnostic =
-      Parser.has_diagnostic p (fun diagnostic ->
-          let diagnostic_start = Diagnostics.get_start_pos diagnostic in
-          diagnostic_start.Lexing.pos_cnum >= start_pos.Lexing.pos_cnum
-          && diagnostic_start.Lexing.pos_cnum <= end_pos.Lexing.pos_cnum)
-    in
-    if not has_literal_diagnostic then
-      Parser.err ~start_pos ~end_pos p
-        (Diagnostics.message
-           (if String_literal.is_valid_utf8 source then
-              "Invalid string escape sequence"
-            else "Invalid code point"));
-    String_literal.invalid_string_for_recovery source
-
 let parse_string_constant p ~start_pos ~end_pos source =
   Parsetree.Pconst_string (parse_string_literal p ~start_pos ~end_pos source)
 
@@ -1268,28 +1283,7 @@ let rec parse_pattern ?(alias = true) ?(or_ = true) p =
         let loc = mk_loc start_pos ident.loc.loc_end in
         Ast_helper.Pat.type_ ~loc ~attrs ident)
       else
-        let ident, loc =
-          match Parser.peek p with
-          | String text ->
-            Parser.next p;
-            (text, mk_loc start_pos (Parser.position p))
-          | Int {i; suffix} ->
-            let () =
-              match suffix with
-              | Some _ ->
-                Parser.err p
-                  (Diagnostics.message
-                     (Error_messages.poly_var_int_with_suffix i))
-              | None -> ()
-            in
-            Parser.next p;
-            (i, mk_loc start_pos (Parser.position p))
-          | Eof ->
-            Parser.err ~start_pos p
-              (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
-            ("", mk_loc start_pos (Parser.position p))
-          | _ -> parse_ident ~msg:Error_messages.variant_ident ~start_pos p
-        in
+        let ident, loc = parse_poly_variant_name ~start_pos p in
         match Parser.peek p with
         | Lparen -> parse_variant_pattern_args p ident start_pos attrs
         | _ -> Ast_helper.Pat.variant ~loc ~attrs ident (Location.mkloc [] loc))

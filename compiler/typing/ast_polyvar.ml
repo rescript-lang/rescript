@@ -28,6 +28,7 @@ let map_row_fields_into_ints ptyp_loc (row_fields : Parsetree.row_field list) =
       (fun (i, acc) (rtag : Parsetree.row_field) ->
         match rtag with
         | Rtag ({txt}, attrs, true, []) ->
+          let txt = String_literal.string_semantic txt in
           let i =
             match Ast_attributes.as_int attrs with
             | Some i -> i
@@ -51,6 +52,7 @@ let map_row_fields_into_strings ptyp_loc (row_fields : Parsetree.row_field list)
       (fun (tag : Parsetree.row_field) (nullary, acc) ->
         match (nullary, tag) with
         | (`Nothing | `Null), Rtag ({txt}, attrs, true, []) ->
+          let txt = String_literal.string_semantic txt in
           let name =
             match Ast_attributes.as_string attrs with
             | Some name ->
@@ -60,6 +62,7 @@ let map_row_fields_into_strings ptyp_loc (row_fields : Parsetree.row_field list)
           in
           (`Null, (txt, name) :: acc)
         | (`Nothing | `NonNull), Rtag ({txt}, attrs, false, [_]) ->
+          let txt = String_literal.string_semantic txt in
           let name =
             match Ast_attributes.as_string attrs with
             | Some name ->

@@ -521,7 +521,7 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
               (NPolyvariantPayload
                  {
                    item_num = index;
-                   constructor_name = txt;
+                   constructor_name = String_literal.string_semantic txt;
                    source_arity = List.length patterns;
                  }
               :: pattern_path)

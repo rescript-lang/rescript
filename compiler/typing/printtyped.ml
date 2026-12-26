@@ -751,7 +751,7 @@ and label_x_expression i ppf (l, e) =
 and label_x_bool_x_core_type_list i ppf x =
   match x with
   | Ttag (l, attrs, b, ctl) ->
-    line i ppf "Ttag \"%s\" %s\n" l.txt (string_of_bool b);
+    line i ppf "Ttag %S %s\n" l.txt (string_of_bool b);
     attributes (i + 1) ppf attrs;
     list (i + 1) core_type ppf ctl
   | Tinherit ct ->

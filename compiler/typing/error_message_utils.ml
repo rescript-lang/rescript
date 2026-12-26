@@ -777,9 +777,7 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
                 {
                   exp with
                   Parsetree.pexp_desc =
-                    Pexp_variant
-                      ( String_literal.string_semantic payload,
-                        {txt = []; loc = exp.pexp_loc} );
+                    Pexp_variant (payload, {txt = []; loc = exp.pexp_loc});
                 }
             | _ -> None)
       in
@@ -791,7 +789,8 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
           \  - The constant passed matches one of the expected polymorphic \
            variant constructors. Did you mean to pass this as a polymorphic \
            variant? If so, rewrite @{<info>\"%s\"@} to @{<info>%s@}"
-          string_value reprinted
+          (String_literal.encode_js_string string_value)
+          reprinted
       | _ -> ())
     | None -> ())
   | _, Some ({Types.desc = Tconstr (p1, _, _)}, ({desc = Tconstr _} as t2))

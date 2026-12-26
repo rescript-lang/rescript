@@ -182,7 +182,11 @@ let rec core_type i ppf x =
   | Ptyp_variant (l, closed, low) ->
     line i ppf "Ptyp_variant closed=%a\n" fmt_closed_flag closed;
     list i label_x_bool_x_core_type_list ppf l;
-    option i (fun i -> list i string) ppf low
+    option i
+      (fun i ->
+        list i (fun i ppf name ->
+            string i ppf (String_literal.string_source name)))
+      ppf low
   | Ptyp_object (l, c) ->
     line i ppf "Ptyp_object %a\n" fmt_closed_flag c;
     let i = i + 1 in
@@ -235,7 +239,7 @@ and pattern i ppf x =
     line i ppf "Ppat_construct %a\n" fmt_longident_loc li;
     list i pattern ppf po
   | Ppat_variant (l, {txt = args}) ->
-    line i ppf "Ppat_variant \"%s\"\n" l;
+    line i ppf "Ppat_variant \"%s\"\n" (String_literal.string_source l);
     list i pattern ppf args
   | Ppat_record (l, c, rest) -> (
     line i ppf "Ppat_record %a\n" fmt_closed_flag c;
@@ -334,7 +338,7 @@ and expression i ppf x =
     line i ppf "Pexp_construct %a\n" fmt_longident_loc li;
     list i expression ppf args
   | Pexp_variant (l, {txt = args}) ->
-    line i ppf "Pexp_variant \"%s\"\n" l;
+    line i ppf "Pexp_variant \"%s\"\n" (String_literal.string_source l);
     list i expression ppf args
   | Pexp_record (l, eo) ->
     line i ppf "Pexp_record\n";
@@ -866,7 +870,9 @@ and label_x_expression i ppf (l, e) =
 and label_x_bool_x_core_type_list i ppf x =
   match x with
   | Rtag (l, attrs, b, groups) ->
-    line i ppf "Rtag \"%s\" %s\n" l.txt (string_of_bool b);
+    line i ppf "Rtag \"%s\" %s\n"
+      (String_literal.string_source l.txt)
+      (string_of_bool b);
     attributes (i + 1) ppf attrs;
     list (i + 1)
       (fun i ppf {txt = types} -> list i core_type ppf types)
