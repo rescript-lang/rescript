@@ -237,8 +237,6 @@ type primitive =
   | Pbigintmax
   (* String operations *)
   | Pstringlength
-  | Pstringrefu
-  | Pstringrefs
   | Pstringcomp of comparison
   | Pstringorder
   | Pstringmin
@@ -523,8 +521,8 @@ let eq_primitive_approx (lhs : primitive) (rhs : primitive) =
   | Ppowbigint | Pnotbigint | Pandbigint | Porbigint | Pxorbigint | Plslbigint
   | Pasrbigint | Pbigintorder | Pbigintmin | Pbigintmax
   (* string primitives *)
-  | Pstringlength | Pstringrefu | Pstringrefs | Pstringadd | Pstringcomp _
-  | Pstringorder | Pstringmin | Pstringmax
+  | Pstringlength | Pstringadd | Pstringcomp _ | Pstringorder | Pstringmin
+  | Pstringmax
   (* List primitives *)
   | Pmakelist
   (* dict primitives *)
@@ -788,15 +786,14 @@ let may_skip_operands (primitive : primitive) =
   | Paddbigint | Psubbigint | Ppowbigint | Pmulbigint | Pdivbigint | Pmodbigint
   | Pandbigint | Porbigint | Pxorbigint | Pnotbigint | Plslbigint | Pasrbigint
   | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax | Pstringlength
-  | Pstringrefu | Pstringrefs | Pstringcomp _ | Pstringorder | Pstringmin
-  | Pstringmax | Pstringadd | Pmakearray | Parraylength | Parrayrefu
-  | Parraysetu | Parrayrefs | Pmakelist | Pmakedict | Pdict_has | Pawait
-  | Pimport _ | Pinit_mod | Pupdate_mod | Phash_mixint | Phash_mixstring
-  | Phash_finalmix | Pis_null_undefined | Pcreate_extension _ | Pjscomp _
-  | Pnull_to_opt | Pnull_undefined_to_opt | Pis_null | Pis_not_none
-  | Pval_from_option | Pval_from_option_not_nest | Pis_poly_var_block
-  | Praw_js_code _ | Pjs_fn_method | Ptagged_template _ | Ptemplate _
-  | Pdict_spread | Parray_spread | Plist_spread ->
+  | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax | Pstringadd
+  | Pmakearray | Parraylength | Parrayrefu | Parraysetu | Parrayrefs | Pmakelist
+  | Pmakedict | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod
+  | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
+  | Pcreate_extension _ | Pjscomp _ | Pnull_to_opt | Pnull_undefined_to_opt
+  | Pis_null | Pis_not_none | Pval_from_option | Pval_from_option_not_nest
+  | Pis_poly_var_block | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
+  | Ptemplate _ | Pdict_spread | Parray_spread | Plist_spread ->
     false
 
 (* Whether [primitive] on [args], the arguments of a call, evaluates them as
@@ -1068,8 +1065,6 @@ module Lift = struct
   let bool b = if b then lambda_true else lambda_false
 
   let string s : t = Lconst (Const_string s)
-
-  let char b : t = Lconst (Const_char b)
 end
 
 let prim ~primitive:(prim : primitive) ~args loc : t =
@@ -1141,10 +1136,6 @@ let prim ~primitive:(prim : primitive) ~args loc : t =
     | Psequor, Const_js_false, Const_js_true -> lambda_true
     | Psequor, Const_js_false, Const_js_false -> lambda_false
     | Pstringadd, Const_string a, Const_string b -> Lift.string (a ^ b)
-    | (Pstringrefs | Pstringrefu), Const_string a, Const_int b -> (
-      match String_literal.code_point_at_utf16_index a (Int32.to_int b) with
-      | Some codepoint -> Lift.char codepoint
-      | None -> default ())
     | _ -> default ())
   | _ -> (
     match prim with

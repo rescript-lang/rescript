@@ -237,8 +237,6 @@ type primitive =
   | Pbigintmax
   (* String operations *)
   | Pstringlength
-  | Pstringrefu
-  | Pstringrefs
   | Pstringcomp of comparison
   | Pstringorder
   | Pstringmin

@@ -20,13 +20,3 @@ let max = (x: string, y: string): string =>
   } else {
     y
   }
-
-external length: string => int = "%string_length"
-@send external codePointAt: (string, int) => option<int> = "codePointAt"
-
-let getChar = (s, i) =>
-  if i >= length(s) || i < 0 {
-    throw(Invalid_argument("index out of bounds"))
-  } else {
-    s->codePointAt(i)
-  }

@@ -3,7 +3,6 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Primitive_array from "@rescript/runtime/lib/es6/Primitive_array.mjs";
-import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.mjs";
 
 function unusedBigintPower() {
   2n ** -1n;
@@ -15,20 +14,13 @@ function unusedCheckedArrayRead() {
   return 1;
 }
 
-function unusedCheckedStringRead() {
-  Primitive_string.getChar("", 100);
-  return 1;
-}
-
 Mocha.describe("Effect_analysis_test", () => {
-  Mocha.test("keeps an unused bigint power that throws", () => Test_utils.throws("File \"effect_analysis_test.res\", line 26, characters 64-71", unusedBigintPower));
-  Mocha.test("keeps an unused bounds-checked array read", () => Test_utils.throws("File \"effect_analysis_test.res\", line 27, characters 65-72", unusedCheckedArrayRead));
-  Mocha.test("keeps an unused bounds-checked string read", () => Test_utils.throws("File \"effect_analysis_test.res\", line 28, characters 66-73", unusedCheckedStringRead));
+  Mocha.test("keeps an unused bigint power that throws", () => Test_utils.throws("File \"effect_analysis_test.res\", line 20, characters 64-71", unusedBigintPower));
+  Mocha.test("keeps an unused bounds-checked array read", () => Test_utils.throws("File \"effect_analysis_test.res\", line 21, characters 65-72", unusedCheckedArrayRead));
 });
 
 export {
   unusedBigintPower,
   unusedCheckedArrayRead,
-  unusedCheckedStringRead,
 }
 /*  Not a pure module */

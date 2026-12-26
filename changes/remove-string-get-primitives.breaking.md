@@ -1,0 +1,1 @@
+- Remove the undocumented `%string_safe_get` and `%string_unsafe_get` primitives and the runtime function `Primitive_string.getChar`. Use `String.codePointAt` instead.

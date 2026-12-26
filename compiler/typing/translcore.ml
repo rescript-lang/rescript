@@ -344,8 +344,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%bigintmax", Pbigintmax);
       (* string primitives *)
       ("%string_length", Pstringlength);
-      ("%string_safe_get", Pstringrefs);
-      ("%string_unsafe_get", Pstringrefu);
       ("%stringorder", Pstringorder);
       ("%stringmin", Pstringmin);
       ("%stringmax", Pstringmax);

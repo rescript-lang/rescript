@@ -100,8 +100,8 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
   | Praw_js_code _
   (* byte swap *)
   | Parraysetu | Praise | Psetfield _
-  (* bounds-checked reads throw when the index is out of range *)
-  | Parrayrefs | Pstringrefs | Pstringrefu ->
+  (* a bounds-checked read throws when the index is out of range *)
+  | Parrayrefs ->
     false
 
 let rec no_side_effects (lam : Lambda.t) : bool =

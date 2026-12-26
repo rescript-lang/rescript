@@ -5,8 +5,8 @@
  */
 
 module Int = Stdlib_Int
-module String = Primitive_string
 
+external length: string => int = "%string_length"
 @send external charCodeAt: (string, int) => int = "charCodeAt"
 
 // Multiply int32 with C-style overflow behavior
@@ -33,7 +33,7 @@ let hash_final_mix = h => {
 }
 
 let hash_mix_string = (h, s) => {
-  let len = String.length(s)
+  let len = length(s)
   let block = len / 4 - 1
   let hash = ref(h)
   for i in 0 to block {
