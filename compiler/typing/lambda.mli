@@ -262,7 +262,6 @@ type primitive =
   | Pinit_mod
   | Pupdate_mod
   (* hash *)
-  | Phash
   | Phash_mixint
   | Phash_mixstring
   | Phash_finalmix

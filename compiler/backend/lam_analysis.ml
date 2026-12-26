@@ -70,7 +70,7 @@ let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
     | Pjsx _ | Pjs_object_get _ | Pjs_object_set _ | Praise | Pobjcomp _
     | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Pstringrefu
     | Pstringrefs | Parraylength | Parrayrefu | Parraysetu | Parrayrefs
-    | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod | Phash
+    | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod
     | Pcreate_extension _ | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
     | Pdict_spread | Parray_spread | Plist_spread ->
       false)

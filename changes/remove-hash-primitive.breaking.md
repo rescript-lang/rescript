@@ -1,0 +1,1 @@
+- Remove the undocumented `%hash` primitive and the runtime function `Primitive_hash.hash`. Belt's hash maps and sets don't use them.

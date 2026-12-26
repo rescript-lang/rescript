@@ -362,7 +362,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%await", Pawait);
       (* module *)
       (* hash *)
-      ("%hash", Phash);
       ("%hash_mix_int", Phash_mixint);
       ("%hash_mix_string", Phash_mixstring);
       ("%hash_final_mix", Phash_finalmix);

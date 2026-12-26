@@ -14,7 +14,7 @@ function intEq(x, y) {
   return x === y;
 }
 
-let intHash = Hash_utils.hash;
+let intHash = Hash_utils.hashInt;
 
 let cmp = Primitive_int.compare;
 
