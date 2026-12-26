@@ -530,6 +530,98 @@ function orElseAfterSwitchSwitch(k, a, b, c) {
   }
 }
 
+function constSomes(s) {
+  switch (s) {
+    case "a" :
+      return 1;
+    case "b" :
+      return 2;
+    default:
+      return 0;
+  }
+}
+
+function constSomesSwitch(s) {
+  switch (s) {
+    case "a" :
+      return 1;
+    case "b" :
+      return 2;
+    default:
+      return 0;
+  }
+}
+
+function boxedConst(s) {
+  switch (s) {
+    case "a" :
+      return;
+    case "b" :
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+function boxedConstSwitch(s) {
+  switch (s) {
+    case "a" :
+      return;
+    case "b" :
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+function boxedConstIsSome(s) {
+  return s === "a";
+}
+
+function boxedConstIsSomeSwitch(s) {
+  return s === "a";
+}
+
+function unitConstIsSome(k) {
+  return k;
+}
+
+function polyChain(a, f, b, d) {
+  if (a !== undefined) {
+    return f(Primitive_option.valFromOption(a));
+  } else if (b !== undefined) {
+    return Primitive_option.valFromOption(b);
+  } else {
+    return d;
+  }
+}
+
+function polyChainSwitch(a, f, b, d) {
+  if (a !== undefined) {
+    return f(Primitive_option.valFromOption(a));
+  } else if (b !== undefined) {
+    return Primitive_option.valFromOption(b);
+  } else {
+    return d;
+  }
+}
+
+function polyOrElse(a, f, b) {
+  if (a !== undefined) {
+    return Primitive_option.some(f(Primitive_option.valFromOption(a)));
+  } else {
+    return b;
+  }
+}
+
+function polyOrElseSwitch(a, f, b) {
+  if (a !== undefined) {
+    return Primitive_option.some(f(Primitive_option.valFromOption(a)));
+  } else {
+    return b;
+  }
+}
+
 Mocha.describe("Option_chain_test", () => {
   Mocha.test("chains equal their switches", () => {
     let users = [
@@ -546,8 +638,8 @@ Mocha.describe("Option_chain_test", () => {
       }
     ];
     users.forEach(u => {
-      Test_utils.eq("File \"option_chain_test.res\", line 372, characters 11-18", nameLength(u), nameLengthSwitch(u));
-      Test_utils.eq("File \"option_chain_test.res\", line 373, characters 11-18", nextAge(u), nextAgeSwitch(u));
+      Test_utils.eq("File \"option_chain_test.res\", line 437, characters 11-18", nameLength(u), nameLengthSwitch(u));
+      Test_utils.eq("File \"option_chain_test.res\", line 438, characters 11-18", nextAge(u), nextAgeSwitch(u));
     });
     let strings = [
       undefined,
@@ -556,8 +648,8 @@ Mocha.describe("Option_chain_test", () => {
       "x"
     ];
     strings.forEach(s => {
-      Test_utils.eq("File \"option_chain_test.res\", line 379, characters 11-18", hasText(s), hasTextSwitch(s));
-      Test_utils.eq("File \"option_chain_test.res\", line 380, characters 11-18", doubledNumber(s), doubledNumberSwitch(s));
+      Test_utils.eq("File \"option_chain_test.res\", line 444, characters 11-18", hasText(s), hasTextSwitch(s));
+      Test_utils.eq("File \"option_chain_test.res\", line 445, characters 11-18", doubledNumber(s), doubledNumberSwitch(s));
     });
     let nested = [
       undefined,
@@ -565,8 +657,8 @@ Mocha.describe("Option_chain_test", () => {
       4
     ];
     nested.forEach(x => {
-      Test_utils.eq("File \"option_chain_test.res\", line 386, characters 11-18", flatten(x), flattenSwitch(x));
-      Test_utils.eq("File \"option_chain_test.res\", line 387, characters 11-18", inner(x), innerSwitch(x));
+      Test_utils.eq("File \"option_chain_test.res\", line 451, characters 11-18", flatten(x), flattenSwitch(x));
+      Test_utils.eq("File \"option_chain_test.res\", line 452, characters 11-18", inner(x), innerSwitch(x));
     });
   });
   Mocha.test("longer chains", () => {
@@ -585,7 +677,7 @@ Mocha.describe("Option_chain_test", () => {
       email: "cy@",
       age: undefined
     };
-    Test_utils.eq("File \"option_chain_test.res\", line 397, characters 6-13", [
+    Test_utils.eq("File \"option_chain_test.res\", line 462, characters 6-13", [
       ann,
       bo,
       cy,
@@ -596,7 +688,7 @@ Mocha.describe("Option_chain_test", () => {
       "unknown",
       "unknown"
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 401, characters 7-14", [
+    Test_utils.eq("File \"option_chain_test.res\", line 466, characters 7-14", [
       ann,
       bo,
       cy,
@@ -607,7 +699,7 @@ Mocha.describe("Option_chain_test", () => {
       false,
       false
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 403, characters 6-13", [
+    Test_utils.eq("File \"option_chain_test.res\", line 468, characters 6-13", [
       ann,
       bo,
       cy,
@@ -636,11 +728,11 @@ Mocha.describe("Option_chain_test", () => {
       cy,
       undefined
     ].forEach(greet);
-    Test_utils.eq("File \"option_chain_test.res\", line 408, characters 7-14", greetings, [
+    Test_utils.eq("File \"option_chain_test.res\", line 473, characters 7-14", greetings, [
       "Hello, ann",
       "Hello, cy"
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 410, characters 6-13", [
+    Test_utils.eq("File \"option_chain_test.res\", line 475, characters 6-13", [
       {
         PORT: "3000"
       },
@@ -657,18 +749,18 @@ Mocha.describe("Option_chain_test", () => {
       8080,
       8080
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 414, characters 7-14", decodePoint({
+    Test_utils.eq("File \"option_chain_test.res\", line 479, characters 7-14", decodePoint({
       x: 1,
       y: 2
     }), {
       x: 1,
       y: 2
     });
-    Test_utils.eq("File \"option_chain_test.res\", line 415, characters 7-14", decodePoint({
+    Test_utils.eq("File \"option_chain_test.res\", line 480, characters 7-14", decodePoint({
       x: 1,
       y: "2"
     }), undefined);
-    Test_utils.eq("File \"option_chain_test.res\", line 416, characters 7-14", decodePoint({
+    Test_utils.eq("File \"option_chain_test.res\", line 481, characters 7-14", decodePoint({
       y: 2
     }), undefined);
   });
@@ -681,11 +773,11 @@ Mocha.describe("Option_chain_test", () => {
         log.slice()
       ];
     };
-    Test_utils.eq("File \"option_chain_test.res\", line 425, characters 7-14", run(undefined), [
+    Test_utils.eq("File \"option_chain_test.res\", line 490, characters 7-14", run(undefined), [
       0,
       ["default"]
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 426, characters 7-14", run(0), [
+    Test_utils.eq("File \"option_chain_test.res\", line 491, characters 7-14", run(0), [
       0,
       [
         "map",
@@ -693,7 +785,7 @@ Mocha.describe("Option_chain_test", () => {
         "default"
       ]
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 427, characters 7-14", run(5), [
+    Test_utils.eq("File \"option_chain_test.res\", line 492, characters 7-14", run(5), [
       6,
       [
         "map",
@@ -702,7 +794,7 @@ Mocha.describe("Option_chain_test", () => {
         "default"
       ]
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 428, characters 7-14", run(20), [
+    Test_utils.eq("File \"option_chain_test.res\", line 493, characters 7-14", run(20), [
       0,
       [
         "map",
@@ -712,23 +804,23 @@ Mocha.describe("Option_chain_test", () => {
       ]
     ]);
     log.splice(0, log.length);
-    Test_utils.eq("File \"option_chain_test.res\", line 430, characters 7-14", someIsSome(1), true);
-    Test_utils.eq("File \"option_chain_test.res\", line 431, characters 7-14", log, ["payload"]);
+    Test_utils.eq("File \"option_chain_test.res\", line 495, characters 7-14", someIsSome(1), true);
+    Test_utils.eq("File \"option_chain_test.res\", line 496, characters 7-14", log, ["payload"]);
   });
   Mocha.test("an external is read after the payload that installs it", () => {
     uninstall();
-    Test_utils.eq("File \"option_chain_test.res\", line 436, characters 7-14", externalAfterPayload(1), 2);
+    Test_utils.eq("File \"option_chain_test.res\", line 501, characters 7-14", externalAfterPayload(1), 2);
     uninstall();
-    Test_utils.eq("File \"option_chain_test.res\", line 438, characters 7-14", externalAfterPayload(undefined), 0);
+    Test_utils.eq("File \"option_chain_test.res\", line 503, characters 7-14", externalAfterPayload(undefined), 0);
   });
   Mocha.test("an undefined payload takes the Some branch", () => {
-    Test_utils.eq("File \"option_chain_test.res\", line 442, characters 7-14", unsafeGet(5, []), unsafeGetSwitch(5, []));
-    Test_utils.eq("File \"option_chain_test.res\", line 443, characters 7-14", unsafeGet(5, []), undefined);
-    Test_utils.eq("File \"option_chain_test.res\", line 444, characters 7-14", unsafeGet(0, ["a"]), "a");
-    Test_utils.eq("File \"option_chain_test.res\", line 445, characters 7-14", unsafeGet(undefined, []), "default");
-    Test_utils.throws("File \"option_chain_test.res\", line 446, characters 11-18", () => unsafeField(5));
-    Test_utils.throws("File \"option_chain_test.res\", line 447, characters 11-18", () => unsafeFieldSwitch(5));
-    Test_utils.eq("File \"option_chain_test.res\", line 448, characters 7-14", unsafeField(undefined), undefined);
+    Test_utils.eq("File \"option_chain_test.res\", line 507, characters 7-14", unsafeGet(5, []), unsafeGetSwitch(5, []));
+    Test_utils.eq("File \"option_chain_test.res\", line 508, characters 7-14", unsafeGet(5, []), undefined);
+    Test_utils.eq("File \"option_chain_test.res\", line 509, characters 7-14", unsafeGet(0, ["a"]), "a");
+    Test_utils.eq("File \"option_chain_test.res\", line 510, characters 7-14", unsafeGet(undefined, []), "default");
+    Test_utils.throws("File \"option_chain_test.res\", line 511, characters 11-18", () => unsafeField(5));
+    Test_utils.throws("File \"option_chain_test.res\", line 512, characters 11-18", () => unsafeFieldSwitch(5));
+    Test_utils.eq("File \"option_chain_test.res\", line 513, characters 7-14", unsafeField(undefined), undefined);
   });
   Mocha.test("switches equal their switches", () => {
     let f = () => 41;
@@ -736,22 +828,22 @@ Mocha.describe("Option_chain_test", () => {
       "Red",
       "Green",
       "Blue"
-    ].forEach(c => Test_utils.eq("File \"option_chain_test.res\", line 454, characters 14-21", variantSwitch(c, f), variantSwitchSwitch(c, f)));
-    Test_utils.eq("File \"option_chain_test.res\", line 456, characters 7-14", variantSwitch("Red", f), 42);
+    ].forEach(c => Test_utils.eq("File \"option_chain_test.res\", line 519, characters 14-21", variantSwitch(c, f), variantSwitchSwitch(c, f)));
+    Test_utils.eq("File \"option_chain_test.res\", line 521, characters 7-14", variantSwitch("Red", f), 42);
     [
       0,
       1,
       2,
       3,
       -1
-    ].forEach(k => Test_utils.eq("File \"option_chain_test.res\", line 457, characters 44-51", intSwitch(k, f), intSwitchSwitch(k, f)));
-    Test_utils.eq("File \"option_chain_test.res\", line 458, characters 7-14", intSwitch(0, f), 42);
+    ].forEach(k => Test_utils.eq("File \"option_chain_test.res\", line 522, characters 44-51", intSwitch(k, f), intSwitchSwitch(k, f)));
+    Test_utils.eq("File \"option_chain_test.res\", line 523, characters 7-14", intSwitch(0, f), 42);
     [
       "a",
       "b",
       "c"
-    ].forEach(s => Test_utils.eq("File \"option_chain_test.res\", line 459, characters 43-50", stringSwitch(s, f), stringSwitchSwitch(s, f)));
-    Test_utils.eq("File \"option_chain_test.res\", line 460, characters 7-14", stringSwitch("a", f), 42);
+    ].forEach(s => Test_utils.eq("File \"option_chain_test.res\", line 524, characters 43-50", stringSwitch(s, f), stringSwitchSwitch(s, f)));
+    Test_utils.eq("File \"option_chain_test.res\", line 525, characters 7-14", stringSwitch("a", f), 42);
     [
       undefined,
       3
@@ -759,9 +851,9 @@ Mocha.describe("Option_chain_test", () => {
       [
         undefined,
         4
-      ].forEach(b => Test_utils.eq("File \"option_chain_test.res\", line 462, characters 50-57", throwing(x, b), throwingSwitch(x, b)));
+      ].forEach(b => Test_utils.eq("File \"option_chain_test.res\", line 527, characters 50-57", throwing(x, b), throwingSwitch(x, b)));
     });
-    Test_utils.eq("File \"option_chain_test.res\", line 464, characters 7-14", [
+    Test_utils.eq("File \"option_chain_test.res\", line 529, characters 7-14", [
       throwing(3, undefined),
       throwing(undefined, 4),
       throwing(undefined, undefined)
@@ -781,7 +873,7 @@ Mocha.describe("Option_chain_test", () => {
         throw exn;
       }
     }
-    Test_utils.eq("File \"option_chain_test.res\", line 466, characters 6-13", tmp, -1);
+    Test_utils.eq("File \"option_chain_test.res\", line 531, characters 6-13", tmp, -1);
     let calls = [];
     let g = i => {
       calls.push(i);
@@ -804,14 +896,14 @@ Mocha.describe("Option_chain_test", () => {
         age: undefined
       }
     ];
-    users.forEach(u => Test_utils.eq("File \"option_chain_test.res\", line 480, characters 33-40", sharedDefault(u, g), sharedDefaultSwitch(u, g)));
-    Test_utils.eq("File \"option_chain_test.res\", line 481, characters 7-14", users.map(u => sharedDefault(u, g)), [
+    users.forEach(u => Test_utils.eq("File \"option_chain_test.res\", line 545, characters 33-40", sharedDefault(u, g), sharedDefaultSwitch(u, g)));
+    Test_utils.eq("File \"option_chain_test.res\", line 546, characters 7-14", users.map(u => sharedDefault(u, g)), [
       0,
       5,
       0,
       0
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 482, characters 7-14", calls.length, 18);
+    Test_utils.eq("File \"option_chain_test.res\", line 547, characters 7-14", calls.length, 18);
   });
   Mocha.test("orElse chains equal their switches", () => {
     let opts = [
@@ -821,9 +913,9 @@ Mocha.describe("Option_chain_test", () => {
     ];
     opts.forEach(a => {
       opts.forEach(b => {
-        Test_utils.eq("File \"option_chain_test.res\", line 490, characters 15-22", orElse(a, b), orElseSwitch(a, b));
-        Test_utils.eq("File \"option_chain_test.res\", line 491, characters 15-22", a !== undefined ? true : b !== undefined, a !== undefined || b !== undefined);
-        opts.forEach(c => Test_utils.eq("File \"option_chain_test.res\", line 492, characters 40-47", orElseTwice(a, b, c), orElseTwiceSwitch(a, b, c)));
+        Test_utils.eq("File \"option_chain_test.res\", line 555, characters 15-22", orElse(a, b), orElseSwitch(a, b));
+        Test_utils.eq("File \"option_chain_test.res\", line 556, characters 15-22", a !== undefined ? true : b !== undefined, a !== undefined || b !== undefined);
+        opts.forEach(c => Test_utils.eq("File \"option_chain_test.res\", line 557, characters 40-47", orElseTwice(a, b, c), orElseTwiceSwitch(a, b, c)));
       });
     });
     let nested = [
@@ -832,7 +924,7 @@ Mocha.describe("Option_chain_test", () => {
       4
     ];
     nested.forEach(a => {
-      nested.forEach(b => Test_utils.eq("File \"option_chain_test.res\", line 498, characters 41-48", orElseNested(a, b), orElseNestedSwitch(a, b)));
+      nested.forEach(b => Test_utils.eq("File \"option_chain_test.res\", line 563, characters 41-48", orElseNested(a, b), orElseNestedSwitch(a, b)));
     });
     let run = (a, b) => {
       log.splice(0, log.length);
@@ -842,15 +934,15 @@ Mocha.describe("Option_chain_test", () => {
         log.slice()
       ];
     };
-    Test_utils.eq("File \"option_chain_test.res\", line 505, characters 7-14", run(1, 2), [
+    Test_utils.eq("File \"option_chain_test.res\", line 570, characters 7-14", run(1, 2), [
       1,
       ["other"]
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 506, characters 7-14", run(undefined, 2), [
+    Test_utils.eq("File \"option_chain_test.res\", line 571, characters 7-14", run(undefined, 2), [
       2,
       ["other"]
     ]);
-    Test_utils.eq("File \"option_chain_test.res\", line 507, characters 7-14", run(undefined, undefined), [
+    Test_utils.eq("File \"option_chain_test.res\", line 572, characters 7-14", run(undefined, undefined), [
       0,
       ["other"]
     ]);
@@ -870,10 +962,65 @@ Mocha.describe("Option_chain_test", () => {
           [
             undefined,
             3
-          ].forEach(c => Test_utils.eq("File \"option_chain_test.res\", line 516, characters 23-30", orElseAfterSwitch(k, a, b, c), orElseAfterSwitchSwitch(k, a, b, c)));
+          ].forEach(c => Test_utils.eq("File \"option_chain_test.res\", line 581, characters 23-30", orElseAfterSwitch(k, a, b, c), orElseAfterSwitchSwitch(k, a, b, c)));
         });
       });
     });
+  });
+  Mocha.test("constant and boxed options equal their switches", () => {
+    [
+      "a",
+      "b",
+      "c"
+    ].forEach(s => {
+      Test_utils.eq("File \"option_chain_test.res\", line 591, characters 11-18", constSomes(s), constSomesSwitch(s));
+      Test_utils.eq("File \"option_chain_test.res\", line 592, characters 11-18", boxedConst(s), boxedConstSwitch(s));
+      Test_utils.eq("File \"option_chain_test.res\", line 593, characters 11-18", boxedConstIsSome(s), s === "a");
+    });
+    Test_utils.eq("File \"option_chain_test.res\", line 596, characters 7-14", [
+      constSomes("a"),
+      constSomes("b"),
+      constSomes("c")
+    ], [
+      1,
+      2,
+      0
+    ]);
+    Test_utils.eq("File \"option_chain_test.res\", line 597, characters 7-14", [
+      boxedConst("a"),
+      boxedConstIsSome("a")
+    ], [
+      undefined,
+      true
+    ]);
+    Test_utils.eq("File \"option_chain_test.res\", line 598, characters 7-14", [
+      true,
+      false
+    ], [
+      true,
+      false
+    ]);
+    let nested = [
+      undefined,
+      Primitive_option.some(undefined),
+      0
+    ];
+    let fs = [
+      x => x,
+      param => {}
+    ];
+    fs.forEach(f => {
+      nested.forEach(a => {
+        nested.forEach(b => Test_utils.eq("File \"option_chain_test.res\", line 606, characters 22-29", polyChain(a, f, b, 9), polyChainSwitch(a, f, b, 9)));
+      });
+    });
+    Test_utils.eq("File \"option_chain_test.res\", line 610, characters 7-14", polyChain(Primitive_option.some(undefined), x => x, 1, 9), undefined);
+    fs.forEach(f => {
+      nested.forEach(a => {
+        nested.forEach(b => Test_utils.eq("File \"option_chain_test.res\", line 615, characters 42-49", polyOrElse(a, f, b), polyOrElseSwitch(a, f, b)));
+      });
+    });
+    Test_utils.eq("File \"option_chain_test.res\", line 618, characters 7-14", polyOrElse(Primitive_option.some(undefined), x => x, 1), Primitive_option.some(undefined));
   });
 });
 
@@ -930,5 +1077,16 @@ export {
   orElseEffect,
   orElseAfterSwitch,
   orElseAfterSwitchSwitch,
+  constSomes,
+  constSomesSwitch,
+  boxedConst,
+  boxedConstSwitch,
+  boxedConstIsSome,
+  boxedConstIsSomeSwitch,
+  unitConstIsSome,
+  polyChain,
+  polyChainSwitch,
+  polyOrElse,
+  polyOrElseSwitch,
 }
 /*  Not a pure module */
