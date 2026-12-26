@@ -49,3 +49,25 @@ type t = private => int
 // A name on the next line would make `type rec` recursive
 type \"rec"
 foo
+
+// A first statement that is a name, followed by a lowercase name, is
+// parenthesized: the braces would read as a record
+let first = () => {
+  (open)
+  foo()
+}
+
+let firstName = () => {
+  (x)
+  foo()
+}
+
+let firstPath = () => {
+  (M.x)
+  y
+}
+
+let firstBeforeModule = () => {
+  x
+  Console.log(1)
+}

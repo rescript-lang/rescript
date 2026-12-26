@@ -42,3 +42,6 @@ let f [arity:1]open = open
 ;;open != other
 ;;external
 ;;Foo.bar ()
+let blockOpen [arity:1]() = {x; (let open M in foo)}
+let blockOpenNextLine [arity:1]() = {x; (let open M in foo)}
+let blockException [arity:1]() = {x; (let exception E  in foo)}

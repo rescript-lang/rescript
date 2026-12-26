@@ -94,3 +94,22 @@ let f = (
 open != other
 external
 Foo.bar()
+
+// After a first statement that is a name, a declaration on the next line
+// still starts one; the block is not a record with a missing comma
+let blockOpen = () => {
+  x
+  open /* local */ M
+  foo
+}
+let blockOpenNextLine = () => {
+  x
+  open
+  M
+  foo
+}
+let blockException = () => {
+  x
+  exception /* local */ E
+  foo
+}
