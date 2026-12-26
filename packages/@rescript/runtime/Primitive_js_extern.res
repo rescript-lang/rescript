@@ -15,10 +15,6 @@ external testAny: 'a => bool = "%is_nullable"
 
 external typeof: 'a => string = "%typeof"
 
-external lt: ('a, 'a) => bool = "%unsafe_lt"
-
-external gt: ('a, 'a) => bool = "%unsafe_gt"
-
 external unsafe_to_method: 'a => 'a = "%unsafe_to_method"
 
 module Callback = {
