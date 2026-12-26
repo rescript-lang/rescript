@@ -13,3 +13,17 @@ let _ff = {
 
 // settable["o"] = 1
 //            ^com
+
+let escaped = {"a\nb": {"\"q\"": 1}, "\\": 2}
+
+// escaped["a
+//           ^com
+
+// escaped["a\
+//            ^com
+
+// escaped["a\u000ab"]["
+//                      ^com
+
+// escaped.
+//         ^com

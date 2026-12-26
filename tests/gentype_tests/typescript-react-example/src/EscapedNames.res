@@ -10,7 +10,10 @@ type \"UppercaseVariant" = | @as("Illegal\"Name") IllegalName
 type polymorphicVariant = [#"Illegal\"Name"]
 
 @genType
-type object_ = {"normalField": int, "escape\"me": int}
+type object_ = {"normalField": int, "escape\"me": int, "line\nbreak": int, "\u0041": int}
+
+@genType
+let object_ = {"escape\"me": 1, "line\nbreak": 2, "\u0041": 3}
 
 @genType
 type record = {

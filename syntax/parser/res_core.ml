@@ -909,14 +909,65 @@ let parse_string_literal (p : Parser.t) ~start_pos ~end_pos source =
 let parse_string_constant p ~start_pos ~end_pos source =
   Parsetree.Pconst_string (parse_string_literal p ~start_pos ~end_pos source)
 
-(* The key of a dict row. The current token is the string [source]. *)
-let parse_dict_key (p : Parser.t) source =
+(* The key of a dict or the name of an object field. The current token is the
+   string [source]. *)
+let parse_quoted_name (p : Parser.t) source =
   let start_pos = Parser.start_pos p in
   let end_pos = Parser.end_pos p in
   Parser.next p;
   Location.mkloc
     (parse_string_literal p ~start_pos ~end_pos source)
     (mk_loc start_pos end_pos)
+
+(* The name of an object field that is written as an identifier. The escapes of
+   a quoted identifier aren't decoded. *)
+let object_name_of_ident (name : string Location.loc) =
+  {
+    name with
+    txt =
+      String_literal.string_from_semantic
+        (Scanner.unwrap_uppercase_exotic name.txt);
+  }
+
+(* The value of [{"x"}] or [dict{"x"}]. The escapes of a quoted identifier
+   aren't decoded, so [{"a\nb"}] is [{"a\nb": \"a\nb"}] with the name's source
+   as the identifier. *)
+let punned_quoted_name (name : String_literal.string_literal Location.loc) =
+  Ast_helper.Exp.ident ~loc:name.loc
+    {name with txt = Longident.Lident (String_literal.string_source name.txt)}
+
+(* [`Object] if one of the rows has a quoted name, which makes the whole type an
+   object type *)
+let classify_fields_after_spread rows =
+  if
+    List.exists
+      (function
+        | `Object_field _ -> true
+        | `Record_field _ -> false)
+      rows
+  then
+    `Object
+      (List.map
+         (function
+           | `Object_field field -> field
+           | `Record_field
+               ({Parsetree.pld_name; pld_type} as ld :
+                 Parsetree.label_declaration) -> (
+             match pld_name.txt with
+             | "..." -> Parsetree.Oinherit pld_type
+             | _ ->
+               Otag
+                 ( object_name_of_ident pld_name,
+                   Ast_helper.Type.field_attributes ld,
+                   pld_type )))
+         rows)
+  else
+    `Record
+      (List.filter_map
+         (function
+           | `Object_field _ -> None
+           | `Record_field field -> Some field)
+         rows)
 
 (* A bigint literal may only be written in decimal, with an optional sign and
    underscores. *)
@@ -1625,7 +1676,7 @@ and parse_list_pattern ~start_pos ~attrs p =
 and parse_dict_pattern_row p =
   match Parser.peek p with
   | String s ->
-    let pdp_key = parse_dict_key p s in
+    let pdp_key = parse_quoted_name p s in
     Parser.expect Colon p;
     let optional = parse_optional_label p in
     let pat = parse_pattern p in
@@ -2211,18 +2262,15 @@ and parse_bracket_access p expr start_pos =
   Parser.leave_breadcrumb p Grammar.ExprArrayAccess;
   let lbracket = Parser.start_pos p in
   Parser.expect Lbracket p;
-  let string_start = Parser.start_pos p in
   match Parser.peek p with
   | String s -> (
-    Parser.next p;
-    let string_end = Parser.position p in
+    let name = parse_quoted_name p s in
     Parser.expect Rbracket p;
     Parser.eat_breadcrumb p;
     let rbracket = Parser.position p in
     let e =
-      let ident_loc = mk_loc string_start string_end in
       let loc = mk_loc start_pos rbracket in
-      Ast_helper.Exp.object_get ~loc expr (Location.mkloc s ident_loc)
+      Ast_helper.Exp.object_get ~loc expr name
     in
     let e = parse_primary_expr ~operand:e p in
     let equal_start = Parser.start_pos p in
@@ -3053,20 +3101,14 @@ and parse_braced_or_record_expr p =
     Parser.expect Rbrace p;
     expr
   | String s -> (
-    let field =
-      let loc = mk_loc (Parser.start_pos p) (Parser.end_pos p) in
-      Parser.next p;
-      Location.mkloc (Longident.Lident s) loc
-    in
+    let name = parse_quoted_name p s in
     match Parser.peek p with
     | Colon ->
       Parser.next p;
       let field_expr = parse_expr p in
       Parser.optional p Comma |> ignore;
       let expr =
-        parse_record_expr_with_string_keys ~start_pos
-          {Parsetree.lid = field; x = field_expr; opt = false}
-          p
+        parse_record_expr_with_string_keys ~start_pos (name, field_expr) p
       in
       Parser.expect Rbrace p;
       expr
@@ -3077,17 +3119,13 @@ and parse_braced_or_record_expr p =
       let field_expr = parse_expr p in
       Parser.optional p Comma |> ignore;
       let expr =
-        parse_record_expr_with_string_keys ~start_pos
-          {Parsetree.lid = field; x = field_expr; opt = false}
-          p
+        parse_record_expr_with_string_keys ~start_pos (name, field_expr) p
       in
       Parser.expect Rbrace p;
       expr
     | _ -> (
       let constant =
-        Ast_helper.Exp.constant ~loc:field.loc
-          (parse_string_constant p ~start_pos:field.loc.loc_start
-             ~end_pos:field.loc.loc_end s)
+        Ast_helper.Exp.constant ~loc:name.loc (Pconst_string name.txt)
       in
       let a = parse_primary_expr ~operand:constant p in
       let e = parse_binary_expr ~a p 1 in
@@ -3307,31 +3345,20 @@ and parse_braced_or_record_expr p =
     let loc = mk_loc start_pos (Parser.position p) in
     Ast_helper.Exp.braces ~braces_loc:loc expr
 
-and parse_record_expr_row_with_string_key p :
-    Parsetree.expression Parsetree.record_element option =
+and parse_record_expr_row_with_string_key p =
   match Parser.peek p with
   | String s -> (
-    let loc = mk_loc (Parser.start_pos p) (Parser.end_pos p) in
-    Parser.next p;
-    let field = Location.mkloc (Longident.Lident s) loc in
+    let name = parse_quoted_name p s in
     match Parser.peek p with
     | Colon ->
       Parser.next p;
-      let field_expr = parse_expr p in
-      Some {lid = field; x = field_expr; opt = false}
+      Some (name, parse_expr p)
     | Equal ->
       Parser.err ~start_pos:(Parser.start_pos p) ~end_pos:(Parser.end_pos p) p
         (Diagnostics.message Error_messages.record_field_missing_colon);
       Parser.next p;
-      let field_expr = parse_expr p in
-      Some {lid = field; x = field_expr; opt = false}
-    | _ ->
-      Some
-        {
-          lid = field;
-          x = Ast_helper.Exp.ident ~loc:field.loc field;
-          opt = false;
-        })
+      Some (name, parse_expr p)
+    | _ -> Some (name, punned_quoted_name name))
   | _ -> None
 
 and parse_record_expr_row p :
@@ -3410,7 +3437,7 @@ and parse_dict_expr_part p =
     let spread_expr = parse_constrained_or_coerced_expr p in
     Some (Parsetree.Pdict_spread spread_expr)
   | String s -> (
-    let key = parse_dict_key p s in
+    let key = parse_quoted_name p s in
     match Parser.peek p with
     | Colon ->
       Parser.next p;
@@ -3422,34 +3449,16 @@ and parse_dict_expr_part p =
       Parser.next p;
       let field_expr = parse_expr p in
       Some (Pdict_entry (key, field_expr))
-    | _ ->
-      (* The escapes of a quoted identifier aren't decoded, so [dict{"a\nb"}]
-         is [dict{"a\nb": \"a\nb"}] with the key's source as the name *)
-      Some
-        (Pdict_entry
-           ( key,
-             Ast_helper.Exp.ident ~loc:key.loc
-               {key with txt = Longident.Lident s} )))
+    | _ -> Some (Pdict_entry (key, punned_quoted_name key)))
   | _ -> None
 
 and parse_record_expr_with_string_keys ~start_pos first_row p =
-  let rows =
+  let fields =
     first_row
     :: parse_comma_delimited_region ~grammar:Grammar.RecordRowsStringKey
          ~closing:Rbrace ~f:parse_record_expr_row_with_string_key p
   in
   let loc = mk_loc start_pos (Parser.end_pos p) in
-  let fields =
-    List.map
-      (fun {Parsetree.lid; x} ->
-        let name =
-          match lid.txt with
-          | Longident.Lident name -> Location.mkloc name lid.loc
-          | _ -> assert false
-        in
-        (name, x))
-      rows
-  in
   Ast_helper.Exp.object_literal ~loc fields
 
 and parse_record_expr ~start_pos ?(spread = None) rows p =
@@ -4954,10 +4963,7 @@ and parse_string_field_declaration p =
   let attrs = parse_attributes p in
   match Parser.peek p with
   | String name ->
-    let name_start_pos = Parser.start_pos p in
-    let name_end_pos = Parser.end_pos p in
-    Parser.next p;
-    let field_name = Location.mkloc name (mk_loc name_start_pos name_end_pos) in
+    let field_name = parse_quoted_name p name in
     (match Parser.peek p with
     | Colon -> Parser.next p
     | Equal ->
@@ -4976,7 +4982,7 @@ and parse_string_field_declaration p =
     Parser.err p
       (Diagnostics.message (Error_messages.object_quoted_field_name name));
     Parser.next p;
-    let field_name = Location.mkloc name name_loc in
+    let field_name = object_name_of_ident (Location.mkloc name name_loc) in
     (match Parser.peek p with
     | Colon -> Parser.next p
     | Equal ->
@@ -5031,7 +5037,19 @@ and parse_field_declaration ?current_type_name_path ?inline_types_context
   Ast_helper.Type.field ~attrs ~loc ~mut ~optional name typ
 
 and parse_field_declaration_region ?current_type_name_path ?inline_types_context
-    ?found_object_field p =
+    p =
+  let start_pos = Parser.start_pos p in
+  let attrs = parse_attributes p in
+  let mut =
+    if Parser.optional p Token.Mutable then Asttypes.Mutable
+    else Asttypes.Immutable
+  in
+  parse_field_declaration_after_attributes ?current_type_name_path
+    ?inline_types_context ~start_pos ~attrs ~mut p
+
+(* A row after the spread of [{...t, "x": int}] or [{...t, x: int}]: a field of
+   an object type if its name is quoted, else of a record type *)
+and parse_field_after_spread ?current_type_name_path ?inline_types_context p =
   let start_pos = Parser.start_pos p in
   let attrs = parse_attributes p in
   let mut =
@@ -5039,17 +5057,22 @@ and parse_field_declaration_region ?current_type_name_path ?inline_types_context
     else Asttypes.Immutable
   in
   match Parser.peek p with
+  | String s ->
+    let name = parse_quoted_name p s in
+    Parser.expect Colon p;
+    let typ = parse_poly_type_expr p in
+    Some (`Object_field (Parsetree.Otag (name, attrs, typ)))
+  | _ ->
+    parse_field_declaration_after_attributes ?current_type_name_path
+      ?inline_types_context ~start_pos ~attrs ~mut p
+    |> Option.map (fun field -> `Record_field field)
+
+and parse_field_declaration_after_attributes ?current_type_name_path
+    ?inline_types_context ~start_pos ~attrs ~mut p =
+  match Parser.peek p with
   | DotDotDot ->
     Parser.next p;
     let name = Location.mkloc "..." (mk_loc start_pos (Parser.position p)) in
-    let typ = parse_poly_type_expr p in
-    let loc = mk_loc start_pos typ.ptyp_loc.loc_end in
-    Some (Ast_helper.Type.field ~attrs ~loc ~mut name typ)
-  | String s when found_object_field <> None ->
-    Option.get found_object_field := true;
-    Parser.next p;
-    let name = Location.mkloc s (mk_loc start_pos (Parser.position p)) in
-    Parser.expect Colon p;
     let typ = parse_poly_type_expr p in
     let loc = mk_loc start_pos typ.ptyp_loc.loc_end in
     Some (Ast_helper.Type.field ~attrs ~loc ~mut name typ)
@@ -5648,37 +5671,26 @@ and parse_spread_tail_classified ~start_pos ~spread_typ ~grammar p =
     (* `{...t}` no extra fields: treat as record without tail fields *)
     Parser.next p;
     `Record []
-  | _ ->
+  | _ -> (
     Parser.expect Comma p;
-    let found_object_field = ref false in
-    let (fields : Parsetree.label_declaration list) =
+    let rows =
       parse_comma_delimited_region ~grammar ~closing:Rbrace
-        ~f:(parse_field_declaration_region ~found_object_field)
-        p
+        ~f:parse_field_after_spread p
     in
     Parser.expect Rbrace p;
-    if !found_object_field then
+    match classify_fields_after_spread rows with
+    | `Object fields ->
       (* Object-style: build an object type that inherits the spread *)
-      let obj_fields =
-        let convert (ld : Parsetree.label_declaration) =
-          let ({Parsetree.pld_name; pld_type; _} : Parsetree.label_declaration)
-              =
-            ld
-          in
-          match pld_name.txt with
-          | "..." -> Parsetree.Oinherit pld_type
-          | _ -> Otag (pld_name, Ast_helper.Type.field_attributes ld, pld_type)
-        in
-        Parsetree.Oinherit spread_typ :: List.map convert fields
-      in
       let loc = mk_loc start_pos (Parser.position p) in
       let typ =
-        Ast_helper.Typ.object_ ~loc obj_fields Asttypes.Closed
+        Ast_helper.Typ.object_ ~loc
+          (Parsetree.Oinherit spread_typ :: fields)
+          Asttypes.Closed
         |> parse_type_alias p
       in
       let typ = parse_arrow_type_rest ~es6_arrow:true ~start_pos typ p in
       `Object typ
-    else `Record fields
+    | `Record _ as record -> record)
 
 and parse_record_or_object_decl ?current_type_name_path ?inline_types_context p
     =
@@ -5726,7 +5738,7 @@ and parse_record_or_object_decl ?current_type_name_path ?inline_types_context p
       in
       let kind = Parsetree.Ptype_record [dot_field] in
       (None, Public, kind)
-    | _ ->
+    | _ -> (
       Parser.expect Comma p;
       let loc = mk_loc start_pos (Parser.position p) in
       let dot_field =
@@ -5734,26 +5746,16 @@ and parse_record_or_object_decl ?current_type_name_path ?inline_types_context p
           {txt = "..."; loc = mk_loc dotdotdot_start dotdotdot_end}
           typ
       in
-      let found_object_field = ref false in
-      let fields =
+      let rows =
         parse_comma_delimited_region ~grammar:Grammar.RecordDecl ~closing:Rbrace
           ~f:
-            (parse_field_declaration_region ?current_type_name_path
-               ?inline_types_context ~found_object_field)
+            (parse_field_after_spread ?current_type_name_path
+               ?inline_types_context)
           p
       in
       Parser.expect Rbrace p;
-      if !found_object_field then
-        let fields =
-          List.map
-            (fun (ld : Parsetree.label_declaration) ->
-              match ld.pld_name.txt with
-              | "..." -> Parsetree.Oinherit ld.pld_type
-              | _ ->
-                Otag
-                  (ld.pld_name, Ast_helper.Type.field_attributes ld, ld.pld_type))
-            fields
-        in
+      match classify_fields_after_spread rows with
+      | `Object fields ->
         let dot_field = Parsetree.Oinherit typ in
         let typ_obj = Ast_helper.Typ.object_ (dot_field :: fields) Closed in
         let typ_obj = parse_type_alias p typ_obj in
@@ -5761,9 +5763,9 @@ and parse_record_or_object_decl ?current_type_name_path ?inline_types_context p
           parse_arrow_type_rest ~es6_arrow:true ~start_pos typ_obj p
         in
         (Some typ_obj, Public, Ptype_abstract)
-      else
+      | `Record fields ->
         let kind = Parsetree.Ptype_record (dot_field :: fields) in
-        (None, Public, kind))
+        (None, Public, kind)))
   | _ -> (
     let attrs = parse_attributes p in
     match Parser.peek p with

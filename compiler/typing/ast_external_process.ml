@@ -414,6 +414,10 @@ let arg_parts (arg : Parsetree.arg) =
       Ast_helper.Typ.any ~loc:(Ast_fixed_arg.underscore_loc loc) (),
       Some (value, loc) )
 
+(* The name of a field in the type of an object that an external makes *)
+let object_name ~loc name =
+  {Asttypes.txt = String_literal.string_from_semantic name; loc}
+
 let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
     (arg_types_ty : Parsetree.arg list) (result_type : Ast_core_type.t) :
     int * Parsetree.core_type * External_ffi_types.t =
@@ -460,7 +464,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
               let field_name =
                 match Ast_attributes.as_string param_attrs with
                 | Some alias -> alias
-                | None -> label
+                | None -> Ext_ident.unwrap_uppercase_exotic label
               in
               let obj_arg_type =
                 match fixed with
@@ -486,7 +490,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                     obj_arg_type;
                   },
                   param_type :: arg_types,
-                  Parsetree.Otag ({Asttypes.txt = field_name; loc}, [], ty)
+                  Parsetree.Otag (object_name ~loc field_name, [], ty)
                   :: result_types )
               | Int _ ->
                 ( {
@@ -495,7 +499,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_literal.type_int ~loc () )
                   :: result_types )
@@ -506,7 +510,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_literal.type_string ~loc () )
                   :: result_types )
@@ -521,7 +525,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
               let field_name =
                 match Ast_attributes.as_string param_attrs with
                 | Some alias -> alias
-                | None -> label
+                | None -> Ext_ident.unwrap_uppercase_exotic label
               in
               let obj_arg_type = get_opt_arg_type ~nolabel:false ty in
               match obj_arg_type with
@@ -543,7 +547,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Parsetree.Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_comb.to_undefined_type loc ty )
                   :: result_types )
@@ -554,7 +558,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_comb.to_undefined_type loc
                       @@ Ast_literal.type_int ~loc () )
@@ -566,7 +570,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_comb.to_undefined_type loc
                       @@ Ast_literal.type_string ~loc () )

@@ -232,13 +232,26 @@ module Exp : sig
   val coerce : ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
   val constraint_ :
     ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
-  val object_get : ?loc:loc -> ?attrs:attrs -> expression -> str -> expression
+  val object_get :
+    ?loc:loc ->
+    ?attrs:attrs ->
+    expression ->
+    String_literal.string_literal Location.loc ->
+    expression
 
   val object_set :
-    ?loc:loc -> ?attrs:attrs -> expression -> str -> expression -> expression
+    ?loc:loc ->
+    ?attrs:attrs ->
+    expression ->
+    String_literal.string_literal Location.loc ->
+    expression ->
+    expression
 
   val object_literal :
-    ?loc:loc -> ?attrs:attrs -> (str * expression) list -> expression
+    ?loc:loc ->
+    ?attrs:attrs ->
+    (String_literal.string_literal Location.loc * expression) list ->
+    expression
 
   val regexp : ?loc:loc -> ?attrs:attrs -> string -> string -> expression
 

@@ -409,10 +409,13 @@ and core_type1 ctxt f x =
     | Ptyp_object (l, o) ->
       let core_field_type f = function
         | Otag (l, [], ct) ->
-          pp f "@[<hov2>%s: %a@;<2 0>@]" l.txt (core_type ctxt) ct
+          pp f "@[<hov2>%s: %a@;<2 0>@]"
+            (String_literal.string_source l.txt)
+            (core_type ctxt) ct
         | Otag (l, attrs, ct) ->
-          pp f "@[<hov2>%s: %a@ %a@ @]" l.txt (core_type ctxt) ct
-            (attributes ctxt) attrs (* Cf #7200 *)
+          pp f "@[<hov2>%s: %a@ %a@ @]"
+            (String_literal.string_source l.txt)
+            (core_type ctxt) ct (attributes ctxt) attrs (* Cf #7200 *)
         | Oinherit ct -> pp f "@[<hov2>%a@ @]" (core_type ctxt) ct
       in
       let field_var f = function
@@ -851,14 +854,19 @@ and expression2 ctxt f x =
     | Pexp_field (e, li) ->
       pp f "@[<hov2>%a.%a@]" (simple_expr ctxt) e longident_loc li
     | Pexp_object_get (e, s) ->
-      pp f "@[<hov2>%a[\"%s\"]@]" (simple_expr ctxt) e s.txt
+      pp f "@[<hov2>%a[\"%s\"]@]" (simple_expr ctxt) e
+        (String_literal.string_source s.txt)
     | Pexp_object_set (e, s, v) ->
-      pp f "@[<hov2>%a[\"%s\"] =@ %a@]" (simple_expr ctxt) e s.txt
+      pp f "@[<hov2>%a[\"%s\"] =@ %a@]" (simple_expr ctxt) e
+        (String_literal.string_source s.txt)
         (expression ctxt) v
     | Pexp_object_literal fields ->
       pp f "@[<hov2>{%a}@]"
-        (list ~sep:",@ " (fun f ((s : string Asttypes.loc), e) ->
-             pp f "@[<hov2>\"%s\":@ %a@]" s.txt (expression ctxt) e))
+        (list ~sep:",@ "
+           (fun f ((s : String_literal.string_literal Asttypes.loc), e) ->
+             pp f "@[<hov2>\"%s\":@ %a@]"
+               (String_literal.string_source s.txt)
+               (expression ctxt) e))
         fields
     | _ -> simple_expr ctxt f x
 

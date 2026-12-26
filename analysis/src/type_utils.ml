@@ -1346,11 +1346,12 @@ let remove_current_module_if_needed ~env_completion_is_made_from completion_path
   then List.tl completion_path
   else completion_path
 
+(* The fields of an object type, each name as it is written between quotes *)
 let rec get_obj_fields (texp : Types.type_expr) =
   match texp.desc with
   | Tfield {name; typ = t1; rest = t2} ->
     let fields = t2 |> get_obj_fields in
-    (name, t1) :: fields
+    (String_literal.encode_js_string name, t1) :: fields
   | Tlink te | Tsubst te | Tpoly (te, []) -> te |> get_obj_fields
   | Tvar None -> []
   | _ -> []

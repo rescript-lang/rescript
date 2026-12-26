@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/object_name_escape_no_field.res[0m:[2m2:9[0m
+
+  1 [2m│[0m let o = {"a\nb": 1}
+  [1;31m2[0m [2m│[0m let x = [1;31mo[0m["a\\nb"]
+  3 [2m│[0m 
+
+  This expression has type {"a\nb": int}
+  It has no field a\\nb
+Hint: Did you mean a\nb?

@@ -189,7 +189,7 @@ let rec core_type i ppf x =
     List.iter
       (function
         | Otag (l, attrs, t) ->
-          line i ppf "method %s\n" l.txt;
+          line i ppf "method %s\n" (String_literal.string_source l.txt);
           attributes i ppf attrs;
           core_type (i + 1) ppf t
         | Oinherit ct ->
@@ -286,8 +286,8 @@ and expression i ppf x =
   | Pexp_object_literal fields ->
     line i ppf "Pexp_object_literal\n";
     List.iter
-      (fun ((s : string Asttypes.loc), e) ->
-        line i ppf "field \"%s\"\n" s.txt;
+      (fun ((s : String_literal.string_literal Asttypes.loc), e) ->
+        line i ppf "field \"%s\"\n" (String_literal.string_source s.txt);
         expression i ppf e)
       fields
   | Pexp_constant c -> line i ppf "Pexp_constant %a\n" fmt_constant c
@@ -406,11 +406,11 @@ and expression i ppf x =
     expression i ppf e;
     core_type i ppf cto2
   | Pexp_object_set (e, s, v) ->
-    line i ppf "Pexp_object_set \"%s\"\n" s.txt;
+    line i ppf "Pexp_object_set \"%s\"\n" (String_literal.string_source s.txt);
     expression i ppf e;
     expression i ppf v
   | Pexp_object_get (e, s) ->
-    line i ppf "Pexp_object_get \"%s\"\n" s.txt;
+    line i ppf "Pexp_object_get \"%s\"\n" (String_literal.string_source s.txt);
     expression i ppf e
   | Pexp_letmodule (s, me, e) ->
     line i ppf "Pexp_letmodule %a\n" fmt_string_loc s;

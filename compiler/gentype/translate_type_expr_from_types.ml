@@ -37,7 +37,7 @@ let translate_obj_type closed_flag fields_translations =
         in
         {
           mutable_;
-          name_js = name;
+          name_js = Emit_text.escape_string_contents name;
           optional;
           type_;
           doc_string = Doc_string.empty;

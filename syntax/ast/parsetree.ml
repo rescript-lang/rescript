@@ -191,7 +191,8 @@ and row_field =
 and variant_type_args = core_type list loc
 
 and object_field =
-  | Otag of label loc * attributes * core_type
+  | Otag of String_literal.string_literal loc * attributes * core_type
+    (* "x": T. The name keeps its source spelling, like a string constant. *)
   | Oinherit of core_type
 
 (* Patterns *)
@@ -381,9 +382,13 @@ and expression_desc =
     *)
   | Pexp_constraint of expression * core_type (* (E : T) *)
   | Pexp_coerce of expression * core_type (* (E :> T) *)
-  | Pexp_object_get of expression * label loc (* obj["x"] *)
-  | Pexp_object_set of expression * label loc * expression (* obj["x"] = v *)
-  | Pexp_object_literal of (label loc * expression) list
+  | Pexp_object_get of
+      expression * String_literal.string_literal loc (* obj["x"] *)
+  | Pexp_object_set of
+      expression
+      * String_literal.string_literal loc
+      * expression (* obj["x"] = v *)
+  | Pexp_object_literal of (String_literal.string_literal loc * expression) list
     (* {"a": 1, "b": true} *)
   | Pexp_letmodule of string loc * module_expr * expression
     (* let module M = ME in E *)

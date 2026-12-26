@@ -138,6 +138,33 @@ let string_literal_of_source ~loc source =
   | Some payload -> payload
   | None -> Loc_report.raise_errorf ~loc "Invalid string escape sequence"
 
+(* Whether a name is a quoted identifier with its quotes, [\"Name"]. The source
+   of a string can start in the same way, but the quote at its end is escaped:
+   [\"q\"] is the source of ["\"q\""]. *)
+let is_quoted_identifier name =
+  let rec backslashes_before index count =
+    if index > 0 && name.[index - 1] = '\\' then
+      backslashes_before (index - 1) (count + 1)
+    else count
+  in
+  Ext_ident.unwrap_uppercase_exotic name <> name
+  && backslashes_before (String.length name - 1) 0 mod 2 = 0
+
+(* The name of an object field, which v0 stores as a plain string: the source
+   between the quotes, as the parser writes it. A PPX can also pass a quoted
+   identifier or a name that is no valid source, which are taken as they are. *)
+let object_name {Location.txt; loc} =
+  let txt =
+    if is_quoted_identifier txt then
+      String_literal.string_from_semantic
+        (Ext_ident.unwrap_uppercase_exotic txt)
+    else
+      match String_literal.string_from_source txt with
+      | Some name -> name
+      | None -> String_literal.string_from_semantic txt
+  in
+  {Location.txt; loc}
+
 let source_string ~loc source =
   Pt.Pconst_string (string_literal_of_source ~loc source)
 
@@ -363,7 +390,8 @@ module T = struct
 
   let object_field sub = function
     | Otag (l, attrs, t) ->
-      Pt.Otag (map_loc sub l, sub.attributes sub attrs, sub.typ sub t)
+      Pt.Otag
+        (object_name (map_loc sub l), sub.attributes sub attrs, sub.typ sub t)
     | Oinherit t -> Oinherit (sub.typ sub t)
 
   let map sub {ptyp_desc = desc; ptyp_loc = loc; ptyp_attributes = attrs} =
@@ -1024,7 +1052,9 @@ module E = struct
             (Asttypes.Noloc.Nolabel, v);
           ] ) ->
       (* Decode the v0 encoding of property assignment. *)
-      object_set ~loc ~attrs (sub.expr sub e) (map_loc sub s) (sub.expr sub v)
+      object_set ~loc ~attrs (sub.expr sub e)
+        (object_name (map_loc sub s))
+        (sub.expr sub v)
     | Pexp_apply ({pexp_desc = Pexp_ident tag_name}, args)
       when has_jsx_attribute () -> (
       let attrs = attrs |> List.filter (fun ({txt}, _) -> txt <> "JSX") in
@@ -1362,7 +1392,7 @@ module E = struct
     | Pexp_constraint (e, t) ->
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
     | Pexp_send (e, s) ->
-      object_get ~loc ~attrs (sub.expr sub e) (map_loc sub s)
+      object_get ~loc ~attrs (sub.expr sub e) (object_name (map_loc sub s))
     | Pexp_extension
         ( {txt = "obj"},
           PStr
@@ -1387,7 +1417,7 @@ module E = struct
                | Longident.Lident name -> name
                | _ -> assert false
              in
-             ({txt = name; loc = lid.loc}, sub.expr sub e))
+             (object_name {txt = name; loc = lid.loc}, sub.expr sub e))
            rows)
     | Pexp_new _ -> failwith "Pexp_new is no longer present in ReScript"
     | Pexp_setinstvar _ ->

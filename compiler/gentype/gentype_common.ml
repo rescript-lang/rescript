@@ -31,11 +31,11 @@ type case = {label_js: label_js}
 let is_js_safe_property_name name =
   name = ""
   || (match name.[0] [@doesNotThrow] with
-       | 'A' .. 'z' -> true
+       | 'A' .. 'Z' | 'a' .. 'z' | '_' -> true
        | _ -> false)
      && name
         |> String.for_all (function
-          | 'A' .. 'z' | '0' .. '9' -> true
+          | 'A' .. 'Z' | 'a' .. 'z' | '_' | '0' .. '9' -> true
           | _ -> false)
 
 let is_number s =

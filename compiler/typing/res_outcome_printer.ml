@@ -316,7 +316,8 @@ and print_object_fields fields rest =
                          (Doc.concat
                             [
                               (if mut then Doc.text "@set " else Doc.nil);
-                              Doc.text ("\"" ^ lbl ^ "\": ");
+                              print_string_literal_doc lbl;
+                              Doc.text ": ";
                               print_out_type_doc out_type;
                             ]))
                      fields);

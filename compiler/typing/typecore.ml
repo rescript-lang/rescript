@@ -3658,7 +3658,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     let seen : (string, type_expr) Hashtbl.t = Hashtbl.create 8 in
     let fields =
       List.map
-        (fun ((s : string loc), sfield) ->
+        (fun ((s : String_literal.string_literal loc), sfield) ->
+          let s = {s with txt = String_literal.string_semantic s.txt} in
           match Hashtbl.find_opt seen s.txt with
           | Some ty -> (s, type_expect ~context:None env sfield ty)
           | None ->
@@ -3693,7 +3694,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         exp_attributes = sexp.pexp_attributes;
         exp_env = env;
       }
-  | Pexp_object_get (e, ({txt = met} as met_loc)) -> (
+  | Pexp_object_get (e, met_loc) -> (
+    let met = String_literal.string_semantic met_loc.txt in
     let obj = type_exp ~context:None env e in
     try
       (* Lookup constrains an open object row to contain the field, without
@@ -3702,7 +3704,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       let typ = object_field_use_type env typ in
       rue
         {
-          exp_desc = Texp_object_get (obj, met_loc);
+          exp_desc = Texp_object_get (obj, {met_loc with txt = met});
           exp_loc = loc;
           exp_extra = [];
           exp_type = typ;
@@ -3716,7 +3718,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
              env,
              Undefined_method
                (obj.exp_type, met, object_valid_fields env obj.exp_type) )))
-  | Pexp_object_set (e, ({txt = name} as name_loc), svalue) -> (
+  | Pexp_object_set (e, name_loc, svalue) -> (
+    let name = String_literal.string_semantic name_loc.txt in
     let obj = type_exp ~context:None env e in
     (* Assignment can add or promote a field only while its object row is
        open. The result distinguishes a missing field from a closed immutable
@@ -3739,7 +3742,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       let value = type_object_field_value env svalue typ in
       rue
         {
-          exp_desc = Texp_object_set (obj, name_loc, value);
+          exp_desc = Texp_object_set (obj, {name_loc with txt = name}, value);
           exp_loc = loc;
           exp_extra = [];
           exp_type = instance_def (Predef.type_unit ());
@@ -5447,6 +5450,7 @@ let report_error env loc ppf error =
         | ppf ->
         fprintf ppf "but a %s was expected belonging to the %s type" name kind)
   | Object_field_not_mutable (ty, name) ->
+    let name = String_literal.encode_js_string name in
     fprintf ppf
       "@[<v>@[This expression has type@;\
        <1 2>%a@]@,\
@@ -5454,12 +5458,15 @@ let report_error env loc ppf error =
        {@set \"%s\": int}, can be assigned.@]"
       type_expr ty name name
   | Undefined_method (ty, me, valid_methods) -> (
+    let me = String_literal.encode_js_string me in
     fprintf ppf
       "@[<v>@[This expression has type@;<1 2>%a@]@,It has no field %s@]"
       type_expr ty me;
     match valid_methods with
     | None -> ()
-    | Some valid_methods -> spellcheck ppf me valid_methods)
+    | Some valid_methods ->
+      spellcheck ppf me (List.map String_literal.encode_js_string valid_methods)
+    )
   | Not_subtype (tr1, tr2, ctx) ->
     report_subtyping_error ppf env tr1 "is not a subtype of" tr2 ctx
   | Abstract_wrong_label (l, ty) ->

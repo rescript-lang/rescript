@@ -1239,6 +1239,12 @@ and get_completions_for_context_path ~state ~debug ~full ~opens ~raw_opens ~pos
   | CPObj (cp, label) -> (
     (* TODO: Also needs to support ExtractedType *)
     if Debug.verbose () then print_endline "[ctx_path]--> CPObj";
+    (* Spelled like the names of the fields, unless it stops in an escape *)
+    let label =
+      match String_literal.decode_js_escapes label with
+      | Some name -> String_literal.encode_js_string name
+      | None -> label
+    in
     match
       cp
       |> get_completions_for_context_path ~state ~debug ~full ~opens ~raw_opens

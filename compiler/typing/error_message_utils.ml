@@ -347,10 +347,15 @@ let print_object_vs_record_hint ppf ~loc =
           Some
             (Ast_helper.Exp.record ~loc:exp.pexp_loc
                (List.map
-                  (fun ((s : string Asttypes.loc), e) ->
+                  (fun ((s : String_literal.string_literal Asttypes.loc), e) ->
                     {
                       Parsetree.lid =
-                        {Asttypes.txt = Longident.Lident s.txt; loc = s.loc};
+                        {
+                          s with
+                          txt =
+                            Longident.Lident
+                              (String_literal.string_source s.txt);
+                        };
                       x = e;
                       opt = false;
                     })

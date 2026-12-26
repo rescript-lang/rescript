@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/object_name_escape_not_settable.res[0m:[2m1:32-45[0m
+
+  [1;31m1[0m [2m│[0m let f = (o: {"\"q\"": int}) => [1;31mo["\"q\""] = 1[0m
+  2 [2m│[0m 
+
+  This expression has type {"\"q\"": int}
+  The field \"q\" is not settable. Only fields annotated with @set, e.g. {@set "\"q\"": int}, can be assigned.

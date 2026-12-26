@@ -124,6 +124,10 @@ let remove_ppx_context_string_attr attrs =
 
 let map_loc sub {loc; txt} = {loc = sub.location sub loc; txt}
 
+(* v0 has the source of an object field's name, between the quotes *)
+let object_name sub {loc; txt} =
+  map_loc sub {loc; txt = String_literal.string_source txt}
+
 (* v0 has no array or list literals with spreads, [Pexp_spread]: they're the
    calls of [Primitive_array.spread] and [Primitive_list.spread] they used to be
    parsed into, whose [spread] carries the [res.spread] marker. The argument is
@@ -193,7 +197,7 @@ module T = struct
 
   let object_field sub = function
     | Otag (l, attrs, t) ->
-      Pt.Otag (map_loc sub l, sub.attributes sub attrs, sub.typ sub t)
+      Pt.Otag (object_name sub l, sub.attributes sub attrs, sub.typ sub t)
     | Oinherit t -> Oinherit (sub.typ sub t)
 
   let map sub {ptyp_desc = desc; ptyp_loc = loc; ptyp_attributes = attrs} =
@@ -841,10 +845,10 @@ module E = struct
     | Pexp_constraint (e, t) ->
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
     | Pexp_object_get (e, s) ->
-      send ~loc ~attrs (sub.expr sub e) (map_loc sub s)
+      send ~loc ~attrs (sub.expr sub e) (object_name sub s)
     | Pexp_object_set (e, s, v) ->
       (* v0 encoding: application of the "#=" operator to a send. *)
-      let s = map_loc sub s in
+      let s = object_name sub s in
       apply ~loc ~attrs
         (Ast_helper0.Exp.ident ~loc {txt = Longident.Lident "#="; loc})
         [
@@ -856,7 +860,7 @@ module E = struct
       let rows =
         List.map
           (fun (s, e) ->
-            let s = map_loc sub s in
+            let s = object_name sub s in
             ({s with txt = Longident.Lident s.txt}, sub.expr sub e))
           fields
       in

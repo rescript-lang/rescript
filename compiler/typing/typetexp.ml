@@ -617,6 +617,7 @@ and transl_fields env policy o fields =
   in
   let add_field = function
     | Otag (s, a, ty1) ->
+      let s = {s with txt = String_literal.string_semantic s.txt} in
       Runtime_attributes.check_runtime_field_name ~loc:s.loc s.txt;
       let ty1 =
         Builtin_attributes.warning_scope a (fun () ->
@@ -884,7 +885,8 @@ let report_error env ppf = function
   | Method_mismatch (l, ty, ty') ->
     wrap_printing_env env (fun () ->
         Printtyp.reset_and_mark_loops_list [ty; ty'];
-        fprintf ppf "@[<hov>Method '%s' has type %a,@ which should be %a@]" l
+        fprintf ppf "@[<hov>Method '%s' has type %a,@ which should be %a@]"
+          (String_literal.encode_js_string l)
           Printtyp.type_expr ty Printtyp.type_expr ty')
   | Unbound_value lid -> (
     (* modified *)

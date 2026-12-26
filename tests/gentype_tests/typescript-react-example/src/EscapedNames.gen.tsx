@@ -11,7 +11,12 @@ export type UppercaseVariant = "Illegal\"Name";
 
 export type polymorphicVariant = "Illegal\"Name";
 
-export type object_ = { readonly normalField: number; readonly "escape\"me": number };
+export type object_ = {
+  readonly normalField: number; 
+  readonly "escape\"me": number; 
+  readonly "line\nbreak": number; 
+  readonly A: number
+};
 
 export type record = {
   readonly normalField: variant; 
@@ -21,6 +26,12 @@ export type record = {
 };
 
 export type props = {};
+
+export const object_: {
+  readonly A: number; 
+  readonly "escape\"me": number; 
+  readonly "line\nbreak": number
+} = EscapedNamesJS.object_ as any;
 
 export const myRecord: record = EscapedNamesJS.myRecord as any;
 

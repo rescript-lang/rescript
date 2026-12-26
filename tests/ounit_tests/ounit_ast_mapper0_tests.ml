@@ -2192,6 +2192,59 @@ let test_dict_pattern_through_ast0 _ =
   (* Locations included *)
   OUnit.assert_bool "dict pattern roundtrips through ast0" (map_pat0 wire = dict)
 
+(* On the v0 wire, the name of an object field is its source between the
+   quotes *)
+let test_object_names_through_ast0 _ =
+  let source = {|\u0041\n\"|} in
+  let name_loc = source_loc 5 14 in
+  let name =
+    {
+      Location.txt = Option.get (String_literal.string_from_source source);
+      loc = name_loc;
+    }
+  in
+  let o = Ast_helper.Exp.ident ~loc (located_string (Longident.Lident "o")) in
+  let roundtrip msg expr =
+    let wire = map_expr_to0 expr in
+    (* Locations and spelling included *)
+    OUnit.assert_bool (msg ^ " roundtrips through ast0") (map_expr0 wire = expr);
+    wire
+  in
+  (match roundtrip "read" (Ast_helper.Exp.object_get ~loc o name) with
+  | {pexp_desc = Parsetree0.Pexp_send (_, {txt; loc})} ->
+    OUnit.assert_equal ~printer:(Printf.sprintf "%S") source txt;
+    OUnit.assert_equal ~msg:"name location" name_loc loc
+  | _ -> assert_failure "Expected a v0 send");
+  roundtrip "write" (Ast_helper.Exp.object_set ~loc o name o) |> ignore;
+  roundtrip "literal" (Ast_helper.Exp.object_literal ~loc [(name, o)]) |> ignore;
+  let field_type = Ast_helper.Typ.any ~loc () in
+  roundtrip "type"
+    (Ast_helper.Exp.constraint_ ~loc o
+       (Ast_helper.Typ.object_ ~loc [Otag (name, [], field_type)] Closed))
+  |> ignore;
+  (* A PPX can pass a name that is no source of a string *)
+  List.iter
+    (fun (wire_name, expected) ->
+      match
+        (map_expr0
+           (Ast_helper0.Exp.send ~loc
+              (Ast_helper0.Exp.ident ~loc
+                 (located_string (Longident.Lident "o")))
+              (located_string wire_name)))
+          .pexp_desc
+      with
+      | Pexp_object_get (_, {txt}) ->
+        OUnit.assert_equal ~msg:wire_name ~printer:(Printf.sprintf "%S")
+          expected
+          (String_literal.string_semantic txt)
+      | _ -> assert_failure ("Expected an object access: " ^ wire_name))
+    [
+      ("name", "name");
+      ({|\"quoted\"|}, {|"quoted"|});
+      ({|\"Quoted-identifier"|}, "Quoted-identifier");
+      ({|C:\x|}, {|C:\x|});
+    ]
+
 let test_dict_literal_through_ast0 _ =
   List.iter
     (fun (source, wire_function) ->
@@ -2973,6 +3026,7 @@ let suites =
          "dict_literal_through_ast0" >:: test_dict_literal_through_ast0;
          "spread_literal_through_ast0" >:: test_spread_literal_through_ast0;
          "dict_pattern_through_ast0" >:: test_dict_pattern_through_ast0;
+         "object_names_through_ast0" >:: test_object_names_through_ast0;
          "inline_record_definition_roundtrips_through_ast0"
          >:: test_inline_record_definition_roundtrips_through_ast0;
          "this_on_braced_function_reaches_builtin_ppx"

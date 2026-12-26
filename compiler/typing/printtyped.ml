@@ -172,7 +172,7 @@ let rec core_type i ppf x =
     List.iter
       (function
         | OTtag (s, attrs, t) ->
-          line i ppf "method %s\n" s.txt;
+          line i ppf "method %S\n" s.txt;
           attributes i ppf attrs;
           core_type (i + 1) ppf t
         | OTinherit ct ->
@@ -391,17 +391,17 @@ and expression i ppf x =
     expression i ppf tag;
     List.iter (expression i ppf) values
   | Texp_object_get (e, s) ->
-    line i ppf "Texp_object_get \"%s\"\n" s.txt;
+    line i ppf "Texp_object_get %S\n" s.txt;
     expression i ppf e
   | Texp_object_set (e, s, v) ->
-    line i ppf "Texp_object_set \"%s\"\n" s.txt;
+    line i ppf "Texp_object_set %S\n" s.txt;
     expression i ppf e;
     expression i ppf v
   | Texp_object_literal fields ->
     line i ppf "Texp_object_literal\n";
     List.iter
       (fun ((s : string Asttypes.loc), e) ->
-        line i ppf "field \"%s\"\n" s.txt;
+        line i ppf "field %S\n" s.txt;
         expression i ppf e)
       fields
   | Texp_letmodule (s, _, me, e) ->
