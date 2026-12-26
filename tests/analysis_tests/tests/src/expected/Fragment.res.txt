@@ -2,7 +2,7 @@ Hover src/Fragment.res 6:19
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<SectionHeader.props<React.element>>\n```\n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype SectionHeader.props<'children> = {children: 'children}\n```\nGo to: [Type definition](Fragment.res#L2,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype React.element = Jsx.element\n```\nGo to: [Type definition](React.res#L1,1)\n"
+    "value": "```rescript\nReact.component<SectionHeader.props<React.element>>\n```\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype SectionHeader.props<'children> = {children: 'children}\n```\nGo to: [Type definition](Fragment.res#L2,3)\n\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.element\n```\nGo to: [Type definition](React.res#L3,1)\n"
   }
 }
 
@@ -10,7 +10,7 @@ Hover src/Fragment.res 9:56
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<React.fragmentProps>\n```\n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype React.fragmentProps = {children?: element}\n```\nGo to: [Type definition](React.res#L43,1)\n"
+    "value": "```rescript\nReact.component<React.fragmentProps>\n```\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype React.fragmentProps = {children?: element}\n```\nGo to: [Type definition](React.res#L49,1)\n"
   }
 }
 

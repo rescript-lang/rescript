@@ -10,6 +10,6 @@
     "version": 4,
     "preserve": true
   },
-  "dependencies": ["@rescript/react"],
+  "dependencies": ["@rescript/react", "@rescript/react-dom"],
   "compiler-flags": ["-check-lam"]
 }

@@ -22,7 +22,7 @@ Path React.e
     "detail": "type element",
     "documentation": {
       "kind": "markdown",
-      "value": "```rescript\ntype element = Jsx.element\n```"
+      "value": " A value that React can render. \n\n```rescript\n@notUndefined type element\n```"
     },
     "kind": 22,
     "label": "element",
@@ -43,7 +43,7 @@ Path React.e
     "detail": "type element",
     "documentation": {
       "kind": "markdown",
-      "value": "```rescript\ntype element = Jsx.element\n```"
+      "value": " A value that React can render. \n\n```rescript\n@notUndefined type element\n```"
     },
     "kind": 22,
     "label": "element",

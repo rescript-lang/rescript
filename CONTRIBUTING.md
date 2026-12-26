@@ -481,34 +481,9 @@ Some tips:
 
 ## Contribute to JSX `domProps`
 
-The `domProps` type, defined in [packages/@rescript/runtime/JsxDOM.res](packages/@rescript/runtime/JsxDOM.res), dictates which properties can be used on DOM elements. This list isn't exhaustive, so you might want to contribute a missing prop.
+The `domProps` type dictates which properties can be used on DOM elements. It is part of `@rescript/react-dom`, so contribute a missing prop to the [rescript-react repository](https://github.com/rescript-lang/rescript-react).
 
-Adding a new entry there requires re-running the analysis tests. Follow these steps:
-
-1.  Compile your changes:
-    ```bash
-    make lib
-    ```
-2.  (Optional) If your local compiler is outdated, rebuild:
-    ```bash
-    make build
-    ```
-3.  Run the analysis tests. This will likely fail due to an outdated autocomplete test snapshot:
-    ```bash
-    make test-analysis
-    ```
-4.  Add the updated snapshot to Git:
-    ```bash
-    git add tests/analysis_tests
-    ```
-5.  Re-run the analysis tests. They should now pass:
-    ```bash
-    make test-analysis
-    ```
-
-(If a `make` command fails, consider using the [DevContainer](#b-devcontainer).)
-
-Finally, add a `changes/<description>.polish.md` fragment following [the changelog instructions](changes/README.md).
+This repository has a copy of its packages in [packages/rescript-react](packages/rescript-react), for tests and the playground only. After updating the copy, run `make test-analysis` and add the updated autocomplete snapshots in `tests/analysis_tests` to Git.
 
 ## Code structure
 

@@ -1,0 +1,1 @@
+- Fix editor completion with a JSX library that declares its own types: host elements such as `<div>` complete their props when the library declares the props type as an alias or names it `domProps` instead of `props`, and a callback that takes the library's `synthetic` event no longer prints debug text into the result.

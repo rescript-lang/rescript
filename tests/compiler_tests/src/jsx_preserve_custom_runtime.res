@@ -6,11 +6,10 @@
 
 // A JSX module whose runtime functions don't have React's JS names
 module MyJsx = {
-  type element = Jsx.element
-  type component<'props> = Jsx.component<'props>
+  @notUndefined type element
+  @notUndefined type component<-'props>
 
-  external component: Jsx.componentLike<'props, element> => component<'props> =
-    "%component_identity"
+  external component: ('props => element) => component<'props> = "%component_identity"
 
   @module("some-runtime")
   external jsx: (component<'props>, 'props) => element = "j"

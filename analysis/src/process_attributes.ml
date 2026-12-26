@@ -7,6 +7,18 @@ let semantic_string_of_expression expression =
   Ast_helper.Payload.string_literal_of_expression expression
   |> Option.map String_literal.string_semantic
 
+(* The [module_] and the [elements] of the payload of a [@@jsxConfig] *)
+let jsx_config_modules payload =
+  let fields = Ast_payload.record_fields_of_payload payload in
+  let field name =
+    List.find_map
+      (fun ({lid; x} : _ Parsetree.record_element) ->
+        if lid.txt = Longident.Lident name then semantic_string_of_expression x
+        else None)
+      fields
+  in
+  (field "module_", field "elements")
+
 (* TODO should I hang on to location? *)
 let rec find_doc_attribute attributes =
   match attributes with

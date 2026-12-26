@@ -751,6 +751,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
     (match item.pstr_desc with
     | Pstr_open {popen_lid} ->
       scope := !scope |> Scope.add_open ~lid:popen_lid.txt
+    | Pstr_attribute ({txt = "jsxConfig"}, payload) ->
+      let module_, elements = Process_attributes.jsx_config_modules payload in
+      scope := !scope |> Scope.add_jsx_config ~module_ ~elements
     | Pstr_primitive vd -> scope_value_description vd
     | Pstr_value (rec_flag, bindings) ->
       if rec_flag = Recursive then bindings |> List.iter scope_value_binding;

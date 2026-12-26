@@ -190,6 +190,18 @@ jsx/module-react-lowercase
 jsx/module-custom
   compiler: -I . -runtime-path <RUNTIME> -bs-jsx-module Voby.JSX -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
   parser: -bs-jsx-module Voby.JSX -absname -bs-ast -o A.ast ../../src/A.res
+jsx/module-kebab-case
+  compiler: -I . -runtime-path <RUNTIME> -bs-jsx-module my-jsx -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
+  parser: -bs-jsx-module my-jsx -absname -bs-ast -o A.ast ../../src/A.res
+jsx/elements-null
+  compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
+  parser: -absname -bs-ast -o A.ast ../../src/A.res
+jsx/elements-custom
+  compiler: -I . -runtime-path <RUNTIME> -bs-jsx-module MyLib.Jsx -bs-jsx-elements MyLibDom.HostElements -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
+  parser: -bs-jsx-module MyLib.Jsx -bs-jsx-elements MyLibDom.HostElements -absname -bs-ast -o A.ast ../../src/A.res
+jsx/elements-lowercase
+  compiler: -I . -runtime-path <RUNTIME> -bs-jsx-elements ownDom -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
+  parser: -bs-jsx-elements ownDom -absname -bs-ast -o A.ast ../../src/A.res
 jsx/mode-null
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
   parser: -absname -bs-ast -o A.ast ../../src/A.res

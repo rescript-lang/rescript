@@ -652,12 +652,22 @@ function measureProjectBuild(checkout, projectCheckout, results) {
       `${JSON.stringify(config, null, 2)}\n`,
     );
     const scope = path.join(workDir, "node_modules", "@rescript");
-    const react = path.join(projectCheckout, "packages", "rescript-react");
-    copySources(path.join(react, "src"), path.join(scope, "react", "src"));
-    fs.copyFileSync(
-      path.join(react, "rescript.json"),
-      path.join(scope, "react", "rescript.json"),
-    );
+    // Its dependencies are the packages of the vendored rescript-react.
+    for (const dependency of config.dependencies) {
+      const name = path.basename(dependency);
+      const from = path.join(
+        projectCheckout,
+        "packages",
+        "rescript-react",
+        name,
+      );
+      const to = path.join(scope, name);
+      copySources(path.join(from, "src"), path.join(to, "src"));
+      fs.copyFileSync(
+        path.join(from, "rescript.json"),
+        path.join(to, "rescript.json"),
+      );
+    }
     fs.symlinkSync(
       path.join(checkout, "packages", "@rescript", "runtime"),
       path.join(scope, "runtime"),

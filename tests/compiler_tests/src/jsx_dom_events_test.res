@@ -107,12 +107,12 @@ let handlers =
     onTransitionEndCapture={_ => ()}
   />
 
-let onToggle = (event: JsxEvent.Toggle.t) => {
-  let oldState = event->JsxEvent.Toggle.oldState
-  let newState = event->JsxEvent.Toggle.newState
+let onToggle = (event: ReactEvent.Toggle.t) => {
+  let oldState = event->ReactEvent.Toggle.oldState
+  let newState = event->ReactEvent.Toggle.newState
   switch (oldState, newState) {
-  | (#closed, #"open") => event->JsxEvent.Toggle.preventDefault
-  | (#"open", #closed) => event->JsxEvent.Synthetic.stopPropagation
+  | (#closed, #"open") => event->ReactEvent.Toggle.preventDefault
+  | (#"open", #closed) => event->ReactEvent.Synthetic.stopPropagation
   | (#closed, #closed) | (#"open", #"open") => ()
   }
 }
@@ -121,4 +121,11 @@ let dialog = <dialog onToggle onBeforeToggle=onToggle />
 let details = <details onToggle />
 let popover = <div popover=Auto onToggle />
 
-let toggleSource = (event: JsxEvent.Toggle.t): option<Dom.element> => event->JsxEvent.Toggle.source
+// React DOM's Element states every superclass, so it coerces to the Element of
+// other DOM bindings.
+@instanceOf("EventTarget") type webEventTarget
+@instanceOf("Node") type webNode = private webEventTarget
+@instanceOf("Element") type webElement = private webNode
+
+let toggleSource = (event: ReactEvent.Toggle.t): option<webElement> =>
+  (event->ReactEvent.Toggle.source :> option<webElement>)

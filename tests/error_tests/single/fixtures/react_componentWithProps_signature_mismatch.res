@@ -1,4 +1,9 @@
-@@jsxConfig({version: 4, module_: "Jsx"})
+module React = {
+  @notUndefined type element
+  @notUndefined type component<-'props>
+  external component: ('props => element) => component<'props> = "%component_identity"
+  @val external null: element = "null"
+}
 
 module Greeting: {
   type props = {name: string}
@@ -7,5 +12,5 @@ module Greeting: {
   type props = {name: string}
 
   @react.componentWithProps
-  let make = (_props: props) => Jsx.null
+  let make = (_props: props) => React.null
 }

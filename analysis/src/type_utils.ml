@@ -1177,10 +1177,23 @@ let remove_opens_from_completion_path ~raw_opens ~package completion_path =
   in
   completion_path_minus_opens
 
-let path_to_element_props package =
-  match package.generic_jsx_module with
-  | None -> ["ReactDOM"; "domProps"]
-  | Some g -> (g |> String.split_on_char '.') @ ["Elements"; "props"]
+(* The paths that the type of the host elements' props can have, in the module
+   that the project's settings select for its host elements. The bindings for
+   React name the type [domProps], a generic JSX library [props]. A library like
+   React can be configured as a generic one, so try both names. *)
+let paths_to_element_props package =
+  let default_elements, names =
+    match package.generic_jsx_module with
+    | None -> (["ReactDOM"], ["domProps"; "props"])
+    | Some generic ->
+      (String.split_on_char '.' generic @ ["Elements"], ["props"; "domProps"])
+  in
+  let elements =
+    match package.jsx_elements_module with
+    | None -> default_elements
+    | Some elements -> String.split_on_char '.' elements
+  in
+  List.map (fun name -> elements @ [name]) names
 
 module String_set = Set.Make (String)
 

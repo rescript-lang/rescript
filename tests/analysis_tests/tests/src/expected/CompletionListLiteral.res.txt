@@ -115,7 +115,6 @@ Path kind
     "sortText": "A First",
     "tags": []
   },
-  { "detail": "module File", "kind": 9, "label": "File", "tags": [] },
   {
     "data": {
       "modulePath": "Firebase",
@@ -273,7 +272,6 @@ Path kind
     "sortText": "A First",
     "tags": []
   },
-  { "detail": "module File", "kind": 9, "label": "File", "tags": [] },
   {
     "data": {
       "modulePath": "Firebase",

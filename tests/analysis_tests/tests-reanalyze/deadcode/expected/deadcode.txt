@@ -1,4 +1,19 @@
 
+  Scanning AsyncJsxModule.cmt Source:AsyncJsxModule.res
+  addDeclaration_ Value +make AsyncJsxModule.res:8:6 path:+AsyncJsxModule.WithProps
+  addDeclaration_ RecordLabel name AsyncJsxModule.res:5:16 path:+AsyncJsxModule.WithProps.props
+  addDeclaration_ RecordLabel name AsyncJsxModule.res:5:16 path:+AsyncJsxModule.WithProps.props
+  add_type_reference AsyncJsxModule.res:8:66 --> AsyncJsxModule.res:5:16
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModule.res:8:20
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModuleRuntime.res:5:0
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModule.res:8:6
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModuleRuntime.res:13:4
+  add_value_reference AsyncJsxModule.res:8:6 --> AsyncJsxModuleRuntime.res:4:0
+  add_value_reference AsyncJsxModule.res:11:13 --> AsyncJsxModule.res:8:6
+  Scanning AsyncJsxModuleRuntime.cmt Source:AsyncJsxModuleRuntime.res
+  addDeclaration_ Value +promise AsyncJsxModuleRuntime.res:13:4 path:+AsyncJsxModuleRuntime
+  add_value_reference AsyncJsxModuleRuntime.res:13:4 --> AsyncJsxModuleRuntime.res:13:14
+  add_value_reference AsyncJsxModuleRuntime.res:13:4 --> AsyncJsxModuleRuntime.res:10:0
   Scanning AutoAnnotate.cmt Source:AutoAnnotate.res
   addDeclaration_ VariantCase R AutoAnnotate.res:1:15 path:+AutoAnnotate.variant
   addDeclaration_ RecordLabel variant AutoAnnotate.res:4:15 path:+AutoAnnotate.record
@@ -21,17 +36,17 @@
   add_value_reference ComponentAsProp.res:9:6 --> ComponentAsProp.res:6:12
   add_value_reference ComponentAsProp.res:10:6 --> ComponentAsProp.res:6:20
   add_value_reference ComponentAsProp.res:12:24 --> ComponentAsProp.res:12:13
-  add_value_reference ComponentAsProp.res:13:16 --> React.res:3:0
+  add_value_reference ComponentAsProp.res:13:16 --> React.res:5:0
   add_value_reference ComponentAsProp.res:11:14 --> ComponentAsProp.res:6:34
   add_value_reference ComponentAsProp.res:9:6 --> ComponentAsProp.res:6:12
   add_value_reference ComponentAsProp.res:10:6 --> ComponentAsProp.res:6:20
   add_value_reference ComponentAsProp.res:12:24 --> ComponentAsProp.res:12:13
-  add_value_reference ComponentAsProp.res:13:16 --> React.res:3:0
+  add_value_reference ComponentAsProp.res:13:16 --> React.res:5:0
   add_value_reference ComponentAsProp.res:11:14 --> ComponentAsProp.res:6:34
   add_type_reference _none_:1:-1 --> ComponentAsProp.res:6:12
   add_type_reference _none_:1:-1 --> ComponentAsProp.res:6:20
   add_type_reference _none_:1:-1 --> ComponentAsProp.res:6:34
-  add_value_reference ComponentAsProp.res:6:4 --> React.res:16:0
+  add_value_reference ComponentAsProp.res:6:4 --> React.res:22:0
   Scanning ComponentWithProps.cmt Source:ComponentWithProps.res
   addDeclaration_ Value +make ComponentWithProps.res:9:6 path:+ComponentWithProps.Sync
   addDeclaration_ Value +make ComponentWithProps.res:15:6 path:+ComponentWithProps.SyncInferred
@@ -49,47 +64,48 @@
   addDeclaration_ RecordLabel name ComponentWithProps.res:7:16 path:+ComponentWithProps.Sync.props
   add_type_reference ComponentWithProps.res:9:44 --> ComponentWithProps.res:7:16
   add_value_reference ComponentWithProps.res:9:6 --> ComponentWithProps.res:9:14
-  add_value_reference ComponentWithProps.res:9:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:9:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:9:6 --> ComponentWithProps.res:9:6
-  add_value_reference ComponentWithProps.res:9:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:9:6 --> React.res:22:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:13:16 path:+ComponentWithProps.SyncInferred.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:13:16 path:+ComponentWithProps.SyncInferred.props
   add_type_reference ComponentWithProps.res:15:35 --> ComponentWithProps.res:13:16
   add_value_reference ComponentWithProps.res:15:6 --> ComponentWithProps.res:15:13
-  add_value_reference ComponentWithProps.res:15:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:15:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:15:6 --> ComponentWithProps.res:15:6
-  add_value_reference ComponentWithProps.res:15:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:15:6 --> React.res:22:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:19:16 path:+ComponentWithProps.Async.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:19:16 path:+ComponentWithProps.Async.props
   add_type_reference ComponentWithProps.res:21:50 --> ComponentWithProps.res:19:16
   add_value_reference ComponentWithProps.res:21:6 --> ComponentWithProps.res:21:20
-  add_value_reference ComponentWithProps.res:21:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:21:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:21:6 --> ComponentWithProps.res:21:6
-  add_value_reference ComponentWithProps.res:21:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:21:6 --> React.res:10:0
+  add_value_reference ComponentWithProps.res:21:6 --> React.res:22:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:25:16 path:+ComponentWithProps.Generic.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:25:16 path:+ComponentWithProps.Generic.props
   add_type_reference ComponentWithProps.res:27:44 --> ComponentWithProps.res:25:16
   add_value_reference ComponentWithProps.res:27:6 --> ComponentWithProps.res:27:14
-  add_value_reference ComponentWithProps.res:27:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:27:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:27:6 --> ComponentWithProps.res:27:6
-  add_value_reference ComponentWithProps.res:27:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:27:6 --> React.res:22:0
   add_value_reference ComponentWithProps.res:30:4 --> ComponentWithProps.res:30:23
-  add_value_reference ComponentWithProps.res:30:4 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:30:4 --> React.res:9:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:33:16 path:+ComponentWithProps.UsesHelper.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:33:16 path:+ComponentWithProps.UsesHelper.props
   add_type_reference ComponentWithProps.res:35:48 --> ComponentWithProps.res:33:16
   add_value_reference ComponentWithProps.res:35:6 --> ComponentWithProps.res:35:14
   add_value_reference ComponentWithProps.res:35:6 --> ComponentWithProps.res:30:4
   add_value_reference ComponentWithProps.res:35:6 --> ComponentWithProps.res:35:6
-  add_value_reference ComponentWithProps.res:35:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:35:6 --> React.res:22:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:39:16 path:+ComponentWithProps.WithSignature.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:42:16 path:+ComponentWithProps.WithSignature.props
   addDeclaration_ Value +make ComponentWithProps.res:44:6 path:+ComponentWithProps.WithSignature
   add_type_reference ComponentWithProps.res:44:44 --> ComponentWithProps.res:42:16
   add_value_reference ComponentWithProps.res:44:6 --> ComponentWithProps.res:44:14
-  add_value_reference ComponentWithProps.res:44:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:44:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:44:6 --> ComponentWithProps.res:44:6
-  add_value_reference ComponentWithProps.res:44:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:44:6 --> React.res:22:0
   add_value_reference ComponentWithProps.res:48:3 --> ComponentWithProps.res:9:6
   add_value_reference ComponentWithProps.res:49:3 --> ComponentWithProps.res:15:6
   add_value_reference ComponentWithProps.res:50:3 --> ComponentWithProps.res:21:6
@@ -100,37 +116,38 @@
   addDeclaration_ RecordLabel name ComponentWithProps.res:59:16 path:+ComponentWithProps.Unused.props
   add_type_reference ComponentWithProps.res:61:44 --> ComponentWithProps.res:59:16
   add_value_reference ComponentWithProps.res:61:6 --> ComponentWithProps.res:61:14
-  add_value_reference ComponentWithProps.res:61:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:61:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:61:6 --> ComponentWithProps.res:61:6
-  add_value_reference ComponentWithProps.res:61:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:61:6 --> React.res:22:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:65:16 path:+ComponentWithProps.UnusedAsync.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:65:16 path:+ComponentWithProps.UnusedAsync.props
   add_type_reference ComponentWithProps.res:67:50 --> ComponentWithProps.res:65:16
   add_value_reference ComponentWithProps.res:67:6 --> ComponentWithProps.res:67:20
-  add_value_reference ComponentWithProps.res:67:6 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:67:6 --> React.res:9:0
   add_value_reference ComponentWithProps.res:67:6 --> ComponentWithProps.res:67:6
-  add_value_reference ComponentWithProps.res:67:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:67:6 --> React.res:10:0
+  add_value_reference ComponentWithProps.res:67:6 --> React.res:22:0
   addDeclaration_ RecordLabel depth ComponentWithProps.res:71:16 path:+ComponentWithProps.UnusedRecursive.props
   addDeclaration_ RecordLabel depth ComponentWithProps.res:71:16 path:+ComponentWithProps.UnusedRecursive.props
   add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:10
-  add_value_reference ComponentWithProps.res:73:10 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:22:0
   add_type_reference ComponentWithProps.res:76:59 --> ComponentWithProps.res:71:16
   add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:18
-  add_value_reference ComponentWithProps.res:73:10 --> React.res:18:0
-  add_value_reference ComponentWithProps.res:73:10 --> React.res:3:0
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:24:0
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:5:0
   add_type_reference ComponentWithProps.res:74:4 --> ComponentWithProps.res:71:16
   add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:18
   add_value_reference ComponentWithProps.res:73:10 --> ComponentWithProps.res:73:10
-  add_value_reference ComponentWithProps.res:73:10 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:73:10 --> React.res:22:0
   add_value_reference ComponentWithProps.res:79:4 --> ComponentWithProps.res:79:19
-  add_value_reference ComponentWithProps.res:79:4 --> React.res:7:0
+  add_value_reference ComponentWithProps.res:79:4 --> React.res:9:0
   addDeclaration_ RecordLabel name ComponentWithProps.res:82:16 path:+ComponentWithProps.UnusedWithHelper.props
   addDeclaration_ RecordLabel name ComponentWithProps.res:82:16 path:+ComponentWithProps.UnusedWithHelper.props
   add_type_reference ComponentWithProps.res:84:44 --> ComponentWithProps.res:82:16
   add_value_reference ComponentWithProps.res:84:6 --> ComponentWithProps.res:84:14
   add_value_reference ComponentWithProps.res:84:6 --> ComponentWithProps.res:79:4
   add_value_reference ComponentWithProps.res:84:6 --> ComponentWithProps.res:84:6
-  add_value_reference ComponentWithProps.res:84:6 --> React.res:16:0
+  add_value_reference ComponentWithProps.res:84:6 --> React.res:22:0
   add_value_reference ComponentWithProps.res:40:2 --> ComponentWithProps.res:44:6
   Scanning ContextOptionalArgs.cmt Source:ContextOptionalArgs.res
   addDeclaration_ Value +dispatchNotificationContext ContextOptionalArgs.res:2:6 path:+ContextOptionalArgs.NotificationProvider
@@ -141,9 +158,9 @@
   addDeclaration_ Value +make ContextOptionalArgs.res:41:6 path:+ContextOptionalArgs.ComponentNotUsingAction
   addDeclaration_ Value +make ContextOptionalArgs.res:55:4 path:+ContextOptionalArgs
   addDeclaration_ RecordLabel children ContextOptionalArgs.res:12:14 path:+ContextOptionalArgs.NotificationProvider.props
-  add_value_reference ContextOptionalArgs.res:2:6 --> React.res:87:0
+  add_value_reference ContextOptionalArgs.res:2:6 --> React.res:93:0
   add_value_reference ContextOptionalArgs.res:8:8 --> ContextOptionalArgs.res:2:6
-  add_value_reference ContextOptionalArgs.res:8:8 --> React.res:83:2
+  add_value_reference ContextOptionalArgs.res:8:8 --> React.res:89:2
   addDeclaration_ RecordLabel children ContextOptionalArgs.res:12:14 path:+ContextOptionalArgs.NotificationProvider.props
   addDeclaration_ Value +dispatchNotification ContextOptionalArgs.res:13:8 path:+ContextOptionalArgs.NotificationProvider
   add_value_reference ContextOptionalArgs.res:13:8 --> ContextOptionalArgs.res:13:43
@@ -154,27 +171,27 @@
   add_value_reference ContextOptionalArgs.res:19:20 --> ContextOptionalArgs.res:13:8
   add_value_reference ContextOptionalArgs.res:19:43 --> ContextOptionalArgs.res:12:14
   add_type_reference _none_:1:-1 --> ContextOptionalArgs.res:12:14
-  add_value_reference ContextOptionalArgs.res:12:6 --> React.res:16:0
+  add_value_reference ContextOptionalArgs.res:12:6 --> React.res:22:0
   add_value_reference ContextOptionalArgs.res:22:6 --> ContextOptionalArgs.res:2:6
-  add_value_reference ContextOptionalArgs.res:22:6 --> React.res:274:0
+  add_value_reference ContextOptionalArgs.res:22:6 --> React.res:280:0
   addDeclaration_ Value +dispatchNotification ContextOptionalArgs.res:28:8 path:+ContextOptionalArgs.ComponentUsingAction
   add_value_reference ContextOptionalArgs.res:28:8 --> ContextOptionalArgs.res:22:6
-  add_value_reference ContextOptionalArgs.res:35:4 --> React.res:3:0
+  add_value_reference ContextOptionalArgs.res:35:4 --> React.res:5:0
   DeadOptionalArgs.addReferences dispatchNotification called with optional argNames:action argNamesMaybe: ContextOptionalArgs.res:31:6
   add_value_reference ContextOptionalArgs.res:31:6 --> ContextOptionalArgs.res:28:8
-  add_value_reference ContextOptionalArgs.res:30:4 --> React.res:157:0
-  add_value_reference ContextOptionalArgs.res:27:6 --> React.res:16:0
+  add_value_reference ContextOptionalArgs.res:30:4 --> React.res:163:0
+  add_value_reference ContextOptionalArgs.res:27:6 --> React.res:22:0
   addDeclaration_ Value +dispatchNotification ContextOptionalArgs.res:42:8 path:+ContextOptionalArgs.ComponentNotUsingAction
   add_value_reference ContextOptionalArgs.res:42:8 --> ContextOptionalArgs.res:22:6
-  add_value_reference ContextOptionalArgs.res:49:4 --> React.res:3:0
+  add_value_reference ContextOptionalArgs.res:49:4 --> React.res:5:0
   DeadOptionalArgs.addReferences dispatchNotification called with optional argNames: argNamesMaybe: ContextOptionalArgs.res:45:6
   add_value_reference ContextOptionalArgs.res:45:6 --> ContextOptionalArgs.res:42:8
-  add_value_reference ContextOptionalArgs.res:44:4 --> React.res:157:0
-  add_value_reference ContextOptionalArgs.res:41:6 --> React.res:16:0
+  add_value_reference ContextOptionalArgs.res:44:4 --> React.res:163:0
+  add_value_reference ContextOptionalArgs.res:41:6 --> React.res:22:0
   add_value_reference ContextOptionalArgs.res:56:3 --> ContextOptionalArgs.res:12:6
   add_value_reference ContextOptionalArgs.res:57:5 --> ContextOptionalArgs.res:27:6
   add_value_reference ContextOptionalArgs.res:58:5 --> ContextOptionalArgs.res:41:6
-  add_value_reference ContextOptionalArgs.res:55:4 --> React.res:16:0
+  add_value_reference ContextOptionalArgs.res:55:4 --> React.res:22:0
   Scanning CreateErrorHandler1.cmt Source:CreateErrorHandler1.res
   addDeclaration_ Value +notification CreateErrorHandler1.res:3:6 path:+CreateErrorHandler1.Error1
   add_value_reference CreateErrorHandler1.res:3:6 --> CreateErrorHandler1.res:3:21
@@ -310,9 +327,9 @@
   add_value_reference DeadTest.res:110:22 --> DynamicallyLoadedComponent.res:2:4
   addDeclaration_ RecordLabel s DeadTest.res:117:12 path:+DeadTest.props
   add_value_reference DeadTest.res:117:32 --> DeadTest.res:117:12
-  add_value_reference DeadTest.res:117:19 --> React.res:7:0
+  add_value_reference DeadTest.res:117:19 --> React.res:9:0
   add_type_reference _none_:1:-1 --> DeadTest.res:117:12
-  add_value_reference DeadTest.res:117:4 --> React.res:16:0
+  add_value_reference DeadTest.res:117:4 --> React.res:22:0
   add_value_reference DeadTest.res:119:21 --> DeadTest.res:117:4
   addDeclaration_ VariantCase A DeadTest.res:140:11 path:+DeadTest.WithInclude.t
   addDeclaration_ VariantCase A DeadTest.res:143:13 path:+DeadTest.WithInclude.T.t
@@ -457,12 +474,12 @@
   addDeclaration_ Value +make DynamicallyLoadedComponent.res:2:4 path:+DynamicallyLoadedComponent
   addDeclaration_ RecordLabel s DynamicallyLoadedComponent.res:2:12 path:+DynamicallyLoadedComponent.props
   add_value_reference DynamicallyLoadedComponent.res:2:32 --> DynamicallyLoadedComponent.res:2:12
-  add_value_reference DynamicallyLoadedComponent.res:2:19 --> React.res:7:0
+  add_value_reference DynamicallyLoadedComponent.res:2:19 --> React.res:9:0
   add_type_reference _none_:1:-1 --> DynamicallyLoadedComponent.res:2:12
-  add_value_reference DynamicallyLoadedComponent.res:2:4 --> React.res:16:0
+  add_value_reference DynamicallyLoadedComponent.res:2:4 --> React.res:22:0
   Scanning EmptyArray.cmt Source:EmptyArray.res
   addDeclaration_ Value +make EmptyArray.res:5:6 path:+EmptyArray.Z
-  add_value_reference EmptyArray.res:5:6 --> React.res:16:0
+  add_value_reference EmptyArray.res:5:6 --> React.res:22:0
   add_value_reference EmptyArray.res:10:9 --> EmptyArray.res:5:6
   Scanning ErrorHandler.cmt Source:ErrorHandler.res
   addDeclaration_ Value +notify ErrorHandler.res:7:6 path:+ErrorHandler.Make
@@ -536,58 +553,58 @@
   addDeclaration_ Value +make Hooks.res:66:6 path:+Hooks.RenderPropRequiresConversion
   addDeclaration_ RecordLabel name Hooks.res:1:16 path:+Hooks.vehicle
   addDeclaration_ RecordLabel vehicle Hooks.res:4:12 path:+Hooks.props
-  add_value_reference Hooks.res:5:26 --> React.res:140:0
+  add_value_reference Hooks.res:5:26 --> React.res:146:0
   add_type_reference Hooks.res:10:29 --> Hooks.res:1:16
   add_value_reference Hooks.res:10:29 --> Hooks.res:4:12
   add_value_reference Hooks.res:10:75 --> Hooks.res:5:7
-  add_value_reference Hooks.res:9:7 --> React.res:7:0
+  add_value_reference Hooks.res:9:7 --> React.res:9:0
   add_type_reference Hooks.res:10:29 --> Hooks.res:1:16
   add_value_reference Hooks.res:10:29 --> Hooks.res:4:12
   add_value_reference Hooks.res:10:75 --> Hooks.res:5:7
-  add_value_reference Hooks.res:9:7 --> React.res:7:0
-  add_value_reference Hooks.res:13:54 --> React.res:7:0
-  add_value_reference Hooks.res:13:54 --> React.res:7:0
+  add_value_reference Hooks.res:9:7 --> React.res:9:0
+  add_value_reference Hooks.res:13:54 --> React.res:9:0
+  add_value_reference Hooks.res:13:54 --> React.res:9:0
   add_value_reference Hooks.res:13:40 --> Hooks.res:5:7
   add_value_reference Hooks.res:13:26 --> Hooks.res:5:14
   add_value_reference Hooks.res:14:5 --> ImportHooks.res:13:0
-  add_value_reference Hooks.res:17:7 --> React.res:7:0
-  add_value_reference Hooks.res:17:32 --> React.res:7:0
+  add_value_reference Hooks.res:17:7 --> React.res:9:0
+  add_value_reference Hooks.res:17:32 --> React.res:9:0
   add_value_reference Hooks.res:16:50 --> Hooks.res:16:32
-  add_value_reference Hooks.res:16:37 --> React.res:7:0
-  add_value_reference Hooks.res:16:16 --> React.res:16:0
+  add_value_reference Hooks.res:16:37 --> React.res:9:0
+  add_value_reference Hooks.res:16:16 --> React.res:22:0
   add_value_reference Hooks.res:19:5 --> ImportHookDefault.res:6:0
-  add_value_reference Hooks.res:22:7 --> React.res:7:0
-  add_value_reference Hooks.res:22:32 --> React.res:7:0
+  add_value_reference Hooks.res:22:7 --> React.res:9:0
+  add_value_reference Hooks.res:22:32 --> React.res:9:0
   add_value_reference Hooks.res:21:50 --> Hooks.res:21:32
-  add_value_reference Hooks.res:21:37 --> React.res:7:0
-  add_value_reference Hooks.res:21:16 --> React.res:16:0
+  add_value_reference Hooks.res:21:37 --> React.res:9:0
+  add_value_reference Hooks.res:21:16 --> React.res:22:0
   add_type_reference _none_:1:-1 --> Hooks.res:4:12
-  add_value_reference Hooks.res:4:4 --> React.res:16:0
+  add_value_reference Hooks.res:4:4 --> React.res:22:0
   add_value_reference Hooks.res:28:4 --> Hooks.res:4:4
   addDeclaration_ RecordLabel vehicle Hooks.res:32:14 path:+Hooks.Inner.props
   addDeclaration_ RecordLabel vehicle Hooks.res:36:16 path:+Hooks.Inner.Inner2.props
   addDeclaration_ RecordLabel vehicle Hooks.res:32:14 path:+Hooks.Inner.props
   add_type_reference Hooks.res:32:66 --> Hooks.res:1:16
   add_value_reference Hooks.res:32:66 --> Hooks.res:32:14
-  add_value_reference Hooks.res:32:34 --> React.res:7:0
+  add_value_reference Hooks.res:32:34 --> React.res:9:0
   add_type_reference Hooks.res:32:66 --> Hooks.res:1:16
   add_value_reference Hooks.res:32:66 --> Hooks.res:32:14
-  add_value_reference Hooks.res:32:34 --> React.res:7:0
+  add_value_reference Hooks.res:32:34 --> React.res:9:0
   add_type_reference _none_:1:-1 --> Hooks.res:32:14
-  add_value_reference Hooks.res:32:6 --> React.res:16:0
+  add_value_reference Hooks.res:32:6 --> React.res:22:0
   addDeclaration_ RecordLabel vehicle Hooks.res:36:16 path:+Hooks.Inner.Inner2.props
   addDeclaration_ RecordLabel vehicle Hooks.res:36:16 path:+Hooks.Inner.Inner2.props
   add_type_reference Hooks.res:36:68 --> Hooks.res:1:16
   add_value_reference Hooks.res:36:68 --> Hooks.res:36:16
-  add_value_reference Hooks.res:36:36 --> React.res:7:0
+  add_value_reference Hooks.res:36:36 --> React.res:9:0
   add_type_reference Hooks.res:36:68 --> Hooks.res:1:16
   add_value_reference Hooks.res:36:68 --> Hooks.res:36:16
-  add_value_reference Hooks.res:36:36 --> React.res:7:0
+  add_value_reference Hooks.res:36:36 --> React.res:9:0
   add_type_reference _none_:1:-1 --> Hooks.res:36:16
-  add_value_reference Hooks.res:36:8 --> React.res:16:0
-  add_value_reference Hooks.res:42:25 --> React.res:3:0
-  add_value_reference Hooks.res:42:25 --> React.res:3:0
-  add_value_reference Hooks.res:42:6 --> React.res:16:0
+  add_value_reference Hooks.res:36:8 --> React.res:22:0
+  add_value_reference Hooks.res:42:25 --> React.res:5:0
+  add_value_reference Hooks.res:42:25 --> React.res:5:0
+  add_value_reference Hooks.res:42:6 --> React.res:22:0
   add_type_reference Hooks.res:50:2 --> Hooks.res:1:16
   add_value_reference Hooks.res:48:4 --> Hooks.res:48:31
   add_type_reference Hooks.res:50:14 --> Hooks.res:1:16
@@ -601,7 +618,7 @@
   add_value_reference Hooks.res:68:30 --> Hooks.res:67:8
   add_value_reference Hooks.res:68:4 --> Hooks.res:66:14
   add_type_reference _none_:1:-1 --> Hooks.res:66:14
-  add_value_reference Hooks.res:66:6 --> React.res:16:0
+  add_value_reference Hooks.res:66:6 --> React.res:22:0
   Scanning IgnoreInterface.cmt Source:IgnoreInterface.res
   Scanning IgnoreInterface.cmti Source:IgnoreInterface.resi
   Scanning ImmutableArray.cmt Source:ImmutableArray.res
@@ -1139,8 +1156,8 @@
   Scanning JSResource.cmt Source:JSResource.res
   Scanning JsxV4.cmt Source:JsxV4.res
   addDeclaration_ Value +make JsxV4.res:4:23 path:+JsxV4.C
-  add_value_reference JsxV4.res:4:36 --> React.res:3:0
-  add_value_reference JsxV4.res:4:23 --> React.res:16:0
+  add_value_reference JsxV4.res:4:36 --> React.res:5:0
+  add_value_reference JsxV4.res:4:23 --> React.res:22:0
   add_value_reference JsxV4.res:7:9 --> JsxV4.res:4:23
   Scanning LetPrivate.cmt Source:LetPrivate.res
   addDeclaration_ Value +y LetPrivate.res:7:4 path:+LetPrivate

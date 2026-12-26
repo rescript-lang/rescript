@@ -3,8 +3,8 @@
 
 // With abstract components, the function-style external from #8047 is rejected.
 module Preact = {
-  type element = Jsx.element
-  type component<'props> = Jsx.component<'props>
+  @notUndefined type element
+  @notUndefined type component<-'props>
 
   @module("preact/jsx-runtime")
   external jsx: (component<'props>, 'props) => element = "jsx"

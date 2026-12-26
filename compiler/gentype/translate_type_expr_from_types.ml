@@ -391,10 +391,7 @@ let translate_constr ~config ~params_translation ~(path : Path.t) ~type_env =
     {dependencies = []; type_ = Emit_type.type_any}
   | ["ReactEvent"; "Mouse"; "t"], [] ->
     {dependencies = []; type_ = Emit_type.type_react_event_mouse_t}
-  | ( ( ["React"; "element"]
-      | ["Pervasives"; "Jsx"; "element"]
-      | ["Jsx"; "element"] ),
-      [] ) ->
+  | ["React"; "element"], [] ->
     {dependencies = []; type_ = Emit_type.type_react_element}
   | ["option"], [param_translation] ->
     {param_translation with type_ = Option param_translation.type_}

@@ -40,9 +40,9 @@ module FromTypeConstructor = {
 
 module ReactTest = {
   module React = {
-    type element = Jsx.element
+    @notUndefined type element
     type componentLike<'props, 'return> = 'props => 'return
-    type component<'props> = Jsx.component<'props>
+    @notUndefined type component<-'props>
 
     @module("react/jsx-runtime")
     external jsx: (component<'props>, 'props) => element = "jsx"

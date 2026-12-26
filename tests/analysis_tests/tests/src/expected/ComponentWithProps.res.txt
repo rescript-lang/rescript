@@ -2,7 +2,7 @@ Hover src/ComponentWithProps.res 5:6
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
+    "value": "```rescript\nReact.component<props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
   }
 }
 
@@ -10,7 +10,7 @@ Hover src/ComponentWithProps.res 9:9
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<Sync.props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Sync.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
+    "value": "```rescript\nReact.component<Sync.props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Sync.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
   }
 }
 
@@ -27,7 +27,7 @@ Hover src/ComponentWithProps.res 15:13
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<Sync.props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Sync.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
+    "value": "```rescript\nReact.component<Sync.props>\n```\n---\n Doc comment for Sync \n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Sync.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L2,3)\n"
   }
 }
 
@@ -126,7 +126,7 @@ Hover src/ComponentWithProps.res 54:6
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<props>\n```\n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L52,3)\n"
+    "value": "```rescript\nReact.component<props>\n```\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L52,3)\n"
   }
 }
 
@@ -134,7 +134,7 @@ Hover src/ComponentWithProps.res 58:9
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nReact.component<Async.props>\n```\n\n---\n\n```\n \n```\n```rescript\ntype React.component<'props> = Jsx.component<'props>\n```\nGo to: [Type definition](React.res#L14,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Async.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L52,3)\n"
+    "value": "```rescript\nReact.component<Async.props>\n```\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.component<-'props>\n```\nGo to: [Type definition](React.res#L20,1)\n\n\n---\n\n```\n \n```\n```rescript\ntype Async.props = {name: string}\n```\nGo to: [Type definition](ComponentWithProps.res#L52,3)\n"
   }
 }
 

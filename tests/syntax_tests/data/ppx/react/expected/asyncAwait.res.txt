@@ -12,7 +12,7 @@ module C0 = {
   }
 
   let make = React.component({
-    let \"AsyncAwait$C0" = (props: props<_>) => Jsx.promise(make(props))
+    let \"AsyncAwait$C0" = (props: props<_>) => React.promise(make(props))
 
     \"AsyncAwait$C0"
   })
@@ -32,7 +32,7 @@ module C1 = {
   }
 
   let make = React.component({
-    let \"AsyncAwait$C1" = (props: props<_>) => Jsx.promise(make(props))
+    let \"AsyncAwait$C1" = (props: props<_>) => React.promise(make(props))
 
     \"AsyncAwait$C1"
   })
@@ -50,8 +50,39 @@ module Braced = {
   }
 
   let make = React.component({
-    let \"AsyncAwait$Braced" = (props: props<_>) => Jsx.promise(make(props))
+    let \"AsyncAwait$Braced" = (props: props<_>) => React.promise(make(props))
 
     \"AsyncAwait$Braced"
   })
+}
+
+module GenericModule = {
+  @@jsxConfig({version: 4, module_: "Preact"})
+
+  module Labelled = {
+    @res.jsxComponentProps
+    type props<'a> = {
+      a: 'a,
+    }
+
+    let make = async ({a, _}: props<_>): Preact.element => Preact.int(await f(a))
+
+    let make = Preact.component({
+      let \"AsyncAwait$GenericModule$Labelled" = (props: props<_>) => Preact.promise(make(props))
+
+      \"AsyncAwait$GenericModule$Labelled"
+    })
+  }
+
+  module WithProps = {
+    type props = {a: int}
+
+    let make = async (props: props): Preact.element => Preact.int(await f(props.a))
+
+    let make = Preact.component({
+      let \"AsyncAwait$GenericModule$WithProps" = (props: props): Preact.element =>
+        Preact.promise(make(props))
+      \"AsyncAwait$GenericModule$WithProps"
+    })
+  }
 }

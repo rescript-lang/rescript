@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@rescript/react": "workspace:^",
+    "@rescript/react-dom": "workspace:^",
     "rescript": "workspace:^"
   }
 }

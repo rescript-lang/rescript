@@ -623,7 +623,7 @@ let () =
           let rewrite result =
             let parsetree =
               Jsx_ppx.rewrite_implementation ~jsx_version:4 ~jsx_module
-                result.Res_driver.parsetree
+                ~jsx_elements:None result.Res_driver.parsetree
             in
             expression_structure {result with parsetree}
           in

@@ -121,3 +121,19 @@ let fineModuleVal = {
 
 // makeItem(~changefreq=Monthly, ~lastmod=fineModuleVal->, ~priority=Low)
 //                                                       ^com
+
+// A JSX library's own synthetic event type, unrelated to ReactEvent
+module OwnEvent = {
+  type synthetic<'a>
+  type tag
+  module Mouse = {
+    type t = synthetic<tag>
+  }
+}
+
+let takesOwnEvent = (cb: OwnEvent.Mouse.t => unit) => {
+  ignore(cb)
+}
+
+// takesOwnEvent()
+//               ^com

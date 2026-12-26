@@ -277,7 +277,8 @@ kind, so `@typeOf("number") type t` in an interface accepts `type t = int`
 implementation must be a type that cannot hold `undefined` either, or one
 whose representation the compiler does not see, which has none to contradict
 it: an abstract type, also through an abbreviation such as
-`type t = Dom.element`, or a JavaScript object type; a functor parameter's or
+`type t = Lib.handle` with an abstract `type handle`, or a JavaScript object
+type; a functor parameter's or
 a locally abstract type stands for another type and does not count.
 `type t = option<int>` under `@notUndefined type t` is an error: "the second
 declaration is @notUndefined, but the first declaration can hold undefined".
@@ -421,8 +422,7 @@ The stdlib annotates the types of the classes it binds:
 
 | Type | Annotation |
 | --- | --- |
-| `Date.t`, `RegExp.t`, `ArrayBuffer.t`, `DataView.t`, `Map.t`, `Set.t`, `WeakMap.t`, `WeakSet.t`, `Blob.t` | `@instanceOf` the class of the same name |
-| `File.t`, a private abbreviation of `Blob.t` | `@instanceOf("File")`, a subclass of `Blob` |
+| `Date.t`, `RegExp.t`, `ArrayBuffer.t`, `DataView.t`, `Map.t`, `Set.t`, `WeakMap.t`, `WeakSet.t` | `@instanceOf` the class of the same name |
 | `JsError.t` | `@instanceOf("Error")` |
 | `Intl.Collator.t`, `Intl.DateTimeFormat.t`, `Intl.ListFormat.t`, `Intl.Locale.t`, `Intl.NumberFormat.t`, `Intl.PluralRules.t`, `Intl.RelativeTimeFormat.t`, `Intl.Segmenter.t` | `@instanceOf("Intl.Collator")` and so on |
 | `Int8Array.t` and the other typed arrays, public abbreviations of `TypedArray.t<_>` | `@instanceOf` the class of the same name |
@@ -707,17 +707,17 @@ too, so it stays distinct from `None`.
 | `@as(null) WNull \| WString(string)` | `v` |
 | `@as(undefined) WUndefined \| WUString(string)` | `Primitive_option.some(v)` |
 | `@as("n") ONone \| OPaque(opaque)` | `Primitive_option.some(v)` |
-| `BBlob(Blob.t) \| BString(string)` | `v` |
+| `BBlob(blob) \| BString(string)` with `@instanceOf("Blob") type blob` | `v` |
 | `DDate(Date.t) \| DString(string)` | `v` |
 | `RRecord(record) \| RString(string)` with `type record = {y: option<int>}` | `v` |
 | `INone \| IRecord({x: option<int>})` | `Primitive_option.some(v)` |
 | `@as("n") UONone \| UOption(unboxedOption)` with `@unboxed type unboxedOption = {x: option<int>}` | `Primitive_option.some(v)` |
 | `@as("n") USNone \| UString(unboxedString)` with `@unboxed type unboxedString = {s: string}` | `v` |
 
-The stdlib's annotated types (rule 5) cannot hold `undefined`. It marks the
-JSX element and component types, `Iterator.t`, `AsyncIterator.t`,
-`TypedArray.t`, `Intl.Segments.t`, `Intl.NumberFormat.Grouping.t` and
-`Lazy.t` with `@notUndefined`.
+The stdlib's annotated types (rule 5) cannot hold `undefined`. It marks
+`Iterator.t`, `AsyncIterator.t`, `TypedArray.t`, `Intl.Segments.t`,
+`Intl.NumberFormat.Grouping.t` and `Lazy.t` with `@notUndefined`. JSX
+libraries such as `@rescript/react` mark their element and component types.
 
 Rule 5 keeps an annotated abbreviation from claiming this of a type that can
 hold `undefined`.

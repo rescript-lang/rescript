@@ -79,8 +79,9 @@ let warning_fields = reject_all_duplicates ["number"; "error"]
    accepted with any value and not reported as unknown. *)
 let jsx_fields =
   {
-    known = ["version"; "module"; "preserve"; "mode"; "v3-dependencies"];
-    duplicate_checked = ["version"; "module"; "preserve"];
+    known =
+      ["version"; "module"; "elements"; "preserve"; "mode"; "v3-dependencies"];
+    duplicate_checked = ["version"; "module"; "elements"; "preserve"];
   }
 
 let gentype_fields =
@@ -211,6 +212,24 @@ let is_module_name value =
          | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '\'' | '$' -> true
          | _ -> false)
        value
+
+(* The path of a module, such as MyLib.Jsx. Its first name is that of a file,
+   which can be any file name: the compiler capitalizes it, so "react" and
+   "my-jsx" are modules too. *)
+let module_path path field value =
+  let value = string path field value in
+  match String.split_on_char '.' value with
+  | file_module :: submodules
+    when file_module <> ""
+         && (not (String.contains file_module '/'))
+         && List.for_all is_module_name submodules ->
+    value
+  | _ ->
+    fail path
+      (Printf.sprintf
+         "field \"%s\" must be a module or the path of one, such as \"MyLib\" \
+          or \"MyLib.Jsx\", but it is \"%s\""
+         field value)
 
 let compiler_flags path field = function
   | `List values ->

@@ -41,11 +41,8 @@ module Error_message_utils_support = struct
           ~width:80
 
   let setup () =
-    Error_message_utils.configured_jsx_module ()
-    := Some
-         (match !((Js_config.current ()).jsx_module) with
-         | React -> "React"
-         | Generic {module_name} -> module_name)
+    Error_message_utils.set_configured_jsx_module
+      (Js_config.string_of_jsx_module !((Js_config.current ()).jsx_module))
 end
 
 let set_abs_input_name sourcefile =
@@ -282,6 +279,9 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
           (Js_config.current ()).jsx_module := Js_config.jsx_module_of_string i;
           if is_generic then (Js_config.current ()).jsx_version := Some Jsx_v4),
       "*internal* Set jsx module" );
+    ( "-bs-jsx-elements",
+      string_call (fun i -> (Js_config.current ()).jsx_elements := Some i),
+      "*internal* Set the module of the jsx host elements" );
     ( "-bs-jsx-mode",
       string_call ignore,
       "*internal* Set jsx mode, this is no longer used and is a no-op." );

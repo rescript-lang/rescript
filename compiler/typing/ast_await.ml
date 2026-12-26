@@ -1,5 +1,7 @@
-let create_await_expression (e : Parsetree.expression) =
-  let loc = {e.pexp_loc with loc_ghost = true} in
+(* The call that [await e] is lowered to. [loc] is the location of the whole
+   [await e], so that an error about the awaited value covers the [await]. *)
+let create_await_expression ~loc (e : Parsetree.expression) =
+  let loc = {loc with Location.loc_ghost = true} in
   let unsafe_await =
     Ast_helper.Exp.ident ~loc
       {txt = Ldot (Lident Primitive_modules.promise, "unsafe_await"); loc}
@@ -65,7 +67,7 @@ let create_await_module_expression ~module_type_lid (e : Parsetree.module_expr)
     e with
     pmod_desc =
       Pmod_unpack
-        (create_await_expression
+        (create_await_expression ~loc:e.pmod_loc
            (Exp.apply ~loc:e.pmod_loc
               (Exp.ident ~loc:e.pmod_loc
                  {

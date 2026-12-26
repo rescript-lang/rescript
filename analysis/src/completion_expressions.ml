@@ -322,19 +322,15 @@ let pretty_print_fn_template_arg_name ?current_index ~env ~state ~full
     match trailing_elements_of_path with
     | [] | ["t"] -> default_var_name
     | ["unit"] -> "()"
-    (* Special treatment for JsxEvent, since that's a common enough thing
-       used in event handlers. *)
-    | ["JsxEvent"; "synthetic"] -> "event"
-    | ["synthetic"] -> "event"
+    (* Special treatment for the synthetic events of JSX libraries, since
+       they're a common enough thing used in event handlers. *)
+    | ["synthetic"] | [_; "synthetic"] -> "event"
     (* Ignore `t` types, and go for its module name instead. *)
     | [some_name; "t"] | [_; some_name] | [some_name] -> (
       match some_name with
       | "string" | "int" | "float" | "array" | "option" | "bool" ->
         default_var_name
       | some_name when String.length some_name < 30 ->
-        if some_name = "synthetic" then
-          Printf.printf "synthetic! %s\n"
-            (trailing_elements_of_path |> Shared_types.ident);
         (* We cap how long the name can be, so we don't end up with super
            long type names. *)
         (some_name |> Utils.lowercase_first_char) ^ suffix
