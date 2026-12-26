@@ -42,3 +42,7 @@ let rec = 1
 let rec: int = 1
 let f = () => open
 type t = private => int
+
+// A name on the next line would make `type rec` recursive
+type \"rec"
+foo

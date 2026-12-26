@@ -11,9 +11,23 @@
 
   At this point, I'm looking for an uppercased name like `Array` or `Math`
 
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/signature/contextualKeywords.resi:13:3-13
+
+  11 │ let d: int
+  12 │ module type S = {
+  13 │   \"external"
+  14 │   let e: int
+  15 │ }
+
+  I'm not sure what to parse here when looking at "external".
+
 exception _ 
 val a : int
 open _
 val b : int
 val _ : [%rescript.typehole ]
 val c : int
+val d : int
+module type S  = sig val e : int end
