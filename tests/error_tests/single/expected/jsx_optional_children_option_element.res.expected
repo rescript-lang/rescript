@@ -1,0 +1,16 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_optional_children_option_element.res[0m:[2m19:50-74[0m
+
+  17 [2m│[0m 
+  18 [2m│[0m // Children between tags can't be written with `?`
+  [1;31m19[0m [2m│[0m let f = (child: option<React.element>) => <Card>{[1;31mchild->Option.map(x =>[0m
+     [2m│[0m [1;31m x)}</Card>[0m
+  20 [2m│[0m 
+
+  This has type: [1;31moption<React.element>[0m
+  But the record field [1;33mchildren[0m is expected to have type:
+    [1;33mReact.element[0m [2m(defined as[0m [1;33mJsx.element[0m[2m)[0m
+  
+  You need to unwrap this option to its underlying value first, then turn that value into a JSX element.
+  For [1;33mNone[0m, you can use [1;33mReact.null[0m to output nothing into JSX.

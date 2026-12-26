@@ -26,6 +26,9 @@ module Parser : sig
     ?mapper:(Parsetree.expression -> Parsetree.expression option) ->
     Warnings.loc ->
     string option
+
+  val print_expr : Parsetree.expression -> string
+  (** The source of an expression, without its comments *)
 end = struct
   type comment
 
@@ -60,6 +63,8 @@ end = struct
 
   let wrap_in_structure exp =
     [{Parsetree.pstr_desc = Pstr_eval (exp, []); pstr_loc = Location.none}]
+
+  let print_expr exp = !reprint_source (wrap_in_structure exp) [] |> String.trim
 
   let reprint_expr_at_loc ?(mapper = fun _ -> None) loc =
     match parse_expr_at_loc loc with
@@ -208,11 +213,62 @@ let is_variant_type ~(extract_concrete_typedecl : extract_concrete_typedecl)
     | _ -> false
   with _ -> false
 
+let is_jsx_element_type ~env ty =
+  match Ctype.expand_head env ty with
+  | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} -> true
+  | _ -> false
+
 let is_jsx_component_type ~env ty =
   match Ctype.expand_head env ty with
   | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "component", _), _, _)} ->
     true
   | _ -> false
+
+(* Whether the clash in [trace] is that of an option of a JSX element, passed as
+   it is to an optional prop or argument: that takes the option with [?]. The
+   [context] is about the whole value, so an option inside it, such as the
+   return type of a render prop, doesn't count. Neither does a [children] prop,
+   since children between tags can't be written with [?]. *)
+let is_jsx_element_option_for_optional ~env context trace =
+  match (context, trace) with
+  | Some (RecordField {field_name = "children"}), _ -> false
+  | ( Some
+        ( RecordField {optional = true; jsx = Some _}
+        | FunctionArgument {optional = true} ),
+      (_, {Types.desc = Tconstr (path, [ty], _)}) :: _ ) ->
+    Path.same path Predef.path_option && is_jsx_element_type ~env ty
+  | _ -> false
+
+(* The code that passes the option at [loc] to the optional prop or labelled
+   argument [name], or [None] if the source at [loc] is not a whole expression,
+   as when parentheses in it are left out of its location *)
+let optional_value_code ~kind ~name loc =
+  let name =
+    Res_printer.print_ident_like name |> Res_doc.to_string ~width:max_int
+  in
+  match Parser.parse_expr_at_loc loc with
+  | Some (expression, _) ->
+    let value = Parser.print_expr expression in
+    let is_punned = value = name in
+    let code =
+      match (kind, expression) with
+      | `Prop, _ when is_punned -> "?" ^ value
+      | ( `Prop,
+          {
+            pexp_desc = Pexp_ident _ | Pexp_field _ | Pexp_construct _;
+            pexp_attributes = [];
+          } ) ->
+        name ^ "=?" ^ value
+      | `Prop, _ -> name ^ "=?{" ^ value ^ "}"
+      | `Argument, _ when is_punned -> "~" ^ name ^ "?"
+      | `Argument, _ -> "~" ^ name ^ "=?" ^ value
+    in
+    Some (code, is_punned)
+  | None -> None
+
+let print_code_example ppf = function
+  | Some (code, _is_punned) -> fprintf ppf ", like: @{<info>%s@}" code
+  | None -> ()
 
 let get_variant_constructors
     ~(extract_concrete_typedecl : extract_concrete_typedecl) ~env ty =
@@ -479,13 +535,7 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
     )
     when Path.same Predef.path_unit p2 ->
     fprintf ppf "\n\n";
-    let is_jsx_element =
-      match Ctype.expand_head env ty with
-      | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} ->
-        true
-      | _ -> false
-    in
-    if is_jsx_element then
+    if is_jsx_element_type ~env ty then
       fprintf ppf
         "  - Did you forget to wrap this + adjacent JSX in a JSX fragment \
          (@{<info><></>@})?\n\
@@ -523,15 +573,10 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       Some
         ( {desc = Tconstr (p, type_params, _)},
           {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} )
-    ) -> (
+    )
+    when not (is_jsx_element_option_for_optional ~env type_clash_context trace)
+    -> (
     (* Looking for a JSX element but got something else *)
-    let is_jsx_element ty =
-      match Ctype.expand_head env ty with
-      | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} ->
-        true
-      | _ -> false
-    in
-
     let print_jsx_msg ?(extra = "") name target_fn =
       fprintf ppf
         "@,\
@@ -557,7 +602,7 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
          For @{<info>None@}, you can use @{<info>%s@} to output nothing into \
          JSX.@,"
         (with_configured_jsx_module "null")
-    | [tp] when Path.same p Predef.path_array && is_jsx_element tp ->
+    | [tp] when Path.same p Predef.path_array && is_jsx_element_type ~env tp ->
       print_jsx_msg
         ~extra:
           (" (for example by using a pipe: ->"
@@ -606,13 +651,12 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
        Possible solutions: @,\
        - Unwrap the option from the value you're passing in@,\
        - If you really do want to pass the optional value, prepend the value \
-       with @{<info>?@} to show you want to pass the option, like: \
-       @{<info>%s=?%s@}"
-      field_name field_name
-      (Parser.extract_text_at_loc loc)
-  | ( Some (FunctionArgument {optional = true}),
+       with @{<info>?@} to show you want to pass the option%a"
+      field_name print_code_example
+      (optional_value_code ~kind:`Prop ~name:field_name loc)
+  | ( Some (FunctionArgument {optional = true; name}),
       Some ({desc = Tconstr (p, _, _)}, _) )
-    when Path.same Predef.path_option p ->
+    when Path.same Predef.path_option p -> (
     fprintf ppf
       "@,\
        @,\
@@ -622,10 +666,22 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       \       @,\
        Possible solutions: @,\
        - Unwrap the option from the value you're passing in@,\
-       - If you really do want to pass the optional value, prepend the value \
-       with @{<info>?@} to show you want to pass the option, like: \
-       @{<info>?%s@}"
-      (Parser.extract_text_at_loc loc)
+       - If you really do want to pass the optional value, ";
+    let code =
+      Option.bind name (fun name ->
+          optional_value_code ~kind:`Argument ~name loc)
+    in
+    match code with
+    | Some (_, true) ->
+      fprintf ppf
+        "add @{<info>?@} after the argument's name to show you want to pass \
+         the option%a"
+        print_code_example code
+    | Some (_, false) | None ->
+      fprintf ppf
+        "prepend the value with @{<info>?@} to show you want to pass the \
+         option%a"
+        print_code_example code)
   | Some BracedIdent, Some (_, ({desc = Tconstr (_, _, _)} as t))
     when is_record_type ~extract_concrete_typedecl ~env t ->
     fprintf ppf

@@ -3595,12 +3595,13 @@ and parse_async_arrow_expression ?(arrow_attrs = []) p =
   parse_es6_arrow_expression ~async:true ~arrow_attrs p
 
 and parse_await_expression p =
-  let await_loc = mk_loc (Parser.start_pos p) (Parser.end_pos p) in
+  let start_pos = Parser.start_pos p in
   Parser.expect Await p;
   let token_prec = Token.precedence MinusGreater in
   let expr = parse_binary_expr ~context:OrdinaryExpr p token_prec in
+  (* The operand's location can end before its closing parenthesis or brace *)
   Ast_helper.Exp.await
-    ~loc:{expr.pexp_loc with loc_start = await_loc.loc_start}
+    ~loc:(mk_loc start_pos (Parser.position p))
     ~attrs:[] expr
 
 and parse_try_expression p =
