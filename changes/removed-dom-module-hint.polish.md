@@ -1,0 +1,1 @@
+- Explain that `Dom`, `Dom_storage`, `Dom_storage2`, `Blob` and `File` were removed from the standard library when code still uses them, and say what to use instead.
