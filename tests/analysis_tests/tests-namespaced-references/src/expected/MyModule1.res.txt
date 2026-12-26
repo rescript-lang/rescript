@@ -1,7 +1,7 @@
 References src/MyModule1.res 2:30
 [cmt] Found incremental cmt: MyModule1-MyNamespace.cmt
-[cmt] Found incremental cmt: MyModule2-MyNamespace.cmt
 [cmt] Found incremental cmt: MyModule1-MyNamespace.cmt
+[cmt] Found incremental cmt: MyModule2-MyNamespace.cmt
 [cmt] Found incremental cmt: MyNamespace.cmt
 [
   {
