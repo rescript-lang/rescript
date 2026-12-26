@@ -692,10 +692,6 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
            excluded)
         e1
     | _ -> assert false)
-  | Phash -> (
-    match args with
-    | [_; _; _; _] -> E.runtime_call Primitive_modules.hash "hash" args
-    | _ -> assert false)
   | Phash_mixint -> (
     match args with
     | [_; _] -> E.runtime_call Primitive_modules.hash "hash_mix_int" args

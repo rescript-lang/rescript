@@ -221,7 +221,6 @@ let primitive ppf = function
     fprintf ppf "import[%s]" (String.concat "." (bundle :: path))
   | Pinit_mod -> fprintf ppf "#init_mod"
   | Pupdate_mod -> fprintf ppf "#update_mod"
-  | Phash -> fprintf ppf "hash"
   | Phash_mixint -> fprintf ppf "hash_mix_int"
   | Phash_mixstring -> fprintf ppf "hash_mix_string"
   | Phash_finalmix -> fprintf ppf "hash_final_mix"

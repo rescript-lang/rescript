@@ -82,8 +82,7 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
   (* Test if the (integer) argument is outside an interval *)
   (* Operations on big arrays: (unsafe, #dimensions, kind, layout) *)
   (* Compile time constants *)
-  | Pstringadd | Ptemplate _ | Phash | Phash_mixstring | Phash_mixint
-  | Phash_finalmix
+  | Pstringadd | Ptemplate _ | Phash_mixstring | Phash_mixint | Phash_finalmix
   | Praw_js_code
       {code_info = Exp (Js_function _ | Js_literal _) | Stmt Js_stmt_comment} ->
     true
