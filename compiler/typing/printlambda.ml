@@ -193,8 +193,6 @@ let primitive ppf = function
   | Pbigintmin -> fprintf ppf "min"
   | Pbigintmax -> fprintf ppf "max"
   | Pstringlength -> fprintf ppf "string.length"
-  | Pstringrefu -> fprintf ppf "string.unsafe_get"
-  | Pstringrefs -> fprintf ppf "string.get"
   | Pstringcomp cmp -> comparison ppf "string" cmp
   | Pstringorder -> fprintf ppf "compare"
   | Pstringmin -> fprintf ppf "min"

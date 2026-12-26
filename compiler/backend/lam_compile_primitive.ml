@@ -374,10 +374,6 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
     | [e1; e2] -> E.or_ e1 e2
     | _ -> assert false)
   | Pstringlength -> E.string_length (Ext_list.singleton_exn args)
-  | Pstringrefs | Pstringrefu -> (
-    match args with
-    | [_; _] -> E.runtime_call Primitive_modules.string "getChar" args
-    | _ -> assert false)
   (* polymorphic operations *)
   | Pobjcomp cmp -> (
     match args with

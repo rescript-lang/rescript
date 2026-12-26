@@ -278,10 +278,6 @@ let assert_json_interpolation_is_a_tagged_template () =
 let assert_int_equal expected actual =
   OUnit.assert_equal ~printer:string_of_int expected actual
 
-let assert_code_point_at string index expected =
-  OUnit.assert_equal ~printer:Ext_obj.dump expected
-    (String_literal.code_point_at_utf16_index string index)
-
 let semantic_string s = Lambda.const (Lambda.Const_string s)
 
 let template_segment source =
@@ -292,16 +288,10 @@ let template_segment source =
 let template_literal source =
   Js_exp_make.template_literal (template_segment source)
 
-let lam_int i = Lambda.const (Lambda.Const_int (Int32.of_int i))
-
 let assert_lam_int expected = function
   | Lambda.Lconst (Lambda.Const_int i) ->
     OUnit.assert_equal ~printer:Int32.to_string (Int32.of_int expected) i
   | _ -> OUnit.assert_failure "expected a folded Lambda integer"
-
-let assert_lam_char expected = function
-  | Lambda.Lconst (Lambda.Const_char actual) -> assert_int_equal expected actual
-  | _ -> OUnit.assert_failure "expected a folded Lambda character"
 
 let typed_string s =
   match Typecore.constant (Ast_helper.Const.string s) with
@@ -822,13 +812,6 @@ b|}
            assert_int_equal 1 (String_literal.utf16_length "é");
            assert_int_equal 2 (String_literal.utf16_length "😀");
            assert_int_equal 4 (String_literal.utf16_length "a😀b") );
-         ( "codePointAt with UTF-16 indices" >:: fun _ ->
-           assert_code_point_at "a😀b" (-1) None;
-           assert_code_point_at "a😀b" 0 (Some 0x61);
-           assert_code_point_at "a😀b" 1 (Some 0x1f600);
-           assert_code_point_at "a😀b" 2 (Some 0xde00);
-           assert_code_point_at "a😀b" 3 (Some 0x62);
-           assert_code_point_at "a😀b" 4 None );
          ( "byte offsets of UTF-16 indices" >:: fun _ ->
            let offset = String_literal.utf8_offset_of_utf16_index "aé😀b" in
            assert_int_equal 0 (offset 0);
@@ -856,15 +839,6 @@ b|}
              ~args:[semantic_string "a😀b"]
              Location.none
            |> assert_lam_int 4 );
-         ( "Lambda string indexing uses codePointAt semantics" >:: fun _ ->
-           Lambda.prim ~primitive:Lambda.Pstringrefs
-             ~args:[semantic_string "a😀b"; lam_int 1]
-             Location.none
-           |> assert_lam_char 0x1f600;
-           Lambda.prim ~primitive:Lambda.Pstringrefu
-             ~args:[semantic_string "a😀b"; lam_int 2]
-             Location.none
-           |> assert_lam_char 0xde00 );
          ( "JS string length uses UTF-16 units" >:: fun _ ->
            match
              (Js_exp_make.string_length (Js_exp_make.str "a😀b")).expression_desc

@@ -68,11 +68,11 @@ let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
     | Pfield (_, (Fld_record _ | Fld_record_inline _ | Fld_record_extension _))
     | Pdebugger | Psetfield _ | Pduprecord | Precord_rest _ | Pjs_call _
     | Pjsx _ | Pjs_object_get _ | Pjs_object_set _ | Praise | Pobjcomp _
-    | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Pstringrefu
-    | Pstringrefs | Parraylength | Parrayrefu | Parraysetu | Parrayrefs
-    | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod
-    | Pcreate_extension _ | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
-    | Pdict_spread | Parray_spread | Plist_spread ->
+    | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Parraylength
+    | Parrayrefu | Parraysetu | Parrayrefs | Pdict_has | Pawait | Pimport _
+    | Pinit_mod | Pupdate_mod | Pcreate_extension _ | Praw_js_code _
+    | Pjs_fn_method | Ptagged_template _ | Pdict_spread | Parray_spread
+    | Plist_spread ->
       false)
   | Llet _ | Lletrec _ | Lapply _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
   | Lstaticcatch _ | Ltrywith _ | Ltryfinally _ | Lsequence _ | Lwhile _
