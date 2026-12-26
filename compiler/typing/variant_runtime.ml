@@ -31,10 +31,67 @@ module Instance = struct
     | Array -> "Array"
     | Class {name} -> class_name_to_string name
 
-  let is_subclass t ~of_ =
-    match (t, of_) with
-    | Class {ancestors}, Class {name} -> List.mem name ancestors
-    | (Array | Class _), _ -> false
+  let of_unresolved_module {module_} =
+    match module_ with
+    | Module module_ -> External_ffi_types.is_package_relative_path module_
+    | Global | File _ -> false
+
+  (* A class of a chain as a node of the graph [extends] builds: the class
+     itself, or for a class [of_unresolved_module] the class with the
+     superclasses the chain states after it. The same path can name two
+     classes there, so it is the declaration that identifies the class, and
+     every chain through a declaration states the declaration's
+     superclasses after its class. Two declarations that state the same
+     superclasses become one node, which links to what each of them links
+     to, so it closes no cycle. *)
+  let node name rest =
+    if of_unresolved_module name then (name, rest) else (name, [])
+
+  (* Each class of the chain with the next one, its superclass: for Input with
+     ancestors Element and Node, (Input, Element) and (Element, Node) *)
+  let links = function
+    | Array -> []
+    | Class {name; ancestors} ->
+      let rec link sub = function
+        | [] -> []
+        | super :: rest ->
+          let super = node super rest in
+          (sub, super) :: link super rest
+      in
+      link (node name ancestors) ancestors
+
+  let extends instances =
+    let direct = Hashtbl.create 16 and reached = Hashtbl.create 16 in
+    List.iter
+      (fun (sub, super) -> Hashtbl.add direct sub super)
+      (List.sort_uniq compare (List.concat_map links instances));
+    (* The superclasses of a class are looked up for many pairs, so they are
+       computed once *)
+    let superclasses name =
+      match Hashtbl.find_opt reached name with
+      | Some found -> found
+      | None ->
+        let found = Hashtbl.create 8 in
+        let rec visit name =
+          List.iter
+            (fun super ->
+              if not (Hashtbl.mem found super) then (
+                Hashtbl.replace found super ();
+                visit super))
+            (Hashtbl.find_all direct name)
+        in
+        visit name;
+        Hashtbl.replace reached name found;
+        found
+    in
+    let node_of = function
+      | Array -> None
+      | Class {name; ancestors} -> Some (node name ancestors)
+    in
+    fun sub ~of_ ->
+      match (node_of sub, node_of of_) with
+      | Some sub, Some super -> Hashtbl.mem (superclasses sub) super
+      | (Some _ | None), _ -> false
 end
 
 (* Type of the runtime representation of an untagged block (case with payload) *)

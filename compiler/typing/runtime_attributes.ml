@@ -11,6 +11,9 @@ type untagged_error =
   | DuplicateLiteral of string
   | SameLiteralValue of string * string
   | ConstructorMoreThanOneArg of string
+  | ContradictingSuperclasses of (string * string) * (string * string)
+      (** two cases, each with its class: by the types of all cases together,
+          each class is a subclass of the other *)
 
 (* Why a syntactically valid [@instanceOf] path is still not accepted *)
 and unsupported_class =
@@ -108,7 +111,13 @@ let report_error ppf =
         "The literal " ^ literal ^ " is the same JavaScript value as " ^ earlier
         ^ "."
       | ConstructorMoreThanOneArg name ->
-        "Constructor " ^ name ^ " has more than one argument.")
+        "Constructor " ^ name ^ " has more than one argument."
+      | ContradictingSuperclasses ((case1, class1), (case2, class2)) ->
+        Printf.sprintf
+          "The types of its cases contradict each other about cases %s and %s. \
+           They make %s a subclass of %s, but also %s a subclass of %s. One of \
+           the declarations states a wrong superclass."
+          case1 case2 class1 class2 class2 class1)
   | TagFieldNameConflict (constructor_name, field_name, runtime_value) ->
     fprintf ppf
       "Constructor \"%s\": the @tag name \"%s\" conflicts with the runtime \

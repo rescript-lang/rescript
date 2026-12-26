@@ -47,17 +47,27 @@ let clauses ~same ~shares arms =
          shares key1 key2 && same body1 body2))
 
 (* A subclass is checked before its superclasses, otherwise the declaration
-   order decides *)
-let rec subclasses_first = function
-  | [] -> []
-  | instances ->
-    let first =
-      List.find
-        (fun i ->
-          not (List.exists (fun j -> Instance.is_subclass j ~of_:i) instances))
-        instances
-    in
-    first :: subclasses_first (List.filter (fun i -> i <> first) instances)
+   order decides. The variant's own cases say which class is a subclass of
+   which, all of them together (see [Instance.extends]). *)
+let subclasses_first (instances : Instance.t list) =
+  let is_subclass = Instance.extends instances in
+  let rec order = function
+    | [] -> []
+    | instances ->
+      (* There is always one without a subclass left: two cases are never each
+         other's subclass, since [Variant_layout.check_invariant] rejects such
+         a variant. One case can still be a subclass of itself, through
+         contradicting declarations of a class that is no case. *)
+      let first =
+        List.find
+          (fun i ->
+            not
+              (List.exists (fun j -> j <> i && is_subclass j ~of_:i) instances))
+          instances
+      in
+      first :: order (List.filter (fun i -> i <> first) instances)
+  in
+  order instances
 
 (* The payload cases, after the literals: one [switch (typeof x)] over the
    primitive kinds, whose default is an [if] chain over the classes

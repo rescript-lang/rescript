@@ -3860,16 +3860,6 @@ let rec names_class ?(fuel = 100) env t =
    type and the superclasses its declaration states *)
 let stated_classes (name, ancestors) = name :: ancestors
 
-(* A class of a relative module, as in [@module("./shapes.js")], is found
-   from the file that declares the type. In a package the class names that
-   file ([File]); without one it keeps the path as written, which does not say
-   which file that is, so two declarations with the same path may name two
-   classes. *)
-let class_of_relative_module (name : Variant_runtime.Instance.class_name) =
-  match name.module_ with
-  | Module module_ -> External_ffi_types.is_package_relative_path module_
-  | Global | File _ -> false
-
 (* What the class rule says of [(t1 :> t2)] *)
 type class_coercion =
   | Stated  (** [t1] states every class [t2] states: the coercion holds *)
@@ -3884,7 +3874,8 @@ type class_coercion =
     }  (** [missing], nonempty: the classes [t2] states and [t1] does not *)
   | Relative_module of Variant_runtime.Instance.class_name
       (** [t1] states the classes of [t2] as written, but this one is of a
-          relative module, which no other declaration is known to state *)
+          relative module, which no other declaration is known to state
+          ([Variant_runtime.Instance.of_unresolved_module]) *)
 
 (* The class rule for [t1] a class type and [t2] that names a class, see
    [names_class]; [None] where it does not apply. *)
@@ -3899,7 +3890,10 @@ let class_coercion env t1 t2 =
     with
     | _ :: _ as missing -> Some (Not_stated {source; target; missing})
     | [] -> (
-      match List.find_opt class_of_relative_module (stated_classes target) with
+      match
+        List.find_opt Variant_runtime.Instance.of_unresolved_module
+          (stated_classes target)
+      with
       | Some relative -> Some (Relative_module relative)
       | None -> Some Stated))
   | _ -> None
