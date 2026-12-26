@@ -29,3 +29,11 @@ type u = {type: string, mutable: bool, mutable mutable: bool}
 let u = {type: "a", mutable: true}
 let v = u.type
 let w = #true
+
+// A comment can put the field on the line after the `.`, where a reserved
+// word is a keyword: the field keeps its escape
+let x = r. // field
+\"type"
+r. // field
+\"type" = 1
+let y = r. /* field */ \"type"
