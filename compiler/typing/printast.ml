@@ -53,6 +53,9 @@ let fmt_jsx_tag_name f (x : jsx_tag_name loc) =
 let fmt_string_loc f (x : string loc) =
   fprintf f "\"%s\" %a" x.txt fmt_location x.loc
 
+let fmt_string_literal_loc f (x : String_literal.string_literal loc) =
+  fprintf f "\"%s\" %a" (String_literal.string_source x.txt) fmt_location x.loc
+
 let fmt_char_option f = function
   | None -> fprintf f "None"
   | Some c -> fprintf f "Some %c" c
@@ -486,7 +489,7 @@ and expression i ppf x =
 
 and dict_entry i ppf = function
   | Pdict_entry (key, e) ->
-    line i ppf "Pdict_entry %a\n" fmt_string_loc key;
+    line i ppf "Pdict_entry %a\n" fmt_string_literal_loc key;
     expression (i + 1) ppf e
   | Pdict_spread e ->
     line i ppf "Pdict_spread\n";
@@ -817,7 +820,8 @@ and label_decl i ppf ({pld_name; pld_mutable; pld_type; pld_loc} as ld) =
   core_type (i + 1) ppf pld_type
 
 and dict_pattern_entry i ppf {pdp_key; pdp_pattern; pdp_optional} =
-  line i ppf "%a%s\n" fmt_string_loc pdp_key (if pdp_optional then "?" else "");
+  line i ppf "%a%s\n" fmt_string_literal_loc pdp_key
+    (if pdp_optional then "?" else "");
   pattern (i + 1) ppf pdp_pattern
 
 and longident_x_pattern i ppf {lid = li; x = p; opt} =

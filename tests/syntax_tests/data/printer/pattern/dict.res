@@ -56,3 +56,10 @@ let _ = switch someDict {
   } | dict{"c": x, "d": y} => x
 | _ => 0
 }
+
+// Keys keep the spelling of their escapes
+let _ = switch someDict {
+| dict{"a\nb": x} | dict{"\"q\"": x, "\u0041": ?None} => x
+| dict{"\\": x, "é": _} => x
+| _ => 0
+}

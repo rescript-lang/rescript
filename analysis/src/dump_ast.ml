@@ -115,7 +115,8 @@ let rec print_pattern pattern ~pos ~indentation =
     ^ (List.map
          (fun {Parsetree.pdp_key; pdp_pattern} ->
            add_indentation (indentation + 1)
-           ^ str pdp_key.txt ^ ": "
+           ^ str (String_literal.string_source pdp_key.txt)
+           ^ ": "
            ^ print_pattern pdp_pattern ~pos ~indentation:(indentation + 1))
          entries
       |> String.concat "\n")
@@ -218,7 +219,9 @@ and print_expr_item expr ~pos ~indentation =
           match entry with
           | Parsetree.Pdict_entry (key, expr) ->
             (key |> print_loc_denominator_loc ~pos)
-            ^ "\"" ^ key.txt ^ "\": "
+            ^ "\""
+            ^ String_literal.string_source key.txt
+            ^ "\": "
             ^ print_expr_item expr ~pos ~indentation:(indentation + 1)
           | Pdict_spread expr ->
             "..." ^ print_expr_item expr ~pos ~indentation:(indentation + 1))

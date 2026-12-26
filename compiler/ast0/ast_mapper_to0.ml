@@ -996,7 +996,8 @@ module P = struct
       in
       variant ~loc ~attrs l arg
     | Ppat_dict entries ->
-      (* v0 has no dict patterns: they're record patterns with a marker *)
+      (* v0 has no dict patterns: they're record patterns with a marker, whose
+         labels are the source of the keys *)
       sub.pat sub
         (Ast_helper.Pat.record ~loc:p.ppat_loc
            ~attrs:
@@ -1005,7 +1006,13 @@ module P = struct
            (List.map
               (fun {pdp_key; pdp_pattern; pdp_optional} ->
                 {
-                  lid = {pdp_key with txt = Longident.Lident pdp_key.txt};
+                  lid =
+                    {
+                      pdp_key with
+                      txt =
+                        Longident.Lident
+                          (String_literal.string_source pdp_key.txt);
+                    };
                   x = pdp_pattern;
                   opt = pdp_optional;
                 })

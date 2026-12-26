@@ -133,10 +133,13 @@ let remove_template_attr attrs =
 let semantic_string semantic =
   Pt.Pconst_string (String_literal.string_from_semantic semantic)
 
-let source_string ~loc source =
+let string_literal_of_source ~loc source =
   match String_literal.string_from_source source with
-  | Some payload -> Pt.Pconst_string payload
+  | Some payload -> payload
   | None -> Loc_report.raise_errorf ~loc "Invalid string escape sequence"
+
+let source_string ~loc source =
+  Pt.Pconst_string (string_literal_of_source ~loc source)
 
 let template_source_from0 = function
   | source, Some ("js" | "*j") -> source
@@ -662,9 +665,7 @@ module E = struct
             pexp_attributes = [];
           } -> (
           match map_constant ~loc:key_loc key with
-          | Pt.Pconst_string key ->
-            Some
-              ({txt = String_literal.string_semantic key; loc = key_loc}, value)
+          | Pt.Pconst_string key -> Some ({txt = key; loc = key_loc}, value)
           | _ -> None)
         | _ -> None
       in
@@ -1589,7 +1590,12 @@ module P = struct
              in
              {
                Pt.pdp_key =
-                 {txt = Longident.last lid.txt; loc = sub.location sub lid.loc};
+                 {
+                   txt =
+                     string_literal_of_source ~loc:lid.loc
+                       (Longident.last lid.txt);
+                   loc = sub.location sub lid.loc;
+                 };
                pdp_pattern = {p1 with ppat_attributes = attrs};
                pdp_optional = optional;
              })

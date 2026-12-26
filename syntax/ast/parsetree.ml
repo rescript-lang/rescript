@@ -207,9 +207,10 @@ and record_pat_rest = {
   rest_type: core_type option;
 }
 
-(* "k": P, or "k": ?P *)
+(* "k": P, or "k": ?P. The key keeps its source spelling, like a string
+   constant. *)
 and dict_pattern_entry = {
-  pdp_key: string loc;
+  pdp_key: String_literal.string_literal loc;
   pdp_pattern: pattern;
   pdp_optional: bool;
 }
@@ -445,7 +446,8 @@ and expression_desc =
 and 'a record_element = {lid: Longident.t loc; x: 'a; opt: bool (* optional *)}
 
 and dict_entry =
-  | Pdict_entry of string loc * expression (* "k": E *)
+  | Pdict_entry of String_literal.string_literal loc * expression
+    (* "k": E. The key keeps its source spelling, like a string constant. *)
   | Pdict_spread of expression (* ...E *)
 
 and spread_kind = Spread_array | Spread_list
