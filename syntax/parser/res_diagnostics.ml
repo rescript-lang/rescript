@@ -32,6 +32,16 @@ let default_unexpected token =
   "I'm not sure what to parse here when looking at \"" ^ Token.to_string token
   ^ "\"."
 
+(* Whether a keyword is a reserved word, which is a name only when escaped.
+   [open], [exception] and [external] are keywords where they start a
+   declaration on a line of its own, and names elsewhere without an escape. *)
+let is_reserved_word token =
+  Token.is_keyword token
+  &&
+  match token with
+  | Open | Exception | External -> false
+  | _ -> true
+
 let reserved_keyword token =
   let token_txt = Token.to_string token in
   "`" ^ token_txt ^ "` is a reserved keyword. Keywords need to be escaped: \\\""
@@ -44,7 +54,7 @@ let explain t =
     | Lident lident ->
       let guess = String.capitalize_ascii lident in
       "Did you mean `" ^ guess ^ "` instead of `" ^ lident ^ "`?"
-    | t when Token.is_keyword t ->
+    | t when is_reserved_word t ->
       let token = Token.to_string t in
       "`" ^ token ^ "` is a reserved keyword."
     | _ ->
@@ -55,7 +65,7 @@ let explain t =
     | Uident uident ->
       let guess = String.uncapitalize_ascii uident in
       "Did you mean `" ^ guess ^ "` instead of `" ^ uident ^ "`?"
-    | t when Token.is_keyword t ->
+    | t when is_reserved_word t ->
       let token = Token.to_string t in
       "`" ^ token ^ "` is a reserved keyword. Keywords need to be escaped: \\\""
       ^ token ^ "\""
@@ -121,11 +131,11 @@ let explain t =
          to supply a name before `in`?"
       | EqualGreater, (PatternMatchCase, _) :: _ ->
         "I was expecting a pattern to match on before the `=>`"
-      | token, _ when Token.is_keyword t -> reserved_keyword token
+      | token, _ when is_reserved_word t -> reserved_keyword token
       | token, _ -> default_unexpected token)
     | _ ->
       (* TODO: match on circumstance to verify Lident needed ? *)
-      if Token.is_keyword t then
+      if is_reserved_word t then
         "`" ^ name
         ^ "` is a reserved keyword. Keywords need to be escaped: \\\""
         ^ Token.to_string t ^ "\""
