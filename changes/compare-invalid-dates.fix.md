@@ -1,0 +1,1 @@
+- Fix `==` treating an invalid `Date` as equal to any other date, and `compare` on dates returning `NaN` or numbers too large for an `int`.

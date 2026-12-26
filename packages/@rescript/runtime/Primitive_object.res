@@ -33,6 +33,11 @@ module O = {
   external hasOwnProperty: (t, key) => bool = "call"
 
   @get_index external get_value: (t, key) => t = ""
+
+  /* Dates have no keys of their own, so they are compared by their time. Don't
+     add more classes here, as each one slows down every object comparison: use
+     the type's own comparison functions instead. */
+  @send external getTime: t => float = "getTime"
 }
 
 /** [compare x y] returns [0] if [x] is equal to [y],
@@ -130,7 +135,7 @@ let rec compare = (a: t, b: t): int =>
             if O.isArray(a) {
               aux_same_length((magic(a): array<t>), (magic(b): array<t>), 0, len_a)
             } else if %raw(`a instanceof Date && b instanceof Date`) {
-              %raw(`a - b`)
+              Pervasives.compare(O.getTime(a), O.getTime(b))
             } else {
               aux_obj_compare(a, b)
             }
@@ -254,7 +259,7 @@ let rec equal = (a: t, b: t): bool =>
             if O.isArray(a) {
               aux_equal_length((magic(a): array<t>), (magic(b): array<t>), 0, len_a)
             } else if %raw(`a instanceof Date && b instanceof Date`) {
-              !(Primitive_js_extern.gt(a, b) || Primitive_js_extern.lt(a, b))
+              O.getTime(a) == O.getTime(b)
             } else {
               aux_obj_equal(a, b)
             }
