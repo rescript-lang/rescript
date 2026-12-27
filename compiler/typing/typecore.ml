@@ -2840,10 +2840,13 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     type_function ~async loc sexp.pexp_attributes env ty_expected params
       sfun_body
   | Pexp_regexp {pattern; flags} ->
-    let path, _ = Typetexp.find_type env loc Ast_literal.Lid.regexp_id in
+    let regexp_type =
+      Typetexp.transl_simple_type env false
+        (Ast_helper.Typ.constr ~loc {txt = Ast_literal.Lid.regexp_id; loc} [])
+    in
     raw ~is_function:false
       (Raw_js.regexp ~loc ~pattern ~flags)
-      (newconstr path [])
+      regexp_type.ctyp_type
   | Pexp_template {source_segments; values} ->
     begin_def ();
     let segments : Asttypes.template_segment list =
