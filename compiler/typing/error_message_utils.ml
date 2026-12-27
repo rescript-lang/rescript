@@ -251,6 +251,29 @@ let is_jsx_type ~env name ty =
 
 let is_jsx_element_type ~env ty = is_jsx_type ~env "element" ty
 
+(* The path of the value [name] of the configured JSX module, if that module is
+   in scope and declares it as a JSX element, such as [null], or, given
+   [argument], as a function that makes one from a value of the type
+   [argument], such as [string]. *)
+let configured_jsx_value ?argument ~env name =
+  match !(configured_jsx_module ()) with
+  | None -> None
+  | Some module_name -> (
+    try
+      let _, {Types.val_type} =
+        Env.lookup_value (Ldot (Longident.parse module_name, name)) env
+      in
+      let gives_element =
+        match (argument, Ctype.expand_head env val_type) with
+        | Some argument, {desc = Tarrow ([{lbl = Nolabel; typ}], result)} ->
+          Ctype.moregeneral env true typ argument
+          && is_jsx_element_type ~env result
+        | Some _, _ -> false
+        | None, ty -> is_jsx_element_type ~env ty
+      in
+      if gives_element then Some (module_name ^ "." ^ name) else None
+    with _ -> None)
+
 let is_jsx_component_type ~env ty = is_jsx_type ~env "component" ty
 
 (* Whether the clash in [trace] is that of an option of a JSX element, passed as
@@ -615,7 +638,7 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       (match suggested_rewrite with
       | Some rewrite -> rewrite
       | None -> "")
-  | _, Some ({desc = Tconstr (p, type_params, _)}, expected)
+  | _, Some (({desc = Tconstr (p, type_params, _)} as ty), expected)
     when is_convertible_to_jsx_element p
          && is_jsx_element_type ~env expected
          && (not
@@ -623,47 +646,46 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
          && not (is_concrete_type ~extract_concrete_typedecl ~env expected) -> (
     (* Looking for a JSX element but got something else. A JSX module may also
        declare [element] as a variant; the hints for variants fit it better. *)
-    let print_jsx_msg ?(extra = "") name target_fn =
-      fprintf ppf
-        "@,\
-         @,\
-         In JSX, all content must be JSX elements. You can convert %s to a JSX \
-         element with @{<info>%s@}%s.@,"
-        name target_fn extra
+    (* A JSX module needs none of the functions the hints name, so a hint
+       without its function is left out. *)
+    let print_jsx_msg ?(extra = fun _ -> "") name =
+      configured_jsx_value ~argument:ty ~env name
+      |> Option.iter (fun target_fn ->
+          fprintf ppf
+            "@,\
+             @,\
+             In JSX, all content must be JSX elements. You can convert %s to a \
+             JSX element with @{<info>%s@}%s.@,"
+            name target_fn (extra target_fn))
     in
 
     match type_params with
-    | _ when Path.same p Predef.path_int ->
-      print_jsx_msg "int" (with_configured_jsx_module "int")
-    | _ when Path.same p Predef.path_string ->
-      print_jsx_msg "string" (with_configured_jsx_module "string")
-    | _ when Path.same p Predef.path_float ->
-      print_jsx_msg "float" (with_configured_jsx_module "float")
+    | _ when Path.same p Predef.path_int -> print_jsx_msg "int"
+    | _ when Path.same p Predef.path_string -> print_jsx_msg "string"
+    | _ when Path.same p Predef.path_float -> print_jsx_msg "float"
     | [_] when Path.same p Predef.path_option ->
       fprintf ppf
         "@,\
          @,\
          You need to unwrap this option to its underlying value first, then \
-         turn that value into a JSX element.@,\
-         For @{<info>None@}, you can use @{<info>%s@} to output nothing into \
-         JSX.@,"
-        (with_configured_jsx_module "null")
+         turn that value into a JSX element.@,";
+      configured_jsx_value ~env "null"
+      |> Option.iter
+           (fprintf ppf
+              "For @{<info>None@}, you can use @{<info>%s@} to output nothing \
+               into JSX.@,")
     | [tp] when Path.same p Predef.path_array && is_jsx_element_type ~env tp ->
-      print_jsx_msg
-        ~extra:
-          (" (for example by using a pipe: ->"
-          ^ with_configured_jsx_module "array"
-          ^ ".")
-        "array"
-        (with_configured_jsx_module "array")
+      print_jsx_msg "array" ~extra:(fun target_fn ->
+          " (for example by using a pipe: ->" ^ target_fn ^ ")")
     | [_] when Path.same p Predef.path_array ->
-      fprintf ppf
-        "@,\
-         @,\
-         You need to convert each item in this array to a JSX element first, \
-         then use @{<info>%s@} to convert the array of JSX elements into a \
-         single JSX element.@,"
-        (with_configured_jsx_module "array")
+      configured_jsx_value ~argument:(Predef.type_array expected) ~env "array"
+      |> Option.iter
+           (fprintf ppf
+              "@,\
+               @,\
+               You need to convert each item in this array to a JSX element \
+               first, then use @{<info>%s@} to convert the array of JSX \
+               elements into a single JSX element.@,")
     | _ -> ())
   | ( Some (RecordField {optional = true; field_name; jsx = None}),
       Some ({desc = Tconstr (p, _, _)}, _) )
@@ -956,7 +978,7 @@ let type_clash_context_from_function sexp sfunct =
     Some (MathOperator {for_float = true; operator; is_constant})
   | Pexp_ident {txt = Lident (("/" | "*" | "+" | "-") as operator)} ->
     Some (MathOperator {for_float = false; operator; is_constant})
-  | _ -> if Ast_await.is_await_expr sexp then Some Await else None
+  | _ -> None
 
 let type_clash_context_for_function_argument ~label type_clash_context sarg0 =
   match type_clash_context with

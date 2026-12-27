@@ -54,10 +54,13 @@ let record_fields_of_payload payload =
 
 let jsx_config_string key payload =
   List.find_map
-    (fun ({lid; x = expression} : _ Parsetree.record_element) ->
+    (fun ({lid; x = expression} : Parsetree.expression Parsetree.record_element)
+       ->
       match lid.txt with
       | Longident.Lident name when name = key ->
-        semantic_string_of_expression expression
+        Option.map
+          (fun value -> Location.mkloc value expression.pexp_loc)
+          (semantic_string_of_expression expression)
       | _ -> None)
     (record_fields_of_payload payload)
 

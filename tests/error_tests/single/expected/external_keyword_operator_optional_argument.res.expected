@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/external_keyword_operator_optional_argument.res[0m:[2m2:1-58[0m
+
+  1 [2m│[0m // typeof() is not valid JavaScript.
+  [1;31m2[0m [2m│[0m [1;31m@val external typeof: (~value: int=?) => string = "typeof"[0m
+  3 [2m│[0m 
+
+  Without @module and @scope, the name of this external is a global, which cannot be named like the keyword "typeof". To read a property of the global object of that name, write @scope("globalThis") external ... = "typeof".

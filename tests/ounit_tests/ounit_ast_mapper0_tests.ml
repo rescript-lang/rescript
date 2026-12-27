@@ -678,41 +678,34 @@ let test_dynamic_import_keeps_await_attributes _ =
   | Pmod_unpack
       {
         pexp_desc =
-          Pexp_apply
+          Pexp_await
             {
-              args =
-                [
-                  ( _,
-                    {
-                      pexp_desc =
-                        Pexp_apply
+              pexp_desc =
+                Pexp_apply
+                  {
+                    args =
+                      [
+                        ( _,
                           {
-                            args =
-                              [
-                                ( _,
-                                  {
+                            pexp_desc =
+                              Pexp_constraint
+                                ( {
                                     pexp_desc =
-                                      Pexp_constraint
-                                        ( {
-                                            pexp_desc =
-                                              Pexp_pack
-                                                {
-                                                  pmod_desc =
-                                                    Pmod_constraint
-                                                      ( {
-                                                          pmod_desc =
-                                                            Pmod_ident _;
-                                                          pmod_attributes;
-                                                        },
-                                                        _ );
-                                                };
-                                          },
-                                          _ );
-                                  } );
-                              ];
-                          };
-                    } );
-                ];
+                                      Pexp_pack
+                                        {
+                                          pmod_desc =
+                                            Pmod_constraint
+                                              ( {
+                                                  pmod_desc = Pmod_ident _;
+                                                  pmod_attributes;
+                                                },
+                                                _ );
+                                        };
+                                  },
+                                  _ );
+                          } );
+                      ];
+                  };
             };
       } ->
     OUnit.assert_equal ["warning"] (attr_names pmod_attributes)

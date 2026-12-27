@@ -288,7 +288,7 @@ let iter_expression f e =
         (function
           | Pspread_item e | Pspread e -> expr e)
         elements
-    | Pexp_await _ -> assert false (* should be handled earlier *)
+    | Pexp_await e -> expr e
     | Pexp_jsx_element _ ->
       raise (Error (e.pexp_loc, Env.empty, Jsx_not_enabled))
   and case {pc_lhs = _; pc_guard; pc_rhs} =
@@ -380,6 +380,8 @@ let check_polyvar_name env loc name =
 (* The type [ty option], created at the current level *)
 
 let type_option ty = newty (Tconstr (Predef.path_option, [ty], ref Mnil))
+
+let type_promise ty = newty (Tconstr (Predef.path_promise, [ty], ref Mnil))
 
 let mkexp exp_desc exp_type exp_loc exp_env =
   {exp_desc; exp_type; exp_loc; exp_env; exp_extra = []; exp_attributes = []}
@@ -2168,9 +2170,28 @@ and is_nonexpansive_opt = function
   | None -> true
   | Some e -> is_nonexpansive e
 
-(* Approximate the type of an expression, for better recursion *)
+(* The names of the modules that [pat] unpacks, added to [names] *)
+let add_unpacked_modules pat names =
+  let names = ref names in
+  let pat_iter (iter : Ast_iterator.iterator) (p : Parsetree.pattern) =
+    (match p.ppat_desc with
+    | Ppat_unpack {txt} -> names := txt :: !names
+    | _ -> ());
+    Ast_iterator.default_iterator.pat iter p
+  in
+  let iter = {Ast_iterator.default_iterator with pat = pat_iter} in
+  iter.pat iter pat;
+  !names
 
-let rec approx_type env sty =
+(* Approximate the type of an expression, for better recursion.
+
+   [env] lacks what the expression itself binds. [local_names] are the types
+   and modules among that, as in [(type a, module(M: S), x: a): M.t => ...],
+   and the type parameters of its binding, as in [let rec f: type a. ...]. A
+   type that uses one is unknown here, even if [env] has another type or
+   module of that name. *)
+
+let rec approx_type ~local_names env sty =
   match sty.ptyp_desc with
   | Ptyp_arrow {params; ret = sty} ->
     newty
@@ -2187,24 +2208,41 @@ let rec approx_type env sty =
                    (if is_optional p then type_option (newvar ()) else newvar ());
                })
              params,
-           approx_type env sty ))
-  | Ptyp_tuple args -> newty (Ttuple (List.map (approx_type env) args))
+           approx_type ~local_names env sty ))
+  | Ptyp_tuple args ->
+    newty (Ttuple (List.map (approx_type ~local_names env) args))
+  | Ptyp_constr (lid, _)
+    when List.mem (List.hd (Longident.flatten lid.txt)) local_names ->
+    newvar ()
   | Ptyp_constr (lid, ctl) -> (
     try
       let path = Env.lookup_type lid.txt env in
       let decl = Env.find_type path env in
       if List.length ctl <> decl.type_arity then raise Not_found;
-      let tyl = List.map (approx_type env) ctl in
+      let tyl = List.map (approx_type ~local_names env) ctl in
       newconstr path tyl
     with Not_found -> newvar ())
-  | Ptyp_poly (_, sty) -> approx_type env sty
+  | Ptyp_poly (_, sty) -> approx_type ~local_names env sty
   | _ -> newvar ()
 
-let rec type_approx env sexp =
+let rec type_approx ~local_names env sexp =
   match sexp.pexp_desc with
-  | Pexp_braces {expr = e} -> type_approx env e
-  | Pexp_let (_, _, e) -> type_approx env e
-  | Pexp_fun {params; body} ->
+  | Pexp_braces {expr = e} -> type_approx ~local_names env e
+  | Pexp_let (_, bindings, e) ->
+    let local_names =
+      List.fold_right
+        (fun {pvb_pat} -> add_unpacked_modules pvb_pat)
+        bindings local_names
+    in
+    type_approx ~local_names env e
+  | Pexp_fun {newtypes; params; body; async} ->
+    let local_names =
+      List.fold_right
+        (fun {p_pat} -> add_unpacked_modules p_pat)
+        params
+        (List.map (fun ({txt}, _) -> txt) newtypes @ local_names)
+    in
+    let ty_body = type_approx ~local_names env body in
     newty
       (Tarrow
          ( List.map
@@ -2216,16 +2254,18 @@ let rec type_approx env sexp =
                     else newvar ());
                })
              params,
-           type_approx env body ))
-  | Pexp_match (_, {pc_rhs = e} :: _) -> type_approx env e
-  | Pexp_try (e, _, _) -> type_approx env e
-  | Pexp_tuple l -> newty (Ttuple (List.map (type_approx env) l))
-  | Pexp_ifthenelse (_, e, _) -> type_approx env e
-  | Pexp_ternary (_, e, _) -> type_approx env e
-  | Pexp_sequence (_, e) -> type_approx env e
+           if async then type_promise ty_body else ty_body ))
+  | Pexp_match (_, {pc_lhs; pc_rhs = e} :: _) ->
+    let local_names = add_unpacked_modules pc_lhs local_names in
+    type_approx ~local_names env e
+  | Pexp_try (e, _, _) -> type_approx ~local_names env e
+  | Pexp_tuple l -> newty (Ttuple (List.map (type_approx ~local_names env) l))
+  | Pexp_ifthenelse (_, e, _) -> type_approx ~local_names env e
+  | Pexp_ternary (_, e, _) -> type_approx ~local_names env e
+  | Pexp_sequence (_, e) -> type_approx ~local_names env e
   | Pexp_constraint (e, sty) ->
-    let ty = type_approx env e in
-    let ty1 = approx_type env sty in
+    let ty = type_approx ~local_names env e in
+    let ty1 = approx_type ~local_names env sty in
     (try unify env ty ty1
      with Unify trace ->
        raise
@@ -2234,11 +2274,11 @@ let rec type_approx env sexp =
   | Pexp_coerce (e, sty2) ->
     let approx_ty_opt = function
       | None -> newvar ()
-      | Some sty -> approx_type env sty
+      | Some sty -> approx_type ~local_names env sty
     in
-    let ty = type_approx env e
+    let ty = type_approx ~local_names env e
     and ty1 = approx_ty_opt None
-    and ty2 = approx_type env sty2 in
+    and ty2 = approx_type ~local_names env sty2 in
     (try unify env ty ty1
      with Unify trace ->
        raise
@@ -2535,15 +2575,6 @@ let check_jsx_props ~loc env
     | exception Not_found -> ())
   | _ -> ()
 
-let should_unify_expected_result_before_typing_lowered_apply funct sargs =
-  match (extract_function_name funct, sargs) with
-  | ( Some
-        (Longident.Ldot (Longident.Lident "Primitive_promise", "unsafe_async")),
-      [(Asttypes.Nolabel, _)] ) ->
-    (* Async wrapper *)
-    true
-  | _ -> false
-
 type targs = (Asttypes.arg_label * Typedtree.expression option) list
 
 (* Eliminate an object-field scheme for a read. A declared field payload is
@@ -2817,16 +2848,6 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     let funct =
       type_exp ~deprecated_context:FunctionCall ~context:None env sfunct
     in
-    (if should_unify_expected_result_before_typing_lowered_apply funct sargs
-     then
-       (* The async wrapper is lowered to a regular application, so thread the
-          expected result type into the application before typing its
-          arguments. *)
-       let _, ty_res =
-         filter_arrow_n ~env funct.exp_type
-           (List.map (fun _ -> Asttypes.Nolabel) sargs)
-       in
-       unify_exp_types ~context:None loc env ty_res (instance env ty_expected));
     let ty = instance env funct.exp_type in
     end_def ();
     wrap_trace_gadt_instances env (lower_args env []) ty;
@@ -3836,7 +3857,20 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     raise
       (Error_forward
          (Builtin_attributes.uninterpreted_extension ~loc:name_loc Ast_todo.name))
-  | Pexp_await _ -> (* should be handled earlier *) assert false
+  | Pexp_await spromise ->
+    let ty_res = newvar () in
+    let promise =
+      type_expect ~context:(Some Await) env spromise (type_promise ty_res)
+    in
+    rue
+      {
+        exp_desc = Texp_await promise;
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = ty_res;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
   | Pexp_jsx_element _ ->
     raise (Error (sexp.pexp_loc, Env.empty, Jsx_not_enabled))
 
@@ -3990,7 +4024,7 @@ and type_function ~async loc attrs env ty_expected_
       newty
         (Tarrow
            ( List.map (fun l -> {Types.lbl = l; typ = newvar ()}) labels,
-             newvar () ))
+             if async then type_promise (newvar ()) else newvar () ))
     in
     unify_exp_types ~context:None loc env fun_t ty_expected_;
     fun_t
@@ -4035,6 +4069,15 @@ and type_function ~async loc attrs env ty_expected_
     if has_gadts then
       (correct_levels ty_res, duplicate_ident_types (synth_cases sbody) env)
     else (ty_res, env)
+  in
+  (* The body of an async function has the type its promise resolves to. *)
+  let ty_body =
+    if async then
+      (* [ty_expected] was committed to return a promise. *)
+      match (expand_head env ty_res).desc with
+      | Tconstr (path, [ty], _) when Path.same path Predef.path_promise -> ty
+      | _ -> assert false
+    else ty_res
   in
   let rec is_var spat =
     match spat.Parsetree.ppat_desc with
@@ -4175,13 +4218,13 @@ and type_function ~async loc attrs env ty_expected_
   let body_exp =
     with_reset_control_flow (fun () ->
         let sbody = wrap_unpacks sbody unpacks in
-        let ty_res' = if has_gadts then correct_levels ty_res else ty_res in
-        let exp = type_expect ~context:None body_env sbody ty_res' in
-        {exp with exp_type = instance env ty_res'})
+        let ty_body' = if has_gadts then correct_levels ty_body else ty_body in
+        let exp = type_expect ~context:None body_env sbody ty_body' in
+        {exp with exp_type = instance env ty_body'})
   in
   (if has_gadts then
-     let ty_res' = instance env ty_res in
-     unify_exp ~context:None env body_exp ty_res');
+     let ty_body' = instance env ty_body in
+     unify_exp ~context:None env body_exp ty_body');
   (* Stack the typed default bindings back onto the body, leftmost parameter
      outermost — the same let shape [type_expect] would have produced had the
      lets been part of the body's syntax. *)
@@ -4988,7 +5031,12 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
             }
           | _ -> pat
         in
-        unify_pat env pat (type_approx env binding.pvb_expr))
+        let local_names =
+          match binding.pvb_constraint with
+          | None -> []
+          | Some {pvc_newtypes} -> List.map (fun {txt} -> txt) pvc_newtypes
+        in
+        unify_pat env pat (type_approx ~local_names env binding.pvb_expr))
       pat_list spat_sexp_list;
   (* Polymorphic variant processing *)
   List.iter

@@ -357,6 +357,20 @@ let rec go_to_closing closing_token state =
     Parser.next state;
     go_to_closing closing_token state
 
+(* Whether the current token is on the line that the previous token ends on, or
+   on a later line that is indented more than that one *)
+let is_same_line_or_indented state =
+  let previous = Parser.position state in
+  let current = Parser.start_pos state in
+  let src = state.Parser.source in
+  let rec indentation offset =
+    match src.[offset] with
+    | ' ' | '\t' -> 1 + indentation (offset + 1)
+    | _ -> 0
+  in
+  current.pos_lnum = previous.pos_lnum
+  || current.pos_cnum - current.pos_bol > indentation previous.pos_bol
+
 let is_es6_arrow_functor p =
   Parser.peek p = Lparen
   && Parser.lookahead p (fun state ->
@@ -1708,9 +1722,10 @@ and parse_ternary_expr left_operand p =
 (* After `(...):` outside a ternary, distinguish an arrow return type from a
    type-constrained expression (e.g. `(async(1): int)`, `[(1, 2): (int, int)]`,
    `unpack((x): s with type t = int)`). A valid return type followed by `=>`,
-   `{`, `->`, or a same-line expression body (other than `with` in `unpack`)
-   commits to arrow parsing so a missing `=>` still reports
-   `Did you forget a '=>' here?`. *)
+   `{`, `->`, or an expression body (other than `with` in `unpack`) commits to
+   arrow parsing so a missing `=>` still reports
+   `Did you forget a '=>' here?`. The body is on the same line, or on a later one
+   and indented, unlike the statement after `let x = (1, 2): (int, int)`. *)
 and has_arrow_return_type ~in_ternary state =
   (not in_ternary)
   &&
@@ -1730,8 +1745,7 @@ and has_arrow_return_type ~in_ternary state =
       | Lbrace | MinusGreater -> typ_ok
       | token
         when typ_ok
-             && (Parser.start_pos state).pos_lnum
-                == (Parser.position state).pos_lnum
+             && is_same_line_or_indented state
              && token <> Lident "with"
              && Grammar.is_expr_start token ->
         true

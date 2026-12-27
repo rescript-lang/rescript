@@ -321,7 +321,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%makedict", Pmakedict);
       ("%dict_has", Pdict_has);
       (* promise *)
-      ("%await", Pawait);
       (* module *)
       (* hash *)
       ("%hash_mix_int", Phash_mixint);
@@ -1288,7 +1287,9 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         default_function_attribute with
         inline = Translattribute.get_inline_attribute e.exp_attributes;
         async;
-        return_unit;
+        (* The promise of an async function resolves to what the body returns,
+           so [async () => await f()] keeps its [return]. *)
+        return_unit = return_unit && not async;
         directive;
         one_unit_arg;
       }
@@ -1606,6 +1607,8 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     for_of param (transl_exp iterable) (transl_exp body)
   | Texp_for_await_of (param, _, iterable, body) ->
     for_await_of param (transl_exp iterable) (transl_exp body)
+  | Texp_await promise ->
+    prim ~primitive:Pawait ~args:[transl_exp promise] e.exp_loc
   | Texp_object_literal fields ->
     let labels =
       List.map

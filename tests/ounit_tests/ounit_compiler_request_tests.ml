@@ -1301,6 +1301,17 @@ let state_boundary_tests _context =
       check
         (contains_text after_source_flags.stderr "Warning number 39")
         "source-level compiler flags are reset between requests";
+      List.iter
+        (fun flag ->
+          let _, not_a_module =
+            run root ~extra:["-bs-jsx"; "4"; flag; "./CustomJsx"] "Mapped.res"
+          in
+          expect_code 2 not_a_module;
+          check
+            (contains_text not_a_module.stderr
+               (flag ^ " must be a module or the path of one"))
+            (flag ^ " rejects a value that is not the path of a module"))
+        ["-bs-jsx-module"; "-bs-jsx-elements"];
       write root "Mapped.res" "let mapped = 1\n";
       let _, mapped =
         run root ~extra:["-bs-source-map"; "linked"] "Mapped.res"
@@ -1514,6 +1525,7 @@ let concurrent_jsx_diagnostic_tests _context =
            type component<'props> = Jsx.component<'props>\n\
            external component: componentLike<'props, element> => \
            component<'props> = \"%component_identity\"\n\
+           external string: string => element = \"%identity\"\n\
            @module(\"react/jsx-runtime\")\n\
            external jsx: (component<'props>, 'props) => element = \"jsx\"\n\
            type fragmentProps = {children?: element}\n\

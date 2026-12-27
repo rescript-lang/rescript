@@ -252,6 +252,41 @@ let destruct_pattern (body : Lambda.t) params args =
     | Some _ | None -> false)
   | _ -> false
 
+let raw_declared (lam : Lambda.t) =
+  let names = ref Set_string.empty in
+  let rec collect (lam : Lambda.t) =
+    match lam with
+    | Lprim
+        {
+          primitive =
+            Praw_js_code {code_info = Stmt (Js_stmt_unknown {declared})};
+        } ->
+      names :=
+        List.fold_left (fun names n -> Set_string.add n names) !names declared
+    | _ -> Lambda_traverse.iter collect lam
+  in
+  collect lam;
+  !names
+
+(* The JavaScript globals that the externals called in [lam] read *)
+let external_globals lam =
+  let names = ref Set_string.empty in
+  let rec collect (lam : Lambda.t) =
+    (match lam with
+    | Lprim {primitive = Pjs_call {ffi} | Pjsx {jsx_ffi = ffi}} ->
+      Option.iter
+        (fun name -> names := Set_string.add name !names)
+        (External_ffi_types.global_root ffi)
+    | _ -> ());
+    Lambda_traverse.iter collect lam
+  in
+  collect lam;
+  !names
+
+let find_raw_declared declared lam =
+  if Set_string.is_empty declared then None
+  else Set_string.choose_opt (Set_string.inter declared (external_globals lam))
+
 let rec has_raw_code_reading_variables (lam : Lambda.t) =
   match lam with
   | Lprim {primitive = Praw_js_code raw} -> Js_raw_info.may_read_variables raw

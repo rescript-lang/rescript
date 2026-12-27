@@ -76,11 +76,23 @@
 
 
   [1;33mWarning number 113[0m
-  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m60:23-50[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m62:29-45[0m
 
-  58 [2m│[0m 
-  59 [2m│[0m // Raw code can name a variable or a %%raw declaration of this module.
-  [1;33m60[0m [2m│[0m @inline let rawCode = [1;33m(): int => %raw(`helper(1)`)[0m
-  61 [2m│[0m 
+  60 [2m│[0m %%raw(`function rawHelper(x) { return x }`)
+  61 [2m│[0m @val external rawHelper: int => int = "rawHelper"
+  [1;33m62[0m [2m│[0m @inline let usesRawHelper = [1;33mx => rawHelper(x)[0m
+  63 [2m│[0m 
+  64 [2m│[0m // Raw code can name a variable or a %%raw declaration of this module.
+
+  This @inline function is not inlined in other modules: it uses rawHelper from this module's %%raw code.
+
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m65:23-50[0m
+
+  63 [2m│[0m 
+  64 [2m│[0m // Raw code can name a variable or a %%raw declaration of this module.
+  [1;33m65[0m [2m│[0m @inline let rawCode = [1;33m(): int => %raw(`helper(1)`)[0m
+  66 [2m│[0m 
 
   This @inline function is not inlined in other modules: it contains raw JavaScript code.

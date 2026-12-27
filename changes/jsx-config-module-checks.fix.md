@@ -1,0 +1,1 @@
+- Report a `module_` or `elements` of `@@jsxConfig` that cannot be the path of a module, such as `./OwnJsx`, at the attribute, and name a function such as `MyJsx.string` in a hint about JSX elements only when the JSX module declares it.

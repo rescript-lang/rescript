@@ -46,7 +46,9 @@ type exp =
 
 type raw_kind = Raw_re | Raw_exp | Raw_program
 
-type stmt = Js_stmt_comment | Js_stmt_unknown
+(* [declared] lists the names a raw program declares at its toplevel (see
+   {!Classify_function.classify_stmt}). *)
+type stmt = Js_stmt_comment | Js_stmt_unknown of {declared: string list}
 
 type code_info = Exp of exp | Stmt of stmt
 
@@ -67,4 +69,4 @@ let may_read_variables {code_info} =
   match code_info with
   | Exp (Js_literal {reads_undefined}) -> reads_undefined
   | Stmt Js_stmt_comment -> false
-  | Exp (Js_function _ | Js_exp_unknown) | Stmt Js_stmt_unknown -> true
+  | Exp (Js_function _ | Js_exp_unknown) | Stmt (Js_stmt_unknown _) -> true

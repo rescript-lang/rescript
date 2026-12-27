@@ -110,6 +110,12 @@ let is_js_value_keyword = function
   | "this" | "null" | "true" | "false" | "arguments" | "eval" -> true
   | _ -> false
 
+(* Keywords that can be followed by an argument in parentheses, which reads like
+   a call: operators such as [typeof(x)], and [import(x)] *)
+let is_js_keyword_operator = function
+  | "await" | "delete" | "import" | "new" | "typeof" | "void" -> true
+  | _ -> false
+
 let is_js_identifier name =
   let is_start = function
     | 'A' .. 'Z' | 'a' .. 'z' | '_' | '$' -> true

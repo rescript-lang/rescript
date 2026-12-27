@@ -204,6 +204,7 @@ let expr sub {exp_extra; exp_desc; exp_env; _} =
     sub.expr sub exp1;
     sub.expr sub exp2
   | Texp_template {values} -> List.iter (sub.expr sub) values
+  | Texp_await exp -> sub.expr sub exp
   | Texp_tagged_template {tag; values} ->
     sub.expr sub tag;
     List.iter (sub.expr sub) values

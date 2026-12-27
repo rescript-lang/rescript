@@ -178,10 +178,7 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
           (fun (name, nt_attrs) -> (name, self.attributes self nt_attrs))
           newtypes
       in
-      let mapped =
-        Ast_helper.Exp.fun_ ~loc:e.pexp_loc ~attrs ~async ~newtypes params body
-      in
-      Ast_async.make_function_async ~async mapped
+      Ast_helper.Exp.fun_ ~loc:e.pexp_loc ~attrs ~async ~newtypes params body
     | Meth_callback _, pexp_attributes ->
       (* FIXME: does it make sense to have a label for [this] ? *)
       async_context := async;
@@ -464,10 +461,7 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
     result
   | _ -> (
     match result.pexp_desc with
-    | Pexp_await e ->
-      check_await ~async_context ~loc;
-      Ast_await.create_await_expression ~loc e
-    | Pexp_for_await_of _ ->
+    | Pexp_await _ | Pexp_for_await_of _ ->
       check_await ~async_context ~loc;
       result
     | _ -> result)

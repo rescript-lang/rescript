@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_config_elements_not_a_path.res[0m:[2m1:54-63[0m
+
+  [1;31m1[0m [2m│[0m @@jsxConfig({version: 4, module_: "react", elements: [1;31m"./OwnDom"[0m})
+  2 [2m│[0m let x = <div />
+  3 [2m│[0m 
+
+  In @@jsxConfig, `elements` must be a module or the path of one, such as "MyLib" or "MyLib.Jsx", but it is "./OwnDom".

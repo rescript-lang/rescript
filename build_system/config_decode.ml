@@ -215,7 +215,8 @@ let is_module_name value =
 
 (* The path of a module, such as MyLib.Jsx. Its first name is that of a file,
    which can be any file name: the compiler capitalizes it, so "react" and
-   "my-jsx" are modules too. *)
+   "my-jsx" are modules too. [Js_config.is_module_path] in the compiler checks
+   the values of [@@jsxConfig] in the same way. *)
 let module_path path field value =
   let value = string path field value in
   match String.split_on_char '.' value with

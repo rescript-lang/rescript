@@ -1,0 +1,1 @@
+- Report a missing `=>` again when the function body is on the line after the return type.

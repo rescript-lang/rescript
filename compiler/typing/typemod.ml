@@ -1804,7 +1804,8 @@ and type_structure funct_body anchor env sstr =
       Builtin_attributes.warning_attribute x;
       (if txt = "jsxConfig" then
          match Ast_payload.jsx_config_module payload with
-         | Some name -> Error_message_utils.set_configured_jsx_module name
+         | Some {txt = name} ->
+           Error_message_utils.set_configured_jsx_module name
          | None -> ());
       (Tstr_attribute x, [], env)
   in
