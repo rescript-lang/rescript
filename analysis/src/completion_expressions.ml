@@ -31,12 +31,20 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
            ~first_char_before_cursor_no_white ~pos
     with
     | Some _ as item_with_cursor -> item_with_cursor
+    | None when loc_has_cursor head.pexp_loc ->
+      (* Inside the element, not at a new one: `list{f(a, <com>)}` *)
+      None
     | None ->
       tail |> traverse_expr ~expr_path ~first_char_before_cursor_no_white ~pos)
   | Pexp_construct ({txt = Lident "[]"}, {txt = []}) ->
-    (* The end of a list literal, which holds the cursor at a new element:
-       `list{<com>}` or `list{a, <com>}` *)
-    some_if_has_cursor ("", [Completable.NList] @ expr_path)
+    (* The end of a list literal, whose location is that of the whole literal.
+       The cursor is at a new element after the opening brace or a comma:
+       `list{<com>}` or `list{a, <com>}`, but not `list{a}<com>` *)
+    if
+      first_char_before_cursor_no_white = Some '{'
+      || first_char_before_cursor_no_white = Some ','
+    then some_if_has_cursor ("", [Completable.NList] @ expr_path)
+    else None
   | Pexp_construct ({txt = Lident txt}, {txt = []}) ->
     some_if_has_cursor (txt, expr_path)
   | Pexp_variant (label, {txt = []}) ->
