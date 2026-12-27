@@ -23,9 +23,6 @@ let string_of_opt_payload p =
   | Some s -> s
   | None -> ""
 
-let uninterpreted_extension ~loc name =
-  Loc_report.errorf ~loc "Uninterpreted extension '%s'." name
-
 let rec error_of_extension ext =
   match ext with
   | {txt = "error" as txt; loc}, p -> (
@@ -53,7 +50,7 @@ let rec error_of_extension ext =
         | _ -> Loc_report.error ~loc ~sub:(sub_from inner) msg)
       | None -> Loc_report.errorf ~loc "Invalid syntax for extension '%s'." txt)
     | _ -> Loc_report.errorf ~loc "Invalid syntax for extension '%s'." txt)
-  | {txt; loc}, _ -> uninterpreted_extension ~loc txt
+  | {txt; loc}, _ -> Loc_report.errorf ~loc "Uninterpreted extension '%s'." txt
 
 let cat s1 s2 =
   if s2 = "" then s1

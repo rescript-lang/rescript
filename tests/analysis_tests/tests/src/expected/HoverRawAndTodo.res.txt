@@ -1,0 +1,24 @@
+Hover src/HoverRawAndTodo.res 0:40
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nRegExp.t\n```\n\n---\n\n```\n \n```\n```rescript\n@instanceOf(\"RegExp\") type Stdlib_RegExp.t\n```\nGo to: [Type definition](Stdlib_RegExp.resi#L11,1)\n"
+  }
+}
+
+Hover src/HoverRawAndTodo.res 3:31
+{
+  "contents": { "kind": "markdown", "value": "```rescript\nint => int\n```" }
+}
+
+Hover src/HoverRawAndTodo.res 6:39
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\n(int, int) => int\n```"
+  }
+}
+
+Hover src/HoverRawAndTodo.res 9:27
+{ "contents": { "kind": "markdown", "value": "```rescript\nstring\n```" } }
+

@@ -44,10 +44,8 @@ type exp =
   *)
   | Js_exp_unknown
 
-type raw_kind = Raw_re | Raw_exp | Raw_program
-
 (* [declared] lists the names a raw program declares at its toplevel (see
-   {!Classify_function.classify_stmt}). *)
+   {!Classify_function.classify_program}). *)
 type stmt = Js_stmt_comment | Js_stmt_unknown of {declared: string list}
 
 type code_info = Exp of exp | Stmt of stmt

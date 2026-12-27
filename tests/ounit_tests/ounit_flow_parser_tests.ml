@@ -8,6 +8,10 @@ let parse_expression source =
   let env = Parser_env.init_env None source in
   do_parse env Parse.expression false
 
+let statements code =
+  let source = Raw_js.of_raw_source (Raw_string (Location.mknoloc code)) in
+  (Raw_js.statements source).code_info
+
 let suites =
   __FILE__
   >::: [
@@ -47,16 +51,17 @@ let suites =
              OUnit.assert_bool __LOC__ (_end.column >= start.column)
            | [] -> OUnit.assert_failure "expected a parser error" );
          ( __LOC__ >:: fun _ ->
-           OUnit.assert_equal Js_raw_info.Js_stmt_comment
-             (Classify_function.classify_stmt "// only a comment");
+           OUnit.assert_equal (Js_raw_info.Stmt Js_stmt_comment)
+             (statements "// only a comment");
            OUnit.assert_equal
-             (Js_raw_info.Js_stmt_unknown {declared = []})
-             (Classify_function.classify_stmt "console.log('hello')") );
+             (Js_raw_info.Stmt (Js_stmt_unknown {declared = []}))
+             (statements "console.log('hello')") );
          ( __LOC__ >:: fun _ ->
            let declared source =
-             match Classify_function.classify_stmt source with
-             | Js_stmt_unknown {declared} -> List.sort compare declared
-             | Js_stmt_comment -> OUnit.assert_failure "expected code"
+             match statements source with
+             | Stmt (Js_stmt_unknown {declared}) -> List.sort compare declared
+             | Stmt Js_stmt_comment | Exp _ ->
+               OUnit.assert_failure "expected code"
            in
            OUnit.assert_equal ~printer:(String.concat ", ")
              ["a"; "b"; "c"; "d"; "e"; "f"; "g"; "h"; "i"; "j"; "k"]

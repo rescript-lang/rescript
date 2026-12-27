@@ -489,6 +489,11 @@ let expr ~env ~(extra : extra) (iter : Tast_iterator.iterator)
           (loc, desc, (), false)))
   | Texp_constant constant ->
     add_loc_item extra expression.exp_loc (Constant constant)
+  (* The code of [%%raw] is not an expression, so it has no type to show *)
+  | Texp_raw {js = {code_info = Stmt _}} -> ()
+  | Texp_raw _ | Texp_todo _ ->
+    add_loc_item extra expression.exp_loc
+      (Typed ("", expression.exp_type, NotFound))
   (* Skip unit and list literals *)
   | Texp_construct ({txt = Lident ("()" | "::"); loc}, _, _args)
     when loc.loc_end.pos_cnum - loc.loc_start.pos_cnum <> 2 ->

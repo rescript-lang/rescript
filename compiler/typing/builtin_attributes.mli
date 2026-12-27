@@ -54,9 +54,6 @@ val deprecated_of_str : Parsetree.structure -> string option
 
 val error_of_extension : Parsetree.extension -> Loc_report.error
 
-val uninterpreted_extension : loc:Location.t -> string -> Loc_report.error
-(** The error for an extension that nothing interpreted. *)
-
 val warning_attribute : Parsetree.attribute -> unit
 (** Apply the warning settings of a [@warning] or [@warnerror] attribute, and
     report a malformed payload and a [@ppwarning]. Other attributes are

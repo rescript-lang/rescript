@@ -131,15 +131,6 @@ let classify ?(check : (Location.t * int) option) (source : string) :
   | Some _, [] | None, [] -> classify_exp prog
   | None, _ :: _ -> Js_exp_unknown
 
-let classify_raw (code : string) : Js_raw_info.t =
-  let prog, errors, ends_in_line_comment = parse_exp code in
-  let kind =
-    match errors with
-    | [] -> classify_exp prog
-    | _ :: _ -> Js_exp_unknown
-  in
-  {code; code_info = Exp kind; ends_in_line_comment}
-
 let rec pattern_names acc ((_, pattern) : (_, _) Flow_ast.Pattern.t) =
   match pattern with
   | Identifier {name = _, {name}} -> name :: acc
@@ -259,9 +250,8 @@ let rec statement_names acc ((_, statement) as st : (_, _) Flow_ast.Statement.t)
     statement_names acc declaration
   | _ -> hoisted_vars acc st
 
-let classify_stmt (prog : string) : Js_raw_info.stmt =
-  let result = Parser_flow.parse_program false None prog in
-  match fst result with
+let classify_program (prog : _ Flow_ast.Program.t) : Js_raw_info.stmt =
+  match prog with
   | _loc, {statements = []} -> Js_stmt_comment
   | _loc, {statements} ->
     Js_stmt_unknown {declared = List.fold_left statement_names [] statements}

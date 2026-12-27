@@ -22,23 +22,6 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-val local_external_apply :
-  Location.t ->
-  pval_prim:string ->
-  pval_type:Parsetree.core_type ->
-  Parsetree.expression list ->
-  Parsetree.expression_desc
-(**
-   [local_module loc ~pval_prim ~pval_type args]
-   generate such code 
-   {[
-     let module J = struct 
-       external unsafe_expr : pval_type = pval_prim 
-     end in 
-     J.unsafe_expr args
-   ]}
-*)
-
 val inline_const_of_expression :
   Parsetree.expression -> External_ffi_types.inline_const option
 (** The constant an [@inline] literal denotes, if it is one an [@inline]

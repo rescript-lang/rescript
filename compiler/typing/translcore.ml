@@ -1358,32 +1358,11 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         match
           transl_primitive_application e.exp_loc p e.exp_env prim_type args
         with
-        | None -> (
-          (* an external: expand its FFI spec here; %raw parses and classifies
-         its snippet *)
-          match (p.prim_name, argl) with
-          | "#raw_expr", [Lconst (Const_string code)] ->
-            wrap
-              (prim
-                 ~primitive:(Praw_js_code (Classify_function.classify_raw code))
-                 ~args:[] e.exp_loc)
-          | "#raw_stmt", [Lconst (Const_string code)] ->
-            let kind = Classify_function.classify_stmt code in
-            wrap
-              (prim
-                 ~primitive:
-                   (Praw_js_code
-                      {
-                        code;
-                        code_info = Stmt kind;
-                        ends_in_line_comment = false;
-                      })
-                 ~args:[] e.exp_loc)
-          | ("#raw_expr" | "#raw_stmt"), _ -> assert false
-          | _ ->
-            wrap
-              (transl_external_application e.exp_loc e.exp_env p
-                 ~val_type:prim_vd.val_type argl))
+        | None ->
+          (* an external: expand its FFI spec here *)
+          wrap
+            (transl_external_application e.exp_loc e.exp_env p
+               ~val_type:prim_vd.val_type argl)
         | Some builtin ->
           warn_polymorphic_comparison e.exp_loc builtin argl;
           wrap (mk_builtin builtin argl e.exp_loc))))
@@ -1609,6 +1588,9 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     for_await_of param (transl_exp iterable) (transl_exp body)
   | Texp_await promise ->
     prim ~primitive:Pawait ~args:[transl_exp promise] e.exp_loc
+  | Texp_raw {js} -> prim ~primitive:(Praw_js_code js) ~args:[] e.exp_loc
+  | Texp_todo {throw; message} ->
+    apply (transl_exp throw) [Lambda.const (Const_string message)] e.exp_loc
   | Texp_object_literal fields ->
     let labels =
       List.map

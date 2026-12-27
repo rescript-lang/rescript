@@ -419,7 +419,7 @@ and expression_desc =
   (* for await pattern of iterable_expr do body_expr *)
   | Pexp_regexp of {pattern: string; flags: string}
   (* Literal source without delimiters; escapes and flag order are preserved.
-     Validation happens during frontend lowering, not AST construction. *)
+     The type checker validates it, not AST construction. *)
   | Pexp_template of {source_segments: string loc list; values: expression list}
   (* An ordinary backquoted expression. [source_segments] contains the validated
      text between and around the interpolations, including escape spelling;
@@ -539,10 +539,10 @@ and value_description = {
   pval_name: string loc;
   pval_type: core_type;
   pval_prim: string option;
-      (* The primitive string as written: an intrinsic ("%identity",
-         "#raw_expr") or the JS name of an FFI external. Its FFI attributes
-         stay in [pval_attributes] and on the argument types; the type
-         checker resolves them through [Ast_external.resolve]. *)
+      (* The primitive string as written: an intrinsic ("%identity") or
+         the JS name of an FFI external. Its FFI attributes stay in
+         [pval_attributes] and on the argument types; the type checker
+         resolves them through [Ast_external.resolve]. *)
   pval_jsx_component: jsx_component option;
       (* The [@react.component] annotation, taken out of the attributes when
          the description is built. *)
