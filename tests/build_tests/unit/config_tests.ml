@@ -343,7 +343,7 @@ let compiler_argument_tests =
       let config = Config.load path in
       check
         (List.exists
-           (fun diagnostic -> contains diagnostic "Unknown field 'path'")
+           (fun diagnostic -> contains diagnostic "unknown field 'path'")
            config.diagnostics)
         "the internal path field is ignored as unknown configuration";
       check
@@ -513,7 +513,7 @@ let decoder_semantics_tests =
       let config = Config.load path in
       check
         (List.exists
-           (fun message -> contains message "Unknown field 'future'")
+           (fun message -> contains message "unknown field 'future'")
            config.diagnostics)
         "opaque unknown values remain outside duplicate validation";
       write_file path

@@ -720,6 +720,11 @@ fi
 require_error_contains format-invalid-stdin 'Error formatting <stdin>:'
 require_error_contains format-invalid-stdin \
   'This let-binding misses an expression'
+if grep -F $'\033' "$work/rescript.err" >/dev/null; then
+  echo "format-invalid-stdin: a redirected error has terminal colors" >&2
+  dump_output
+  exit 1
+fi
 checked=$((checked + 1))
 mkdir -p "$work/format-write"
 printf 'let value=1\n' >"$work/format-write/A.res"

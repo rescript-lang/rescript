@@ -567,7 +567,7 @@ if ! (cd "$format_name_mismatch" && "$port" format \
   cat "$work/format-name-mismatch.out" "$work/format-name-mismatch.err" >&2
   exit 1
 fi
-mismatch_warnings=$(grep -c 'Package name mismatch' "$work/format-name-mismatch.err" || true)
+mismatch_warnings=$(grep -c 'package name mismatch' "$work/format-name-mismatch.err" || true)
 if [ "$mismatch_warnings" != 1 ]; then
   echo "format reported a package name mismatch $mismatch_warnings times" >&2
   cat "$work/format-name-mismatch.err" >&2
