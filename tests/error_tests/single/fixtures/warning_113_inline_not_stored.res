@@ -54,3 +54,8 @@ module Constrained: (X: S) => {
 
 // Stored for other modules: no warning.
 @inline let closed = x => x + 1
+
+// An external that names a declaration of this module's raw code.
+%%raw(`function rawHelper(x) { return x }`)
+@val external rawHelper: int => int = "rawHelper"
+@inline let usesRawHelper = x => rawHelper(x)
