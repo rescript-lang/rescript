@@ -3875,24 +3875,22 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
 and print_pexp_fun ~state ~in_callback e cmt_tbl =
   let async, parameters, return_expr = Parsetree_viewer.fun_expr e in
   let attrs_on_arrow = e.pexp_attributes in
+  (* A type constraint on the body is printed as the return type, which has no
+     place for the attributes of the constraint. *)
   let return_expr, typ_constraint =
-    match return_expr.pexp_desc with
-    | Pexp_braces
-        {
-          expr = {pexp_desc = Pexp_constraint (expr, typ)} as constrained;
-          braces_loc;
-        } ->
-      ( Ast_helper.Exp.braces ~braces_loc
-          ~attrs:(constrained.pexp_attributes @ return_expr.pexp_attributes)
-          expr,
+    match return_expr with
+    | {
+     pexp_desc =
+       Pexp_braces
+         {
+           expr = {pexp_desc = Pexp_constraint (expr, typ); pexp_attributes = []};
+           braces_loc;
+         };
+    } ->
+      ( Ast_helper.Exp.braces ~braces_loc ~attrs:return_expr.pexp_attributes expr,
         Some typ )
-    | Pexp_constraint (expr, typ) ->
-      ( {
-          expr with
-          pexp_attributes =
-            List.concat [expr.pexp_attributes; return_expr.pexp_attributes];
-        },
-        Some typ )
+    | {pexp_desc = Pexp_constraint (expr, typ); pexp_attributes = []} ->
+      (expr, Some typ)
     | _ -> (return_expr, None)
   in
   let parameters_doc =

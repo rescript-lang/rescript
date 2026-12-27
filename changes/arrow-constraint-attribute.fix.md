@@ -1,0 +1,1 @@
+- The formatter keeps an attribute on a type constraint in an arrow function's body: `x => @attr (x: int)` is no longer changed to `(x): int => @attr x`.
