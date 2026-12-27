@@ -8,7 +8,8 @@ let f = () => {
   mat1[0] = ma *. m0 +. md *. m1
 }
 
-// an assignment as an operand keeps its parentheses
+// an assignment as an operand keeps its parentheses, also where it wouldn't
+// type check
 (xs[0] = 1)->ignore
 let isUnit = (xs[0] = 1) == ()
 let field = (xs[0] = 1).field
