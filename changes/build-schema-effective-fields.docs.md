@@ -1,0 +1,1 @@
+- The schema of `rescript.json` describes the fields of `gentypeconfig` that the build reads. It no longer lists fields that have no effect, such as `version`, `uncurried` and `ignored-dirs`: editors may now mark them as errors, while the build still only warns and ignores them.
