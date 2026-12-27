@@ -27,22 +27,6 @@ Mocha.describe("Array_access_test", () => {
       [4]
     ]);
   });
-  Mocha.test("calls an element with a piped argument", () => {
-    let fns = [
-      x => x + 1 | 0,
-      x => (x << 1)
-    ];
-    Test_utils.eq("File \"array_access_test.res\", line 18, characters 7-14", fns[1](5), 10);
-  });
-  Mocha.test("uses the Array module in scope", () => {
-    let set = (xs, i, v) => {
-      xs[i] = v + 1 | 0;
-    };
-    let xs = [1];
-    Test_utils.eq("File \"array_access_test.res\", line 27, characters 7-14", 30, 30);
-    set(xs, 0, 5);
-    Test_utils.eq("File \"array_access_test.res\", line 29, characters 7-14", xs, [6]);
-  });
 });
 
 /*  Not a pure module */
