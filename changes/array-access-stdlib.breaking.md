@@ -1,0 +1,1 @@
+- `arr[i]` and `arr[i] = v` always use the standard library's array access, even if another `Array` module is in scope. Call that module's `get` and `set` instead, for example for a custom collection type or with `module Array = Int32Array`. After `open Belt`, `arr[i] = v` now returns `unit` and writes past the end of the array, where it used to return `false` and do nothing.

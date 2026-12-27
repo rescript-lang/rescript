@@ -151,7 +151,10 @@ let spread_call ~loc ~attrs kind elements =
 
 (* v0 has no array access: it's the call it used to be parsed into. The marker
    on [Array.get] or [Array.set] tells it from a call written by hand, which
-   [Ast_mapper_from0] leaves as it is. *)
+   [Ast_mapper_from0] leaves as it is: such a call uses the [Array] module in
+   scope, while an array access always uses the standard library's. So a PPX
+   that removes the marker, or adds attributes to the function, also makes it a
+   call of the module in scope. *)
 let array_access_marker = "res.arrayAccess"
 
 (* Internal Parsetree0 bridge metadata; public res.* attributes pass through. *)
@@ -858,7 +861,9 @@ module E = struct
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
     | Pexp_array_get _ | Pexp_array_set _ ->
       let marker = (Location.mknoloc array_access_marker, PStr []) in
-      sub.expr sub (Ast_array_access.to_call ~function_attrs:[marker] e)
+      sub.expr sub
+        (Ast_array_access.to_call ~module_name:"Array" ~function_attrs:[marker]
+           e)
     | Pexp_object_get (e, s) ->
       send ~loc ~attrs (sub.expr sub e) (quoted_name_loc sub s)
     | Pexp_object_set (e, s, v) ->

@@ -27,6 +27,31 @@ Mocha.describe("Array_access_test", () => {
       [4]
     ]);
   });
+  Mocha.test("ignores an Array module in scope", () => {
+    let set = (xs, i, v) => {
+      xs[i] = v + 1 | 0;
+    };
+    let xs = [1];
+    Test_utils.eq("File \"array_access_test.res\", line 19, characters 7-14", xs[3], undefined);
+    Test_utils.eq("File \"array_access_test.res\", line 20, characters 7-14", 30, 30);
+    xs[0] = 5;
+    Test_utils.eq("File \"array_access_test.res\", line 22, characters 7-14", xs, [5]);
+    set(xs, 0, 5);
+    Test_utils.eq("File \"array_access_test.res\", line 24, characters 7-14", xs, [6]);
+  });
+  Mocha.test("ignores a local module named Stdlib_Array", () => {
+    let xs = [1];
+    let first = xs[0];
+    xs[0] = 3;
+    Test_utils.eq("File \"array_access_test.res\", line 35, characters 7-14", first, 1);
+    Test_utils.eq("File \"array_access_test.res\", line 36, characters 7-14", xs, [3]);
+    Test_utils.eq("File \"array_access_test.res\", line 37, characters 7-14", "wrong", "wrong");
+  });
+  Mocha.test("doesn't need the Array module in scope to have get and set", () => {
+    let xs = [1];
+    xs[1] = 2;
+    Test_utils.eq("File \"array_access_test.res\", line 44, characters 7-14", xs[1], 2);
+  });
 });
 
 /*  Not a pure module */

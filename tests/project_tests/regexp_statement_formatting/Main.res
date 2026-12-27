@@ -40,67 +40,6 @@ let ternaryAndBinary = s => {
   (/a/->RegExp.test(t) && true ? 1 : 0)
 }
 
-module Array = {
-  @get_index external get: (RegExp.t, string) => int = ""
-  @set_index external set: (RegExp.t, string, int) => unit = ""
-}
-
-let arrayAccess = key => {
-  ignore(key)
-  (/a/g[key])
-}
-
-let arrayMutation = (key, value) => {
-  let written = ref(0)
-  module Array = {
-    let set = (regexp, key, value) => {
-      regexp[key] = value
-      written := regexp[key]
-    }
-  }
-  ignore(key)
-  (/a/g[key] = value)
-  written.contents
-}
-
-type field = {mutable value: int}
-type predicate = {test: unit => bool}
-
-let fieldAccess = key => {
-  module Array = {
-    let get = (regexp, key) => {value: regexp->RegExp.test(key) ? 1 : 2}
-  }
-  ignore(key)
-  (/a/[key].value)
-}
-
-let fieldMutation = (key, value) => {
-  let field = {value: 0}
-  module Array = {
-    let get = (regexp, key) => regexp->RegExp.test(key) ? field : {value: -1}
-  }
-  ignore(key)
-  (/a/[key].value = value)
-  field.value
-}
-
-let fieldCall = key => {
-  module Array = {
-    let get = (regexp, key) => {test: () => regexp->RegExp.test(key)}
-  }
-  ignore(key)
-  @warning("-26")
-  /a/[key].test()
-}
-
-let attributedPlaceholder = () => {
-  module Array = {
-    let get = (regexp, _index) => (value, suffix) => regexp->RegExp.test(value ++ suffix)
-  }
-  ignore()
-  @warning("-26") /^a$/[0](_, "a")
-}
-
 let division = a => {
   let b = a / 2 / 3
   b

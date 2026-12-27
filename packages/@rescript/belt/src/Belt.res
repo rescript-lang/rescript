@@ -79,56 +79,9 @@ For example, Belt has the following set modules:
 
 ## Implementation Details
 
-### Array access runtime safety
+### Array access
 
-One common confusion comes from the way Belt handles array access. It differs from than the default standard library's.
-
-## Examples
-
-```rescript
-let letters = ["a", "b", "c"]
-let a = letters[0] // a == "a"
-let capitalA = String.toUpperCase(a)
-let k = letters[10] // Throws an exception! The 10th index doesn't exist.
-```
-
-Because Belt avoids exceptions and returns `options` instead, this code behaves differently:
-
-## Examples
-
-```rescript
-open Belt
-let letters = ["a", "b", "c"]
-let a = letters[0] // a == Some("a")
-let captialA = String.toUpperCase(a) // Type error! This code will not compile.
-let k = letters[10] // k == None
-```
-
-Although we've fixed the problem where `k` throws an exception, we now have a type error when trying to capitalize `a`. There are a few things going on here:
-
-- Reason transforms array index access to the function `Array.get`. So `letters[0]` is the same as `Array.get(letters, 0)`.
-- The compiler uses whichever `Array` module is in scope. If you `open Belt`, then it uses `Belt.Array`.
-- `Belt.Array.get` returns values wrapped in options, so `letters[0] == Some("a")`.
-
-Fortunately, this is easy to fix:
-
-## Examples
-
-```rescript
-open Belt
-let letters = ["a", "b", "c"]
-let a = letters[0]
-
-// Use a switch statement:
-let capitalA = switch a {
-| Some(a) => Some(String.toUpperCase(a))
-| None => None
-}
-
-let k = letters[10] // k == None
-```
-
-With that little bit of tweaking, our code now compiles successfully and is 100% free of runtime errors\!
+`letters[0]` always uses the standard library's `Array`, also after `open Belt`. Call `Belt.Array.get` or `Belt.Array.set` to use Belt's functions.
 
 ### A Special Encoding for Collection Safety
 

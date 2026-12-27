@@ -3,12 +3,12 @@ pos_cursor:[5:31] pos_no_white:[5:30] Found pattern:[5:23->5:33]
 Ppat_construct Some:[5:23->5:27]
 pos_cursor:[5:31] pos_no_white:[5:30] Found pattern:[5:28->5:32]
 pos_cursor:[5:31] pos_no_white:[5:30] Found pattern:[5:29->5:31]
-Completable: Cpattern Value[Array, get](Nolabel, Nolabel)=na->variantPayload::Some($0), recordBody
+Completable: Cpattern Value[Stdlib_Array, get](Nolabel, Nolabel)=na->variantPayload::Some($0), recordBody
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
-ContextPath Value[Array, get](Nolabel, Nolabel)
-ContextPath Value[Array, get]
-Path Array.get
+ContextPath Value[Stdlib_Array, get](Nolabel, Nolabel)
+ContextPath Value[Stdlib_Array, get]
+Path Stdlib_Array.get
 Completable: Cpath Value[Some]
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
@@ -19,12 +19,12 @@ Path Some
 Complete src/ArrayAccess.res 8:12
 pos_cursor:[8:12] pos_no_white:[8:11] Found expr:[8:3->8:12]
 Pexp_apply ...[8:8->8:12] (...[8:3->8:8], ...[8:9->8:12])
-Completable: Cexpression CArgument Value[Array, get]($1)=ind
+Completable: Cexpression CArgument Value[Stdlib_Array, get]($1)=ind
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
-ContextPath CArgument Value[Array, get]($1)
-ContextPath Value[Array, get]
-Path Array.get
+ContextPath CArgument Value[Stdlib_Array, get]($1)
+ContextPath Value[Stdlib_Array, get]
+Path Stdlib_Array.get
 [ { "detail": "int", "kind": 12, "label": "index", "tags": [] } ]
 
 Complete src/ArrayAccess.res 11:16
@@ -81,12 +81,12 @@ pos_cursor:[28:33] pos_no_white:[28:32] Found pattern:[28:25->28:35]
 Ppat_construct Some:[28:25->28:29]
 pos_cursor:[28:33] pos_no_white:[28:32] Found pattern:[28:30->28:34]
 pos_cursor:[28:33] pos_no_white:[28:32] Found pattern:[28:31->28:33]
-Completable: Cpattern Value[Array, get](Nolabel, Nolabel)=na->variantPayload::Some($0), recordBody
+Completable: Cpattern Value[Stdlib_Array, get](Nolabel, Nolabel)=na->variantPayload::Some($0), recordBody
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
-ContextPath Value[Array, get](Nolabel, Nolabel)
-ContextPath Value[Array, get]
-Path Array.get
+ContextPath Value[Stdlib_Array, get](Nolabel, Nolabel)
+ContextPath Value[Stdlib_Array, get]
+Path Stdlib_Array.get
 Completable: Cpath Value[Some]
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib

@@ -2723,6 +2723,55 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         exp_env = env;
       }
   in
+  (* [funct_env] is the environment that the function is looked up in *)
+  let apply ?(funct_env = env) ~partial ~transformed_jsx sfunct sargs =
+    assert (sargs <> []);
+    begin_def ();
+    (* one more level for non-returning functions *)
+    let funct =
+      type_exp ~deprecated_context:Cmt_utils.FunctionCall ~context:None
+        funct_env sfunct
+    in
+    let funct = {funct with exp_env = env} in
+    let ty = instance env funct.exp_type in
+    end_def ();
+    wrap_trace_gadt_instances env (lower_args env []) ty;
+    begin_def ();
+    let total_app = not partial in
+    let context =
+      if transformed_jsx then Some JsxComponent
+      else type_clash_context_from_function sexp sfunct
+    in
+    let args, ty_res, fully_applied =
+      match translate_unified_ops env funct sargs with
+      | Some (targs, result_type) -> (targs, result_type, true)
+      | None -> type_application ~context total_app env funct sargs
+    in
+    end_def ();
+    if transformed_jsx then check_jsx_props ~loc env args;
+    unify_var env (newvar ()) funct.exp_type;
+
+    let mk_apply funct args =
+      rue
+        {
+          exp_desc = Texp_apply {funct; args; partial; transformed_jsx};
+          exp_loc = loc;
+          exp_extra = [];
+          exp_type = ty_res;
+          exp_attributes = sexp.pexp_attributes;
+          exp_env = env;
+        }
+    in
+
+    let is_primitive =
+      match funct.exp_desc with
+      | Texp_ident (_, _, {val_kind = Val_prim _}) -> true
+      | _ -> false
+    in
+
+    if fully_applied && not is_primitive then rue (mk_apply funct args)
+    else rue (mk_apply funct args)
+  in
   let process_optional_label (id, ld, e, opt) =
     let exp_optional_attr = check_optional_attr env ld opt e.pexp_loc in
     if label_is_optional ld && not exp_optional_attr then
@@ -2929,51 +2978,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         exp_attributes = sexp.pexp_attributes;
         exp_env = env;
       }
-  | Pexp_apply {funct = sfunct; args = sargs; partial; transformed_jsx} ->
-    assert (sargs <> []);
-    begin_def ();
-    (* one more level for non-returning functions *)
-    let funct =
-      type_exp ~deprecated_context:FunctionCall ~context:None env sfunct
-    in
-    let ty = instance env funct.exp_type in
-    end_def ();
-    wrap_trace_gadt_instances env (lower_args env []) ty;
-    begin_def ();
-    let total_app = not partial in
-    let context =
-      if transformed_jsx then Some JsxComponent
-      else type_clash_context_from_function sexp sfunct
-    in
-    let args, ty_res, fully_applied =
-      match translate_unified_ops env funct sargs with
-      | Some (targs, result_type) -> (targs, result_type, true)
-      | None -> type_application ~context total_app env funct sargs
-    in
-    end_def ();
-    if transformed_jsx then check_jsx_props ~loc env args;
-    unify_var env (newvar ()) funct.exp_type;
-
-    let mk_apply funct args =
-      rue
-        {
-          exp_desc = Texp_apply {funct; args; partial; transformed_jsx};
-          exp_loc = loc;
-          exp_extra = [];
-          exp_type = ty_res;
-          exp_attributes = sexp.pexp_attributes;
-          exp_env = env;
-        }
-    in
-
-    let is_primitive =
-      match funct.exp_desc with
-      | Texp_ident (_, _, {val_kind = Val_prim _}) -> true
-      | _ -> false
-    in
-
-    if fully_applied && not is_primitive then rue (mk_apply funct args)
-    else rue (mk_apply funct args)
+  | Pexp_apply {funct; args; partial; transformed_jsx} ->
+    apply ~partial ~transformed_jsx funct args
   | Pexp_match (sarg, caselist) ->
     begin_def ();
     let arg = type_exp ~context:None env sarg in
@@ -3794,10 +3800,12 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         exp_attributes = sexp.pexp_attributes;
         exp_env = env;
       }
-  | Pexp_array_get _ | Pexp_array_set _ ->
-    type_expect_ ?deprecated_context ~context ~recarg ?match_context env
-      (Ast_array_access.to_call sexp)
-      ty_expected
+  | Pexp_array_get _ | Pexp_array_set _ -> (
+    (* Without any local modules, [Stdlib_Array] is the compilation unit *)
+    match (Ast_array_access.to_call sexp).pexp_desc with
+    | Pexp_apply {funct; args; partial; transformed_jsx} ->
+      apply ~funct_env:Env.empty ~partial ~transformed_jsx funct args
+    | _ -> assert false)
   | Pexp_object_get (e, met_loc) -> (
     let met = String_literal.string_semantic met_loc.txt in
     let obj = type_exp ~context:None env e in
