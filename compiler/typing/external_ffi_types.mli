@@ -100,6 +100,10 @@ val is_relative : external_decl -> prim_name:string -> bool
 (** Does the declaration refer to a package-relative path? Other modules must
     not inline such an external, since the path is relative to its own file. *)
 
+val global_root : external_decl -> string option
+(** The JavaScript global that the declaration reads its value from, such as
+    ["window"] for ["window.location"]. *)
+
 val inclusion_compatible : t -> t -> bool
 (** [inclusion_compatible impl intf]: can an implementation's spec satisfy an
     interface's spec during signature inclusion? Equal specs always can;

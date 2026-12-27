@@ -97,7 +97,11 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
                   (Set_ident.is_empty
                      (Lambda_traverse.assigned_variables lambda))
               then Some "it updates a local ref or mutable record"
-              else if Lam_closure.is_closed lambda then None
+              else if Lam_closure.is_closed lambda then
+                Option.map
+                  (fun name ->
+                    "it uses " ^ name ^ " from this module's %%raw code")
+                  (Lam_analysis.find_raw_declared meta.raw_declared lambda)
               else
                 (* The first variable that [Lam_closure.is_closed] objects
                    to: other modules are global and fine to name. *)

@@ -204,9 +204,11 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
        persistent_closed_lambda = Some (Lfunction ({params; body} as lfunction));
       }
       (* A body stored in the other module's .cmj: only [@inline] functions
-         and functors store one, and every full call of it is inlined *)
+         and functors store one. Every full call of it is inlined, unless the
+         body reads a global that [%%raw] code of this module shadows. *)
         when List.compare_lengths params args = 0
-             && Lambda.lfunction_can_be_inlined lfunction ->
+             && Lambda.lfunction_can_be_inlined lfunction
+             && Lam_analysis.find_raw_declared meta.raw_declared body = None ->
         (* An argument without side effects that the body reads once takes
            the parameter's place, instead of a binding of its own *)
         let _, param_map =

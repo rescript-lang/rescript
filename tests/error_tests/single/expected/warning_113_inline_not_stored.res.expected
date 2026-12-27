@@ -73,3 +73,14 @@
   37 [2m│[0m // A functor silenced where it is bound: no warning.
 
   This @inline function is inlined only in this module, not in modules that use it: it uses helper, a value of this module.
+
+
+  [1;33mWarning number 113[0m
+  [36m/.../fixtures/warning_113_inline_not_stored.res[0m:[2m61:29-45[0m
+
+  59 [2m│[0m %%raw(`function rawHelper(x) { return x }`)
+  60 [2m│[0m @val external rawHelper: int => int = "rawHelper"
+  [1;33m61[0m [2m│[0m @inline let usesRawHelper = [1;33mx => rawHelper(x)[0m
+  62 [2m│[0m 
+
+  This @inline function is inlined only in this module, not in modules that use it: it uses rawHelper from this module's %%raw code.

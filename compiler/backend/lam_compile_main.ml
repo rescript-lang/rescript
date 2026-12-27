@@ -329,7 +329,12 @@ let compile ?on_optimized_lambda (output_prefix : string)
   let lam = d "deep_flatten" lam in
   let lam = Lam_pass_exits.simplify_exits lam in
   let lam = d "simplify_exits" lam in
-  let meta : Lam_stats.t = Lam_stats.make ~export_idents ~export_ident_sets in
+  let meta : Lam_stats.t =
+    {
+      (Lam_stats.make ~export_idents ~export_ident_sets) with
+      raw_declared = Lam_analysis.raw_declared lam;
+    }
+  in
   (* Inlining rounds. Each collects what is known about the variables of the
      term, inlines with it, and brings the inlined code back to the shape the
      next round expects. They stop at the first round that leaves the term as
