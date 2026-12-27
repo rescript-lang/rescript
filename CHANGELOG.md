@@ -9,19 +9,273 @@
 > - :nail_care: [Polish]
 > - :house: [Internal]
 
-# 13.0.0-alpha.8 (Unreleased)
+# 13.0.0-alpha.8
 
 #### :boom: Breaking Change
 
+- A build fails when the `suffix` in `rescript.json` does not start with `.`, `-` or `_` and end in `.js`, `.mjs`, `.cjs` or `.jsx`, or when `package-specs` is an empty list. Suffixes such as `.ts` and `.tsx` no longer work. Before, `"suffix": "mjs"` wrote files like `Amjs`, and an empty list wrote no JavaScript. https://github.com/rescript-lang/rescript/pull/9672
+- Remove the undocumented runtime module `Primitive_promise`, which only the compiler used. https://github.com/rescript-lang/rescript/pull/9640
+- Remove the undocumented `%await` primitive and the runtime function `Primitive_promise.unsafe_await`. Use `await` instead. https://github.com/rescript-lang/rescript/pull/9639
+- Remove undocumented primitive names that duplicate `%compare`, `%min` and `%max`: `%bs_min`, `%bs_max` and the names for one type, such as `%intorder`, `%intmin` and `%intmax`. https://github.com/rescript-lang/rescript/pull/9627
+- Remove the undocumented `%string_safe_get` and `%string_unsafe_get` primitives and the runtime function `Primitive_string.getChar`. Use `String.codePointAt` instead. https://github.com/rescript-lang/rescript/pull/9626
+- Remove the undocumented `%hash` primitive and the runtime function `Primitive_hash.hash`. Belt's hash maps and sets don't use them. https://github.com/rescript-lang/rescript/pull/9625
+- Async components now call `promise` of the configured JSX module instead of the runtime's `Jsx.promise`. `React` already has it. A custom JSX module (`"jsx": {"module": ...}` or `@@jsxConfig`) must declare it to support async components: `external promise: promise<element> => element = "%identity"`. https://github.com/rescript-lang/rescript/pull/9615
+- Remove the modules `Jsx`, `JsxDOM`, `JsxDOMStyle` and `JsxEvent` from the standard library. JSX libraries now declare these types themselves: with React, use `React` from `@rescript/react`, and `ReactDOM` and `ReactEvent` from `@rescript/react-dom`, which a project with host elements such as `<div>` must now list in its `dependencies`. https://github.com/rescript-lang/rescript/pull/9615
+- Remove the `Dom`, `Dom_storage` and `Dom_storage2` modules and `Stdlib.Blob` and `Stdlib.File` from the standard library. Use the types of a DOM binding library, or declare your own, such as `@instanceOf("Blob") type blob` and `@instanceOf("File") type file = private blob`; a type coerces with `:>` to another declaration of its class when it states all the superclasses that one states. For `Dom.Storage` and `Dom.Storage2`, use a binding library or bind `localStorage` and `sessionStorage` yourself. https://github.com/rescript-lang/rescript/pull/9587
+- `End_of_file` is no longer a predefined exception. Nothing in ReScript raises it; declare `exception End_of_file` if code still uses it. https://github.com/rescript-lang/rescript/pull/9530
+- Integer literals with an `l` suffix, such as `1l`, are an error instead of meaning `1`: remove the `l`. https://github.com/rescript-lang/rescript/pull/9530
+- A record field, object field or `@tag` can no longer have the JavaScript name `__proto__`, which sets an object's prototype instead of a property. https://github.com/rescript-lang/rescript/pull/9513
+- Remove the internal `-bs-cross-module-opt` and `-bs-no-cross-module-opt` flags: other modules inline exactly the functions marked `@inline`. With the first flag, small functions and functors used to be inlined into other modules automatically; mark the ones that should be with `@inline`, and drop the flags from `compiler-flags`. https://github.com/rescript-lang/rescript/pull/9480
+- A module named in `@throws` is now a dependency of the module that names it, so a dependency cycle through such a name is an error. Move the exception to a module of its own. https://github.com/rescript-lang/rescript/pull/9476
+- The build system reads its worker count from `RESCRIPT_COMPILER_DOMAINS` instead of `REWATCH_COMPILER_DOMAINS`. https://github.com/rescript-lang/rescript/pull/9443
+- `@module` and `@scope` on a type declaration without `@instanceOf` are an
+  error. They had no effect there; remove them. https://github.com/rescript-lang/rescript/pull/9309
+- A folder alone needs a command, as in `rescript build ./pkg` instead of `rescript ./pkg`. The options of a command go after it, as in `rescript build -v ./pkg` instead of `rescript -v build ./pkg`. An unknown command is reported even when `--help` or `--version` follows it. https://github.com/rescript-lang/rescript/pull/9266
+- `--after-build` runs its command through the shell (`/bin/sh -c`, or `cmd.exe /C` on Windows) instead of splitting it on whitespace, so quotes, `&&` and `exit` work as typed. https://github.com/rescript-lang/rescript/pull/9248
+- Build output moves from `lib/bs` and `lib/ocaml` into one flat `lib/rescript` directory per package, without copies of the sources or the generated JavaScript; the first build removes the old directories, and `lib/rescript` belongs in `.gitignore`. Tools that read `lib/bs/.compiler.log`, `lib/bs/compiler-info.json` or `lib/ocaml` now find these files in `lib/rescript`, and the editor's scratch directory is `lib/rescript/incremental`. The empty `lib/bs/build.ninja` marker is gone; `lib/rescript/.sourcedirs.json` is rewritten when the project graph changes. `@rescript/runtime` ships its sources at the package root. https://github.com/rescript-lang/rescript/pull/9245
+- Remove the Rust build system `rescript-rust`; use `rescript`. Building the compiler no longer needs a Rust toolchain. https://github.com/rescript-lang/rescript/pull/9238
+- An external whose arguments are all `@ignore` is called without them, like other externals: `f(g())` compiles to `g(); f()` instead of `f(g())`. Remove `@ignore` from an argument that the JS function reads. https://github.com/rescript-lang/rescript/pull/9231
+- Reanalyze no longer honors `@raises`, `@raise`, `@throw`, `@doesNotRaise` or the other `@doesNotThrow` variants: write `@throws` and `@doesNotThrow` instead. https://github.com/rescript-lang/rescript/pull/9210
+
 #### :rocket: New Feature
+
+- Add the setting `jsx.elements` to `rescript.json`, the module that defines the host elements of JSX such as `<div>`. It can be in another package than `jsx.module`, and defaults to `ReactDOM` for React and to the `Elements` submodule of `jsx.module` otherwise. `@@jsxConfig` has it as `elements`. A value of either setting that can't be the path of a module, such as `./OwnDom`, is now an error. https://github.com/rescript-lang/rescript/pull/9615
+- `@inline` constants are exported from their JavaScript module and by genType, while uses still get the literal. Their JavaScript names now also count in the check for clashing names. https://github.com/rescript-lang/rescript/pull/9526
+- Mark small stdlib functions `@inline`, so calls to them compile to the code they run: argument-reordering wrappers such as `Array.reduce` (which now compiles to `array.reduce(f, init)`), `Promise.catch` and the iterator and generator `next` functions; the `Null`, `Nullable` and `Result` combinators such as `map` and `getOr`; the `…Opt` lookups of `Array` and `String`; and predicates such as `isEmpty`. https://github.com/rescript-lang/rescript/pull/9484
+- Add warning 113, on by default, for an exported `@inline` function that other modules can't inline, with the reason: it uses another value of its module, it's async or has a directive, or it calls an external with a relative path. It's still inlined in its own module. Turn it off for one binding with `@warning("-113")`. https://github.com/rescript-lang/rescript/pull/9482
+- Inline `@inline` functions in the modules that use them too, not only in their own module, and mark `Option.map`, `flatMap`, `getOr`, `mapOr`, `orElse`, `filter`, `forEach`, `isSome` and `isNone` as `@inline`, so calls to them compile to the code they run. This applies to functions defined at the top level of a module. https://github.com/rescript-lang/rescript/pull/9479
+- The compiler resolves the exceptions a `@throws` names where it is written, so exception analysis matches them with catches through opens, aliases, includes and functors, and warns (warning 114) about a name that is not an exception in scope. https://github.com/rescript-lang/rescript/pull/9476
+- A class type (`@instanceOf`) coerces with `:>` to a class type in any
+  module or package when it states that type's class and all its
+  superclasses. Packages can each declare the part of a class such as the
+  DOM's `Element` that they use, and explicitly coerce values to each other's
+  declarations. https://github.com/rescript-lang/rescript/pull/9432
+- Write a timeline of the build, viewable in Perfetto, to the file that `RESCRIPT_TRACE` names. https://github.com/rescript-lang/rescript/pull/9402
+- Exception analysis reads `@throws` from library and external declarations, including third-party ones, instead of a built-in list, and a `@throws` on a `let` now reaches other modules even without an interface. https://github.com/rescript-lang/rescript/pull/9198
 
 #### :bug: Bug fix
 
+- The formatter keeps an attribute on a type constraint in an arrow function's body: `x => @attr (x: int)` is no longer changed to `(x): int => @attr x`. https://github.com/rescript-lang/rescript/pull/9676
+- `%`, `Int.mod`, `BigInt.div` and `BigInt.mod` are annotated with `@throws(Division_by_zero)`, and the exception analysis no longer reports `/` and `mod` on floats. https://github.com/rescript-lang/rescript/pull/9675
+- `bsc -color never` no longer prints color codes inside error messages. https://github.com/rescript-lang/rescript/pull/9674
+- `@warning("-101")` on a declaration, expression or type, and `@@warning("-101")` in a module or in the middle of a file, silence the warning about an unused attribute. https://github.com/rescript-lang/rescript/pull/9673
+- `rescript clean` refuses to clean a package while `rescript watch` runs for its workspace, and to clean a workspace while one of its packages is watched. https://github.com/rescript-lang/rescript/pull/9671
+- `rescript-tools extract-embedded` skips an extension whose template string has an invalid escape instead of crashing. https://github.com/rescript-lang/rescript/pull/9670
+- `rescript format --stdin` prints syntax errors without colors when its output is redirected or `NO_COLOR` is set. https://github.com/rescript-lang/rescript/pull/9669
+- Report a `module_` or `elements` of `@@jsxConfig` that cannot be the path of a module, such as `./OwnJsx`, at the attribute, and name a function such as `MyJsx.string` in a hint about JSX elements only when the JSX module declares it. https://github.com/rescript-lang/rescript/pull/9667
+- Editor: complete the elements of a list pattern, and the variables it binds, like those of an array pattern, and no longer offer elements after the closing brace of a list literal. https://github.com/rescript-lang/rescript/pull/9666
+- Report a missing `=>` again when the function body is on the line after the return type. https://github.com/rescript-lang/rescript/pull/9665
+- Reject an `external` without `@module` and `@scope` whose name is a JavaScript keyword, such as `class`, instead of generating invalid JavaScript. Names that can be valid when read or called, such as `null`, `typeof(x)`, `import("x")` and `import.meta`, still work. https://github.com/rescript-lang/rescript/pull/9664
+- Fix a runtime `ReferenceError` or a wrong result when a function that calls an `external` is inlined into another module, and one of the two modules declares the name of the `external` in `%%raw`. https://github.com/rescript-lang/rescript/pull/9663
+- Fix wrong results and a runtime `ReferenceError` when a function containing `%raw` code that names its parameters, or names from its module, is inlined. https://github.com/rescript-lang/rescript/pull/9662
+- Fix the types that the editor shows when hovering a regular expression literal, `%raw`, or `%ffi`, and let a local `@warning` silence the warnings of `%raw`, `%ffi`, `%%raw`, and `%todo`. https://github.com/rescript-lang/rescript/pull/9661
+- Fix valid recursive functions being rejected when a type or module outside the function has the same name as one of its type parameters or unpacked modules. https://github.com/rescript-lang/rescript/pull/9643
+- Editor: fix hover, find references and rename on the first parameter of an async function. They used an internal function of the compiler instead of the parameter. https://github.com/rescript-lang/rescript/pull/9640
+- Attributes on `await`, such as `@warning("-26") await p`, are no longer ignored. An attribute that has no effect there, such as `@inline`, is now reported as on other expressions. https://github.com/rescript-lang/rescript/pull/9639
+- Fix a compiler crash, and rows missing from the dict, when `Primitive_dict.make` is called with rows that are not literals. https://github.com/rescript-lang/rescript/pull/9623
+- Fix `==` treating an invalid `Date` as equal to any other date, and `compare` on dates returning `NaN` or numbers too large for an `int`. https://github.com/rescript-lang/rescript/pull/9622
+- Fix missing completion of the props of custom components when `jsx.module` is not React. https://github.com/rescript-lang/rescript/pull/9620
+- Editor completion for JSX now follows a `@@jsxConfig` in the file, both its `module_` and its `elements`, instead of only the `jsx` settings of `rescript.json`. https://github.com/rescript-lang/rescript/pull/9617
+- The hint for passing an option to an optional prop or argument now also appears for an `option<React.element>`, as in `<Card icon />`. The code it suggests now always parses: `?icon` or `icon=?{f(x)}` for a prop, and `~size?` or `~size=?value` for an argument, instead of `?size` or `?value`. An error about an awaited value now points to the whole `await value`, not only to `value`. The formatter keeps a comment at the end of the parentheses in `await (…)` inside them. https://github.com/rescript-lang/rescript/pull/9616
+- Fix editor completion with a JSX library that declares its own types: host elements such as `<div>` complete their props when the library declares the props type as an alias or names it `domProps` instead of `props`, and a callback that takes the library's `synthetic` event no longer prints debug text into the result. https://github.com/rescript-lang/rescript/pull/9615
+- Fix `@val`, `@new` and `@scope` externals such as `"ns.read"` reading a local binding or a compiler temporary named `ns` instead of the JavaScript global. https://github.com/rescript-lang/rescript/pull/9588
+- Fix record patterns reading fields too late when a call, assignment or guard mutates the record through another reference. https://github.com/rescript-lang/rescript/pull/9586
+- Fix an argument with side effects running after JavaScript reads the external function, method or `@scope` path when a wrapper around a `@val`, `@new`, `@send` or `@scope` external is inlined. https://github.com/rescript-lang/rescript/pull/9585
+- Fix syntax errors in `%raw`, `%ffi`, `%%raw` and `@as(json`…`)` code being
+  reported a few columns after the error. https://github.com/rescript-lang/rescript/pull/9582
+- Fix errors being reported a line too low after a `'` at the end of a line. https://github.com/rescript-lang/rescript/pull/9580
+- Fix source maps with `sourcesContent`, decorator completion, signature help
+  highlights and `%raw` syntax error positions going wrong after non-ASCII text. https://github.com/rescript-lang/rescript/pull/9580
+- Fix created interface files cutting off the end of a type declaration that
+  contains non-ASCII characters. https://github.com/rescript-lang/rescript/pull/9575
+- Fix arrow-function lookahead in the parser so `(async(1): int)`, `async => async + 1`, `((1, 2): (int, int))`, and other parenthesized type-constrained expressions parse and round-trip through the formatter. https://github.com/rescript-lang/rescript/pull/9570
+- Bind a `for` loop's upper/lower bound in the loop header when it reads a mutable local variable (such as a local `ref`) or a `@val` JavaScript global, so mutations during the loop do not change the iteration bound. https://github.com/rescript-lang/rescript/pull/9569
+- Fix compile time that grew with the cube of the depth of nested `switch`es on options. https://github.com/rescript-lang/rescript/pull/9553
+- Fix presence checks such as `Option.isSome` dropping the side effects of a known `Some`. https://github.com/rescript-lang/rescript/pull/9549
+- Declare the generated module type of an expression-level dynamic import (`module M = await X`) in a local wrapper module instead of hoisting it, fixing `Unbound module type __X__` errors across expression positions, local `open`/module alias scoping, and signature leaks. https://github.com/rescript-lang/rescript/pull/9548
+- Allow `await`, `for await`, and dynamic module imports inside `@this async` functions. https://github.com/rescript-lang/rescript/pull/9547
+- Fix `Dict.has` evaluating its key before its dict. https://github.com/rescript-lang/rescript/pull/9544
+- Fix a runtime `ReferenceError` when a local function is inlined twice. https://github.com/rescript-lang/rescript/pull/9543
+- Fix an `@inline` function from another module that read a local ref after the ref was updated, as in a `Some` or a tuple made from the ref before a loop. An `@inline` function that updates a local ref or mutable record is no longer inlined in other modules, and warning 113 says so. https://github.com/rescript-lang/rescript/pull/9535
+- Compile `Unknown(x)` of the predefined `unknown` type to `x` instead of a
+  tagged object, as the type is unboxed. https://github.com/rescript-lang/rescript/pull/9511
+- Fix wrong or missing explanations in coercion errors involving variants and `unknown`. https://github.com/rescript-lang/rescript/pull/9509
+- Allow coercing an unboxed variant with an `int` payload to `int`. https://github.com/rescript-lang/rescript/pull/9509
+- Print `e == null` for a null and undefined check with source maps on too, so source maps no longer change the generated JavaScript. https://github.com/rescript-lang/rescript/pull/9503
+- Fix the operands of arithmetic operators being type checked twice, and twice as often at each level of nesting, which slowed down nested expressions and repeated their diagnostics. https://github.com/rescript-lang/rescript/pull/9501
+- Fix the formatter moving an attribute from a type constraint, such as `@foo (x: int)`, to the first operand of the expression. https://github.com/rescript-lang/rescript/pull/9498
+- Fix inlining that built a record, tuple or option literal argument again at each use of the parameter. https://github.com/rescript-lang/rescript/pull/9493
+- Fix an inlined switch on a char constant that lost its result when its case shared an action with the next case. https://github.com/rescript-lang/rescript/pull/9492
+- Report a malformed `@warning` or `@warnerror` payload and `@@ppwarning` only once. https://github.com/rescript-lang/rescript/pull/9491
+- Apply `@warning` and `@@warning` to warnings reported during translation, such as warning 102, also on modules, includes, type constraints, expression statements and floating `@@warning` items. https://github.com/rescript-lang/rescript/pull/9491
+- Report an `@inline` constant in a signature whose declared type can't hold it, such as `@inline("x") let x: int`. Code using such a signature compiled to wrong JavaScript. The constant's own type, an alias of it (private or not) and an abstract type are still accepted. https://github.com/rescript-lang/rescript/pull/9483
+- Warn about an `@inline` value in a signature without a constant it can inline, such as `@inline let x: int`, which had no effect. https://github.com/rescript-lang/rescript/pull/9483
+- Treat `@inline(never)` on a constant like on a function: the value is no longer inlined, and the attribute is reported as misplaced. A payload that is neither a constant nor `always` is reported as an illegal payload, and so is a constant payload that differs from the value, as in `@inline(3) let x = 4`. https://github.com/rescript-lang/rescript/pull/9483
+- When inlining functions from other modules (until now only with `-bs-cross-module-opt`), call a function from another package instead of inlining it when its body names a module of a package the caller doesn't depend on. The build used to fail with "not found, it means either the module does not exist or it is a namespace". https://github.com/rescript-lang/rescript/pull/9478
+- When inlining functions from other modules (until now only with `-bs-cross-module-opt`), leave out those that call an external with a relative path, such as `@module("./helper.js")` or `@module("..")`. Inlined into a module in another directory, their import path pointed to the wrong file. https://github.com/rescript-lang/rescript/pull/9475
+- Compile dependents again when a module changes in a way its interface doesn't show, such as a new value behind a `.resi` or a new side effect. Their JavaScript used to keep the old value, or miss the import that runs the side effect. https://github.com/rescript-lang/rescript/pull/9473
+- Emit accurate source map mappings for pattern-match arms, branch dispatch tests, `if`/`else` expressions, and block boundaries, fixing missing mappings for constant- and variable-returning arms and improving coverage reporting through source maps. https://github.com/rescript-lang/rescript/pull/9469
+- Keep `@deprecated` and doc comments on `@inline` constants, so uses from other modules warn and editors show the doc. https://github.com/rescript-lang/rescript/pull/9467
+- Inline `@inline` constants with a type annotation, such as `@inline let x: int = 3`, instead of ignoring the attribute with warning 53. https://github.com/rescript-lang/rescript/pull/9467
+- Fix a binding named like a function or variable that `%%raw` declares in the module: reading that name went through `globalThis.<name>`, which throws. https://github.com/rescript-lang/rescript/pull/9458
+- Fix evaluation order for dict and array spreads `dict{...base, "key": value}` and `[...base, value]`: the base is copied before later elements that can change it, such as a `try` or, in an array, a function call or a `Dict.getUnsafe` read, so their mutations of the base no longer show up in the result. An array spread that is read where it stands now uses JS spread syntax, which iterates the array, where `Primitive_array.spread` read it by index; ReScript arrays are real arrays, so both read the same elements. https://github.com/rescript-lang/rescript/pull/9429
+- Fix `typeof` and `Nullable.isNullable` of an array or tuple literal, or of an array's `length`, dropping the calls in it: they fold to a constant only when the operand runs no code. https://github.com/rescript-lang/rescript/pull/9429
+- Fix missing parentheses in the generated JavaScript around the `in` operator (as from `Dict.has`) and its operands, around a sequence used as the start of a `for` loop, and around a sequence iterated by `for...of`. https://github.com/rescript-lang/rescript/pull/9428
+- Fix evaluation order for a JSX props spread `<Foo {...base} b={value} />`: the base is copied before the statements (such as a `try`) of a later prop or child, or of the key, which is evaluated after the props wherever it is written, so their mutations of the base no longer show up in the props. This also holds for a spread with a key and no other props. https://github.com/rescript-lang/rescript/pull/9426
+- Fix a record spread `{...base, field: value}`, or a JSX spread `<C {...base} field={value} />`, copying a mutable field of `base` after `value` was evaluated, so that an assignment made by `value` showed up in the copy. https://github.com/rescript-lang/rescript/pull/9425
+- Fix inlining another module's function that assigns a local variable, as in `let r = ref(x); r := r.contents + 1`: the compiler crashed, the generated code assigned an undeclared variable, a value read from the variable before an assignment was read after it instead, or a condition on the variable was decided by the value it started with. https://github.com/rescript-lang/rescript/pull/9424
+- Fix invalid JavaScript for a `for` loop whose start or end uses the `in` operator, as from `Dict.has`. https://github.com/rescript-lang/rescript/pull/9423
+- Fix `0. -. x` and `Float.fromInt(0) -. x` giving `-0` instead of `0` when `x` is `0.`, and a syntax error in the generated JavaScript for `**` as the operand of a float negation, `~~~` on a bigint, `typeof` or `await`. https://github.com/rescript-lang/rescript/pull/9422
+- Fix code after `let {a, ...rest} = r` confusing `a` with `r.a`: an
+  assignment to `r.a` was lost, a read of `r.a` could return an old value, and
+  `a` could change when `r.a` was written later. https://github.com/rescript-lang/rescript/pull/9421
+- Fix a tagged template call whose result is unused being removed, so its tag function never ran, and the missing parentheses around a function, conditional or awaited tag. https://github.com/rescript-lang/rescript/pull/9420
+- Fix a self tail call evaluating its arguments right to left instead of left to right. https://github.com/rescript-lang/rescript/pull/9419
+- Fix a self tail call of a `()` function dropping its argument's side effects. https://github.com/rescript-lang/rescript/pull/9419
+- Fix the compiler crashing on a self tail call whose argument count a cast such as `Obj.magic` makes differ from the parameter count; it is now compiled as an ordinary call. https://github.com/rescript-lang/rescript/pull/9419
+- Fix a dense `switch` on ints or chars losing its default arm when its highest
+  case is unreachable, so that it returned `undefined` for values above the
+  cases. https://github.com/rescript-lang/rescript/pull/9418
+- Fix closures in a `for` loop all seeing the loop variable's final value when the loop's start is a call or a mutable read and its end needs statements, as in a `try` or `switch`. https://github.com/rescript-lang/rescript/pull/9417
+- Fix a temporary the compiler names, such as a `for` loop's `i_finish`, capturing a JS name the code refers to, a global or a function declared in `%%raw`, which threw a `ReferenceError` or a `TypeError`: a temporary no longer takes such a name. https://github.com/rescript-lang/rescript/pull/9417
+- Fix evaluation order for a record spread `{...base, field: value}` compiled to a JavaScript object spread (a record type with an optional field, or with 20 fields or more): the base is copied before an override that needs statements (such as a `try`) is evaluated, so an override's mutation of the base no longer shows up in the copy; overrides run in the order the record type declares its fields; and fields assigned to the result afterwards are set after them, in source order, with values that can read the result. https://github.com/rescript-lang/rescript/pull/9416
+- Float addition and subtraction of constants that came from int literals, such as `Float.fromInt(2147483647) +. Float.fromInt(1)`, are no longer folded with int wraparound, and chains such as `x +. Float.fromInt(1) +. Float.fromInt(2)` are no longer reassociated. https://github.com/rescript-lang/rescript/pull/9415
+- Subtracting an expression that starts with a minus sign from zero no longer prints `--`, which was a decrement or a syntax error. https://github.com/rescript-lang/rescript/pull/9415
+- Fix a function body or functor body copied more than once (an `@inline` function inlined at several call sites, or a functor applied several times) running another copy's branch of a `switch` with or-patterns or an `| exception` case. https://github.com/rescript-lang/rescript/pull/9414
+- Make shifts by a constant count of 32 or more give the result JS computes: constant folds now use only the low 5 bits of the count, and `x >>> 32` keeps its `| 0`. https://github.com/rescript-lang/rescript/pull/9412
+- Fix watch mode sometimes ignoring a file saved right after a rebuild started. https://github.com/rescript-lang/rescript/pull/9403
+- Fold `compare(a, b)` against `0` into a JS comparison only for ints, bools, strings, bigints and constant variants, so structural comparison of records, tuples, arrays, options and NaN floats is no longer miscompiled. https://github.com/rescript-lang/rescript/pull/9400
+- Fix `compare` of int constants against `0` folding to the wrong result when the first constant is negative, such as `compare(-1, -1) == 0`. https://github.com/rescript-lang/rescript/pull/9400
+- Fix `e === null || e === undefined` compiling to `e == null`, which evaluates `e` once, when `e` has side effects. https://github.com/rescript-lang/rescript/pull/9376
+- Fix missing parentheses around `typeof` and functions used as the object of a member access or a call, or as an operand. https://github.com/rescript-lang/rescript/pull/9375
+- Fix a line comment at the end of `%raw` code commenting out the generated code after it. https://github.com/rescript-lang/rescript/pull/9374
+- Fix editor completion and code actions crashing on an invalid escape in a
+  template string inside an attribute, such as ``@module(`\xZZ`)``. https://github.com/rescript-lang/rescript/pull/9373
+- Report an invalid escape in an `@as` template string as a syntax error, so the editor's syntax diagnostics and outline no longer fail on such a file. https://github.com/rescript-lang/rescript/pull/9359
+- `@set`, `@set_index` and `@get_index` externals with a `unit` argument are now rejected with an error instead of crashing the compiler. https://github.com/rescript-lang/rescript/pull/9343
+- Find References and Rename no longer list a value of a `.resi` file twice and miss its `.res` side, and go to definition from a `.resi` declaration opens the implementation again. https://github.com/rescript-lang/rescript/pull/9337
+- Fix editor rename, references and go to definition for values declared in module types, module signatures and `.resi` files. https://github.com/rescript-lang/rescript/pull/9332
+- Editor: find references, definition and rename handle members brought in by `include` correctly, without duplicate or wrong locations. https://github.com/rescript-lang/rescript/pull/9331
+- Find References and Rename in the editor now also find uses written through another module path, such as a functor application in another file, a local alias of a functor, or a namespaced dependency. https://github.com/rescript-lang/rescript/pull/9329
+- Go to definition, type definition and the hover's type definition link open the declaring file for a declaration reached through a local functor alias or an include, instead of the current file. https://github.com/rescript-lang/rescript/pull/9328
+- Go to definition into a stdlib module with an interface no longer lands on a wrong line of whichever of its `.res` and `.resi` was found first. https://github.com/rescript-lang/rescript/pull/9327
+- Use the top-level `suffix` for the default output when `package-specs` is missing, instead of always `.js`. https://github.com/rescript-lang/rescript/pull/9315
+- An `@inline` integer constant outside the int range reports an error instead of crashing the compiler. https://github.com/rescript-lang/rescript/pull/9314
+- Report an error for an external whose `@scope` starts at a global that JavaScript cannot name, such as `@scope("class")` or `@scope("foo-bar")` on a `@val` or `@new` without `@module`, instead of emitting invalid JavaScript or JavaScript that reads something else. The first property of `@scope` is now read as names: an identifier, or identifiers joined by dots. A non-ASCII name, or a global named `await`, which only CommonJS output could read, now needs the form the error gives, such as `@scope(("globalThis", "café"))` or `@scope(("document", "café"))`, and JavaScript code such as `@scope("frames[0]")` is no longer printed as is. https://github.com/rescript-lang/rescript/pull/9310
+- Read the class of an `@instanceOf` type from its module with `@module("m")`,
+  importing it as a `@module` external does, and through the properties of
+  `@scope`. Both were silently ignored, so the check read a global of the
+  class's name. A relative path such as `@module("./shapes.js")` names a file
+  of the package, which a match in any directory or package imports. https://github.com/rescript-lang/rescript/pull/9309
+- Watch mode no longer rebuilds, and prints the same errors again, when one file change is reported twice. https://github.com/rescript-lang/rescript/pull/9305
+- Fix `let x = e; f(x)` running `e` after it evaluates the callee `f`, as in `let x = c.n; next()(x)`. https://github.com/rescript-lang/rescript/pull/9296
+- genType now recognizes the namespace module of a scoped dependency whose name contains `_` (such as `@my_org/lib`), which it derived differently from the build system. https://github.com/rescript-lang/rescript/pull/9292
+- Fix `Nullable.isNullable` of a conditional, `||` or bitwise expression testing only part of it, as in `Nullable.isNullable(c ? a : b)`. https://github.com/rescript-lang/rescript/pull/9291
+- JSX v4: keep `@directive` on an async component's own function instead of its generated sync wrapper, so `@react.component let make = @directive("'use cache'") async (...) => ...` compiles to an async function starting with `'use cache'`, which Next.js accepts. https://github.com/rescript-lang/rescript/pull/9289
+- Fix a `TypeError` when an optional external argument such as `~x=?dict->Dict.get(k)`, or an optional JSX key, is `None`. https://github.com/rescript-lang/rescript/pull/9288
+- Fix a value read from a ref or `@val` global into a tuple, record or variant, or passed to a local function, changing when the ref or global is assigned later. https://github.com/rescript-lang/rescript/pull/9284
+- Evaluate an optional `@obj` argument such as `~x=?f()` in source order. https://github.com/rescript-lang/rescript/pull/9283
+- Read an optional external argument that is a JS property, such as a `@get` getter, only once. https://github.com/rescript-lang/rescript/pull/9283
+- Editor: complete the elements of a list literal from the list's element type, like those of an array literal. https://github.com/rescript-lang/rescript/pull/9263
+- Keep `@directive` on `@this` functions. https://github.com/rescript-lang/rescript/pull/9262
+- `rescript format` formats or checks every file even when one has a syntax error, then fails; it reports files once each, sorted and relative to the current directory, rejects missing files, directories and non-ReScript files with a short message, and reports `--stdin` errors at `<stdin>`. https://github.com/rescript-lang/rescript/pull/9249
+- `rescript watch` interrupted by a signal exits with 128 plus the signal number, as its help says, instead of 0. https://github.com/rescript-lang/rescript/pull/9248
+- `--no-timing` leaves the durations out of the progress lines instead of printing `0.00s`. https://github.com/rescript-lang/rescript/pull/9248
+- A missing or invalid dependency exits with status 1 instead of the usage-error status 2, names the package that requires it, and no longer stops `rescript clean`, which skips it. https://github.com/rescript-lang/rescript/pull/9248
+- A missing project folder, such as a mistyped command, is reported as such instead of as a lock file error. https://github.com/rescript-lang/rescript/pull/9248
+- Usage errors such as `-v -q` and `compiler-args` with a non-source file print the usage line and exit with status 2; the help documents `-h` and `-V`. https://github.com/rescript-lang/rescript/pull/9248
+- `rescript clean` refuses while `rescript watch` runs for the same project, instead of removing the artifacts the watcher keeps reading. https://github.com/rescript-lang/rescript/pull/9247
+- Fix an `@string` argument of an external that is read by a key, as in `on(t, d->Dict.getUnsafe("ev"))`, being read twice. https://github.com/rescript-lang/rescript/pull/9231
+- Fix an `@int` or `@as` argument of an external keeping what it reads alive for as long as a closure created next to it. https://github.com/rescript-lang/rescript/pull/9231
+- Fix a `@module` external of the module itself whose type is a function type alias returning the module instead of calling it with the arguments. https://github.com/rescript-lang/rescript/pull/9231
+- Reject `@new` on an external whose type is a function type alias with an error instead of crashing or emitting invalid JS. https://github.com/rescript-lang/rescript/pull/9231
+- Evaluate a `unit` or `@ignore` argument of an external in source order, as in `setX(t, f(), g())`. https://github.com/rescript-lang/rescript/pull/9231
+- Keep the effects of the `@ignore` arguments of a `@module` external that is the module itself. https://github.com/rescript-lang/rescript/pull/9231
+- Report an unused attribute on a relative `@module` external once instead of twice. https://github.com/rescript-lang/rescript/pull/8728
+- `@warning` on an external, or a `@@warning` anywhere before it in the file, now applies to the warnings about its FFI attributes, such as an unused `@as`. https://github.com/rescript-lang/rescript/pull/8728
+- Inline `@inline let` bigint constants like other literals, instead of warning that `@inline` cannot appear there. https://github.com/rescript-lang/rescript/pull/8728
+
 #### :memo: Documentation
+
+- The schema of `rescript.json` describes the fields of `gentypeconfig` that the build reads. It no longer lists fields that have no effect, such as `version`, `uncurried` and `ignored-dirs`: editors may now mark them as errors, while the build still only warns and ignores them. https://github.com/rescript-lang/rescript/pull/9677
+- Correct the `rescript.json` schema: `in-source` defaults to `true`, and `package-specs` takes only objects, not a bare module string. https://github.com/rescript-lang/rescript/pull/9316
 
 #### :nail_care: Polish
 
+- Warnings about `rescript.json`, such as an unknown field or a package name mismatch, start with `warning:` like the build system's other warnings. https://github.com/rescript-lang/rescript/pull/9669
+- Clearer type errors for async functions: they no longer treat the function body as an argument of a call, and a call without `await` inside a recursive async function shows the annotated type, such as `promise<int>`. https://github.com/rescript-lang/rescript/pull/9640
+- Recursive values now compile to a plain `Object.assign` instead of a call into the runtime. https://github.com/rescript-lang/rescript/pull/9628
+- Explain that `Dom`, `Dom_storage`, `Dom_storage2`, `Blob` and `File` were removed from the standard library when code still uses them, and say what to use instead. https://github.com/rescript-lang/rescript/pull/9621
+- Inlined functions such as `Option.map` no longer call `Primitive_option.valFromOption` on an argument `Some(x)` whose payload cannot be `undefined`, as in `Some(f(x))->Option.map(...)`. https://github.com/rescript-lang/rescript/pull/9571
+- Inline functors that are reached one application at a time, such as a functor defined in the result of another functor, beyond the three levels the optimizer used to stop at. https://github.com/rescript-lang/rescript/pull/9560
+- Inline `@inline` functions of other modules when they are called through a variable, as in `let f = M.f` or `let {f} = module(M)`. https://github.com/rescript-lang/rescript/pull/9539
+- Inline `@inline` functions of other modules in the same pass when a call passes a parameter of the caller, so that a known argument such as `Some(x)` is read directly and a function argument is inlined. https://github.com/rescript-lang/rescript/pull/9536
+- Return the result of an inlined function such as `Option.map` without `Primitive_option.some` when the caller's type says the payload cannot be `undefined`; a cast or external inside the inlined function, or a cast of the function itself at the call site, that hides an `undefined` payload, as in `Some(a->Array.getUnsafe(5))`, now behaves as the same `Some` written at the call site. https://github.com/rescript-lang/rescript/pull/9528
+- Put a literal or a function passed to an inlined function from another module straight into its body when the body uses it once, instead of binding it to a variable first. https://github.com/rescript-lang/rescript/pull/9517
+- Explain that an external with a relative path, such as `@module("./mathLib.js")`, cannot be passed to `import()` in its own file, instead of calling it a local value. https://github.com/rescript-lang/rescript/pull/9516
+- Inlined functions such as `Option.getOr` and `Option.map` no longer call
+  `Primitive_option.valFromOption` on an argument whose payload cannot be `undefined`. https://github.com/rescript-lang/rescript/pull/9504
+- When inlining functions from other modules, include `@inline` functions that contain `try … catch`. They used to be called, because the variable a `catch` binds counted as captured from outside. https://github.com/rescript-lang/rescript/pull/9485
+- `rescript-tools --version` and `rescript-tools reanalyze -version` report the ReScript version instead of their own stale numbers. https://github.com/rescript-lang/rescript/pull/9438
+- Editor analysis and `rescript-tools` no longer print the deprecation warning for the `(. ...)` syntax to stderr. The build still reports it. https://github.com/rescript-lang/rescript/pull/9363
+- The editor now shows a value as deprecated exactly when the compiler warns about it, also for `@deprecated` payloads it read differently before (such as a record without `reason`). https://github.com/rescript-lang/rescript/pull/9292
+- Compile packages with a namespace faster: each module no longer walks every entry of the namespace when it opens it, which made a clean build of a large namespaced package quadratic in its number of modules (4.6 times faster on a package of about 4,900 modules). https://github.com/rescript-lang/rescript/pull/9287
+- Walk the parameters of a function type without allocating a closure, so the compiler allocates about 0.2% less. https://github.com/rescript-lang/rescript/pull/9286
+- Look up the files a build reads without normalizing paths that are already normal, so a clean build allocates about 2.5% less. https://github.com/rescript-lang/rescript/pull/9285
+- Start the compiler with less work: the Flow parser for `%raw` code no longer creates AST mapper classes at startup. https://github.com/rescript-lang/rescript/pull/9267
+- The build system's messages read more consistently:
+  - counts use the singular for one (`Parsed 1 source file`, `Compiled 1 module`), and the cleanup step reports `Cleaned N stale modules`;
+  - a failed build ends with `Build failed: see the errors above.`, without a terminal escape sequence when redirected;
+  - a redirected one-shot build ends with `Finished compilation`, like watch mode;
+  - warnings and verbose logs are labeled inline (`warning: …`, `debug: …`, `trace: …`), and a missing source folder is a warning;
+  - parse errors no longer get an `Error in <package>:` header;
+  - compiler errors and warnings are uncolored when output is redirected or `NO_COLOR` is set. https://github.com/rescript-lang/rescript/pull/9250
+- `rescript --filter` accepts any Perl-style regular expression the build system can match, instead of only the subset that also meant the same in the Rust build system. https://github.com/rescript-lang/rescript/pull/9238
+- Build: skip unneeded work in the type checker's occur checks and when specializing primitives. https://github.com/rescript-lang/rescript/pull/9193
+- Build: copy a dependency's interface only when it is read, after the first copy of the same interface in a build, instead of every time a module checks whether the dependency is an alias. https://github.com/rescript-lang/rescript/pull/9192
+- Ship a `THIRD_PARTY_LICENSES` file in each native platform package with the notices for all vendored sources, linked OCaml libraries, and the glibc and MinGW-w64 runtimes. https://github.com/rescript-lang/rescript/pull/8594
+
 #### :house: Internal
+
+- The watch scripts of the repository's packages use `rescript watch`, since the CLI has no `-w` option. https://github.com/rescript-lang/rescript/pull/9678
+- Compiling a `catch` that inspects the exception no longer needs the compiled files of `Primitive_exceptions`. https://github.com/rescript-lang/rescript/pull/9629
+- Remove dead code from the runtime's `Primitive_*` modules, and fold the `Primitive_array_extern`, `Primitive_int_extern` and `Primitive_string_extern` modules into the modules that use them. https://github.com/rescript-lang/rescript/pull/9624
+- Inline functions of other modules in one phase, the alias pass, and no longer again while compiling to JavaScript. A call through an alias, such as `add` from `let {add} = module(List)`, is now compiled as a call. https://github.com/rescript-lang/rescript/pull/9537
+- Post the compiler benchmarks comment on pull requests from forks too. https://github.com/rescript-lang/rescript/pull/9522
+- Rename the compiler module `Ast_untagged_variants` to `Runtime_attributes`, since it handles all attributes that set runtime representation. https://github.com/rescript-lang/rescript/pull/9514
+- Run Mocha in the test scripts without npx, which failed on Windows with Node 26.14.0. https://github.com/rescript-lang/rescript/pull/9494
+- Leave source locations out of the function bodies stored in `.cmj` files for inlining, so a `.cmj` no longer changes when only line numbers do and no longer contains build paths. https://github.com/rescript-lang/rescript/pull/9470
+- Move the rules that copy the executables into the platform packages from `compiler/sync/dune` to `packages/dune`. https://github.com/rescript-lang/rescript/pull/9448
+- Move the vendored rescript-react, which the playground and many tests build against, to `packages/rescript-react`, and require `"private": true` for every workspace that is not published. https://github.com/rescript-lang/rescript/pull/9447
+- Group the Belt, CommonJS and docstring suites under `tests/runtime_tests` and move the CLI platform test to `tests/package_tests`. https://github.com/rescript-lang/rescript/pull/9447
+- Rename `tests/tests`, the compiler's output and mocha tests, to `tests/compiler_tests`. https://github.com/rescript-lang/rescript/pull/9446
+- `make test-build` runs all build system tests (unit, isolated and integration) through `tests/build_tests/Makefile`, whose targets CI calls; `scripts/test.js -build` is now `-projects`. https://github.com/rescript-lang/rescript/pull/9445
+- Drop the `test`, `test-build` and `test-ocaml` scripts from `package.json`; the Makefile targets (`make test`, `make test-build`) are the entry points. https://github.com/rescript-lang/rescript/pull/9444
+- Drop the remaining "rewatch" names from C stubs, test helpers, temporary files, comments and CI step names. https://github.com/rescript-lang/rescript/pull/9444
+- Gather the build system's tests under `tests/build_tests` (`integration/`, `testrepo/`, `isolated/`, `projects/`, `unit/`) and its docs under `docs/build_system`; `make test-rewatch` is now `make test-build`. https://github.com/rescript-lang/rescript/pull/9441
+- Move the compiler error snapshots to `tests/error_tests` and the compiler end-to-end projects to `tests/project_tests`, leaving `tests/build_tests` to the build system. https://github.com/rescript-lang/rescript/pull/9440
+- Move the build system from `rewatch-ocaml/` to `build_system/`. https://github.com/rescript-lang/rescript/pull/9439
+- Instantiate types that aren't generic without opening a copy session, so type checking allocates a little less. https://github.com/rescript-lang/rescript/pull/9411
+- Rename the variables in a for loop's start expression once instead of twice when inlining a function. https://github.com/rescript-lang/rescript/pull/9396
+- Move the frozen v0 AST for PPXes and its bridge to the current parsetree into their own compiler library, `ast0`. https://github.com/rescript-lang/rescript/pull/9365
+- Move the JSX transformation out of the parser library into its own compiler library. https://github.com/rescript-lang/rescript/pull/9347
+- Reduce the `rescript_ast` library's dependencies on `ext`. https://github.com/rescript-lang/rescript/pull/9345
+- Move the parsetree and its helpers into a new `rescript_ast` library, so the parser no longer depends on the type checker. https://github.com/rescript-lang/rescript/pull/9341
+- Move `%raw` JavaScript validation out of `Ast_payload`, so the AST modules no longer depend on the Flow JS parser. https://github.com/rescript-lang/rescript/pull/9335
+- Skip the Semantic Diff workflow for fork pull requests into maintenance branches, which have no renderer. https://github.com/rescript-lang/rescript/pull/9320
+- Build the dev container in CI only for pull requests that change its inputs. https://github.com/rescript-lang/rescript/pull/9298
+- Remove ReasonReact and JSX v3 leftovers from editor analysis and genType. https://github.com/rescript-lang/rescript/pull/9293
+- Count the words the build allocates on generated projects in the CI benchmarks: many modules using little of a few large dependencies, and a namespaced package of 1,000 modules. https://github.com/rescript-lang/rescript/pull/9282
+- Add a `time` command to the compiler benchmarks script for local use: it times clean builds of a generated chain of modules with two checkouts' build systems in turn and prints the median ratio with a 95% confidence interval. https://github.com/rescript-lang/rescript/pull/9282
+- Pin the exact versions of all OCaml libraries linked into the release binaries, so every platform builds with the same versions whenever its opam cache is rebuilt. https://github.com/rescript-lang/rescript/pull/9269
+- Count the instructions the compiler executes on some of the CI benchmarks with cachegrind, next to the words it allocates. https://github.com/rescript-lang/rescript/pull/9254
+- Compare the words the compiler allocates with the base branch in CI, and fail on a growth of more than 1%. https://github.com/rescript-lang/rescript/pull/9253
+- Remove the syntax benchmarks (`make bench`); the CI comparison parses and formats their files with `bsc` instead. https://github.com/rescript-lang/rescript/pull/9253
+- Write smaller `.cmt` files by dropping data no tool reads: full value descriptions in the value dependencies, the command line and environment summaries. https://github.com/rescript-lang/rescript/pull/9252
+- Check in CI that reanalyze reports no dead code in the OCaml sources. https://github.com/rescript-lang/rescript/pull/9246
+- Remove dead code from the vendored Flow parser, which is no longer synced with upstream, and include it in `make dead-code`. https://github.com/rescript-lang/rescript/pull/9208
+- Remove dead code found by running reanalyze's dead code analysis on the OCaml sources of the compiler, build system and editor analysis, including optional arguments that no caller passes, unused fields of the `.cmi`/`.cmt` formats and the write-only file dependency tracking of reanalyze. https://github.com/rescript-lang/rescript/pull/9173
+- Keep resolved FFI specifications out of the parsetree, which now holds an external's primitive string as written. The type checker resolves each external once. https://github.com/rescript-lang/rescript/pull/8728
 
 # 13.0.0-alpha.7
 

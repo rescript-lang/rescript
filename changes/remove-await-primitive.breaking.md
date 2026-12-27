@@ -1,1 +1,0 @@
-- Remove the undocumented `%await` primitive and the runtime function `Primitive_promise.unsafe_await`. Use `await` instead.

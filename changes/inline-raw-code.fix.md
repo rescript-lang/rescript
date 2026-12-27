@@ -1,1 +1,0 @@
-- Fix wrong results and a runtime `ReferenceError` when a function containing `%raw` code that names its parameters, or names from its module, is inlined.

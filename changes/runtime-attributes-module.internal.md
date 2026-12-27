@@ -1,1 +1,0 @@
-- Rename the compiler module `Ast_untagged_variants` to `Runtime_attributes`, since it handles all attributes that set runtime representation.

@@ -1,1 +1,0 @@
-- Fix a runtime `ReferenceError` or a wrong result when a function that calls an `external` is inlined into another module, and one of the two modules declares the name of the `external` in `%%raw`.
