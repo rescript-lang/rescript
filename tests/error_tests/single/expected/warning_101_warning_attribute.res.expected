@@ -1,0 +1,94 @@
+
+  [1;31mWarning number 101[0m (configured as error) 
+  [36m/.../fixtures/warning_101_warning_attribute.res[0m:[2m5:25-27[0m
+
+  3 [2m│[0m let onExpression = @as("y") @warning("-101") 2
+  4 [2m│[0m @warning("-101") type onType = {field: @as("y") int}
+  [1;31m5[0m [2m│[0m let reportedAfterItem = [1;31m@as[0m("y") 2
+  6 [2m│[0m 
+  7 [2m│[0m module OnModule = {
+
+  Unused attribute: @as
+This attribute has no effect here.
+For example, some attributes are only meaningful in externals.
+
+
+
+  [1;31mWarning number 101[0m (configured as error) 
+  [36m/.../fixtures/warning_101_warning_attribute.res[0m:[2m9:24-26[0m
+
+   7 [2m│[0m module OnModule = {
+   8 [2m│[0m   // [@@warning] applies to the rest of its module.
+   [1;31m9[0m [2m│[0m   let reportedBefore = [1;31m@as[0m("y") 2
+  10 [2m│[0m   @@warning("-101")
+  11 [2m│[0m   let after = @as("y") 2
+
+  Unused attribute: @as
+This attribute has no effect here.
+For example, some attributes are only meaningful in externals.
+
+
+
+  [1;31mWarning number 101[0m (configured as error) 
+  [36m/.../fixtures/warning_101_warning_attribute.res[0m:[2m14:27-29[0m
+
+  12 [2m│[0m }
+  13 [2m│[0m 
+  [1;31m14[0m [2m│[0m let reportedAfterModule = [1;31m@as[0m("y") 2
+  15 [2m│[0m 
+  16 [2m│[0m @warning("-101")
+
+  Unused attribute: @as
+This attribute has no effect here.
+For example, some attributes are only meaningful in externals.
+
+
+
+  [1;31mWarning number 101[0m (configured as error) 
+  [36m/.../fixtures/warning_101_warning_attribute.res[0m:[2m31:59-61[0m
+
+  29 [2m│[0m type onVariantTag = [@warning("-101") #A(@as("y") int) | #B]
+  30 [2m│[0m type onParameter = (@warning("-101") ~x: @as("y") int) => int
+  [1;31m31[0m [2m│[0m type reportedOnParameter = (@warning("-101") ~x: int, ~y: [1;31m@as[0m("y") int)
+     [2m│[0m [1;31m => int[0m
+  32 [2m│[0m type reportedOnTag = [#A(@as("y") int) | @warning("-101") #B(@as("y") i
+     [2m│[0m nt)]
+  33 [2m│[0m type reportedOnField = {"x": @as("y") int}
+
+  Unused attribute: @as
+This attribute has no effect here.
+For example, some attributes are only meaningful in externals.
+
+
+
+  [1;31mWarning number 101[0m (configured as error) 
+  [36m/.../fixtures/warning_101_warning_attribute.res[0m:[2m32:26-28[0m
+
+  30 [2m│[0m type onParameter = (@warning("-101") ~x: @as("y") int) => int
+  31 [2m│[0m type reportedOnParameter = (@warning("-101") ~x: int, ~y: @as("y") int)
+     [2m│[0m  => int
+  [1;31m32[0m [2m│[0m type reportedOnTag = [#A([1;31m@as[0m("y") int) | @warning("-101") #B(@as("y") i
+     [2m│[0m [1;31mnt)][0m
+  33 [2m│[0m type reportedOnField = {"x": @as("y") int}
+  34 [2m│[0m 
+
+  Unused attribute: @as
+This attribute has no effect here.
+For example, some attributes are only meaningful in externals.
+
+
+
+  [1;31mWarning number 101[0m (configured as error) 
+  [36m/.../fixtures/warning_101_warning_attribute.res[0m:[2m33:30-32[0m
+
+  31 [2m│[0m type reportedOnParameter = (@warning("-101") ~x: int, ~y: @as("y") int)
+     [2m│[0m  => int
+  32 [2m│[0m type reportedOnTag = [#A(@as("y") int) | @warning("-101") #B(@as("y") i
+     [2m│[0m nt)]
+  [1;31m33[0m [2m│[0m type reportedOnField = {"x": [1;31m@as[0m("y") int}
+  34 [2m│[0m 
+  35 [2m│[0m @@warning("-101")
+
+  Unused attribute: @as
+This attribute has no effect here.
+For example, some attributes are only meaningful in externals.

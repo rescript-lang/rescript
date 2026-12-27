@@ -65,6 +65,9 @@ val warning_scope : Parsetree.attributes -> (unit -> 'a) -> 'a
     restored when it returns. The attributes are applied with
     [warning_attribute] first. The list is applied from its end. *)
 
+val replay_warning_attribute : Parsetree.attribute -> unit
+(** Like [warning_attribute], but reports nothing *)
+
 val replay_warning_scope : Parsetree.attributes -> (unit -> 'a) -> 'a
 (** Like [warning_scope], but applies the attributes without reporting
     anything: for attributes that another scope reports, such as on a later
