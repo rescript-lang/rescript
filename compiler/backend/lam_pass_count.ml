@@ -119,7 +119,7 @@ let collect_occurs lam : occ_tbl =
     | Lapply
         {ap_func = Lfunction ({params; body} as lfunction); ap_args = args; _}
       when List.compare_lengths params args = 0
-           && Lambda.lfunction_can_be_inlined lfunction ->
+           && Lam_analysis.can_inline_body lfunction ->
       count path bv (Lam_beta_reduce.no_names_beta_reduce params body args)
     | Lapply {ap_func; ap_args} ->
       cross_effect path;

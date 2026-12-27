@@ -253,7 +253,9 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
              })
         when Lambda.lfunction_can_be_inlined m ->
         if List.compare_lengths ap_args params = 0 then
-          if is_a_functor (* && (Set_ident.mem meta.export_idents v) && false *)
+          if
+            is_a_functor (* && (Set_ident.mem meta.export_idents v) && false *)
+            && not (Lam_analysis.has_raw_code_reading_variables body)
           then
             (* TODO: check l1 if it is exported,
                if so, maybe not since in that case,
@@ -308,7 +310,7 @@ let simplify_alias (meta : Lam_stats.t) (lam : Lambda.t) : Lambda.t =
           ap_result_not_nested;
         }
       when List.compare_lengths params args = 0
-           && Lambda.lfunction_can_be_inlined lfunction ->
+           && Lam_analysis.can_inline_body lfunction ->
       let _, param_map =
         Lam_closure.is_closed_with_map Set_ident.empty params body
       in

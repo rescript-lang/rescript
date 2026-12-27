@@ -24,7 +24,10 @@
 
 type exp =
   | Js_function of {arity: int; arrow: bool}
-  | Js_literal of {comment: string option}
+  | Js_literal of {comment: string option; reads_undefined: bool}
+      (** [reads_undefined]: whether the literal contains [undefined], which is
+          a variable that other code can shadow:
+          [%%raw("const undefined = 42")] *)
   (* A special handling of
      [%raw "/*lint*/ 0"]
   *)
@@ -57,3 +60,13 @@ type t = {
           printed after it on the same line is commented out. Only the code
           of an expression has more printed after it on its line. *)
 }
+
+(* Whether the code may read variables by name. It can read any variable in
+   scope where it is written, such as [x] in [x => %raw("x + 1")], and the
+   compiler doesn't look for the names in it. Only a literal and a comment read
+   none. *)
+let may_read_variables {code_info} =
+  match code_info with
+  | Exp (Js_literal {reads_undefined}) -> reads_undefined
+  | Stmt Js_stmt_comment -> false
+  | Exp (Js_function _ | Js_exp_unknown) | Stmt (Js_stmt_unknown _) -> true

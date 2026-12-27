@@ -67,6 +67,14 @@ val find_raw_declared : Set_string.t -> Lambda.t -> string option
     [%%raw] code of the module it is printed in declares under that name. So
     [lam] means something else in that module than in others. *)
 
+val has_raw_code_reading_variables : Lambda.t -> bool
+(** Whether the term contains raw JavaScript code that may read variables by
+    name (see {!Js_raw_info.may_read_variables}). *)
+
+val can_inline_body : Lambda.lfunction -> bool
+(** Whether a call of the function can be replaced by its body, which raw code
+    reading its variables by name rules out, as do [async] and directives. *)
+
 val ok_to_inline_fun_when_app : Lambda.lfunction -> Lambda.t list -> bool
 
 val small_inline_size : int

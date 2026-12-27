@@ -21,11 +21,12 @@ let suites =
              "(x, y) => x + y" );
          ( __LOC__ >:: fun _ ->
            assert_classification
-             (Js_raw_info.Js_literal {comment = None})
+             (Js_raw_info.Js_literal {comment = None; reads_undefined = true})
              "{x: [1, -2, null, undefined]}" );
          ( __LOC__ >:: fun _ ->
            assert_classification
-             (Js_raw_info.Js_literal {comment = Some "/* keep */"})
+             (Js_raw_info.Js_literal
+                {comment = Some "/* keep */"; reads_undefined = false})
              "/* keep */ 1" );
          ( __LOC__ >:: fun _ ->
            assert_classification Js_raw_info.Js_exp_unknown "value + 1";

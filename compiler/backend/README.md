@@ -78,6 +78,10 @@ is bound to. With `-check-lam`, `Lam_check.check` checks this after every
 pass before `sroa`. A body another module stores was optimized by its own
 `sroa`, so a body that assigns a variable is not stored (warning 113).
 
+A function containing raw JavaScript code is not inlined at all, unless the code
+is a literal: it may read the function's parameters, or names of its module, by
+name (`Lam_analysis.can_inline_body`).
+
 ## Changing a representation
 
 `Lambda.t` is private: every term is built through the constructors in
