@@ -9,7 +9,7 @@
   6 [2m│[0m @inline let constrained = (@warnerror("+113") x => helper(x) + 3: int =>
     [2m│[0m  int)
 
-  This @inline function is not inlined in modules that use it: it uses helper, a value of this module.
+  This @inline function is not inlined in other modules: it uses helper, a value of this module.
 
 
   [1;31mWarning number 113[0m (configured as error) 
@@ -22,7 +22,7 @@
     [2m│[0m  int)
   7 [2m│[0m 
 
-  This @inline function is not inlined in modules that use it: it uses helper, a value of this module.
+  This @inline function is not inlined in other modules: it uses helper, a value of this module.
 
 
   [1;31mWarning number 113[0m (configured as error) 
@@ -35,7 +35,7 @@
   7 [2m│[0m 
   8 [2m│[0m module type S = {
 
-  This @inline function is not inlined in modules that use it: it uses helper, a value of this module.
+  This @inline function is not inlined in other modules: it uses helper, a value of this module.
 
 
   [1;31mWarning number 113[0m (configured as error) 
@@ -48,4 +48,4 @@
   [1;31m15[0m [2m│[0m [1;31m}[0m
   16 [2m│[0m 
 
-  This @inline functor is not inlined in modules that use it: it uses helper, a value of this module.
+  This @inline functor is not inlined in other modules: it uses helper, a value of this module.
