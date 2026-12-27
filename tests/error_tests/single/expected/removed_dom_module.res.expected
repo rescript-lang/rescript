@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/removed_dom_module.res[0m:[2m1:23-33[0m
+
+  [1;31m1[0m [2m│[0m let focus = (element: [1;31mDom.element[0m) => element
+  2 [2m│[0m 
+
+  [1;33mThe module or file Dom can't be found.[0m
+  The standard library's Dom was removed in ReScript 13.
+  - Use a DOM binding library (with React, ReactDOM.element), or declare the classes with all their superclasses: @instanceOf("EventTarget") type eventTarget, then @instanceOf("Node") type node = private eventTarget, then @instanceOf("Element") type element = private node. For Dom.Storage, bind localStorage and sessionStorage yourself.
+  - If the error is in a dependency, update it to a version for ReScript 13.
+  - If it's a module of your project, did you include the file's directory to the "sources" in rescript.json?
