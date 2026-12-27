@@ -344,8 +344,8 @@ let deprecation_diagnostics path ~name fields =
     [
       Printf.sprintf
         "\n\
-         Package '%s' uses deprecated config (support will be removed in a \
-         future version):\n\
+         warning: package '%s' uses deprecated config (support will be removed \
+         in a future version):\n\
          %s"
         name
         (String.concat "\n" deprecated);
@@ -444,14 +444,14 @@ let load path =
     @ (Config_decode.unsupported_fields fields
       |> List.map (fun field ->
           Printf.sprintf
-            "The field '%s' found in the package config of '%s' is not \
-             supported by the ReScript build system."
+            "warning: the field '%s' found in the package config of '%s' is \
+             not supported by the ReScript build system."
             field name))
     @ (unknown_fields fields
       |> List.map (fun field ->
           Printf.sprintf
-            "Unknown field '%s' found in the package config of '%s'. This \
-             option will be ignored."
+            "warning: unknown field '%s' found in the package config of '%s'. \
+             This option will be ignored."
             field name))
   in
   {

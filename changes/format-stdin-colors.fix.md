@@ -1,0 +1,1 @@
+- `rescript format --stdin` prints syntax errors without colors when its output is redirected or `NO_COLOR` is set.

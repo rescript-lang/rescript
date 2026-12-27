@@ -112,9 +112,12 @@ let files_in_scope ~verbosity =
   |> List.concat_map package_sources
   |> List.sort_uniq String.compare
 
-(* The compiler's diagnostics start and end with blank lines. *)
+(* The compiler's diagnostics are colored, and start and end with blank
+   lines. *)
 let formatting_error target stderr =
   Printf.sprintf "Error formatting %s:\n%s" target (String.trim stderr)
+  |> Output.compiler_output
+       ~color:(Output.colors_enabled ~interactive:(Unix.isatty Unix.stderr))
 
 let format_request path =
   Compiler_process.{args = ["-format"; path]; cwd = Sys.getcwd ()}
@@ -163,10 +166,7 @@ let format_files ?poll ~check files =
     prerr_endline (format_check_summary (List.length !unformatted));
   List.iter
     (fun (path, message) ->
-      prerr_endline
-        (Output.compiler_output
-           ~color:(Output.colors_enabled ~interactive:(Unix.isatty Unix.stderr))
-           (formatting_error (display path) message)))
+      prerr_endline (formatting_error (display path) message))
     (List.sort compare !failures);
   match (!failures, !unformatted) with
   | [], [] -> ()
