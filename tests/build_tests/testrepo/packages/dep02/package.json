@@ -4,7 +4,7 @@
   "scripts": {
     "res:build": "rescript",
     "res:clean": "rescript clean",
-    "res:dev": "rescript build -w"
+    "res:dev": "rescript watch"
   },
   "keywords": [
     "rescript"

@@ -487,8 +487,7 @@ jobs:
   # (scripts/compilerBenchmarks.js). Neither count depends on the runner's
   # speed, so this can fail on a growth of 1%. It is not needed by ci-ok: a
   # deliberate growth shouldn't block a merge. The report goes to the job
-  # summary and, for a pull request from a branch of this repository, to a
-  # comment on it; a fork's pull request gets a token that can't comment.
+  # summary, and benchmarks_comment.yml posts it on the pull request.
   benchmarks:
     if: github.event_name == 'pull_request'
     # x64, since bsc doesn't run under valgrind on arm64.
