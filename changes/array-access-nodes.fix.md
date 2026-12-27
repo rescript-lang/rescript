@@ -1,0 +1,3 @@
+- Fix the formatter dropping the parentheses of an assignment used as an operand or a condition, as in `(arr[0] = 1)->ignore` or `(record.x = a) ? b : c`. An assignment on the right of an operator now always gets them: `a && (record.x = b)`.
+- Fix the formatter dropping a comment in a piped object assignment, as in `(obj["x"] = 1 /* c */)->ignore`.
+- Fix the formatter rewriting `Array.get(arr, i)` and `Array.set(arr, i, v)` calls to `arr[i]` and `arr[i] = v`.

@@ -1009,7 +1009,9 @@ let type_clash_context_for_function_argument ~label type_clash_context sarg0 =
 
 let type_clash_context_in_statement sexp =
   match sexp.Parsetree.pexp_desc with
-  | Pexp_apply {transformed_jsx = false} -> Some (Statement FunctionCall)
+  | Pexp_apply {transformed_jsx = false} | Pexp_array_get _ | Pexp_array_set _
+    ->
+    Some (Statement FunctionCall)
   | _ -> None
 
 let print_contextual_unification_error ppf t1 t2 =

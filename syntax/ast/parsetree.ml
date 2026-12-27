@@ -380,6 +380,20 @@ and expression_desc =
     *)
   | Pexp_constraint of expression * core_type (* (E : T) *)
   | Pexp_coerce of expression * core_type (* (E :> T) *)
+  | Pexp_array_get of {
+      array: expression;
+      index: expression;
+      brackets_loc: Location.t;
+    }
+    (* arr[i]. [brackets_loc] covers [[i]], brackets included. A handwritten
+       Array.get(arr, i) is a [Pexp_apply]. *)
+  | Pexp_array_set of {
+      array: expression;
+      index: expression;
+      value: expression;
+      brackets_loc: Location.t;
+    }
+    (* arr[i] = v *)
   | Pexp_object_get of expression * label loc (* obj["x"] *)
   | Pexp_object_set of expression * label loc * expression (* obj["x"] = v *)
   | Pexp_object_literal of (label loc * expression) list

@@ -11,10 +11,10 @@ let e = {- a}
 let e = {a + b}
 let e = {a ? true : false}
 let e = {(a -> computation) ? true : false}
-let e = {a.(0)}
+let e = {a[0]}
 let e = {f b}
 let e = {(a.b).c}
-let e = {arr.(x) <- 20}
+let e = {arr[x] = 20}
 let e = {fun [arity:1]x -> x + (1 -> (doStuff config))}
 let e = {(fun [arity:1]x -> x + 1) -> (doStuff config)}
 let e = {(fun [arity:1]x -> x + 1) ? true : false}

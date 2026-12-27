@@ -2342,6 +2342,49 @@ let test_spread_literal_through_ast0 _ =
   | Pexp_apply _ -> ()
   | _ -> assert_failure "Expected a call of Primitive_array.spread"
 
+let test_array_access_through_ast0 _ =
+  let parse source =
+    let parsed =
+      Res_driver.parse_implementation_from_source ~display_filename:"Array.res"
+        ~source:("let x = " ^ source)
+    in
+    match parsed.parsetree with
+    | [{pstr_desc = Pstr_value (_, [{pvb_expr = e}])}] when not parsed.invalid
+      ->
+      e
+    | _ -> assert_failure ("Expected a let binding: " ^ source)
+  in
+  let marker_of (wire : Parsetree0.expression) =
+    match wire.pexp_desc with
+    | Pexp_apply
+        ( {
+            pexp_desc = Pexp_ident {txt = Longident.Ldot (Lident "Array", name)};
+            pexp_attributes;
+          },
+          _ ) ->
+      (name, attr_names pexp_attributes)
+    | _ -> assert_failure "Expected a call of an Array function"
+  in
+  let marker (name, attrs) = name ^ ": " ^ String.concat ", " attrs in
+  List.iter
+    (fun (source, expected) ->
+      let e = parse source in
+      let wire = map_expr_to0 e in
+      OUnit.assert_equal ~msg:source ~printer:marker expected (marker_of wire);
+      (* Locations included: the brackets' location is the function's *)
+      OUnit.assert_bool
+        (source ^ " roundtrips through ast0")
+        (map_expr0 wire = e))
+    [
+      ("xs[0]", ("get", ["res.arrayAccess"]));
+      ("@attr xs[i][0]", ("get", ["res.arrayAccess"]));
+      ("(xs[0] = ys[1])", ("set", ["res.arrayAccess"]));
+      ("@attr (xs[0] = 1)", ("set", ["res.arrayAccess"]));
+      (* Calls written by hand stay calls *)
+      ("Array.get(xs, 0)", ("get", []));
+      ("Array.set(xs, 0, 1)", ("set", []));
+    ]
+
 let test_removed_regexp_extension _ =
   List.iter
     (fun source ->
@@ -2915,6 +2958,7 @@ let suites =
          >:: test_variant_spread_pattern_through_ast0;
          "dict_literal_through_ast0" >:: test_dict_literal_through_ast0;
          "spread_literal_through_ast0" >:: test_spread_literal_through_ast0;
+         "array_access_through_ast0" >:: test_array_access_through_ast0;
          "dict_pattern_through_ast0" >:: test_dict_pattern_through_ast0;
          "inline_record_definition_roundtrips_through_ast0"
          >:: test_inline_record_definition_roundtrips_through_ast0;
