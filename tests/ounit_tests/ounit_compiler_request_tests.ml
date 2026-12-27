@@ -1719,6 +1719,31 @@ let concurrent_async_context_tests _context =
       in
       List.init 8 run_domain |> join_all)
 
+(* The message is formatted before the error is reported, and must follow
+   [-color] too. *)
+let message_color_tests _ =
+  with_temp_dir "message-color" (fun root ->
+      write_file
+        (Filename.concat root "A.res")
+        "let f = g => try g() catch { | Unknown => 1 }\n";
+      let stderr color =
+        let result =
+          Rescript_compiler_driver.run_request ~run_external:None ~cwd:root
+            ~argv:["-nostdlib"; "-nopervasives"; "-color"; color]
+            ~input:"A.res"
+        in
+        check
+          (contains_text result.stderr "Unknown")
+          ("the unknown constructor is reported: " ^ result.stderr);
+        result.stderr
+      in
+      check
+        (not (contains_text (stderr "never") "\x1b["))
+        "-color never leaves out all color codes";
+      check
+        (contains_text (stderr "always") "\x1b[1;31mUnknown\x1b[0m")
+        "-color always colors the message")
+
 let suites =
   __FILE__
   >::: [
@@ -1751,6 +1776,7 @@ let suites =
          "output_capture_isolation" >:: output_capture_isolation_tests;
          "backend_module_cache_isolation"
          >:: backend_module_cache_isolation_tests;
+         "message_color" >:: message_color_tests;
          "input_name_isolation" >:: input_name_isolation_tests;
          "request_root_io_isolation" >:: request_root_io_isolation_tests;
          "cmt_accumulator_isolation" >:: cmt_accumulator_isolation_tests;
