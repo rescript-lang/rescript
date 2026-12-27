@@ -288,7 +288,7 @@ let iter_expression f e =
         (function
           | Pspread_item e | Pspread e -> expr e)
         elements
-    | Pexp_await _ -> assert false (* should be handled earlier *)
+    | Pexp_await e -> expr e
     | Pexp_jsx_element _ ->
       raise (Error (e.pexp_loc, Env.empty, Jsx_not_enabled))
   and case {pc_lhs = _; pc_guard; pc_rhs} =
@@ -380,6 +380,8 @@ let check_polyvar_name env loc name =
 (* The type [ty option], created at the current level *)
 
 let type_option ty = newty (Tconstr (Predef.path_option, [ty], ref Mnil))
+
+let type_promise ty = newty (Tconstr (Predef.path_promise, [ty], ref Mnil))
 
 let mkexp exp_desc exp_type exp_loc exp_env =
   {exp_desc; exp_type; exp_loc; exp_env; exp_extra = []; exp_attributes = []}
@@ -3836,7 +3838,20 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     raise
       (Error_forward
          (Builtin_attributes.uninterpreted_extension ~loc:name_loc Ast_todo.name))
-  | Pexp_await _ -> (* should be handled earlier *) assert false
+  | Pexp_await spromise ->
+    let ty_res = newvar () in
+    let promise =
+      type_expect ~context:(Some Await) env spromise (type_promise ty_res)
+    in
+    rue
+      {
+        exp_desc = Texp_await promise;
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = ty_res;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
   | Pexp_jsx_element _ ->
     raise (Error (sexp.pexp_loc, Env.empty, Jsx_not_enabled))
 

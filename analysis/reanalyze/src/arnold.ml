@@ -1015,6 +1015,7 @@ module Compile = struct
       |> List.map (fun (_name, e) -> e |> expression ~ctx)
       |> Command.sequence
     | Texp_object_get (e, _) -> e |> expression ~ctx
+    | Texp_await e -> e |> expression ~ctx
     | Texp_object_set (e1, _, e2) ->
       (* Receiver first, then the assigned value *)
       let open Command in

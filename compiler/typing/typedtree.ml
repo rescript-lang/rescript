@@ -162,6 +162,7 @@ and expression_desc =
      [{source = "\\n"; semantic = "\n"}]. There is always one more segment
      than value. *)
   | Texp_template of {segments: template_segment list; values: expression list}
+  | Texp_await of expression
 
 and case = {c_lhs: pattern; c_guard: expression option; c_rhs: expression}
 

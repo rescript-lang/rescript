@@ -215,7 +215,8 @@ let rec classify_expression : Typedtree.expression -> sd =
      [Plist_spread], see [Translcore] *)
   | Texp_apply _ | Texp_dict _ | Texp_spread _ | Texp_match _
   | Texp_ifthenelse _ | Texp_object_get _ | Texp_object_set _ | Texp_field _
-  | Texp_assert _ | Texp_try _ | Texp_tagged_template _ | Texp_template _ ->
+  | Texp_assert _ | Texp_try _ | Texp_tagged_template _ | Texp_template _
+  | Texp_await _ ->
     Dynamic
 
 let rec expression : Env.env -> Typedtree.expression -> Use.t =
@@ -267,6 +268,7 @@ let rec expression : Env.env -> Typedtree.expression -> Use.t =
   | Texp_apply {funct = e; args} ->
     let arg env (_, eo) = option expression env eo in
     Use.(join (inspect (expression env e)) (inspect (list arg env args)))
+  | Texp_await e -> Use.inspect (expression env e)
   | Texp_tagged_template {tag; values} ->
     Use.(
       join (inspect (expression env tag)) (inspect (list expression env values)))

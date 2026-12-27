@@ -956,7 +956,7 @@ let type_clash_context_from_function sexp sfunct =
     Some (MathOperator {for_float = true; operator; is_constant})
   | Pexp_ident {txt = Lident (("/" | "*" | "+" | "-") as operator)} ->
     Some (MathOperator {for_float = false; operator; is_constant})
-  | _ -> if Ast_await.is_await_expr sexp then Some Await else None
+  | _ -> None
 
 let type_clash_context_for_function_argument ~label type_clash_context sarg0 =
   match type_clash_context with
