@@ -32,10 +32,40 @@
    8 │ 
    9 │ let tuple = (1, 2): (int, int)
   10 │ 
+  11 │ let nextStatement = (1, 2): (int, int)
 
   Expressions with type constraints need to be wrapped in parens:
   ((1, 2): (int, int))
 
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/unexpectedConstraint.res:11:21-38
+
+   9 │ let tuple = (1, 2): (int, int)
+  10 │ 
+  11 │ let nextStatement = (1, 2): (int, int)
+  12 │ foo()
+  13 │ 
+
+  Expressions with type constraints need to be wrapped in parens:
+  ((1, 2): (int, int))
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/unexpectedConstraint.res:15:24-30
+
+  13 │ 
+  14 │ let block = {
+  15 │   let nextStatement = (a): int
+  16 │   foo()
+  17 │ }
+
+  Expressions with type constraints need to be wrapped in parens:
+  (a: int)
+
 let x = {let a = 1 in let b = 2 in (a + b : int)}
 let x = ({js|hi|js} : string)
 let tuple = ((1, 2) : (int * int))
+let nextStatement = ((1, 2) : (int * int))
+;;foo ()
+let block = {let nextStatement = (a : int) in foo ()}
