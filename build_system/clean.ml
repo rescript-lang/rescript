@@ -88,14 +88,6 @@ let run ~poll ~verbosity ~folder ~prod =
         (Output.cleaned_command_message ~color:colors ~step ~target
            ~seconds:(Some (Unix.gettimeofday () -. started_at)))
   in
-  (* A watcher of this project would keep reading the artifacts removed
-     here. *)
-  Build_lock.with_watch root
-    ~running:
-      (Printf.sprintf
-         "Could not clean while rescript watch or another clean is running. \
-          The process ID (PID) is %s")
-  @@ fun _watch_lock ->
   let lock_root = Project_context.workspace_lock_root root in
   Build_lock.with_build ~poll lock_root (fun ~release:_ ->
       poll ();
@@ -106,6 +98,21 @@ let run ~poll ~verbosity ~folder ~prod =
         prepare ~root_config ~workspace_config ~resolution
           ~seen:(Hashtbl.create 32) ~prod ~is_local:true
       in
+      (* A watcher would keep reading the artifacts removed here: one of this
+         project, one of the workspace, which reads its packages, or one of
+         another package cleaned here. One that starts now waits for the build
+         lock. *)
+      root :: lock_root
+      :: List.map (fun package -> package.output_config.Config.root) cleanup
+      |> List.iter (fun watched ->
+          Build_lock.watcher watched
+          |> Option.iter (fun pid ->
+              raise
+                (Project_context.Error
+                   (Printf.sprintf
+                      "Could not clean while rescript watch is running. The \
+                       process ID (PID) is %s"
+                      pid))));
       let compiler_assets = "compiler assets" in
       let compiler_started = Unix.gettimeofday () in
       remove_compiler_assets cleanup ~on_clean:(fun name ->

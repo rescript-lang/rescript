@@ -14,9 +14,11 @@ val with_build :
 
 val with_watch : running:(string -> string) -> string -> (watch -> 'a) -> 'a
 (** [with_watch ~running root action] runs [action] holding the watch lock of
-    [root], which [rescript watch] holds while it runs and [rescript clean]
-    while it cleans. When a live process holds it, it fails with the message
-    [running pid]. *)
+    [root], which [rescript watch] holds while it runs. When a live process
+    holds it, it fails with the message [running pid]. *)
+
+val watcher : string -> string option
+(** The process ID of a watcher that runs for the folder *)
 
 val is_owned : watch -> bool
 
