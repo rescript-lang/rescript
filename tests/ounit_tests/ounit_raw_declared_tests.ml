@@ -3,23 +3,18 @@ let ( >:: ), ( >::: ) = OUnit.(( >:: ), ( >::: ))
 
 let binding = Ounit_lambda_source.binding ~module_name:"Raw"
 
+let raw_source code = Raw_js.of_raw_source (Raw_string (Location.mknoloc code))
+
 (* [%%raw(code)] *)
 let raw_program code =
   Lambda.prim
-    ~primitive:
-      (Praw_js_code
-         {
-           code;
-           code_info = Stmt (Classify_function.classify_stmt code);
-           ends_in_line_comment = false;
-         })
+    ~primitive:(Praw_js_code (Raw_js.statements (raw_source code)))
     ~args:[] Location.none
 
 (* [%raw(code)] *)
 let raw_expression code =
-  Lambda.prim
-    ~primitive:(Praw_js_code (Classify_function.classify_raw code))
-    ~args:[] Location.none
+  let js, _ = Raw_js.expression (raw_source code) in
+  Lambda.prim ~primitive:(Praw_js_code js) ~args:[] Location.none
 
 let assert_declared expected lam =
   OUnit.assert_equal ~printer:(String.concat ", ") expected

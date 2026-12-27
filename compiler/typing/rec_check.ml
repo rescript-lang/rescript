@@ -216,7 +216,7 @@ let rec classify_expression : Typedtree.expression -> sd =
   | Texp_apply _ | Texp_dict _ | Texp_spread _ | Texp_match _
   | Texp_ifthenelse _ | Texp_object_get _ | Texp_object_set _ | Texp_field _
   | Texp_assert _ | Texp_try _ | Texp_tagged_template _ | Texp_template _
-  | Texp_await _ ->
+  | Texp_await _ | Texp_raw _ | Texp_todo _ ->
     Dynamic
 
 let rec expression : Env.env -> Typedtree.expression -> Use.t =
@@ -259,7 +259,7 @@ let rec expression : Env.env -> Typedtree.expression -> Use.t =
         (* The body is evaluated, but not used, and not available
            for inclusion in another value *)
         (discard (expression env body)))
-  | Texp_constant _ -> Use.empty
+  | Texp_constant _ | Texp_raw _ | Texp_todo _ -> Use.empty
   | Texp_break | Texp_continue -> Use.empty
   | Texp_apply
       {funct = {exp_desc = Texp_ident (_, _, vd)}; args = [(_, Some arg)]}

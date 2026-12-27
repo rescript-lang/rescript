@@ -24,10 +24,6 @@
 
 open Ast_helper
 
-let regexp_id = Ast_literal.Lid.regexp_id
-
-let to_regexp_type loc = Typ.constr ~loc {txt = regexp_id; loc} []
-
 let to_undefined_type loc x =
   Typ.constr ~loc {txt = Ast_literal.Lid.js_undefined; loc} [x]
 

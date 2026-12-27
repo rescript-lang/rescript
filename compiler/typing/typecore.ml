@@ -2037,15 +2037,10 @@ let is_identity_coercion = function
   | _ -> false
 
 let rec is_nonexpansive exp =
-  List.exists
-    (function
-      | (({txt = "internal.expansive"}, _) : Parsetree.attribute) -> true
-      | _ -> false)
-    exp.exp_attributes
-  ||
   match exp.exp_desc with
   | Texp_ident (_, _, _) -> true
   | Texp_constant _ -> true
+  | Texp_raw {is_function = true} -> true
   | Texp_template {values = []} -> true
   | Texp_let (_rec_flag, pat_exp_list, body) ->
     List.for_all (fun vb -> is_nonexpansive vb.vb_expr) pat_exp_list
@@ -2642,6 +2637,74 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     unify_exp ~context env (re exp) (instance env ty_expected);
     exp
   in
+  let raw ~is_function js exp_type =
+    rue
+      {
+        exp_desc = Texp_raw {js; is_function};
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
+  in
+  let raw_expression source =
+    let js, arity = Raw_js.expression source in
+    raw ~is_function:(Option.is_some arity) js (newvar ())
+  in
+  let ffi ~name_loc source =
+    match Option.map Raw_js.expression source with
+    | None | Some (_, None) ->
+      Loc_report.raise_errorf ~loc:name_loc
+        "%%ffi extension can only be applied to a string containing a \
+         JavaScript function such as \"(x) => ...\""
+    | Some (js, Some arity) ->
+      (* A function without parameters takes a unit. *)
+      let params =
+        List.init (max arity 1) (fun _ ->
+            {Types.lbl = Nolabel; typ = newvar ()})
+      in
+      raw ~is_function:true js (newty (Tarrow (params, newvar ())))
+  in
+  let todo ~(name_loc : Location.t) message =
+    Loc_report.prerr_warning loc (Bs_todo message);
+    (* Like [__LOC__]: the file's base name, so the generated code does not
+       depend on where it was built, and columns rather than offsets. *)
+    let file, line, start_col = Utf16_column.pos_info name_loc.loc_start in
+    let end_col =
+      start_col + Utf16_column.length name_loc.loc_start name_loc.loc_end
+    in
+    let message =
+      Printf.sprintf "%s:%d:%d-%d - Todo%s" (Filename.basename file) line
+        start_col end_col
+        (match message with
+        | None -> ""
+        | Some message -> ": " ^ message)
+    in
+    (* The compilation unit, not [JsError]: a user module of that name would
+       shadow the [Stdlib] alias. The name is not in the source, so its
+       location is a ghost. *)
+    let result = newvar () in
+    let message_type = instance_def (Predef.type_string ()) in
+    let throw =
+      type_expect ~context:None env
+        (Ast_helper.Exp.ident ~loc:name_loc
+           {
+             txt = Ldot (Lident "Stdlib_JsError", "throwWithMessage");
+             loc = {name_loc with loc_ghost = true};
+           })
+        (newty (Tarrow ([{lbl = Nolabel; typ = message_type}], result)))
+    in
+    rue
+      {
+        exp_desc = Texp_todo {throw; message};
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = result;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
+  in
   let process_optional_label (id, ld, e, opt) =
     let exp_optional_attr = check_optional_attr env ld opt e.pexp_loc in
     if label_is_optional ld && not exp_optional_attr then
@@ -2776,7 +2839,14 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
   | Pexp_fun {newtypes = []; params; body = sfun_body; async} ->
     type_function ~async loc sexp.pexp_attributes env ty_expected params
       sfun_body
-  | Pexp_regexp _ -> assert false (* Lowered by the built-in frontend mapper. *)
+  | Pexp_regexp {pattern; flags} ->
+    let regexp_type =
+      Typetexp.transl_simple_type env false
+        (Ast_helper.Typ.constr ~loc {txt = Ast_literal.Lid.regexp_id; loc} [])
+    in
+    raw ~is_function:false
+      (Raw_js.regexp ~loc ~pattern ~flags)
+      regexp_type.ctyp_type
   | Pexp_template {source_segments; values} ->
     begin_def ();
     let segments : Asttypes.template_segment list =
@@ -3844,19 +3914,28 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         (Texp_open (ovf, path, lid, newenv), loc, sexp.pexp_attributes)
         :: exp.exp_extra;
     }
+  | Pexp_raw {kind = Raw_expression; source} ->
+    raw_expression (Raw_js.of_raw_source source)
+  | Pexp_raw {kind = Raw_function; name_loc; source} ->
+    ffi ~name_loc (Some (Raw_js.of_raw_source source))
+  | Pexp_todo {name_loc; message} ->
+    todo ~name_loc
+      (Option.bind message Ast_payload.semantic_string_of_expression)
+  (* Payloads that the parser did not turn into the nodes above, and those of
+     a v0 PPX *)
+  | Pexp_extension ({txt = "raw"; loc = name_loc}, payload) -> (
+    match Raw_js.of_payload payload with
+    | Some source -> raw_expression source
+    | None ->
+      Loc_report.raise_errorf ~loc:name_loc
+        "%%raw extension can only be applied to a string")
+  | Pexp_extension ({txt = "ffi"; loc = name_loc}, payload) ->
+    ffi ~name_loc (Raw_js.of_payload payload)
+  | Pexp_extension ({txt = "todo"; loc = name_loc}, payload) ->
+    (* A payload other than a string gives no message. *)
+    todo ~name_loc (Ast_payload.semantic_string_of_payload payload)
   | Pexp_extension ext ->
     raise (Error_forward (Builtin_attributes.error_of_extension ext))
-  | Pexp_raw {kind; name_loc} ->
-    (* The built-in PPX lowers raw JavaScript before type checking. *)
-    raise
-      (Error_forward
-         (Builtin_attributes.uninterpreted_extension ~loc:name_loc
-            (Ast_raw.extension_name kind)))
-  | Pexp_todo {name_loc} ->
-    (* The built-in PPX lowers %todo before type checking. *)
-    raise
-      (Error_forward
-         (Builtin_attributes.uninterpreted_extension ~loc:name_loc Ast_todo.name))
   | Pexp_await spromise ->
     let ty_res = newvar () in
     let promise =
@@ -4397,10 +4476,14 @@ and type_label_exp ~call_context create env loc ty_expected
       arg
     with exn when not (is_nonexpansive arg) -> (
       try
-        (* Try to retype without propagating ty_arg, cf PR#4862 *)
+        (* Try to retype without propagating ty_arg, cf PR#4862. The first
+           attempt reported the warnings. *)
         Option.iter Btype.backtrack snap;
         begin_def ();
-        let arg = type_exp ~context:field_context env sarg in
+        let arg =
+          Warnings.without_warnings (fun () ->
+              type_exp ~context:field_context env sarg)
+        in
         end_def ();
         generalize_expansive env arg.exp_type;
         unify_exp ~context:field_context env arg ty_arg;
@@ -4474,7 +4557,8 @@ and translate_unified_ops (env : Env.t) (funct : Typedtree.expression)
           typed
         with Ctype.Unify _ ->
           Btype.backtrack snapshot;
-          type_expect ~context:None env sexp ty
+          Warnings.without_warnings (fun () ->
+              type_expect ~context:None env sexp ty)
       in
       let lhs, rhs, result_type =
         (* Rule 1. Try unifying to lhs *)

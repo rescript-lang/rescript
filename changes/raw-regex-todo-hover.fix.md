@@ -1,0 +1,1 @@
+- Fix the types that the editor shows when hovering a regular expression literal, `%raw`, or `%ffi`, and let a local `@warning` silence the warnings of `%raw`, `%ffi`, `%%raw`, and `%todo`.

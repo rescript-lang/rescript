@@ -1,0 +1,24 @@
+
+  [1;33mWarning number 103[0m
+  [36m/.../fixtures/raw_and_todo_warnings_once.res[0m:[2m5:26[0m
+
+  3 [2m│[0m type t = {f: 'a. 'a => int}
+  4 [2m│[0m 
+  [1;33m5[0m [2m│[0m let raw = {f: %raw("foo +")}
+  6 [2m│[0m 
+  7 [2m│[0m let todo = {f: %todo("later")}
+
+  FFI warning: Unexpected end of input
+
+
+  [1;33mWarning number 110[0m
+  [36m/.../fixtures/raw_and_todo_warnings_once.res[0m:[2m7:16-29[0m
+
+  5 [2m│[0m let raw = {f: %raw("foo +")}
+  6 [2m│[0m 
+  [1;33m7[0m [2m│[0m let todo = {f: [1;33m%todo("later")[0m}
+  8 [2m│[0m 
+
+  Todo found: later
+
+  This code is not implemented yet and will crash at runtime. Make sure you implement this before running the code.

@@ -1438,6 +1438,23 @@ and type_module_aux ~alias sttn funct_body anchor env smod =
 and type_structure funct_body anchor env sstr =
   let names = new_names () in
 
+  let raw_statements env loc attrs source =
+    let js =
+      Builtin_attributes.warning_scope attrs (fun () ->
+          Raw_js.statements source)
+    in
+    let expr =
+      {
+        exp_desc = Texp_raw {js; is_function = false};
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = Ctype.instance_def (Predef.type_unit ());
+        exp_env = env;
+        exp_attributes = [];
+      }
+    in
+    (Tstr_eval (expr, [], []), [], env)
+  in
   let type_str_item env {pstr_loc = loc; pstr_desc = desc} =
     match desc with
     | Pstr_eval (sexpr, attrs) ->
@@ -1793,13 +1810,17 @@ and type_structure funct_body anchor env sstr =
         }
       in
       (Tstr_include incl, sg, new_env)
+    | Pstr_raw {source; attrs} ->
+      raw_statements env loc attrs (Raw_js.of_raw_source source)
+    | Pstr_extension (({txt = "raw"; loc = name_loc}, payload), attrs) -> (
+      (* A payload that the parser did not turn into [Pstr_raw] *)
+      match Raw_js.of_payload payload with
+      | Some source -> raw_statements env loc attrs source
+      | None ->
+        Loc_report.raise_errorf ~loc:name_loc
+          "%%%%raw extension can only be applied to a string")
     | Pstr_extension (ext, _attrs) ->
       raise (Error_forward (Builtin_attributes.error_of_extension ext))
-    | Pstr_raw {name_loc} ->
-      (* The built-in PPX lowers raw JavaScript before type checking. *)
-      raise
-        (Error_forward
-           (Builtin_attributes.uninterpreted_extension ~loc:name_loc "raw"))
     | Pstr_attribute (({txt}, payload) as x) ->
       Builtin_attributes.warning_attribute x;
       (if txt = "jsxConfig" then

@@ -382,6 +382,10 @@ and expression i ppf x =
              (String_literal.template_semantic segment)))
       segments;
     List.iter (expression i ppf) values
+  | Texp_raw {js = {code}} -> line i ppf "Texp_raw %S\n" code
+  | Texp_todo {throw; message} ->
+    line i ppf "Texp_todo %S\n" message;
+    expression i ppf throw
   | Texp_await e ->
     line i ppf "Texp_await\n";
     expression i ppf e
