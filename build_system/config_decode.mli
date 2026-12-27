@@ -12,6 +12,8 @@ val supported_fields : field_policy -> string list
 val configuration_fields : field_policy
 val source_fields : field_policy
 val dependency_fields : field_policy
+val gentype_fields : field_policy
+val package_spec_fields : field_policy
 val warning_fields : field_policy
 val jsx_fields : field_policy
 val js_post_build_fields : field_policy

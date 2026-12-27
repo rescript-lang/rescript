@@ -1,1 +1,1 @@
-- `rescript` needs the command before its options and folder, as in `rescript build -v ./pkg`, and reports an unknown command even when `--help` or `--version` follows it.
+- A folder alone needs a command, as in `rescript build ./pkg` instead of `rescript ./pkg`. The options of a command go after it, as in `rescript build -v ./pkg` instead of `rescript -v build ./pkg`. An unknown command is reported even when `--help` or `--version` follows it.
