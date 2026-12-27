@@ -892,6 +892,59 @@ fi
 kill -TERM "$watch_lock_owner_pid"
 wait "$watch_lock_owner_pid" 2>/dev/null || true
 checked=$((checked + 1))
+# Clean refuses too while a watcher of the workspace reads the package, or
+# while a package the workspace cleans is watched.
+workspace_dir="$work/clean-watched-workspace"
+mkdir -p "$workspace_dir/src" "$workspace_dir/packages/dep/src" \
+  "$workspace_dir/node_modules"
+printf '{"name":"clean-watched-workspace","sources":["src"],"dependencies":["dep"]}\n' \
+  >"$workspace_dir/rescript.json"
+printf 'let value = Dep.value\n' >"$workspace_dir/src/App.res"
+printf '{"name":"dep","sources":["src"]}\n' \
+  >"$workspace_dir/packages/dep/rescript.json"
+printf 'let value = 1\n' >"$workspace_dir/packages/dep/src/Dep.res"
+directory_link "$workspace_dir/packages/dep" "$workspace_dir/node_modules/dep"
+check_clean_refused() {
+  local watched=$1 cleaned=$2 watcher_pid
+  rm -f "$workspace_dir/watch.out"
+  "$rescript" watch "$watched" \
+    >"$workspace_dir/watch.out" 2>"$workspace_dir/watch.err" &
+  watcher_pid=$!
+  background_pids="$background_pids $watcher_pid"
+  wait_for_text "$workspace_dir/watch.out" "Finished initial compilation"
+  run_rescript clean "$cleaned"
+  if [ "$(classify "$rescript_status")" != reject ] || \
+    ! grep -F 'Could not clean while rescript watch' "$work/rescript.err" \
+      >/dev/null || \
+    [ ! -f "$workspace_dir/packages/dep/lib/rescript/Dep.cmt" ]; then
+    echo "clean-during-watch: cleaned $cleaned while $watched is watched" >&2
+    dump_output
+    exit 1
+  fi
+  kill -TERM "$watcher_pid"
+  wait "$watcher_pid" 2>/dev/null || true
+  checked=$((checked + 1))
+}
+check_clean_refused "$workspace_dir" "$workspace_dir/packages/dep"
+check_clean_refused "$workspace_dir/packages/dep" "$workspace_dir"
+run_case clean-after-watch accept clean "$workspace_dir/packages/dep"
+# Cleans that run at the same time wait for each other.
+for _ in 1 2 3; do
+  clean_pids=""
+  for cleaned in "$workspace_dir" "$workspace_dir/packages/dep" \
+    "$workspace_dir"; do
+    "$rescript" clean "$cleaned" >/dev/null 2>>"$workspace_dir/clean.err" &
+    clean_pids="$clean_pids $!"
+  done
+  for clean_pid in $clean_pids; do
+    if ! wait "$clean_pid"; then
+      echo "concurrent-cleans: a clean failed" >&2
+      cat "$workspace_dir/clean.err" >&2
+      exit 1
+    fi
+  done
+done
+checked=$((checked + 1))
 run_case build-interface-path-mismatch reject build \
   "$work/interface-mismatch"
 check_output_snapshot --stderr-only build-interface-path-mismatch

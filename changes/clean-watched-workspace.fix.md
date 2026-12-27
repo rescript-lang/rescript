@@ -1,0 +1,1 @@
+- `rescript clean` refuses to clean a package while `rescript watch` runs for its workspace, and to clean a workspace while one of its packages is watched.
