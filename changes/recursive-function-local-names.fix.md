@@ -1,0 +1,1 @@
+- Fix valid recursive functions being rejected when a type or module outside the function has the same name as one of its type parameters or unpacked modules.
