@@ -498,6 +498,10 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
             ~pattern_path:(NTupleItem {item_num = index} :: pattern_path)
             ?context_path)
     | Ppat_construct (_, {txt = []}) -> ()
+    | Ppat_construct ({txt = Lident "::"}, {txt = [head; tail]}) ->
+      (* A list pattern: the tail has the type of the list *)
+      scope_pattern head ~pattern_path:(NList :: pattern_path) ?context_path;
+      scope_pattern tail ~pattern_path ?context_path
     | Ppat_construct ({txt}, {txt = patterns}) ->
       patterns
       |> List.iteri (fun index p ->
@@ -1813,6 +1817,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
           (Pos.to_string pos_no_white)
           (Loc.to_string pat.ppat_loc);
       (match pat.ppat_desc with
+      | Ppat_construct ({txt = Lident ("::" | "[]")}, _) ->
+        (* A list pattern, which has no constructor name to complete *)
+        ()
       | Ppat_construct (lid, _) -> (
         let lid_path = flatten_lid_check_dot lid in
         if debug then
