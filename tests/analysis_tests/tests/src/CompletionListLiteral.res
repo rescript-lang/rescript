@@ -85,3 +85,10 @@ let someArrays = list{[First]}
 // The type of the parameter is not known here.
 // let f = (list{Se}: list<kind>) => ()
 //                 ^com
+
+// A comment before a new element.
+// let ys: list<kind> = list{/* first */ }
+//                                       ^com
+
+// let ys: list<kind> = list{First, /* second */ }
+//                                               ^com

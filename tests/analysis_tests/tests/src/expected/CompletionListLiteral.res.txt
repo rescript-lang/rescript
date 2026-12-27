@@ -623,3 +623,73 @@ Path Se
   { "detail": "module Set", "kind": 9, "label": "Set", "tags": [] }
 ]
 
+Complete src/CompletionListLiteral.res 89:41
+XXX Not found!
+Completable: Cexpression list<Type[kind]>->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath list<Type[kind]>
+ContextPath Type[kind]
+Path kind
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  },
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 92:49
+XXX Not found!
+Completable: Cexpression list<Type[kind]>->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath list<Type[kind]>
+ContextPath Type[kind]
+Path kind
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  },
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
