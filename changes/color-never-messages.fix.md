@@ -1,0 +1,1 @@
+- `bsc -color never` no longer prints color codes inside error messages.

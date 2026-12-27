@@ -178,7 +178,10 @@ let format_file input =
 let set_color_option option =
   match Clflags.parse_color_setting option with
   | None -> ()
-  | Some setting -> (Clflags.current ()).color := Some setting
+  | Some setting ->
+    (Clflags.current ()).color := Some setting;
+    (* Messages are formatted, with their colors, before they are reported. *)
+    Loc_report.setup_colors ()
 
 (* The temporary file is made absolute: a relative temporary directory names a
    directory under the process's working directory, while a request resolves
