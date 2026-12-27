@@ -4,6 +4,7 @@
 
 module React = {
   @notUndefined type element
+  external int: int => element = "%identity"
   type componentLike<'props, 'return> = 'props => 'return
   @notUndefined type component<-'props>
   external component: componentLike<'props, element> => component<'props> = "%component_identity"

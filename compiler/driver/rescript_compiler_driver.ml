@@ -226,6 +226,10 @@ let parse_source_map value =
         ("Unsupported sourceMap value: " ^ value
        ^ ". Expected linked, inline, hidden, false, or none")
 
+let check_module_path flag value =
+  if not (Js_config.is_module_path value) then
+    Bsc_args.bad_arg (flag ^ " " ^ Js_config.invalid_module_path value)
+
 let parse_bool_ref target value =
   target :=
     match String.lowercase_ascii value with
@@ -271,6 +275,7 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
       "*internal* Set jsx version" );
     ( "-bs-jsx-module",
       string_call (fun i ->
+          check_module_path "-bs-jsx-module" i;
           let is_generic =
             match i |> String.lowercase_ascii with
             | "react" -> false
@@ -280,7 +285,9 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
           if is_generic then (Js_config.current ()).jsx_version := Some Jsx_v4),
       "*internal* Set jsx module" );
     ( "-bs-jsx-elements",
-      string_call (fun i -> (Js_config.current ()).jsx_elements := Some i),
+      string_call (fun i ->
+          check_module_path "-bs-jsx-elements" i;
+          (Js_config.current ()).jsx_elements := Some i),
       "*internal* Set the module of the jsx host elements" );
     ( "-bs-jsx-mode",
       string_call ignore,
