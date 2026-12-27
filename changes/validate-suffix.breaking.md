@@ -1,0 +1,1 @@
+- A build fails when the `suffix` in `rescript.json` does not start with `.`, `-` or `_` and end in `.js`, `.mjs`, `.cjs` or `.jsx`, or when `package-specs` is an empty list. Suffixes such as `.ts` and `.tsx` no longer work. Before, `"suffix": "mjs"` wrote files like `Amjs`, and an empty list wrote no JavaScript.

@@ -83,11 +83,11 @@ package-specs	esmodule	accept	{"name":"config-shape","package-specs":{"module":"
 package-specs	commonjs	accept	{"name":"config-shape","package-specs":{"module":"commonjs"}}
 package-specs	es6-alias	accept	{"name":"config-shape","package-specs":{"module":"es6"}}
 package-specs	cjs-alias	accept	{"name":"config-shape","package-specs":{"module":"cjs"}}
-package-specs	empty-list	accept	{"name":"config-shape","package-specs":[]}
+package-specs	empty-list	reject	{"name":"config-shape","package-specs":[]}
 package-specs	in-source-false	accept	{"name":"config-shape","package-specs":{"module":"esmodule","in-source":false}}
 package-specs	null-suffix	accept	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":null}}
 package-specs	explicit-suffix	accept	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":".mjs"}}
-package-specs	empty-suffix	accept	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":""}}
+package-specs	empty-suffix	reject	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":""}}
 package-specs	top-level-suffix	accept	{"name":"config-shape","suffix":".mjs","package-specs":{"module":"esmodule"}}
 package-specs	top-level-suffix-default-spec	accept	{"name":"config-shape","suffix":".mjs"}
 package-specs	same-suffix-different-location	accept	{"name":"config-shape","package-specs":[{"module":"esmodule","in-source":true,"suffix":".mjs"},{"module":"commonjs","in-source":false,"suffix":".mjs"}]}
@@ -100,6 +100,13 @@ package-specs	null-module	reject	{"name":"config-shape","package-specs":{"module
 package-specs	unknown-module	reject	{"name":"config-shape","package-specs":{"module":"global"}}
 package-specs	string-in-source	reject	{"name":"config-shape","package-specs":{"module":"esmodule","in-source":"true"}}
 package-specs	null-in-source	reject	{"name":"config-shape","package-specs":{"module":"esmodule","in-source":null}}
+package-specs	jsx-suffix	accept	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":".res.jsx"}}
+package-specs	suffix-without-dot	reject	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":"mjs"}}
+package-specs	top-level-suffix-without-dot	reject	{"name":"config-shape","suffix":"mjs"}
+package-specs	suffix-without-separator	reject	{"name":"config-shape","suffix":"bs.js"}
+package-specs	path-suffix	reject	{"name":"config-shape","suffix":"/../x.js"}
+package-specs	unused-top-level-suffix	accept	{"name":"config-shape","suffix":".ts","package-specs":[{"module":"esmodule","suffix":".mjs"}]}
+package-specs	unknown-suffix	reject	{"name":"config-shape","suffix":".ts"}
 package-specs	boolean-suffix	reject	{"name":"config-shape","package-specs":{"module":"esmodule","suffix":true}}
 package-specs	boolean-top-level-suffix	reject	{"name":"config-shape","suffix":true}
 package-specs	duplicate-module	reject	{"name":"config-shape","package-specs":{"module":"esmodule","module":"commonjs"}}

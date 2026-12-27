@@ -7,7 +7,7 @@
     },
     "suffix-spec": {
       "type": "string",
-      "description": "Suffix of generated js files. Default: .js. May contain letters, digits, \"-\", \"_\" and \".\" and must end with .js, .mjs or .cjs."
+      "description": "Suffix of generated js files. Default: .js. May contain letters, digits, \"-\", \"_\" and \".\". Must start with \"-\", \"_\" or \".\" and end with .js, .mjs, .cjs or .jsx."
     },
     "module-format-object": {
       "type": "object",
@@ -72,6 +72,7 @@
       "oneOf": [
         {
           "type": "array",
+          "minItems": 1,
           "items": {
             "$ref": "#/definitions/module-format-object"
           }
