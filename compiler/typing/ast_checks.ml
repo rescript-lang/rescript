@@ -85,7 +85,7 @@ let check_constant loc (const : Parsetree.constant) =
 
 (* Note we only used Bs_ast_iterator here, we can reuse compiler-libs instead of
    rolling our own*)
-let iterator : Ast_iterator.iterator =
+let checks : Ast_iterator.iterator =
   {
     super with
     type_declaration =
@@ -167,6 +167,117 @@ let iterator : Ast_iterator.iterator =
           check_constant pat.ppat_loc constant;
           self.attributes self pat.ppat_attributes
         | _ -> super.pat self pat);
+  }
+
+(* [@warning] and [@warnerror] apply to the item they are on, and as floating
+   attributes to the rest of the structure or signature. The type checker
+   reports what is wrong with them. *)
+let iterator : Ast_iterator.iterator =
+  let scoped attributes visit self node =
+    match attributes node with
+    | [] -> visit self node
+    | attrs ->
+      Builtin_attributes.replay_warning_scope attrs (fun () -> visit self node)
+  in
+  (* The fields of an object type and the tags of a polymorphic variant *)
+  let member (self : Ast_iterator.iterator) attributes types =
+    scoped
+      (fun attributes -> attributes)
+      (fun self attributes ->
+        self.Ast_iterator.attributes self attributes;
+        List.iter (self.typ self) types)
+      self attributes
+  in
+  let type_members self (ty : Parsetree.core_type) =
+    match ty.ptyp_desc with
+    | Ptyp_arrow {params; ret} ->
+      self.Ast_iterator.attributes self ty.ptyp_attributes;
+      List.iter
+        (function
+          | Parsetree.Parg_type {attrs; typ} ->
+            (* The walk doesn't check the attributes of a parameter *)
+            scoped (fun _ -> attrs) self.typ self typ
+          | Parg_fixed _ -> ())
+        params;
+      self.typ self ret
+    | Ptyp_object (fields, _) ->
+      self.Ast_iterator.attributes self ty.ptyp_attributes;
+      List.iter
+        (function
+          | Parsetree.Otag (_, attributes, typ) -> member self attributes [typ]
+          | Oinherit typ -> self.typ self typ)
+        fields
+    | Ptyp_variant (tags, _, _) ->
+      self.attributes self ty.ptyp_attributes;
+      List.iter
+        (function
+          | Parsetree.Rtag (_, attributes, _, groups) ->
+            member self attributes
+              (List.concat_map (fun {Asttypes.txt} -> txt) groups)
+          | Rinherit typ -> self.typ self typ)
+        tags
+    | _ -> checks.typ self ty
+  in
+  let sequence visit self items =
+    Builtin_attributes.replay_warning_scope [] (fun () -> visit self items)
+  in
+  {
+    checks with
+    structure = sequence checks.structure;
+    signature = sequence checks.signature;
+    structure_item =
+      (fun self item ->
+        match item.pstr_desc with
+        | Pstr_attribute attr ->
+          Builtin_attributes.replay_warning_attribute attr;
+          checks.structure_item self item
+        | Pstr_eval (_, attrs) ->
+          scoped (fun _ -> attrs) checks.structure_item self item
+        | _ -> checks.structure_item self item);
+    signature_item =
+      (fun self item ->
+        (match item.psig_desc with
+        | Psig_attribute attr ->
+          Builtin_attributes.replay_warning_attribute attr
+        | _ -> ());
+        checks.signature_item self item);
+    value_binding =
+      scoped (fun vb -> vb.Parsetree.pvb_attributes) checks.value_binding;
+    value_description =
+      scoped (fun v -> v.Parsetree.pval_attributes) checks.value_description;
+    type_declaration =
+      scoped (fun t -> t.Parsetree.ptype_attributes) checks.type_declaration;
+    constructor_declaration =
+      scoped
+        (fun c -> c.Parsetree.pcd_attributes)
+        checks.constructor_declaration;
+    label_declaration =
+      scoped (fun l -> l.Parsetree.pld_attributes) checks.label_declaration;
+    type_extension =
+      scoped (fun t -> t.Parsetree.ptyext_attributes) checks.type_extension;
+    extension_constructor =
+      scoped (fun c -> c.Parsetree.pext_attributes) checks.extension_constructor;
+    module_binding =
+      scoped (fun m -> m.Parsetree.pmb_attributes) checks.module_binding;
+    module_declaration =
+      scoped (fun m -> m.Parsetree.pmd_attributes) checks.module_declaration;
+    module_type_declaration =
+      scoped
+        (fun m -> m.Parsetree.pmtd_attributes)
+        checks.module_type_declaration;
+    module_expr =
+      scoped (fun m -> m.Parsetree.pmod_attributes) checks.module_expr;
+    module_type =
+      scoped (fun m -> m.Parsetree.pmty_attributes) checks.module_type;
+    include_declaration =
+      scoped (fun i -> i.Parsetree.pincl_attributes) checks.include_declaration;
+    include_description =
+      scoped (fun i -> i.Parsetree.pincl_attributes) checks.include_description;
+    open_description =
+      scoped (fun o -> o.Parsetree.popen_attributes) checks.open_description;
+    expr = scoped (fun e -> e.Parsetree.pexp_attributes) checks.expr;
+    pat = scoped (fun p -> p.Parsetree.ppat_attributes) checks.pat;
+    typ = scoped (fun t -> t.Parsetree.ptyp_attributes) type_members;
   }
 
 (* Can the walk report something for this part of a resolved external? Its
