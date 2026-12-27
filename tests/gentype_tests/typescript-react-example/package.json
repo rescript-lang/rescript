@@ -2,7 +2,7 @@
   "name": "@tests/gentype-react-example",
   "private": true,
   "scripts": {
-    "start": "rescript build -w",
+    "start": "rescript watch",
     "build": "rescript build",
     "clean": "rescript clean",
     "typecheck": "tsc"
