@@ -144,12 +144,12 @@ caught == "Panic! Invariant violated"
 let panic = JsError.panic
 
 /**
-`assertEqual(a, b)` check if `a` is equal `b`. If not throw a panic exception
+`assertEqual(a, b)` throws `Assert_failure` if `a` is not equal to `b`.
 
 ## Examples
 
 ```rescript
-list{1, 2}->List.tailOrThrow == list{2}
+list{1, 2}->List.tailOrThrow->assertEqual(list{2})
 ```
 */
 @throws(Assert_failure)
