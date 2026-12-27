@@ -468,8 +468,7 @@ let message = function
       \  This code is not implemented yet and will crash at runtime. Make sure \
        you implement this before running the code."
   | Inline_not_stored (kind, reason) ->
-    "This @inline " ^ kind
-    ^ " is inlined only in this module, not in modules that use it: " ^ reason
+    "This @inline " ^ kind ^ " is not inlined in modules that use it: " ^ reason
     ^ "."
   | Bs_private_record_mutation field_name ->
     Printf.sprintf "Mutation of private record field %S." field_name

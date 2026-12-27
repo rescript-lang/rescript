@@ -252,10 +252,22 @@ let destruct_pattern (body : Lambda.t) params args =
     | Some _ | None -> false)
   | _ -> false
 
+let rec has_raw_code_reading_variables (lam : Lambda.t) =
+  match lam with
+  | Lprim {primitive = Praw_js_code raw} -> Js_raw_info.may_read_variables raw
+  | _ -> Lambda_traverse.shallow_exists has_raw_code_reading_variables lam
+
+(* Whether a call of the function can be replaced by its body. This renames or
+   removes the parameters and variables of the function, which raw code in the
+   body reads by name, so such a function stays a function. *)
+let can_inline_body (lfunction : Lambda.lfunction) =
+  Lambda.lfunction_can_be_inlined lfunction
+  && not (has_raw_code_reading_variables lfunction.body)
+
 (** Hints to inlining *)
 let ok_to_inline_fun_when_app (m : Lambda.lfunction) (args : Lambda.t list) =
   match m.attr.inline with
-  | Always_inline -> true
+  | Always_inline -> not (has_raw_code_reading_variables m.body)
   | Never_inline -> false
   | Default_inline -> (
     match m with

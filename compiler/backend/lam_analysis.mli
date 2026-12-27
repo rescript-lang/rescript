@@ -57,6 +57,14 @@ val size_upto : limit:int -> Lambda.t -> int
 (** The size of a lambda for inlining decisions if it is below [limit],
     [limit] otherwise. [limit] must be at most 1000. *)
 
+val has_raw_code_reading_variables : Lambda.t -> bool
+(** Whether the term contains raw JavaScript code that may read variables by
+    name (see {!Js_raw_info.may_read_variables}). *)
+
+val can_inline_body : Lambda.lfunction -> bool
+(** Whether a call of the function can be replaced by its body, which raw code
+    reading its variables by name rules out, as do [async] and directives. *)
+
 val ok_to_inline_fun_when_app : Lambda.lfunction -> Lambda.t list -> bool
 
 val small_inline_size : int

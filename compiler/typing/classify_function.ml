@@ -22,26 +22,29 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-let rec is_obj_literal (x : _ Flow_ast.Expression.t) : bool =
+(* Whether the code is a literal. [undefined] is a variable, which other code
+   can shadow, so it counts only with [~undefined:true]. *)
+let rec is_obj_literal ~undefined (x : _ Flow_ast.Expression.t) : bool =
   match snd x with
-  | Identifier (_, {name = "undefined"})
+  | Identifier (_, {name = "undefined"}) -> undefined
   | StringLiteral _ | BooleanLiteral _ | NullLiteral _ | NumberLiteral _
   | BigIntLiteral _ | RegExpLiteral _ | ModuleRefLiteral _ ->
     true
-  | Unary {operator = Minus; argument} -> is_obj_literal argument
-  | Object {properties} -> List.for_all is_literal_kv properties
+  | Unary {operator = Minus; argument} -> is_obj_literal ~undefined argument
+  | Object {properties} -> List.for_all (is_literal_kv ~undefined) properties
   | Array {elements} ->
     List.for_all
       (fun x ->
         match x with
-        | Flow_ast.Expression.Array.Expression x -> is_obj_literal x
+        | Flow_ast.Expression.Array.Expression x -> is_obj_literal ~undefined x
         | _ -> false)
       elements
   | _ -> false
 
-and is_literal_kv (x : _ Flow_ast.Expression.Object.property) =
+and is_literal_kv ~undefined (x : _ Flow_ast.Expression.Object.property) =
   match x with
-  | Property (_, Init {value}) -> is_obj_literal value
+  | Property (_, Init {key = Computed _}) -> false
+  | Property (_, Init {value}) -> is_obj_literal ~undefined value
   | _ -> false
 
 let classify_exp (prog : _ Flow_ast.Expression.t) : Js_raw_info.exp =
@@ -82,10 +85,15 @@ let classify_exp (prog : _ Flow_ast.Expression.t) : Js_raw_info.exp =
         Some ("//" ^ comment)
       | Some _ -> None
     in
-    Js_literal {comment}
-  | _, Identifier (_, {name = "undefined"}) -> Js_literal {comment = None}
+    Js_literal {comment; reads_undefined = false}
   | _, _ ->
-    if is_obj_literal prog then Js_literal {comment = None} else Js_exp_unknown
+    if is_obj_literal ~undefined:true prog then
+      Js_literal
+        {
+          comment = None;
+          reads_undefined = not (is_obj_literal ~undefined:false prog);
+        }
+    else Js_exp_unknown
   | exception _ -> Js_exp_unknown
 
 (* Parses [code] as an expression. Besides the tree and the errors, it gives

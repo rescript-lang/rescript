@@ -54,3 +54,7 @@ module Constrained: (X: S) => {
 
 // Stored for other modules: no warning.
 @inline let closed = x => x + 1
+@inline let rawLiteral = (): int => %raw(`1`)
+
+// Raw code can name a variable or a %%raw declaration of this module.
+@inline let rawCode = (): int => %raw(`helper(1)`)

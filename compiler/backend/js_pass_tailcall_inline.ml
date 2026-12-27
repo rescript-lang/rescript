@@ -178,6 +178,26 @@ let inline_call (assignable : Set_ident.t) (immutable_list : bool list) params
 *)
 let super = Js_record_map.super
 
+(* Raw code in the body may read a parameter by its name, which is gone once an
+   argument replaces the parameter. [Lam_analysis.can_inline_body] keeps such a
+   function from being inlined earlier for the same reason. *)
+let has_raw_code_reading_variables (body : J.block) =
+  let found = ref false in
+  let super = Js_record_iter.super in
+  let self =
+    {
+      super with
+      expression =
+        (fun self e ->
+          match e.expression_desc with
+          | Raw_js_code raw ->
+            if Js_raw_info.may_read_variables raw then found := true
+          | _ -> if not !found then super.expression self e);
+    }
+  in
+  self.block self body;
+  !found
+
 let subst (assignable : Set_ident.t) stats =
   {
     super with
@@ -238,7 +258,8 @@ let subst (assignable : Set_ident.t) stats =
                  ident_info = {used_stats = Once_pure};
                  ident = _;
                } as v)
-            when List.compare_lengths params args = 0 ->
+            when List.compare_lengths params args = 0
+                 && not (has_raw_code_reading_variables body) ->
             Js_op_util.update_used_stats v.ident_info Dead_pure;
             let no_tailcall = Js_fun_env.no_tailcall env in
             let processed_blocks =
@@ -273,7 +294,8 @@ let subst (assignable : Set_ident.t) stats =
                };
          };
         ]
-          when List.compare_lengths params args = 0 ->
+          when List.compare_lengths params args = 0
+               && not (has_raw_code_reading_variables body) ->
           let no_tailcall = Js_fun_env.no_tailcall env in
           let processed_blocks =
             self.block self body
