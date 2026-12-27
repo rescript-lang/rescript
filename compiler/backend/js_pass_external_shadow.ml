@@ -69,42 +69,44 @@ let add_switch_declarations (clauses : (_ * J.case_clause) list)
   | Some block -> add_declarations block names
   | None -> names
 
-(* The names that [expr] declares if it is a [%%raw] program. *)
-let raw_declared (expr : J.expression) =
-  match expr.expression_desc with
-  | Raw_js_code {code_info = Stmt (Js_stmt_unknown {declared})} -> declared
-  | _ -> []
+let raw_declared (block : J.block) =
+  let names = ref Set_string.empty in
+  let super = Js_record_iter.super in
+  let self =
+    {
+      super with
+      expression =
+        (fun self expr ->
+          match expr.expression_desc with
+          | Raw_js_code {code_info = Stmt (Js_stmt_unknown {declared})} ->
+            names :=
+              List.fold_left
+                (fun acc name -> Set_string.add name acc)
+                !names declared
+          | Fun _ -> ()
+          | _ -> super.expression self expr);
+    }
+  in
+  self.block self block;
+  !names
 
-(* The statically imported modules, which are toplevel bindings of the
-   generated module ([import * as M from ...] or [let M = require(...)]), and
-   the names that the [%%raw] programs declare. *)
-let modules_and_raw_declarations (js : J.program) =
-  let modules = ref Set_string.empty in
-  let raw = ref Set_string.empty in
+(* Statically imported modules are toplevel bindings of the generated module
+   ([import * as M from ...] or [let M = require(...)]). *)
+let imported_modules (js : J.program) =
+  let names = ref Set_string.empty in
   let super = Js_record_iter.super in
   let self =
     {
       super with
       module_id =
         (fun _ (m : J.module_id) ->
-          if not m.dynamic_import then modules := add_binding m.id !modules);
-      expression =
-        (fun self expr ->
-          raw :=
-            List.fold_left
-              (fun acc n -> Set_string.add n acc)
-              !raw (raw_declared expr);
-          super.expression self expr);
+          if not m.dynamic_import then names := add_binding m.id !names);
     }
   in
   self.program self js;
-  (!modules, !raw)
+  !names
 
 let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
-  (* A name that a [%%raw] program declares is read unchanged: no binding
-     takes it (see {!Ext_pp_scope.add_ident}), and it is no property of
-     [globalThis]. *)
-  let modules, raw_names = modules_and_raw_declarations js in
   (* printed names of the bindings in scope at the current point. [imports]
      are the modules imported for their side effects, which the program may
      name nowhere, as when every use of them was inlined. *)
@@ -113,8 +115,13 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
       (List.fold_left
          (fun names (m : J.module_id) ->
            if m.dynamic_import then names else add_binding m.id names)
-         modules imports)
+         (imported_modules js) imports)
   in
+  (* The names that [%%raw] programs declare in the current function, the
+     functions around it and the module. Such a name is read unchanged: no
+     binding takes it (see {!Ext_pp_scope.add_ident}), and it is no property of
+     [globalThis]. *)
+  let raw_in_scope = ref (raw_declared js.block) in
   let with_bindings add f =
     let outer = !in_scope in
     in_scope := add outer;
@@ -146,13 +153,19 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
           | Var (Id id)
             when Ext_ident.is_js id
                  && Set_string.mem id.name !in_scope
-                 && not (Set_string.mem id.name raw_names) ->
+                 && not (Set_string.mem id.name !raw_in_scope) ->
             E.dot global_this id.name
-          | Fun {params} ->
-            with_bindings
-              (fun names ->
-                List.fold_left (fun acc p -> add_binding p acc) names params)
-              (fun () -> super.expression self expr)
+          | Fun {params; body} ->
+            let outer = !raw_in_scope in
+            raw_in_scope := Set_string.union (raw_declared body) outer;
+            let expr =
+              with_bindings
+                (fun names ->
+                  List.fold_left (fun acc p -> add_binding p acc) names params)
+                (fun () -> super.expression self expr)
+            in
+            raw_in_scope := outer;
+            expr
           | _ -> super.expression self expr);
       statement =
         (fun self (st : J.statement) ->
@@ -229,11 +242,5 @@ let may_shadow ~(imports : J.module_id list) (js : J.program) =
   self.program self js;
   not (Set_string.disjoint !globals !names)
 
-(* [Js_shake] recorded the free variables of each function, which the rewrite
-   changes (see {!Js_pass_scope}). *)
 let program ~imports js =
-  if may_shadow ~imports js then (
-    let js = rewrite ~imports js in
-    Js_pass_scope.program js;
-    js)
-  else js
+  if may_shadow ~imports js then rewrite ~imports js else js

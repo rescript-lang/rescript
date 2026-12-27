@@ -14,6 +14,7 @@ function rawPair() { return 5 }
 function rawPair$1() { return 50 }
 globalThis.rawGlobal = 7
 globalThis.rawShaken = 30
+globalThis.rawRate = 10
 `)
 
 module G = {
@@ -24,6 +25,7 @@ module G = {
   @val external rawPair: unit => int = "rawPair"
   @val external rawGlobal: int = "rawGlobal"
   @val external rawShaken: int = "rawShaken"
+  @val external rawRate: int = "rawRate"
   @val external rawCacheObject: {"a": int} = "rawCache"
 }
 
@@ -73,9 +75,8 @@ let mixed = () => {
 
 let trace = []
 
-// Only `Js_shake` removes `shakenRaw` with the raw code declaring `rawShaken`
-// in it: the call of `shakenRaw` is dropped once `pick` is inlined with
-// `false`. `rawShaken` is then a real global, read through `globalThis`.
+// Dead code removal drops `shakenRaw` with the raw code declaring `rawShaken`:
+// the call of `shakenRaw` goes once `pick` is inlined with `false`.
 %%private(
   let shakenRaw = () => {
     module M = {
@@ -121,6 +122,26 @@ let fromParam = (rawCache: dict<int>, key: string): int => {
   %raw(`rawCache[key]`)
 }
 
+// `rawRate` is a variable only in the function whose raw code declares it.
+// Elsewhere it is a real global, and `rateParam` keeps its parameter's name for
+// the raw snippet.
+let rateDeclared = () => {
+  module M = {
+    %%raw(`var rawRate = 99`)
+  }
+  let read = () => {
+    let rawRate = G.rawRate + 1
+    rawRate * rawRate
+  }
+  read() + G.rawRate
+}
+
+let rateParam = (rawRate: int): int => {
+  ignore(rawRate)
+  let local: int = %raw(`rawRate`)
+  local + G.rawRate
+}
+
 describe(__LOC__, () => {
   test("names declared by %%raw shadowed by bindings with the same name", () => {
     eq(__LOC__, local(), 4)
@@ -136,5 +157,7 @@ describe(__LOC__, () => {
     eq(__LOC__, mixed(), 8)
     eq(__LOC__, shaken(), 0)
     eq(__LOC__, rawShaken, 31)
+    eq(__LOC__, rateDeclared(), 10099)
+    eq(__LOC__, rateParam(3), 13)
   })
 })

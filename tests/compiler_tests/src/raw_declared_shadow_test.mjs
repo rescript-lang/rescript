@@ -12,6 +12,7 @@ function rawPair() { return 5 }
 function rawPair$1() { return 50 }
 globalThis.rawGlobal = 7
 globalThis.rawShaken = 30
+globalThis.rawRate = 10
 ;
 
 let G = {};
@@ -83,23 +84,40 @@ function fromParam(rawCache, key) {
   return (rawCache[key]);
 }
 
-Mocha.describe("File \"raw_declared_shadow_test.res\", line 124, characters 9-16", () => {
+function rateDeclared() {
+  var rawRate = 99
+  ;
+  let read = () => {
+    let rawRate$1 = rawRate + 1 | 0;
+    return rawRate$1 * rawRate$1 | 0;
+  };
+  return read() + rawRate | 0;
+}
+
+function rateParam(rawRate) {
+  let local = rawRate;
+  return local + globalThis.rawRate | 0;
+}
+
+Mocha.describe("File \"raw_declared_shadow_test.res\", line 145, characters 9-16", () => {
   Mocha.test("names declared by %%raw shadowed by bindings with the same name", () => {
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 126, characters 7-14", local(), 4);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 127, characters 7-14", param(3), 19);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 128, characters 7-14", loop(), 35);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 129, characters 7-14", hoisted(), 84);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 130, characters 7-14", rawTop() + 1 | 0, 3);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 131, characters 7-14", fromParam({
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 147, characters 7-14", local(), 4);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 148, characters 7-14", param(3), 19);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 149, characters 7-14", loop(), 35);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 150, characters 7-14", hoisted(), 84);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 151, characters 7-14", rawTop() + 1 | 0, 3);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 152, characters 7-14", fromParam({
       a: 1
     }, "a"), 1);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 132, characters 7-14", rawCache.a, 100);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 133, characters 7-14", rawPairs(), 12);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 134, characters 7-14", (rawPair$1()), 50);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 135, characters 7-14", nested()(), 12);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 136, characters 7-14", mixed(), 8);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 137, characters 7-14", shaken(), 0);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 138, characters 7-14", rawShaken, 31);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 153, characters 7-14", rawCache.a, 100);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 154, characters 7-14", rawPairs(), 12);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 155, characters 7-14", (rawPair$1()), 50);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 156, characters 7-14", nested()(), 12);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 157, characters 7-14", mixed(), 8);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 158, characters 7-14", shaken(), 0);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 159, characters 7-14", rawShaken, 31);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 160, characters 7-14", rateDeclared(), 10099);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 161, characters 7-14", rateParam(3), 13);
   });
 });
 
@@ -119,5 +137,7 @@ export {
   rawShaken,
   cacheA,
   fromParam,
+  rateDeclared,
+  rateParam,
 }
 /*  Not a pure module */
