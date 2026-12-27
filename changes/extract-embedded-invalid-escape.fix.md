@@ -1,0 +1,1 @@
+- `rescript-tools extract-embedded` skips an extension whose template string has an invalid escape instead of crashing.
