@@ -83,4 +83,4 @@
   [1;33m61[0m [2m│[0m @inline let usesRawHelper = [1;33mx => rawHelper(x)[0m
   62 [2m│[0m 
 
-  This @inline function is inlined only in this module, not in modules that use it: it uses rawHelper, which the %%raw code of this module declares.
+  This @inline function is inlined only in this module, not in modules that use it: it uses rawHelper from this module's %%raw code.

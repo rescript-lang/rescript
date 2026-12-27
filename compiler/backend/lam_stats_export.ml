@@ -100,8 +100,7 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
               else if Lam_closure.is_closed lambda then
                 Option.map
                   (fun name ->
-                    "it uses " ^ name
-                    ^ ", which the %%raw code of this module declares")
+                    "it uses " ^ name ^ " from this module's %%raw code")
                   (Lam_analysis.find_raw_declared meta.raw_declared lambda)
               else
                 (* The first variable that [Lam_closure.is_closed] objects
