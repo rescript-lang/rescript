@@ -198,6 +198,7 @@ let fromString: string => option<int>
 
 /**
 `mod(n1, n2)` calculates the modulo (remainder after division) of two integers.
+Throws `Division_by_zero` if `n2` is `0`.
 
 ## Examples
 
@@ -205,6 +206,7 @@ let fromString: string => option<int>
 Int.mod(7, 4) == 3
 ```
 */
+@throws(Division_by_zero)
 external mod: (int, int) => int = "%modint"
 
 /**

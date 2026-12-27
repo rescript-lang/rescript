@@ -220,6 +220,7 @@ external mul: (bigint, bigint) => bigint = "%mulbigint"
 
 /**
 `div(a, b)` calculates the quotient of two bigints.
+Throws `Division_by_zero` if `b` is `0n`.
 
 ## Examples
 
@@ -228,10 +229,12 @@ BigInt.div(15n, 3n) == 5n
 BigInt.div(14n, 3n) == 4n
 ```
 */
+@throws(Division_by_zero)
 external div: (bigint, bigint) => bigint = "%divbigint"
 
 /**
 `mod(a, b)` calculates the remainder of dividing two bigints.
+Throws `Division_by_zero` if `b` is `0n`.
 
 ## Examples
 
@@ -240,6 +243,7 @@ BigInt.mod(15n, 4n) == 3n
 BigInt.mod(14n, 3n) == 2n
 ```
 */
+@throws(Division_by_zero)
 external mod: (bigint, bigint) => bigint = "%modbigint"
 
 /**
