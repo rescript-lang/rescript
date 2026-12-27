@@ -99,25 +99,50 @@ function rateParam(rawRate) {
   return local + globalThis.rawRate | 0;
 }
 
-Mocha.describe("File \"raw_declared_shadow_test.res\", line 145, characters 9-16", () => {
+let rawRate$1 = 3;
+
+function rateInBlock(condition) {
+  let inBlock = [];
+  if (condition) {
+    let rawRate = 99
+    ;
+    inBlock.push(rawRate);
+    inBlock.push(rawRate + 1 | 0);
+  }
+  return [
+    inBlock,
+    globalThis.rawRate,
+    rawRate$1
+  ];
+}
+
+Mocha.describe("File \"raw_declared_shadow_test.res\", line 161, characters 9-16", () => {
   Mocha.test("names declared by %%raw shadowed by bindings with the same name", () => {
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 147, characters 7-14", local(), 4);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 148, characters 7-14", param(3), 19);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 149, characters 7-14", loop(), 35);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 150, characters 7-14", hoisted(), 84);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 151, characters 7-14", rawTop() + 1 | 0, 3);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 152, characters 7-14", fromParam({
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 163, characters 7-14", local(), 4);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 164, characters 7-14", param(3), 19);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 165, characters 7-14", loop(), 35);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 166, characters 7-14", hoisted(), 84);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 167, characters 7-14", rawTop() + 1 | 0, 3);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 168, characters 7-14", fromParam({
       a: 1
     }, "a"), 1);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 153, characters 7-14", rawCache.a, 100);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 154, characters 7-14", rawPairs(), 12);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 155, characters 7-14", (rawPair$1()), 50);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 156, characters 7-14", nested()(), 12);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 157, characters 7-14", mixed(), 8);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 158, characters 7-14", shaken(), 0);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 159, characters 7-14", rawShaken, 31);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 160, characters 7-14", rateDeclared(), 10099);
-    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 161, characters 7-14", rateParam(3), 13);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 169, characters 7-14", rawCache.a, 100);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 170, characters 7-14", rawPairs(), 12);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 171, characters 7-14", (rawPair$1()), 50);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 172, characters 7-14", nested()(), 12);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 173, characters 7-14", mixed(), 8);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 174, characters 7-14", shaken(), 0);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 175, characters 7-14", rawShaken, 31);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 176, characters 7-14", rateDeclared(), 10099);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 177, characters 7-14", rateParam(3), 13);
+    Test_utils.eq("File \"raw_declared_shadow_test.res\", line 178, characters 7-14", rateInBlock(true), [
+      [
+        99,
+        100
+      ],
+      10,
+      3
+    ]);
   });
 });
 
@@ -139,5 +164,7 @@ export {
   fromParam,
   rateDeclared,
   rateParam,
+  rawRate$1 as rawRate,
+  rateInBlock,
 }
 /*  Not a pure module */

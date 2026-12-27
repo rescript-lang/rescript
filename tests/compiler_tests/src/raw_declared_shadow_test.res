@@ -142,6 +142,22 @@ let rateParam = (rawRate: int): int => {
   local + G.rawRate
 }
 
+// `let` in raw code is in scope only in its block. After it, the name is the
+// global again, not the toplevel binding.
+let rawRate = Array.length([1, 2, 3])
+
+let rateInBlock = condition => {
+  let inBlock = []
+  if condition {
+    module M = {
+      %%raw(`let rawRate = 99`)
+    }
+    inBlock->Array.push(G.rawRate)
+    inBlock->Array.push(G.rawRate + 1)
+  }
+  (inBlock, G.rawRate, rawRate)
+}
+
 describe(__LOC__, () => {
   test("names declared by %%raw shadowed by bindings with the same name", () => {
     eq(__LOC__, local(), 4)
@@ -159,5 +175,6 @@ describe(__LOC__, () => {
     eq(__LOC__, rawShaken, 31)
     eq(__LOC__, rateDeclared(), 10099)
     eq(__LOC__, rateParam(3), 13)
+    eq(__LOC__, rateInBlock(true), ([99, 100], 10, 3))
   })
 })

@@ -70,25 +70,18 @@ let add_switch_declarations (clauses : (_ * J.case_clause) list)
   | None -> names
 
 let raw_declared (block : J.block) =
-  let names = ref Set_string.empty in
-  let super = Js_record_iter.super in
-  let self =
-    {
-      super with
-      expression =
-        (fun self expr ->
-          match expr.expression_desc with
-          | Raw_js_code {code_info = Stmt (Js_stmt_unknown {declared})} ->
-            names :=
-              List.fold_left
-                (fun acc name -> Set_string.add name acc)
-                !names declared
-          | Fun _ -> ()
-          | _ -> super.expression self expr);
-    }
+  let rec add names (st : J.statement) =
+    match st.statement_desc with
+    | Exp
+        {
+          expression_desc =
+            Raw_js_code {code_info = Stmt (Js_stmt_unknown {declared})};
+        } ->
+      List.fold_left (fun acc name -> Set_string.add name acc) names declared
+    | Block block -> List.fold_left add names block
+    | _ -> names
   in
-  self.block self block;
-  !names
+  List.fold_left add Set_string.empty block
 
 (* Statically imported modules are toplevel bindings of the generated module
    ([import * as M from ...] or [let M = require(...)]). *)
@@ -117,11 +110,10 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
            if m.dynamic_import then names else add_binding m.id names)
          (imported_modules js) imports)
   in
-  (* The names that [%%raw] programs declare in the current function, the
-     functions around it and the module. Such a name is read unchanged: no
-     binding takes it (see {!Ext_pp_scope.add_ident}), and it is no property of
-     [globalThis]. *)
-  let raw_in_scope = ref (raw_declared js.block) in
+  (* The names that [%%raw] programs declare in the blocks around the current
+     point. Such a name is read unchanged: no binding takes it (see
+     {!Ext_pp_scope.add_ident}), and it is no property of [globalThis]. *)
+  let raw_in_scope = ref Set_string.empty in
   let with_bindings add f =
     let outer = !in_scope in
     in_scope := add outer;
@@ -145,8 +137,14 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
       super with
       block =
         (fun self block ->
-          with_bindings (add_declarations block) (fun () ->
-              super.block self block));
+          let outer = !raw_in_scope in
+          raw_in_scope := Set_string.union (raw_declared block) outer;
+          let block =
+            with_bindings (add_declarations block) (fun () ->
+                super.block self block)
+          in
+          raw_in_scope := outer;
+          block);
       expression =
         (fun self expr ->
           match expr.expression_desc with
@@ -155,17 +153,11 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
                  && Set_string.mem id.name !in_scope
                  && not (Set_string.mem id.name !raw_in_scope) ->
             E.dot global_this id.name
-          | Fun {params; body} ->
-            let outer = !raw_in_scope in
-            raw_in_scope := Set_string.union (raw_declared body) outer;
-            let expr =
-              with_bindings
-                (fun names ->
-                  List.fold_left (fun acc p -> add_binding p acc) names params)
-                (fun () -> super.expression self expr)
-            in
-            raw_in_scope := outer;
-            expr
+          | Fun {params} ->
+            with_bindings
+              (fun names ->
+                List.fold_left (fun acc p -> add_binding p acc) names params)
+              (fun () -> super.expression self expr)
           | _ -> super.expression self expr);
       statement =
         (fun self (st : J.statement) ->

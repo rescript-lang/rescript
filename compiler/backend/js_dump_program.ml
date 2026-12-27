@@ -65,7 +65,7 @@ let extract_file_comments (x : J.deps_program) =
 let initial_scope (x : J.program) =
   let names = ref Set_string.empty in
   let toplevel_raw = Js_pass_external_shadow.raw_declared x.block in
-  let raw = ref toplevel_raw in
+  let raw = ref Set_string.empty in
   let super = Js_record_iter.super in
   let self =
     {
@@ -73,14 +73,11 @@ let initial_scope (x : J.program) =
       ident =
         (fun _ id ->
           if Ext_ident.is_js id then names := Set_string.add id.name !names);
-      expression =
-        (fun self expr ->
-          (match expr.expression_desc with
-          | Fun {body} ->
-            raw :=
-              Set_string.union (Js_pass_external_shadow.raw_declared body) !raw
-          | _ -> ());
-          super.expression self expr);
+      block =
+        (fun self block ->
+          raw :=
+            Set_string.union (Js_pass_external_shadow.raw_declared block) !raw;
+          super.block self block);
     }
   in
   self.program self x;
