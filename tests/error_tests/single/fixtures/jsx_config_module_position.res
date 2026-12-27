@@ -2,6 +2,7 @@
 // names `React` here and not `Mini`
 module React = {
   type element
+  external string: string => element = "%identity"
   type component<'props>
   external component: ('props => element) => component<'props> = "%component_identity"
 }

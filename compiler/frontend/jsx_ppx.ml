@@ -25,9 +25,19 @@ let get_version_expr fields =
       | _ -> None)
     fields
 
+(* The value of a field of [@@jsxConfig] that names a module. The build system
+   checks the settings in rescript.json in the same way. *)
+let module_path field ({txt; loc} : string loc) =
+  if not (Js_config.is_module_path txt) then
+    Jsx_common.raise_error ~loc "In @@@@jsxConfig, `%s` %s" field
+      (Js_config.invalid_module_path txt);
+  txt
+
 let update_config config payload =
   let fields = Ast_payload.record_fields_of_payload payload in
-  let module_raw = Ast_payload.jsx_config_module payload in
+  let module_raw =
+    Ast_payload.jsx_config_module payload |> Option.map (module_path "module_")
+  in
   let is_generic =
     match module_raw |> Option.map (fun m -> String.lowercase_ascii m) with
     | Some "react" | None -> false
@@ -52,7 +62,7 @@ let update_config config payload =
     config.elements <- None);
   match Ast_payload.jsx_config_elements payload with
   | None -> ()
-  | Some _ as elements -> config.elements <- elements
+  | Some elements -> config.elements <- Some (module_path "elements" elements)
 
 let is_jsx_config_attr ((loc, _) : attribute) = loc.txt = "jsxConfig"
 

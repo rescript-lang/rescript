@@ -218,6 +218,7 @@ console.log("-- Playground optimized Lambda test complete --");
       external jsx: (component<'props>, 'props) => element = "jsx"
       @module("react/jsx-runtime")
       external jsxFragment: component<fragmentProps> = "Fragment"
+      external string: string => element = "%identity"
     }
 
     let x = <> {"a"} </>

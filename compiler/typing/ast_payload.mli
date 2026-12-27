@@ -45,10 +45,10 @@ val record_fields_of_payload :
   t -> Parsetree.expression Parsetree.record_element list
 (** The fields of a payload that is a record without a spread, or [[]] *)
 
-val jsx_config_module : t -> string option
+val jsx_config_module : t -> string Location.loc option
 (** The [module_] of the payload of a [@jsxConfig] attribute *)
 
-val jsx_config_elements : t -> string option
+val jsx_config_elements : t -> string Location.loc option
 (** The [elements] of the payload of a [@jsxConfig] attribute *)
 
 val string_literal_of_payload : t -> String_literal.string_literal option

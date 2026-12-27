@@ -71,3 +71,10 @@ val string_of_jsx_module : jsx_module -> string
 val jsx_version_of_int : int -> jsx_version option
 
 val jsx_module_of_string : string -> jsx_module
+
+val is_module_path : string -> bool
+(** Whether the value of a setting such as [jsx.module] can be the path of a
+    module, such as [MyLib.Jsx] *)
+
+val invalid_module_path : string -> string
+(** What is wrong with a value that is not one, to follow the setting's name *)
