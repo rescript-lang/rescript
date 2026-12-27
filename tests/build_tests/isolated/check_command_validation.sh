@@ -700,6 +700,36 @@ if ! grep -F 'invalid JSON' "$work/rescript.err" >/dev/null; then
   dump_output
   exit 1
 fi
+# The suffix and package-specs of a dependency have no effect.
+mkdir -p "$work/dependency-suffix/src" \
+  "$work/dependency-suffix/node_modules/typescript-suffix/src" \
+  "$work/dependency-suffix/node_modules/no-outputs/src"
+printf '{"name":"dependency-suffix","sources":["src"],"dependencies":["typescript-suffix","no-outputs"]}\n' \
+  >"$work/dependency-suffix/rescript.json"
+printf 'let value = 1\n' >"$work/dependency-suffix/src/A.res"
+printf '{"name":"typescript-suffix","sources":["src"],"suffix":".ts"}\n' \
+  >"$work/dependency-suffix/node_modules/typescript-suffix/rescript.json"
+printf 'let value = 1\n' \
+  >"$work/dependency-suffix/node_modules/typescript-suffix/src/B.res"
+printf '{"name":"no-outputs","sources":["src"],"package-specs":[]}\n' \
+  >"$work/dependency-suffix/node_modules/no-outputs/rescript.json"
+printf 'let value = 1\n' \
+  >"$work/dependency-suffix/node_modules/no-outputs/src/C.res"
+run_case dependency-suffix accept build "$work/dependency-suffix"
+# A project with an unusable suffix can still be cleaned and formatted.
+mkdir -p "$work/unknown-suffix/src"
+printf '{"name":"unknown-suffix","sources":["src"],"suffix":".ts"}\n' \
+  >"$work/unknown-suffix/rescript.json"
+printf 'let value = 1\n' >"$work/unknown-suffix/src/A.res"
+printf 'export {}\n' >"$work/unknown-suffix/src/A.ts"
+run_case unknown-suffix-build reject build "$work/unknown-suffix"
+run_case --cwd "$work/unknown-suffix" \
+  unknown-suffix-format accept format --check
+run_case unknown-suffix-clean accept clean "$work/unknown-suffix"
+if [ -e "$work/unknown-suffix/src/A.ts" ]; then
+  echo "unknown-suffix-clean: the generated file was left" >&2
+  exit 1
+fi
 run_case --cwd "$work/config-directory" \
   format-config-directory reject format
 require_error_contains format-config-directory \

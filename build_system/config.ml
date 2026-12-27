@@ -488,3 +488,35 @@ let package_spec_suffix (config : t) (spec : package_spec) =
 let module_format_name = function
   | Esmodule -> "esmodule"
   | Commonjs -> "commonjs"
+
+(* The endings JavaScript tools know. [.jsx] is for [jsx.preserve]. *)
+let suffix_endings = [".js"; ".mjs"; ".cjs"; ".jsx"]
+
+(* It is appended to the name of the module, so it starts with a separator. *)
+let is_valid_suffix suffix =
+  suffix <> ""
+  && String.contains ".-_" suffix.[0]
+  && String.for_all
+       (function
+         | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' | '.' -> true
+         | _ -> false)
+       suffix
+  && List.exists
+       (fun ending -> String.ends_with ~suffix:ending suffix)
+       suffix_endings
+
+let check_outputs (config : t) =
+  if config.package_specs = [] then
+    fail config.path
+      "field \"package-specs\" must not be empty: no JavaScript would be \
+       written";
+  List.iter
+    (fun spec ->
+      let suffix = package_spec_suffix config spec in
+      if not (is_valid_suffix suffix) then
+        fail config.path
+          (Printf.sprintf
+             "field \"suffix\" must start with \".\", \"-\" or \"_\" and end \
+              in .js, .mjs, .cjs or .jsx, but it is %S"
+             suffix))
+    config.package_specs
