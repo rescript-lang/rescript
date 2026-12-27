@@ -8,6 +8,8 @@ open Test_utils
 @val external delete: 'a => bool = "delete"
 @val external import_: string => promise<{"basename": string => string}> = "import"
 @val external null: Null.t<int> = "null"
+type operator = string => string
+@val external typeofAlias: operator = "typeof"
 // Only its field `meta` can be read.
 external import: {"meta": {"url": string}} = "import"
 @val external url: string = "import.meta.url"
@@ -31,6 +33,7 @@ describe(__MODULE__, () => {
   test("values", () => {
     eq(__LOC__, null, Null.null)
     eq(__LOC__, url->String.endsWith("external_keyword_name_test.mjs"), true)
+    eq(__LOC__, typeofAlias("a"), "string")
     eq(__LOC__, import["meta"]["url"], url)
     eq(__LOC__, globalClass, None)
   })

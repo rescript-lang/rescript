@@ -632,23 +632,21 @@ let reject_global_keyword ~loc name =
     ()
 
 (* Whether a [@val] can be named like the keyword [name], because the JavaScript
-   that uses it is valid. An operator needs an argument that is always printed:
-   [typeof(x)], but not [typeof()]. [import] and [new] are also read as values,
-   for [import.meta] and [new.target]:
-   {[ external import: {"meta": {"url": string}} = "import" ]}
-   This looks only at the declaration, so some uses still print invalid
-   JavaScript, such as [let x = import]. *)
+   that uses it can be valid. An operator needs an argument that is always
+   printed: [typeof(x)], but not [typeof()]. Without [params], the type may
+   still be the alias of a function type, which isn't expanded here, and
+   [import] and [new] are also read as values, for [import.meta] and
+   [new.target]. So some uses still print invalid JavaScript, such as
+   [let x = import]. *)
 let is_usable_keyword ~variadic (params : External_arg_spec.params) name =
-  match params with
-  | [] -> name = "import" || name = "new"
-  | _ :: _ ->
-    Js_reserved_map.is_js_keyword_operator name
-    && (not variadic)
-    && List.exists
-         (fun ({arg_type; arg_label} : External_arg_spec.param) ->
-           arg_label <> Arg_optional && arg_type <> Extern_unit
-           && arg_type <> Ignore)
-         params
+  Js_reserved_map.is_js_keyword_operator name
+  && (not variadic)
+  && (params = []
+     || List.exists
+          (fun ({arg_type; arg_label} : External_arg_spec.param) ->
+            arg_label <> Arg_optional && arg_type <> Extern_unit
+            && arg_type <> Ignore)
+          params)
 
 let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
     (prim_name_or_pval_prim : bundle_source) (arg_type_specs_length : int)
