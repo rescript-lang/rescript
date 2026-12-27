@@ -24,8 +24,6 @@
 
 module E = Js_exp_make
 
-module String_set = Set.Make (String)
-
 let global_this = E.js_global "globalThis"
 
 (* A reference to a JS global [x] is printed as [x]. If a binding printed as
@@ -38,7 +36,7 @@ let global_this = E.js_global "globalThis"
    nothing. *)
 let add_binding (ident : Ident.t) names =
   if Ext_ident.is_js ident || Ext_ident.is_synthesized ident then names
-  else String_set.add (Ext_ident.convert ident.name) names
+  else Set_string.add (Ext_ident.convert ident.name) names
 
 (* A JS [let], [const] or function declaration is in scope in its whole block,
    including before the declaration. A [Block] statement is printed without
@@ -71,10 +69,24 @@ let add_switch_declarations (clauses : (_ * J.case_clause) list)
   | Some block -> add_declarations block names
   | None -> names
 
+let raw_declared (block : J.block) =
+  let rec add names (st : J.statement) =
+    match st.statement_desc with
+    | Exp
+        {
+          expression_desc =
+            Raw_js_code {code_info = Stmt (Js_stmt_unknown {declared})};
+        } ->
+      List.fold_left (fun acc name -> Set_string.add name acc) names declared
+    | Block block -> List.fold_left add names block
+    | _ -> names
+  in
+  List.fold_left add Set_string.empty block
+
 (* Statically imported modules are toplevel bindings of the generated module
    ([import * as M from ...] or [let M = require(...)]). *)
 let imported_modules (js : J.program) =
-  let names = ref String_set.empty in
+  let names = ref Set_string.empty in
   let super = Js_record_iter.super in
   let self =
     {
@@ -98,6 +110,10 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
            if m.dynamic_import then names else add_binding m.id names)
          (imported_modules js) imports)
   in
+  (* The names that [%%raw] programs declare in the blocks around the current
+     point. Such a name is read unchanged: no binding takes it (see
+     {!Ext_pp_scope.add_ident}), and it is no property of [globalThis]. *)
+  let raw_in_scope = ref Set_string.empty in
   let with_bindings add f =
     let outer = !in_scope in
     in_scope := add outer;
@@ -121,13 +137,21 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
       super with
       block =
         (fun self block ->
-          with_bindings (add_declarations block) (fun () ->
-              super.block self block));
+          let outer = !raw_in_scope in
+          raw_in_scope := Set_string.union (raw_declared block) outer;
+          let block =
+            with_bindings (add_declarations block) (fun () ->
+                super.block self block)
+          in
+          raw_in_scope := outer;
+          block);
       expression =
         (fun self expr ->
           match expr.expression_desc with
           | Var (Id id)
-            when Ext_ident.is_js id && String_set.mem id.name !in_scope ->
+            when Ext_ident.is_js id
+                 && Set_string.mem id.name !in_scope
+                 && not (Set_string.mem id.name !raw_in_scope) ->
             E.dot global_this id.name
           | Fun {params} ->
             with_bindings
@@ -181,12 +205,12 @@ let rewrite ~(imports : J.module_id list) (js : J.program) : J.program =
    may bind: any identifier it names other than the globals, or a module.
    When none is, the program is left alone rather than rebuilt. *)
 let may_shadow ~(imports : J.module_id list) (js : J.program) =
-  let globals = ref String_set.empty in
+  let globals = ref Set_string.empty in
   let names =
     ref
       (List.fold_left
          (fun names (m : J.module_id) -> add_binding m.id names)
-         String_set.empty imports)
+         Set_string.empty imports)
   in
   let super = Js_record_iter.super in
   let self =
@@ -194,7 +218,7 @@ let may_shadow ~(imports : J.module_id list) (js : J.program) =
       super with
       ident =
         (fun _ id ->
-          if Ext_ident.is_js id then globals := String_set.add id.name !globals
+          if Ext_ident.is_js id then globals := Set_string.add id.name !globals
           else names := add_binding id !names);
       expression =
         (fun self e ->
@@ -208,7 +232,7 @@ let may_shadow ~(imports : J.module_id list) (js : J.program) =
     }
   in
   self.program self js;
-  not (String_set.disjoint !globals !names)
+  not (Set_string.disjoint !globals !names)
 
 let program ~imports js =
   if may_shadow ~imports js then rewrite ~imports js else js
