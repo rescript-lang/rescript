@@ -1287,7 +1287,9 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         default_function_attribute with
         inline = Translattribute.get_inline_attribute e.exp_attributes;
         async;
-        return_unit;
+        (* The promise of an async function resolves to what the body returns,
+           so [async () => await f()] keeps its [return]. *)
+        return_unit = return_unit && not async;
         directive;
         one_unit_arg;
       }

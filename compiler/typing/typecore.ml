@@ -2235,13 +2235,14 @@ let rec type_approx ~local_names env sexp =
         bindings local_names
     in
     type_approx ~local_names env e
-  | Pexp_fun {newtypes; params; body} ->
+  | Pexp_fun {newtypes; params; body; async} ->
     let local_names =
       List.fold_right
         (fun {p_pat} -> add_unpacked_modules p_pat)
         params
         (List.map (fun ({txt}, _) -> txt) newtypes @ local_names)
     in
+    let ty_body = type_approx ~local_names env body in
     newty
       (Tarrow
          ( List.map
@@ -2253,7 +2254,7 @@ let rec type_approx ~local_names env sexp =
                     else newvar ());
                })
              params,
-           type_approx ~local_names env body ))
+           if async then type_promise ty_body else ty_body ))
   | Pexp_match (_, {pc_lhs; pc_rhs = e} :: _) ->
     let local_names = add_unpacked_modules pc_lhs local_names in
     type_approx ~local_names env e
@@ -2574,15 +2575,6 @@ let check_jsx_props ~loc env
     | exception Not_found -> ())
   | _ -> ()
 
-let should_unify_expected_result_before_typing_lowered_apply funct sargs =
-  match (extract_function_name funct, sargs) with
-  | ( Some
-        (Longident.Ldot (Longident.Lident "Primitive_promise", "unsafe_async")),
-      [(Asttypes.Nolabel, _)] ) ->
-    (* Async wrapper *)
-    true
-  | _ -> false
-
 type targs = (Asttypes.arg_label * Typedtree.expression option) list
 
 (* Eliminate an object-field scheme for a read. A declared field payload is
@@ -2856,16 +2848,6 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     let funct =
       type_exp ~deprecated_context:FunctionCall ~context:None env sfunct
     in
-    (if should_unify_expected_result_before_typing_lowered_apply funct sargs
-     then
-       (* The async wrapper is lowered to a regular application, so thread the
-          expected result type into the application before typing its
-          arguments. *)
-       let _, ty_res =
-         filter_arrow_n ~env funct.exp_type
-           (List.map (fun _ -> Asttypes.Nolabel) sargs)
-       in
-       unify_exp_types ~context:None loc env ty_res (instance env ty_expected));
     let ty = instance env funct.exp_type in
     end_def ();
     wrap_trace_gadt_instances env (lower_args env []) ty;
@@ -4042,7 +4024,7 @@ and type_function ~async loc attrs env ty_expected_
       newty
         (Tarrow
            ( List.map (fun l -> {Types.lbl = l; typ = newvar ()}) labels,
-             newvar () ))
+             if async then type_promise (newvar ()) else newvar () ))
     in
     unify_exp_types ~context:None loc env fun_t ty_expected_;
     fun_t
@@ -4087,6 +4069,15 @@ and type_function ~async loc attrs env ty_expected_
     if has_gadts then
       (correct_levels ty_res, duplicate_ident_types (synth_cases sbody) env)
     else (ty_res, env)
+  in
+  (* The body of an async function has the type its promise resolves to. *)
+  let ty_body =
+    if async then
+      (* [ty_expected] was committed to return a promise. *)
+      match (expand_head env ty_res).desc with
+      | Tconstr (path, [ty], _) when Path.same path Predef.path_promise -> ty
+      | _ -> assert false
+    else ty_res
   in
   let rec is_var spat =
     match spat.Parsetree.ppat_desc with
@@ -4227,13 +4218,13 @@ and type_function ~async loc attrs env ty_expected_
   let body_exp =
     with_reset_control_flow (fun () ->
         let sbody = wrap_unpacks sbody unpacks in
-        let ty_res' = if has_gadts then correct_levels ty_res else ty_res in
-        let exp = type_expect ~context:None body_env sbody ty_res' in
-        {exp with exp_type = instance env ty_res'})
+        let ty_body' = if has_gadts then correct_levels ty_body else ty_body in
+        let exp = type_expect ~context:None body_env sbody ty_body' in
+        {exp with exp_type = instance env ty_body'})
   in
   (if has_gadts then
-     let ty_res' = instance env ty_res in
-     unify_exp ~context:None env body_exp ty_res');
+     let ty_body' = instance env ty_body in
+     unify_exp ~context:None env body_exp ty_body');
   (* Stack the typed default bindings back onto the body, leftmost parameter
      outermost — the same let shape [type_expect] would have produced had the
      lets been part of the body's syntax. *)
