@@ -1049,7 +1049,7 @@ module Codegen = struct
                 (match c.args with
                 | [] -> None
                 | _ -> Some (any ()))
-              c.display_name))
+              c.name))
     | Toption (_, inner_type) ->
       let extracted_type =
         match inner_type with

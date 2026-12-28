@@ -233,3 +233,28 @@ newText:
   <--here
   #A | #"\"q\""(_)
 
+Xform src/ExhaustiveSwitch.res 55:3
+XXX Not found!
+Completable: Cpath Value[exoticPoly]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[exoticPoly]
+Path exoticPoly
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Hit: Exhaustive switch
+
+TextDocumentEdit: ExhaustiveSwitch.res
+{
+  "end": { "character": 13, "line": 55 },
+  "start": { "character": 3, "line": 55 }
+}
+newText:
+   <--here
+   switch exoticPoly {
+   | #"switch" => %todo
+   | #plain => %todo
+   | #"a\nb"(_) => %todo
+   | #"exotic ident" => %todo
+   }
+

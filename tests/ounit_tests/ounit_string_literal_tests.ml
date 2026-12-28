@@ -413,6 +413,47 @@ let test_equal_literals_have_one_form _ =
   (* Without escapes, but malformed *)
   OUnit.assert_equal None (String_literal.string_from_source "a\xffb")
 
+let contains_text text fragment =
+  let text_length = String.length text in
+  let fragment_length = String.length fragment in
+  let rec from index =
+    index + fragment_length <= text_length
+    && (String.sub text index fragment_length = fragment || from (index + 1))
+  in
+  from 0
+
+(* [-dparsetree] prints names as they are spelled in the source *)
+let test_names_in_the_parse_tree_dump _ =
+  let source =
+    {|let o = {"\u0041": 1}
+let read = o["\u0042"]
+let write = () => o["\u0043"] = 1
+type o = {"\u0044": int}
+let f = x => switch x { | #"\u0045" => #"\u0046" }
+type t = [< #"\u0047" > #"\u0047"]
+|}
+  in
+  let parsed =
+    Res_driver.parse_implementation_from_source ~display_filename:"Names.res"
+      ~source
+  in
+  OUnit.assert_bool "the source is valid" (not parsed.invalid);
+  let dump = Format.asprintf "%a" Printast.implementation parsed.parsetree in
+  List.iter
+    (fun expected ->
+      OUnit.assert_bool
+        (expected ^ " is in the dump:\n" ^ dump)
+        (contains_text dump expected))
+    [
+      {|field "\u0041"|};
+      {|Pexp_object_get "\u0042"|};
+      {|Pexp_object_set "\u0043"|};
+      {|method \u0044|};
+      {|Ppat_variant "\u0045"|};
+      {|Pexp_variant "\u0046"|};
+      {|Rtag "\u0047" true|};
+    ]
+
 let suites =
   __FILE__
   >::: [
@@ -425,6 +466,7 @@ let suites =
            assert_encoded ~semantic:"\b\012\n\r\t\011\000\"\\😀"
              ~expected:{|\b\f\n\r\t\v\x00\"\\😀|} );
          "equal literals have one form" >:: test_equal_literals_have_one_form;
+         "names in the parse tree dump" >:: test_names_in_the_parse_tree_dump;
          ( "escaped punctuation and non-escapes" >:: fun _ ->
            assert_decoded ~encoded:{|\\\"\'\ \$\`\a|} ~expected:{|\"' $`a|};
            assert_decoded ~encoded:"\\é" ~expected:"é" );

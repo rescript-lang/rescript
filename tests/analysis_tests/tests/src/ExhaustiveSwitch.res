@@ -50,3 +50,8 @@ let _ = switch escapedPoly {
 | _ => 2
 //^xfm
 }
+
+let exoticPoly: [#"exotic ident" | #"switch" | #plain | #"a\nb"(int)] = #plain
+
+// exoticPoly
+// ^xfm
