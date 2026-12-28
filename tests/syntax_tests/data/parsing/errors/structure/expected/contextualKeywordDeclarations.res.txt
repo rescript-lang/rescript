@@ -31,8 +31,20 @@
   18 │ exception @attr E
   19 │ type rec @attr t = int
   20 │ 
+  21 │ // Escaped, `of` is a name, not the keyword of `module type of`
 
   I'm not sure what to parse here when looking at "@".
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/contextualKeywordDeclarations.res:22:28-33
+
+  20 │ 
+  21 │ // Escaped, `of` is a name, not the keyword of `module type of`
+  22 │ module type X = module type \"of" Foo
+  23 │ 
+
+  Did you forget a `of` here?
 
 open _
 ;;belt
@@ -51,3 +63,6 @@ exception _
 type _
 ;;attr
 ;;t = int
+module type X  = module type of struct  end
+;;of
+;;Foo

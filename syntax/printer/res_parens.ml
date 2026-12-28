@@ -526,9 +526,11 @@ let starts_with_regexp =
       | _ -> false)
 
 (* A lowercase name, written plain or escaped, is read as a record field after
-   another name at the start of braces: see [Res_printer]'s block rows *)
+   another name at the start of braces: see [Res_printer]'s block rows. A
+   function may print as [x => ...] or [async x => ...]; one that prints its
+   parameters in parentheses only gets parentheses it doesn't need. *)
 let starts_with_lident =
   starts_with ~atom:(fun e ->
       match e.Parsetree.pexp_desc with
-      | Pexp_ident {txt = Lident _} -> true
+      | Pexp_ident {txt = Lident _} | Pexp_fun _ -> true
       | _ -> false)

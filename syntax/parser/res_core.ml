@@ -7467,7 +7467,10 @@ and parse_module_type_of p =
   let start_pos = Parser.start_pos p in
   Parser.expect Module p;
   Parser.expect Typ p;
-  Parser.expect (Lident "of") p;
+  (* Not [Parser.expect], which takes [\"of"] too *)
+  if not (optional_keyword p "of") then
+    Parser.err ~start_pos:(Parser.position p) p
+      (Diagnostics.expected (Parser.position p) (Lident "of"));
   let module_expr = parse_module_expr p in
   Ast_helper.Mty.typeof_ ~loc:(mk_loc start_pos (Parser.position p)) module_expr
 

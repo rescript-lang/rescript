@@ -17,3 +17,6 @@ external @attr f: int = "f"
 open @attr Belt
 exception @attr E
 type rec @attr t = int
+
+// Escaped, `of` is a name, not the keyword of `module type of`
+module type X = module type \"of" Foo
