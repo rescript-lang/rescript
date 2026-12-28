@@ -654,8 +654,10 @@ let print_field_lident l =
 let print_field_lident_path ?(after_dot = false) path cmt_tbl =
   let doc =
     match path.Location.txt with
-    | Longident.Lident _ when after_dot && has_leading_comments cmt_tbl path.loc
-      ->
+    | Longident.Lident name
+      when after_dot
+           && Token.is_keyword_name_txt name
+           && has_leading_comments cmt_tbl path.loc ->
       print_lident path.txt
     | txt -> print_field_lident txt
   in
