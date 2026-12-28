@@ -38,7 +38,7 @@ function enforcePrivateWorkspaces({ Yarn }) {
  * @param {Yarn.Constraints.Context} ctx
  */
 async function enforceCompilerMeta({ Yarn }) {
-  const EXPECTED_VERSION = "13.0.0-alpha.8";
+  const EXPECTED_VERSION = "13.0.0-alpha.9";
 
   for (const workspace of Yarn.workspaces()) {
     if (isPublished(workspace)) {
