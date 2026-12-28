@@ -1,0 +1,37 @@
+name: Native LSP config completion test
+
+on:
+  push:
+    branches: [resi/test-lsp-config-completion]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native-lsp:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      OCAMLRUNPARAM: b
+      DUNE_PROFILE: static
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-node
+      - name: Setup Linux dependencies
+        uses: ./.github/actions/setup-linux-dependencies
+      - name: Setup OCaml
+        uses: ./.github/actions/setup-ocaml
+        with:
+          compiler: ocaml-variants.5.5.2+options,ocaml-option-static
+          os: ubuntu-26.04
+          cache-prefix: opam-env-v9
+      - name: Build native compiler
+        run: opam exec -- dune build --display quiet
+      - name: Build runtime
+        run: yarn workspace @rescript/runtime build
+      - name: Run native LSP tests
+        run: opam exec -- make test-lsp

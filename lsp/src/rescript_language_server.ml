@@ -87,7 +87,9 @@ let initialization ~state (client_capabilities : ClientCapabilities.t) =
       ~definitionProvider:(`Bool true) ~typeDefinitionProvider:(`Bool true)
       ~codeActionProvider ~documentSymbolProvider:(`Bool true)
       ~referencesProvider:(`Bool true) ~documentFormattingProvider:(`Bool true)
-      ~executeCommandProvider ~diagnosticProvider ?positionEncoding ()
+      ~executeCommandProvider ~diagnosticProvider
+      ~experimental:(`Assoc [("rescriptConfigCompletion", `Bool true)])
+      ?positionEncoding ()
   in
   let serverInfo = ServerInfo.create ~name:"rescript-language-server" () in
   InitializeResult.create ~capabilities ~serverInfo ()
@@ -556,6 +558,7 @@ let on_request (Client_request.E request) (server : State.t Server.t) =
         [
           (Create_interface_file.meth, Create_interface_file.on_request);
           (Open_compiled_file.meth, Open_compiled_file.on_request);
+          (Config_completion.meth, Config_completion.on_request);
         ]
     with
     | Some on_request -> (on_request ~params ~state, state)

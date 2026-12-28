@@ -118,3 +118,36 @@ module Create_interface_file = struct
               "Invalid params for request %s, expected a TextDocumentIdentifier"
               meth))
 end
+
+module Config_completion = struct
+  let meth = "rescript/configCompletion"
+
+  let on_request ~(params : Jsonrpc.Structured.t option) ~(state : State.t) =
+    let bad_params () =
+      Error (make_error ~code:InvalidParams "Expected a config document and position")
+    in
+    match Option.map Jsonrpc.Structured.yojson_of_t params with
+    | Some (`Assoc fields) -> (
+      match List.assoc_opt "textDocument" fields, List.assoc_opt "position" fields with
+      | Some document, Some position -> (
+        match TextDocumentItem.t_of_yojson document, Position.t_of_yojson position with
+        | item, position ->
+          let doc =
+            Document.make (DidOpenTextDocumentParams.create ~textDocument:item)
+              ~position_encoding:(State.position_encoding state)
+          in
+          let items =
+            let module Project_context = Build_system.Project_context in
+            try
+              let root = State.workspace_root state |> Uri.to_path |> Project_context.canonical_project_root in
+              let package_root = Uri.to_path item.uri |> Filename.dirname |> Project_context.canonical_project_root in
+              if Project_context.path_is_within_canonical ~root package_root then
+                Config_completion.complete ~doc ~position
+              else []
+            with Project_context.Error _ | Unix.Unix_error _ -> []
+          in
+          Ok (`List (List.map CompletionItem.yojson_of_t items))
+        | exception _ -> bad_params ())
+      | _ -> bad_params ())
+    | _ -> bad_params ()
+end
