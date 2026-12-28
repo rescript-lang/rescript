@@ -815,7 +815,8 @@ let rec parse_field_path_tail p path =
       (Longident.Ldot (path, fst (take_keyword_name p)), true)
     | token ->
       Parser.err p (Diagnostics.unexpected token p.breadcrumbs);
-      Parser.next_unsafe p;
+      (* A token on the next line starts what follows, as above *)
+      if on_same_line p then Parser.next_unsafe p;
       (Longident.Ldot (path, "_"), false))
   else (
     Parser.err p ~start_pos ~end_pos:(Parser.position p)

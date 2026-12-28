@@ -9,3 +9,7 @@ let f = user => {
 // The same holds for a label after `~`
 let b = f(~
 let c = 1
+
+// And after the `.` of a module path
+let d = r.M.
+let e = 1

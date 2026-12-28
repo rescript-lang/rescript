@@ -18,9 +18,23 @@
   10 │ let b = f(~
   11 │ let c = 1
   12 │ 
+  13 │ // And after the `.` of a module path
+
+  `let` is a reserved keyword. Keywords need to be escaped: \"let"
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/keywordAfterDotOnNextLine.res:15:1-3
+
+  13 │ // And after the `.` of a module path
+  14 │ let d = r.M.
+  15 │ let e = 1
+  16 │ 
 
   `let` is a reserved keyword. Keywords need to be escaped: \"let"
 
 let f [arity:1]user = {let name = user._ in let age = 2 in age}
 let b = f ([%rescript.exprhole ])
 let c = 1
+let d = r.M._
+let e = 1
