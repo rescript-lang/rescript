@@ -386,6 +386,33 @@ let tagged_payload tag source =
         (Ast_helper.Exp.tagged_template tag [located_string source] []);
     ]
 
+(* Equal literals compare equal, however they were built: the parser and the
+   conversions from and to the v0 AST rely on it *)
+let test_equal_literals_have_one_form _ =
+  let from_source source =
+    match String_literal.string_from_source source with
+    | Some literal -> literal
+    | None -> OUnit.assert_failure ("invalid source: " ^ source)
+  in
+  List.iter
+    (fun (source, semantic) ->
+      let literal = from_source source in
+      OUnit.assert_equal ~printer:(Printf.sprintf "%S") source
+        (String_literal.string_source literal);
+      OUnit.assert_equal ~printer:(Printf.sprintf "%S") semantic
+        (String_literal.string_semantic literal);
+      OUnit.assert_bool ("one form of " ^ source)
+        (literal = String_literal.string_from_semantic semantic))
+    [("", ""); ("name", "name"); ("é😀", "é😀"); ({|a\nb|}, "a\nb")];
+  (* A source without escapes that isn't the canonical spelling is kept *)
+  let quote = from_source {|a"b|} in
+  OUnit.assert_equal {|a"b|} (String_literal.string_source quote);
+  OUnit.assert_equal {|a"b|} (String_literal.string_semantic quote);
+  OUnit.assert_equal {|a\"b|}
+    (String_literal.string_source (String_literal.string_from_semantic {|a"b|}));
+  (* Without escapes, but malformed *)
+  OUnit.assert_equal None (String_literal.string_from_source "a\xffb")
+
 let suites =
   __FILE__
   >::: [
@@ -397,6 +424,7 @@ let suites =
          ( "semantic strings get canonical source spelling" >:: fun _ ->
            assert_encoded ~semantic:"\b\012\n\r\t\011\000\"\\😀"
              ~expected:{|\b\f\n\r\t\v\x00\"\\😀|} );
+         "equal literals have one form" >:: test_equal_literals_have_one_form;
          ( "escaped punctuation and non-escapes" >:: fun _ ->
            assert_decoded ~encoded:{|\\\"\'\ \$\`\a|} ~expected:{|\"' $`a|};
            assert_decoded ~encoded:"\\é" ~expected:"é" );

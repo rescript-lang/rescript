@@ -621,36 +621,41 @@ let parse_string_literal (p : Parser.t) ~start_pos ~end_pos source =
 
 (* The name of a polymorphic variant, after its [#]. [#\"Name"] is another
    spelling of [#"Name"]. *)
-let parse_poly_variant_name ~start_pos (p : Parser.t) =
-  let name_start_pos = Parser.start_pos p in
-  let name_end_pos = Parser.end_pos p in
-  let source, loc =
-    match Parser.peek p with
-    | String source ->
-      Parser.next p;
-      (source, mk_loc start_pos (Parser.position p))
-    | Int {i; suffix} ->
-      let () =
-        match suffix with
-        | Some _ ->
-          Parser.err p
-            (Diagnostics.message (Error_messages.poly_var_int_with_suffix i))
-        | None -> ()
-      in
-      Parser.next p;
-      (i, mk_loc start_pos (Parser.position p))
-    | Eof ->
-      Parser.err ~start_pos p
-        (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
-      ("", mk_loc start_pos (Parser.position p))
-    | _ ->
-      let ident, loc =
-        parse_ident ~start_pos ~msg:Error_messages.variant_ident p
-      in
-      (Scanner.unwrap_uppercase_exotic ident, loc)
-  in
-  ( parse_string_literal p ~start_pos:name_start_pos ~end_pos:name_end_pos source,
-    loc )
+let parse_poly_variant_name ~start_pos:hash_pos (p : Parser.t) =
+  let start_pos = Parser.start_pos p in
+  let end_pos = Parser.end_pos p in
+  match Parser.peek p with
+  | String source ->
+    Parser.next p;
+    Location.mkloc
+      (parse_string_literal p ~start_pos ~end_pos source)
+      (mk_loc hash_pos (Parser.position p))
+  | Int {i; suffix} ->
+    let () =
+      match suffix with
+      | Some _ ->
+        Parser.err p
+          (Diagnostics.message (Error_messages.poly_var_int_with_suffix i))
+      | None -> ()
+    in
+    Parser.next p;
+    Location.mkloc
+      (parse_string_literal p ~start_pos ~end_pos i)
+      (mk_loc hash_pos (Parser.position p))
+  | Eof ->
+    Parser.err ~start_pos:hash_pos p
+      (Diagnostics.unexpected (Parser.peek p) p.breadcrumbs);
+    Location.mkloc
+      (String_literal.string_from_semantic "")
+      (mk_loc hash_pos (Parser.position p))
+  | _ ->
+    let ident, loc =
+      parse_ident ~start_pos:hash_pos ~msg:Error_messages.variant_ident p
+    in
+    Location.mkloc
+      (parse_string_literal p ~start_pos ~end_pos
+         (Scanner.unwrap_uppercase_exotic ident))
+      loc
 
 let parse_hash_ident ~start_pos p =
   Parser.expect Hash p;
@@ -1283,10 +1288,12 @@ let rec parse_pattern ?(alias = true) ?(or_ = true) p =
         let loc = mk_loc start_pos ident.loc.loc_end in
         Ast_helper.Pat.type_ ~loc ~attrs ident)
       else
-        let ident, loc = parse_poly_variant_name ~start_pos p in
+        let name = parse_poly_variant_name ~start_pos p in
         match Parser.peek p with
-        | Lparen -> parse_variant_pattern_args p ident start_pos attrs
-        | _ -> Ast_helper.Pat.variant ~loc ~attrs ident (Location.mkloc [] loc))
+        | Lparen -> parse_variant_pattern_args p name.txt start_pos attrs
+        | _ ->
+          Ast_helper.Pat.variant ~loc:name.loc ~attrs name.txt
+            (Location.mkloc [] name.loc))
     | Exception ->
       Parser.next p;
       let pat = parse_pattern ~alias:false ~or_:false p in
@@ -4193,7 +4200,7 @@ and parse_value_or_constructor p =
 
 and parse_poly_variant_expr p =
   let start_pos = Parser.start_pos p in
-  let ident, _loc = parse_hash_ident ~start_pos p in
+  let {Location.txt = ident} = parse_hash_ident ~start_pos p in
   match Parser.peek p with
   | Lparen when (Parser.position p).pos_lnum == (Parser.start_pos p).pos_lnum ->
     let args = parse_constructor_args p in
@@ -5923,9 +5930,7 @@ and parse_polymorphic_variant_type ~attrs p =
 
 and parse_tag_name p =
   match Parser.peek p with
-  | Hash ->
-    let ident, _loc = parse_hash_ident ~start_pos:(Parser.start_pos p) p in
-    Some ident
+  | Hash -> Some (parse_hash_ident ~start_pos:(Parser.start_pos p) p).txt
   | _ -> None
 
 and parse_tag_names p =
@@ -6031,7 +6036,7 @@ and parse_tag_spec_first p =
 and parse_polymorphic_variant_type_spec_hash ~attrs ~full p :
     Parsetree.row_field =
   let start_pos = Parser.start_pos p in
-  let ident, loc = parse_hash_ident ~start_pos p in
+  let name = parse_hash_ident ~start_pos p in
   let rec loop p =
     match Parser.peek p with
     | Ampersand when full ->
@@ -6049,11 +6054,7 @@ and parse_polymorphic_variant_type_spec_hash ~attrs ~full p :
     | _ -> ([], true)
   in
   let tuples = first_tuple @ loop p in
-  Parsetree.Rtag
-    ( Location.mkloc ident loc,
-      attrs,
-      tag_contains_a_constant_empty_constructor,
-      tuples )
+  Parsetree.Rtag (name, attrs, tag_contains_a_constant_empty_constructor, tuples)
 
 and parse_polymorphic_variant_type_args p =
   let start_pos = Parser.start_pos p in
