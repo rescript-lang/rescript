@@ -1,1 +1,0 @@
-- `%`, `Int.mod`, `BigInt.div` and `BigInt.mod` are annotated with `@throws(Division_by_zero)`, and the exception analysis no longer reports `/` and `mod` on floats.

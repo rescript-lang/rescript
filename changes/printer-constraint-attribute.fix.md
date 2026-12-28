@@ -1,1 +1,0 @@
-- Fix the formatter moving an attribute from a type constraint, such as `@foo (x: int)`, to the first operand of the expression.

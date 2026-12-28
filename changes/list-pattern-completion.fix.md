@@ -1,1 +1,0 @@
-- Editor: complete the elements of a list pattern, and the variables it binds, like those of an array pattern, and no longer offer elements after the closing brace of a list literal.

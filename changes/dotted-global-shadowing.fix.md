@@ -1,1 +1,0 @@
-- Fix `@val`, `@new` and `@scope` externals such as `"ns.read"` reading a local binding or a compiler temporary named `ns` instead of the JavaScript global.

@@ -1,1 +1,0 @@
-- Fix an inlined switch on a char constant that lost its result when its case shared an action with the next case.

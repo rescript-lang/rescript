@@ -1,1 +1,0 @@
-- Fix record patterns reading fields too late when a call, assignment or guard mutates the record through another reference.

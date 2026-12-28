@@ -1,1 +1,0 @@
-- `@warning("-101")` on a declaration, expression or type, and `@@warning("-101")` in a module or in the middle of a file, silence the warning about an unused attribute.

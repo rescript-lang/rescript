@@ -1,1 +1,0 @@
-- Attributes on `await`, such as `@warning("-26") await p`, are no longer ignored. An attribute that has no effect there, such as `@inline`, is now reported as on other expressions.
