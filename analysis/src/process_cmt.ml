@@ -814,8 +814,23 @@ let file_for_cmt ~state ~module_name ~cmt ~uri =
       Hashtbl.replace state.cmt_cache cmt file;
       Some file)
 
+let file_for_cmi ~cmi ~module_name =
+  match Cmi_format.read_cmi cmi with
+  | {cmi_name; cmi_sign; _} ->
+    let uri = Uri.from_path cmi in
+    let env =
+      {Env.stamps = Stamps.init (); module_path = File (uri, module_name);
+       last_label_stamp = ref (-1)}
+    in
+    let structure = for_type_signature ~name:module_name ~env cmi_sign in
+    Some {File.uri; module_name = cmi_name; stamps = env.stamps; structure}
+  | exception (Cmi_format.Error _ | Sys_error _) -> None
+
 let file_for_module ~state module_name ~package =
-  match Hashtbl.find_opt package.paths_for_module module_name with
+  match state.dependency_file with
+  | Some load -> load module_name
+  | None -> (
+    match Hashtbl.find_opt package.paths_for_module module_name with
   | Some paths ->
     let uri = get_uri paths in
     let cmt = get_cmt_path ~uri paths in
@@ -823,4 +838,4 @@ let file_for_module ~state module_name ~package =
     file_for_cmt ~state ~cmt ~module_name ~uri
   | None ->
     Log.log ("No path for module " ^ module_name);
-    None
+    None)

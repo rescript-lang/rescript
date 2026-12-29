@@ -1,0 +1,42 @@
+name: Test compact playground completion
+on:
+  push:
+    branches: [resi/test-playground-compact]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-26.04-arm
+    env:
+      DUNE_PROFILE: static
+      OCAMLRUNPARAM: b
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-linux-dependencies
+      - uses: ./.github/actions/setup-ocaml
+        with:
+          compiler: ocaml-variants.5.5.2+options,ocaml-option-static
+          os: ubuntu-26.04-arm
+          cache-prefix: opam-env-v9
+          binaryen: 'false'
+      - name: Build native compiler and browser assets
+        run: |
+          opam exec -- dune build --display quiet
+          yarn workspace @rescript/runtime build
+          yarn workspace @rescript/belt build
+          opam exec -- make playground
+          opam exec -- dune build --profile browser --build-dir ./_build_playground compiler/playground/playground_combined_main.bc.js
+          cp _build_playground/default/compiler/playground/playground_combined_main.bc.js packages/playground/combined.js
+      - name: Test compiler and completion
+        run: |
+          node packages/playground/playground_test.cjs
+          node packages/playground/compact_analysis_test.cjs
+          node packages/playground/compact_analysis_test.cjs compiler-only
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compact-playground
+          path: |
+            packages/playground/combined.js
+            packages/playground/compiler.js
+            packages/playground/packages/**/cmij.js

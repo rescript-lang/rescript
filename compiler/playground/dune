@@ -1,36 +1,41 @@
-; Don't build the JS compiler by default as it slows down CI considerably.
-
-(executables
- (names playground_main)
- (modules playground_main)
+; Do not link the completion engine in the normal browser compiler.
+(library
+ (name playground_compiler_api)
+ (wrapped false)
+ (modules playground_compiler_api)
  (flags
   (:standard -open Rescript_ast -open Rescript_printer -open Rescript_parser))
+ (enabled_if (= %{profile} browser))
+ (libraries frontend backend rescript_printer rescript_parser typing gentype
+  js_of_ocaml rescript_version))
+
+(library
+ (name playground_completion_api)
+ (wrapped false)
+ (modules playground_completion_api)
+ (flags
+  (:standard -open Rescript_ast -open Rescript_printer -open Rescript_parser))
+ (enabled_if (= %{profile} browser))
+ (libraries analysis frontend rescript_printer rescript_parser typing
+  js_of_ocaml rescript_version))
+
+(executable
+ (name playground_main)
+ (modules playground_main)
  (modes js wasm)
- (enabled_if
-  (= %{profile} browser))
- (libraries
-  frontend
-  backend
-  rescript_printer
-  rescript_parser
-  typing
-  gentype
-  js_of_ocaml
-  rescript_version))
+ (enabled_if (= %{profile} browser))
+ (libraries playground_compiler_api))
 
 (executable
  (name playground_analysis_main)
  (modules playground_analysis_main)
- (flags
-  (:standard -open Rescript_ast -open Rescript_printer -open Rescript_parser))
  (modes js)
- (enabled_if
-  (= %{profile} browser))
- (libraries
-  analysis
-  frontend
-  rescript_printer
-  rescript_parser
-  typing
-  js_of_ocaml
-  rescript_version))
+ (enabled_if (= %{profile} browser))
+ (libraries playground_completion_api))
+
+(executable
+ (name playground_combined_main)
+ (modules playground_combined_main)
+ (modes js)
+ (enabled_if (= %{profile} browser))
+ (libraries playground_compiler_api playground_completion_api))

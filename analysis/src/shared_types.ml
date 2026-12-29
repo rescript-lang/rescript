@@ -515,6 +515,7 @@ type state = {
   packages_by_root: (string, package) Hashtbl.t;
   root_for_uri: (Uri.t, string) Hashtbl.t;
   cmt_cache: (file_path, File.t) Hashtbl.t;
+  dependency_file: (file -> File.t option) option;
 }
 
 and package = {
@@ -565,11 +566,12 @@ let init_extra () =
     loc_items = [];
   }
 
-let create_state () =
+let create_state ?dependency_file () =
   {
     packages_by_root = Hashtbl.create 1;
     root_for_uri = Hashtbl.create 30;
     cmt_cache = Hashtbl.create 30;
+    dependency_file;
   }
 
 let loc_kind_to_string = function
