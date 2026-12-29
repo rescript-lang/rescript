@@ -81,3 +81,8 @@ let firstBeforeAsync = () => {
   (x)
   async y => y
 }
+
+let firstBeforeTemplate = () => {
+  (open)
+  tag`text`
+}

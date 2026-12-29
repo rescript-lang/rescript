@@ -55,3 +55,4 @@ let firstPath = () => {M.x; y}
 let firstBeforeModule = () => {x; Console.log(1)}
 let firstBeforeFunction = () => {x; open => open}
 let firstBeforeAsync = () => {x; async y => y}
+let firstBeforeTemplate = () => {open; tag`text`}

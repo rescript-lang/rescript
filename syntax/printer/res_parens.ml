@@ -512,6 +512,8 @@ let rec starts_with ~atom e =
     starts_unwrapped ~atom (field_expr obj) obj
   | Pexp_fun {body} when Parsetree_viewer.is_underscore_apply_sugar e ->
     starts_with ~atom body
+  (* [tag`...`]: the tag is printed first, as it is *)
+  | Pexp_tagged_template {tag} -> starts_with ~atom tag
   | _ -> atom e
 
 and starts_unwrapped ~atom kind e =
