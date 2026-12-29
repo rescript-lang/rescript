@@ -30,15 +30,15 @@ jobs:
           yarn workspace @rescript/runtime build
           yarn workspace @rescript/belt build
           opam exec -- make playground
-      - name: Test compiler and analysis exports
-        run: |
-          yarn workspace playground test
-          node packages/playground/playground_analysis_test.cjs
-          ls -lh packages/playground/compiler.js packages/playground/packages/analysis-engine.js packages/playground/packages/compiler-builtins/analysis.js
-          for file in packages/playground/compiler.js packages/playground/packages/analysis-engine.js packages/playground/packages/compiler-builtins/{cmij,analysis}.js; do printf '%s: ' "$file"; gzip -c "$file" | wc -c; done
       - name: Stage browser assets
         run: yarn workspace dev-playground stage-local-bundle test-analysis
       - uses: actions/upload-artifact@v7
         with:
           name: browser-analysis-bundle
           path: packages/dev-playground/public/playground-bundles/test-analysis
+      - name: Test compiler and analysis exports
+        run: |
+          yarn workspace playground test
+          node packages/playground/playground_analysis_test.cjs
+          ls -lh packages/playground/compiler.js packages/playground/packages/analysis-engine.js packages/playground/packages/compiler-builtins/analysis.js
+          for file in packages/playground/compiler.js packages/playground/packages/analysis-engine.js packages/playground/packages/compiler-builtins/{cmij,analysis}.js; do printf '%s: ' "$file"; gzip -c "$file" | wc -c; done

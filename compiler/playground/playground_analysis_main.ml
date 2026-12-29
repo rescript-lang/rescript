@@ -62,6 +62,7 @@ let type_source ~open_modules ~experimental_features ~jsx_preserve_mode source =
   Experimental_features.reset ();
   Utf16_column.forget_sources ();
   Utf16_column.set_source ~file:filename source;
+  Utf16_column.set_source ~file:Res_driver.source_filename source;
   Cmt_format.clear ();
   Delayed_checks.reset_delayed_checks ();
   (Clflags.current ()).open_modules := open_modules;
