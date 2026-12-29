@@ -1,0 +1,104 @@
+Complete src/ArrayAccess.res 5:31
+pos_cursor:[5:31] pos_no_white:[5:30] Found pattern:[5:23->5:33]
+Ppat_construct Some:[5:23->5:27]
+pos_cursor:[5:31] pos_no_white:[5:30] Found pattern:[5:28->5:32]
+pos_cursor:[5:31] pos_no_white:[5:30] Found pattern:[5:29->5:31]
+Completable: Cpattern Value[Array, get](Nolabel, Nolabel)=na->variantPayload::Some($0), recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Array, get](Nolabel, Nolabel)
+ContextPath Value[Array, get]
+Path Array.get
+Completable: Cpath Value[Some]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Some]
+Path Some
+[]
+
+Complete src/ArrayAccess.res 8:12
+pos_cursor:[8:12] pos_no_white:[8:11] Found expr:[8:3->8:12]
+Pexp_apply ...[8:8->8:12] (...[8:3->8:8], ...[8:9->8:12])
+Completable: Cexpression CArgument Value[Array, get]($1)=ind
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CArgument Value[Array, get]($1)
+ContextPath Value[Array, get]
+Path Array.get
+[ { "detail": "int", "kind": 12, "label": "index", "tags": [] } ]
+
+Complete src/ArrayAccess.res 11:16
+pos_cursor:[11:16] pos_no_white:[11:15] Found expr:[11:3->33:1]
+Pexp_apply ...[11:8->11:11] (...[11:3->11:8], ...[11:9->11:10], ...[11:15->33:1])
+pos_cursor:[11:16] pos_no_white:[11:15] Found expr:[11:15->33:1]
+pos_cursor:[11:16] pos_no_white:[11:15] Found expr:[11:15->11:16]
+Pexp_ident n:[11:15->11:16]
+Completable: Cpath Value[n]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[n]
+Path n
+[
+  {
+    "detail": "nullable<'a>",
+    "documentation": {
+      "kind": "markdown",
+      "value": "\n`null` returns the JavaScript `null` value as a `nullable<'a>`.\nUse the `Nullable` helpers to convert it into an `option` or to read the value.\n\n## Examples\n\n```rescript\nnull->Nullable.toOption == None\n```\n\n\n```rescript\n@unboxed\ntype nullable<'a> =\n  | Value('a)\n  | @as(null) Null\n  | @as(undefined) Undefined\n```"
+    },
+    "kind": 12,
+    "label": "null",
+    "tags": []
+  }
+]
+
+Hover src/ArrayAccess.res 14:17
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\narray<item>\n```\n\n---\n\n```\n \n```\n```rescript\ntype item = {name: string, count: int}\n```\nGo to: [Type definition](ArrayAccess.res#L1,1)\n"
+  }
+}
+
+Hover src/ArrayAccess.res 17:5
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\narray<item>\n```\n\n---\n\n```\n \n```\n```rescript\ntype item = {name: string, count: int}\n```\nGo to: [Type definition](ArrayAccess.res#L1,1)\n"
+  }
+}
+
+Signature help src/ArrayAccess.res 20:9
+pos_cursor:[20:10] pos_no_white:[20:9] Found expr:[20:3->20:10]
+Pexp_apply ...[20:8->20:10] (...[20:3->20:8], ...[20:9->20:10])
+pos_cursor:[20:10] pos_no_white:[20:9] Found expr:[20:9->20:10]
+Completable: Cnone
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+null
+
+Complete src/ArrayAccess.res 28:33
+pos_cursor:[28:33] pos_no_white:[28:32] Found pattern:[28:25->28:35]
+Ppat_construct Some:[28:25->28:29]
+pos_cursor:[28:33] pos_no_white:[28:32] Found pattern:[28:30->28:34]
+pos_cursor:[28:33] pos_no_white:[28:32] Found pattern:[28:31->28:33]
+Completable: Cpattern Value[Array, get](Nolabel, Nolabel)=na->variantPayload::Some($0), recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Array, get](Nolabel, Nolabel)
+ContextPath Value[Array, get]
+Path Array.get
+Completable: Cpath Value[Some]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Some]
+Path Some
+[]
+
+Hover src/ArrayAccess.res 31:19
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\narray<item>\n```\n\n---\n\n```\n \n```\n```rescript\ntype item = {name: string, count: int}\n```\nGo to: [Type definition](ArrayAccess.res#L1,1)\n"
+  }
+}
+

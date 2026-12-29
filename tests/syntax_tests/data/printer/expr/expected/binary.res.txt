@@ -65,12 +65,12 @@ let x = (a, b) + (b, c)
 let x = Vec3(a, b, c) + Vec4(a, b, c, d)
 let x = {x: 1, y: 2} + {x: 2, y: 3}
 let x = user.firstName ++ user.lastName
-let x = x.left = value->x.right = value
-let x = (x.left = value)->x.right = value
-let x = (x.left = value)->x.right = value
+let x = x.left = value->(x.right = value)
+let x = (x.left = value)->(x.right = value)
+let x = (x.left = value)->(x.right = value)
 let () = (x.left = value)->logMutation
 let () = x.left = value->logMutation
-let () = x.left = value->process->x.right = value->process
+let () = x.left = value->process->(x.right = value->process)
 let () = (x: int)->(print_int: int => unit)
 
 x + y / z
@@ -158,7 +158,7 @@ let () = {
       (sibling.left->castNotOption).color === Red)
   ) {
     sibling.color = Red
-    sibling.left->castNotOption.color = Black
+    (sibling.left->castNotOption).color = Black
     rotateRight(rbt, sibling)
   }
   if sibling !== None && (sibling->castNotOption).color === Black {
@@ -170,7 +170,7 @@ let () = {
         (sibling.left->castNotOption).color === Red)
     ) {
       sibling.color = Red
-      sibling.left->castNotOption.color = Black
+      (sibling.left->castNotOption).color = Black
       rotateRight(rbt, sibling)
     } else if (
       (!isLeft(successor) && sibling.left === None) ||
@@ -179,7 +179,7 @@ let () = {
         (sibling.right->castNotOption).color === Red)
     ) {
       sibling.color = Red
-      sibling.right->castNotOption.color = Black
+      (sibling.right->castNotOption).color = Black
       rotateLeft(rbt, sibling)
     }
     break_.contents = true
@@ -188,10 +188,10 @@ let () = {
     let sibling = sibling->castNotOption
     sibling.color = successorParent.color
     if isLeft(successor) {
-      sibling.right->castNotOption.color = Black
+      (sibling.right->castNotOption).color = Black
       rotateRight(rbt, successorParent)
     } else {
-      sibling.left->castNotOption.color = Black
+      (sibling.left->castNotOption).color = Black
       rotateLeft(rbt, successorParent)
     }
   }
@@ -292,8 +292,8 @@ let x = a && {x: 1, y: 2} && {x: 3, y: 3}
 let x = a && b.c
 let x = a && b.c && d.e
 
-let x = a && row.id = 1
-let x = a && (row.id = 1) && row2.id = 3
+let x = a && (row.id = 1)
+let x = a && (row.id = 1) && (row2.id = 3)
 
 let x = a && [a, b]
 let x = a && [a, b] && [c, d]
@@ -425,8 +425,8 @@ let x = a && module(Foo: Bool) && module(Bar: Bool)
 let x = a && truths[0]
 let x = a && truths[0] && truths[1]
 
-let () = node.left := value->process->node.right = value->process
-let () = (node.left := value->process)->node.right = value->process
+let () = node.left := value->process->(node.right = value->process)
+let () = (node.left := value->process)->(node.right = value->process)
 
 let x = (true ? 0 : 1) + (false ? 1 : 0)
 let x = (true ? 0 : 1) + (false ? 1 : 0) + (false ? 1 : 0)

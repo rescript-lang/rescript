@@ -2255,38 +2255,18 @@ and parse_bracket_access p expr start_pos =
     Parser.expect Rbracket p;
     Parser.eat_breadcrumb p;
     let rbracket = Parser.position p in
-    let array_loc = mk_loc lbracket rbracket in
+    let brackets_loc = mk_loc lbracket rbracket in
     match Parser.peek p with
     | Equal ->
       Parser.leave_breadcrumb p ExprArrayMutation;
       Parser.next p;
       let rhs_expr = parse_expr p in
-      (* FIXME: Do not implicitly rely on specific module name, even primitive one
-
-         This can be abused like
-           module Array = MyModule
-
-         Find better mechanism to support it
-      *)
-      let array_set =
-        Location.mkloc (Longident.Ldot (Lident "Array", "set")) array_loc
-      in
-      let end_pos = Parser.position p in
-      let array_set =
-        Ast_helper.Exp.apply ~loc:(mk_loc start_pos end_pos)
-          (Ast_helper.Exp.ident ~loc:array_loc array_set)
-          [(Nolabel, expr); (Nolabel, access_expr); (Nolabel, rhs_expr)]
-      in
+      let loc = mk_loc start_pos (Parser.position p) in
       Parser.eat_breadcrumb p;
-      array_set
+      Ast_helper.Exp.array_set ~loc ~brackets_loc expr access_expr rhs_expr
     | _ ->
-      let end_pos = Parser.position p in
-      let e =
-        Ast_helper.Exp.apply ~loc:(mk_loc start_pos end_pos)
-          (Ast_helper.Exp.ident ~loc:array_loc
-             (Location.mkloc (Longident.Ldot (Lident "Array", "get")) array_loc))
-          [(Nolabel, expr); (Nolabel, access_expr)]
-      in
+      let loc = mk_loc start_pos (Parser.position p) in
+      let e = Ast_helper.Exp.array_get ~loc ~brackets_loc expr access_expr in
       parse_primary_expr ~operand:e p)
 
 (* * A primary expression represents

@@ -1437,31 +1437,10 @@ and walk_expression expr t comments =
     walk_expression operand2 t inside;
     (* (List.concat [inside; after]); *)
     attach t.trailing operand2.pexp_loc after
-  | Pexp_apply
-      {
-        funct =
-          {
-            pexp_desc = Pexp_ident {txt = Longident.Ldot (Lident "Array", "get")};
-          };
-        args = [(Nolabel, parent_expr); (Nolabel, member_expr)];
-      } ->
-    walk_list [Expression parent_expr; Expression member_expr] t comments
-  | Pexp_apply
-      {
-        funct =
-          {
-            pexp_desc = Pexp_ident {txt = Longident.Ldot (Lident "Array", "set")};
-          };
-        args =
-          [
-            (Nolabel, parent_expr);
-            (Nolabel, member_expr);
-            (Nolabel, target_expr);
-          ];
-      } ->
-    walk_list
-      [Expression parent_expr; Expression member_expr; Expression target_expr]
-      t comments
+  | Pexp_array_get {array; index} ->
+    walk_list [Expression array; Expression index] t comments
+  | Pexp_array_set {array; index; value} ->
+    walk_list [Expression array; Expression index; Expression value] t comments
   | Pexp_tagged_template {tag; values} ->
     walk_list (List.map (fun e -> Expression e) (tag :: values)) t comments
   | Pexp_template {values} ->

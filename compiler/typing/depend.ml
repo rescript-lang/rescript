@@ -321,6 +321,8 @@ let rec add_expr bv exp =
   | Pexp_constraint (e1, ty2) ->
     add_expr bv e1;
     add_type bv ty2
+  | Pexp_array_get _ | Pexp_array_set _ ->
+    add_expr bv (Ast_array_access.to_call exp)
   | Pexp_object_get (e, _m) -> add_expr bv e
   | Pexp_object_set (e, _m, v) ->
     add_expr bv e;

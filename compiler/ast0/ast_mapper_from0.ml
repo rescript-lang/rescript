@@ -1017,6 +1017,28 @@ module E = struct
              | `Spread spread -> Pt.Pspread (sub.expr sub spread))
            elements)
     | Pexp_apply
+        ( {
+            pexp_desc = Pexp_ident {txt = Ldot (Lident "Array", "get")};
+            pexp_loc = brackets_loc;
+            pexp_attributes = [({txt}, PStr [])];
+          },
+          [(Nolabel, array); (Nolabel, index)] )
+      when txt = Ast_mapper_to0.array_access_marker ->
+      array_get ~loc ~attrs
+        ~brackets_loc:(sub.location sub brackets_loc)
+        (sub.expr sub array) (sub.expr sub index)
+    | Pexp_apply
+        ( {
+            pexp_desc = Pexp_ident {txt = Ldot (Lident "Array", "set")};
+            pexp_loc = brackets_loc;
+            pexp_attributes = [({txt}, PStr [])];
+          },
+          [(Nolabel, array); (Nolabel, index); (Nolabel, value)] )
+      when txt = Ast_mapper_to0.array_access_marker ->
+      array_set ~loc ~attrs
+        ~brackets_loc:(sub.location sub brackets_loc)
+        (sub.expr sub array) (sub.expr sub index) (sub.expr sub value)
+    | Pexp_apply
         ( {pexp_desc = Pexp_ident {txt = Longident.Lident "#="}},
           [
             (Asttypes.Noloc.Nolabel, {pexp_desc = Pexp_send (e, s)});
