@@ -155,6 +155,10 @@ let spread_call ~loc ~attrs kind elements =
 let array_access_marker = "res.arrayAccess"
 
 (* Internal Parsetree0 bridge metadata; public res.* attributes pass through. *)
+
+(* Marks the v0 function [__x => f(__x, y)] that stands for [f(_, y)]. A
+   function written by hand has no marker and stays a function. *)
+let placeholder_apply_marker = "_res.placeholder_apply"
 let record_rest_attr_name = "_res.record_rest"
 let constructor_args_attr_name = "_res.constructor_args"
 
@@ -859,6 +863,10 @@ module E = struct
     | Pexp_array_get _ | Pexp_array_set _ ->
       let marker = (Location.mknoloc array_access_marker, PStr []) in
       sub.expr sub (Ast_array_access.to_call ~function_attrs:[marker] e)
+    | Pexp_placeholder_apply _ ->
+      let marker = (Location.mknoloc placeholder_apply_marker, PStr []) in
+      sub.expr sub
+        (Ast_placeholder_apply.to_function ~function_attrs:[marker] e)
     | Pexp_object_get (e, s) ->
       send ~loc ~attrs (sub.expr sub e) (quoted_name_loc sub s)
     | Pexp_object_set (e, s, v) ->

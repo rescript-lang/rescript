@@ -712,39 +712,23 @@ let lident_of_path longident =
   | [] -> ""
   | ident :: _ -> ident
 
-(**
-  * process the occurrence of _ in the arguments of a function application
-  * replace _ with a new variable, currently __x, in the arguments
-  * return a wrapping function that wraps ((__x) => ...) around an expression
-  * e.g. foo(_, 3) becomes (__x) => foo(__x, 3)
-  *)
-let process_underscore_application args =
-  let exp_question = ref None in
-  let hidden_var = "__x" in
-  let check_arg ((lab, exp) as arg) =
-    match exp.Parsetree.pexp_desc with
-    | Pexp_ident ({txt = Lident "_"} as id) ->
-      let new_id = Location.mkloc (Longident.Lident hidden_var) id.loc in
-      let new_exp = Ast_helper.Exp.mk (Pexp_ident new_id) ~loc:exp.pexp_loc in
-      exp_question := Some new_exp;
-      (lab, new_exp)
-    | _ -> arg
+(* The call [funct(args)], in which an argument [_] is a placeholder: [foo(_, 3)]
+   is a function that calls [foo] with its argument and [3]. *)
+let make_call ~loc ~partial funct args =
+  let is_placeholder (_, arg) =
+    match arg.Parsetree.pexp_desc with
+    | Pexp_ident {txt = Lident "_"} -> true
+    | _ -> false
   in
-  let args = List.map check_arg args in
-  let wrap (exp_apply : Parsetree.expression) =
-    match !exp_question with
-    | Some {pexp_loc = loc} ->
-      let pattern =
-        Ast_helper.Pat.mk
-          (Ppat_var (Location.mkloc hidden_var loc))
-          ~loc:Location.none
-      in
-      Ast_helper.Exp.fun_ ~loc
-        [Ast_helper.Exp.fun_param Nolabel pattern]
-        exp_apply
-    | None -> exp_apply
-  in
-  (args, wrap)
+  if List.exists is_placeholder args then
+    let to_placeholder_arg ((label, expr) as arg) =
+      if is_placeholder arg then
+        (label, Parsetree.Parg_placeholder expr.Parsetree.pexp_loc)
+      else (label, Parg_value expr)
+    in
+    Ast_helper.Exp.placeholder_apply ~loc ~partial funct
+      (List.map to_placeholder_arg args)
+  else Ast_helper.Exp.apply ~loc ~partial funct args
 
 (* Transform A.a into a. For use with punned record fields as in {A.a, b}. *)
 let remove_module_name_from_punned_field_value exp =
@@ -4517,10 +4501,7 @@ and parse_call_expr p fun_expr =
   in
   let apply =
     List.fold_left
-      (fun call_body args ->
-        let args, wrap = process_underscore_application args in
-        let exp = Ast_helper.Exp.apply ~loc ~partial call_body args in
-        wrap exp)
+      (fun call_body args -> make_call ~loc ~partial call_body args)
       fun_expr args
   in
 

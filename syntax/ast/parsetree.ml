@@ -330,6 +330,15 @@ and expression_desc =
 
        Invariant: n > 0
     *)
+  | Pexp_placeholder_apply of {
+      funct: expression;
+      args: (arg_label * placeholder_arg) list;
+      partial: bool;
+    }
+    (* f(_, x), f(~a=_, x) or f(_, x, ...): a function of one argument, which
+       takes the place of every [_] among the arguments of this call.
+
+       Invariant: at least one argument is a [Parg_placeholder]. *)
   | Pexp_match of expression * case list
     (* match E0 with P1 -> E1 | ... | Pn -> En *)
   | Pexp_try of expression * case list * expression option
@@ -467,6 +476,10 @@ and expression_desc =
    and [values = [id]]. There is always one more raw source than value. Each raw
    source keeps its exact escape spelling and source location, and may contain
    an invalid escape, as JavaScript permits for tagged templates. *)
+
+and placeholder_arg =
+  | Parg_value of expression
+  | Parg_placeholder of Location.t (* _ *)
 
 (* an element of a record pattern or expression *)
 and 'a record_element = {lid: Longident.t loc; x: 'a; opt: bool (* optional *)}

@@ -1144,8 +1144,10 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
         reset_current_ctx_path previous_ctx_path)
   and expr (iterator : Ast_iterator.iterator) (expr : Parsetree.expression) =
     (* The index and the assigned value are completed like the arguments of the
-       call. *)
-    let expr = Ast_array_access.to_call expr in
+       call, and so are the arguments next to a [_]. *)
+    let expr =
+      expr |> Ast_array_access.to_call |> Ast_placeholder_apply.to_call
+    in
     let old_in_jsx_context = !in_jsx_context in
     let processed = ref false in
     let set_found () =

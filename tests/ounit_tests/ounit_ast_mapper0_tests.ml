@@ -2502,6 +2502,71 @@ let test_spread_literal_through_ast0 _ =
   | Pexp_apply _ -> ()
   | _ -> assert_failure "Expected a call of Primitive_array.spread"
 
+let test_placeholder_apply_through_ast0 _ =
+  let parse source =
+    let parsed =
+      Res_driver.parse_implementation_from_source
+        ~display_filename:"Placeholder.res" ~source:("let x = " ^ source)
+    in
+    match parsed.parsetree with
+    | [{pstr_desc = Pstr_value (_, [{pvb_expr = e}])}] when not parsed.invalid
+      ->
+      e
+    | _ -> assert_failure ("Expected a let binding: " ^ source)
+  in
+  (* The parameter's name and the attributes of the v0 function *)
+  let func_of (wire : Parsetree0.expression) =
+    match wire.pexp_desc with
+    | Pexp_construct
+        ( {txt = Lident "Function$"},
+          Some
+            {
+              pexp_desc = Pexp_fun (_, _, {ppat_desc = Ppat_var {txt = name}}, _);
+              pexp_attributes;
+            } ) ->
+      (name, attr_names pexp_attributes)
+    | _ -> assert_failure "Expected a function"
+  in
+  let print (name, attrs) = name ^ ": " ^ String.concat ", " attrs in
+  let marker = "_res.placeholder_apply" in
+  List.iter
+    (fun (source, expected) ->
+      let e = parse source in
+      let wire = map_expr_to0 e in
+      OUnit.assert_equal ~msg:source ~printer:print expected (func_of wire);
+      (* Locations included *)
+      OUnit.assert_bool
+        (source ^ " roundtrips through ast0")
+        (map_expr0 wire = e))
+    [
+      ("f(_, 1)", ("__x", [marker]));
+      ("@attr f(1, _, ...)", ("__x", [marker; "attr"]));
+      ("f(_, g(_, 1))", ("__x", [marker]));
+      ("f(__x, _)", ("__x_", [marker]));
+      (* Functions written by hand stay functions *)
+      ("__x => f(__x, 1)", ("__x", []));
+      ("async __x => f(__x, 1)", ("__x", ["res.async"]));
+      ( "@res.placeholderApply(\"data\") (__x => f(__x, 1))",
+        ("__x", ["res.placeholderApply"]) );
+      (* The marker has no payload *)
+      ("@_res.placeholder_apply(\"data\") (__x => f(__x, 1))", ("__x", [marker]));
+    ];
+  (* A PPX changed the body: a function without the marker is left *)
+  let wire = map_expr_to0 (parse "f(_, 1)") in
+  let mapper =
+    {
+      Ast_mapper_from0.default_mapper with
+      expr =
+        (fun self e ->
+          match e.pexp_desc with
+          | Pexp_apply _ -> Ast_helper.Exp.constant (Pconst_integer ("1", None))
+          | _ -> Ast_mapper_from0.default_mapper.expr self e);
+    }
+  in
+  match mapper.expr mapper wire with
+  | {pexp_desc = Pexp_fun _; pexp_attributes = []} -> ()
+  | _ -> assert_failure "Expected a function without attributes"
+
 let test_array_access_through_ast0 _ =
   let parse source =
     let parsed =
@@ -3119,6 +3184,8 @@ let suites =
          "dict_literal_through_ast0" >:: test_dict_literal_through_ast0;
          "spread_literal_through_ast0" >:: test_spread_literal_through_ast0;
          "array_access_through_ast0" >:: test_array_access_through_ast0;
+         "placeholder_apply_through_ast0"
+         >:: test_placeholder_apply_through_ast0;
          "dict_pattern_through_ast0" >:: test_dict_pattern_through_ast0;
          "object_names_through_ast0" >:: test_object_names_through_ast0;
          "polyvariant_names_through_ast0"

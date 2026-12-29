@@ -1,0 +1,124 @@
+Complete src/PlaceholderApply.res 4:23
+pos_cursor:[4:23] pos_no_white:[4:22] Found expr:[4:11->4:26]
+Pexp_apply ...[4:11->4:17] (...[4:18->4:19], ...[4:22->4:24])
+Completable: Cexpression CArgument Value[update]($1)=na->recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CArgument Value[update]($1)
+ContextPath Value[update]
+Path update
+[
+  {
+    "detail": "string",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nname: string\n```\n\n```rescript\ntype item = {name: string, count: int}\n```"
+    },
+    "kind": 5,
+    "label": "name",
+    "tags": []
+  }
+]
+
+Complete src/PlaceholderApply.res 7:46
+pos_cursor:[7:46] pos_no_white:[7:45] Found expr:[7:11->7:47]
+Pexp_apply ...[7:11->7:17] (...[7:18->7:19], ...[7:21->7:41], ~co7:44->7:46=...[7:44->7:46])
+Completable: CnamedArg(Value[update], co, [co])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[update]
+Path update
+Found type for function (string, item, ~count: int) => item
+[ { "detail": "int", "kind": 4, "label": "count", "tags": [] } ]
+
+Signature help src/PlaceholderApply.res 10:35
+pos_cursor:[10:17] pos_no_white:[10:16] Found expr:[10:11->10:52]
+Pexp_apply ...[10:11->10:17] (...[10:18->10:19], ...[10:21->10:41], ~count10:44->10:49=...[10:50->10:51])
+pos_cursor:[10:17] pos_no_white:[10:16] Found expr:[10:11->10:17]
+Pexp_ident update:[10:11->10:17]
+Completable: Cpath Value[update]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[update]
+Path update
+arg_at_cursor: unlabelled<1>
+extracted params: 
+[string, item, count: int]
+{
+  "activeParameter": 1,
+  "activeSignature": 0,
+  "signatures": [
+    {
+      "activeParameter": 1,
+      "label": "(string, item, ~count: int) => item",
+      "parameters": [
+        {
+          "documentation": { "kind": "markdown", "value": "" },
+          "label": [ 1, 7 ]
+        },
+        {
+          "documentation": {
+            "kind": "markdown",
+            "value": "```rescript\ntype item = {name: string, count: int}\n```\nGo to: [Type definition](PlaceholderApply.res#L1,1)"
+          },
+          "label": [ 9, 13 ]
+        },
+        {
+          "documentation": { "kind": "markdown", "value": "" },
+          "label": [ 16, 26 ]
+        }
+      ]
+    }
+  ]
+}
+
+Signature help src/PlaceholderApply.res 13:35
+pos_cursor:[13:22] pos_no_white:[13:21] Found expr:[13:11->13:54]
+pos_cursor:[13:22] pos_no_white:[13:21] Found expr:[13:16->13:54]
+Pexp_apply ...[13:16->13:22] (...[13:23->13:43], ~count13:46->13:51=...[13:52->13:53])
+pos_cursor:[13:22] pos_no_white:[13:21] Found expr:[13:16->13:22]
+Pexp_ident update:[13:16->13:22]
+Completable: Cpath Value[update]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[update]
+Path update
+arg_at_cursor: unlabelled<0>
+extracted params: 
+[string, item, count: int]
+{
+  "activeParameter": 0,
+  "activeSignature": 0,
+  "signatures": [
+    {
+      "activeParameter": 0,
+      "label": "(string, item, ~count: int) => item",
+      "parameters": [
+        {
+          "documentation": { "kind": "markdown", "value": "" },
+          "label": [ 1, 7 ]
+        },
+        {
+          "documentation": {
+            "kind": "markdown",
+            "value": "```rescript\ntype item = {name: string, count: int}\n```\nGo to: [Type definition](PlaceholderApply.res#L1,1)"
+          },
+          "label": [ 9, 13 ]
+        },
+        {
+          "documentation": { "kind": "markdown", "value": "" },
+          "label": [ 16, 26 ]
+        }
+      ]
+    }
+  ]
+}
+
+Hover src/PlaceholderApply.res 16:4
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nstring => item\n```\n\n---\n\n```\n \n```\n```rescript\ntype item = {name: string, count: int}\n```\nGo to: [Type definition](PlaceholderApply.res#L1,1)\n"
+  }
+}
+

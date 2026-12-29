@@ -1331,18 +1331,35 @@ module E = struct
           in
           match gather ~is_head:true arity [] e1 with
           | [], _ -> e1
-          | params, body ->
+          | params, body -> (
             (* The construct node's other attributes become the function
                node's attributes rather than being dropped. *)
             let node_attrs =
               attrs |> List.filter (fun ({txt}, _) -> txt <> "res.arity")
             in
-            {
-              e1 with
-              pexp_desc =
-                Pexp_fun {newtypes = []; params; body; async = f.async};
-              pexp_attributes = e1.pexp_attributes @ node_attrs;
-            })
+            let markers, attributes =
+              List.partition
+                (function
+                  | {Location.txt}, Pt.PStr [] ->
+                    txt = Ast_mapper_to0.placeholder_apply_marker
+                  | _ -> false)
+                (e1.pexp_attributes @ node_attrs)
+            in
+            let func =
+              {
+                e1 with
+                pexp_desc =
+                  Pexp_fun {newtypes = []; params; body; async = f.async};
+                pexp_attributes = attributes;
+              }
+            in
+            match markers with
+            | [] -> func
+            | _ -> (
+              (* A PPX may have changed the function into something else *)
+              match Ast_placeholder_apply.of_function func with
+              | Some placeholder_apply -> placeholder_apply
+              | None -> func)))
         | _ -> exp1)
       | _ -> exp1)
     | Pexp_variant (lab, arg) ->

@@ -375,7 +375,9 @@ let rec is_block_expr expr =
   | Pexp_letmodule _ | Pexp_letexception _ | Pexp_let _ | Pexp_open _
   | Pexp_sequence _ ->
     true
-  | Pexp_apply {funct = call_expr} when is_block_expr call_expr -> true
+  | (Pexp_apply {funct = call_expr} | Pexp_placeholder_apply {funct = call_expr})
+    when is_block_expr call_expr ->
+    true
   | Pexp_constraint (expr, _) when is_block_expr expr -> true
   | Pexp_field (expr, _) when is_block_expr expr -> true
   | Pexp_setfield (expr, _, _) when is_block_expr expr -> true
@@ -1448,6 +1450,8 @@ and walk_expression expr t comments =
     walk_list (List.map (fun e -> Expression e) values) t comments
   | Pexp_apply {funct = call_expr; args = arguments} ->
     walk_apply_expr call_expr arguments t comments
+  | Pexp_placeholder_apply _ ->
+    walk_expression (Ast_placeholder_apply.to_call expr) t comments
   | Pexp_fun _ -> (
     let _, parameters, return_expr = fun_expr expr in
     let comments =

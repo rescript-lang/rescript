@@ -674,6 +674,16 @@ let make_mapper (deprecated_used : Cmt_utils.deprecated_used list) =
             match deprecated_info.migration_template with
             | Some e -> apply_template_direct mapper e call_args exp
             | None -> exp)
+          | {pexp_desc = Pexp_placeholder_apply {funct = {pexp_loc = fn_loc}}}
+            when Hashtbl.mem loc_to_deprecated_fn_call fn_loc -> (
+            (* Migrate the call in the function that this stands for *)
+            let func =
+              Ast_mapper.default_mapper.expr mapper
+                (Ast_placeholder_apply.to_function exp)
+            in
+            match Ast_placeholder_apply.of_function func with
+            | Some placeholder_apply -> placeholder_apply
+            | None -> func)
           | {pexp_desc = Pexp_construct (lid, arg); pexp_loc} -> (
             match find_constructor_target ~loc:pexp_loc ~lid_loc:lid.loc with
             | Some {Constructor_replace.lid; attrs} ->

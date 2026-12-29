@@ -54,9 +54,6 @@ let call_expr expr =
        Pexp_constraint ({pexp_desc = Pexp_pack _}, {ptyp_desc = Ptyp_package _});
     } ->
       Nothing
-    | {pexp_desc = Pexp_fun _}
-      when Parsetree_viewer.is_underscore_apply_sugar expr ->
-      Nothing
     | {
      pexp_desc =
        ( Pexp_assert _ | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _
@@ -104,9 +101,6 @@ let unary_expr_operand expr =
        Pexp_constraint ({pexp_desc = Pexp_pack _}, {ptyp_desc = Ptyp_package _});
     } ->
       Nothing
-    | {pexp_desc = Pexp_fun _}
-      when Parsetree_viewer.is_underscore_apply_sugar expr ->
-      Nothing
     | {
      pexp_desc =
        ( Pexp_assert _ | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _
@@ -137,9 +131,6 @@ let binary_expr_operand ~is_lhs expr =
      Parsetree.pexp_desc =
        Pexp_constraint ({pexp_desc = Pexp_pack _}, {ptyp_desc = Ptyp_package _});
     } ->
-      Nothing
-    | {pexp_desc = Pexp_fun _}
-      when Parsetree_viewer.is_underscore_apply_sugar expr ->
       Nothing
     | {pexp_desc = Pexp_constraint _ | Pexp_coerce _ | Pexp_fun _} ->
       Parenthesized
@@ -197,8 +188,6 @@ let flatten_operand_rhs parent_operator rhs =
     prec_parent >= prec_child || rhs.pexp_attributes <> []
   | Pexp_constraint ({pexp_desc = Pexp_pack _}, {ptyp_desc = Ptyp_package _}) ->
     false
-  | Pexp_fun {params = {p_pat = {ppat_desc = Ppat_var {txt = "__x"}}} :: _} ->
-    false
   | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _ -> true
   | _ when is_assignment rhs -> true
   | _ when Parsetree_viewer.is_ternary_expr rhs -> true
@@ -232,9 +221,6 @@ let assert_or_await_expr_rhs ?(in_await = false) expr =
      pexp_desc =
        Pexp_constraint ({pexp_desc = Pexp_pack _}, {ptyp_desc = Ptyp_package _});
     } ->
-      Nothing
-    | {pexp_desc = Pexp_fun _}
-      when Parsetree_viewer.is_underscore_apply_sugar expr ->
       Nothing
     | {
      pexp_desc =
@@ -279,9 +265,6 @@ let field_expr expr =
     } ->
       Nothing
     | {pexp_desc = Pexp_constant c} when is_negative_constant c -> Parenthesized
-    | {pexp_desc = Pexp_fun _}
-      when Parsetree_viewer.is_underscore_apply_sugar expr ->
-      Nothing
     | {
      pexp_desc =
        ( Pexp_assert _ | Pexp_extension _ (* %extension.x vs (%extension).x *)
@@ -503,15 +486,14 @@ let rec starts_with ~atom e =
       && starts_with ~atom lhs
     | Pexp_setfield _ | Pexp_array_set _ | Pexp_object_set _ -> false
     | _ -> starts_unwrapped ~atom (binary_expr_operand ~is_lhs:true lhs) lhs)
-  | Pexp_apply {funct} -> starts_unwrapped ~atom (call_expr funct) funct
+  | Pexp_apply {funct} | Pexp_placeholder_apply {funct} ->
+    starts_unwrapped ~atom (call_expr funct) funct
   | Pexp_ternary (condition, _consequent, _alternate) ->
     starts_unwrapped ~atom
       (ternary_operand ~is_condition:true condition)
       condition
   | Pexp_field (obj, _) | Pexp_setfield (obj, _, _) ->
     starts_unwrapped ~atom (field_expr obj) obj
-  | Pexp_fun {body} when Parsetree_viewer.is_underscore_apply_sugar e ->
-    starts_with ~atom body
   (* [tag`...`]: the tag is printed first, as it is *)
   | Pexp_tagged_template {tag} -> starts_with ~atom tag
   | _ -> atom e

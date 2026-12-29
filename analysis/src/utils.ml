@@ -47,6 +47,7 @@ let identify_pexp pexp =
   | Pexp_let _ -> "Pexp_let"
   | Pexp_fun _ -> "Pexp_fun"
   | Pexp_apply _ -> "Pexp_apply"
+  | Pexp_placeholder_apply _ -> "Pexp_placeholder_apply"
   | Pexp_match _ -> "Pexp_match"
   | Pexp_try _ -> "Pexp_try"
   | Pexp_tuple _ -> "Pexp_tuple"

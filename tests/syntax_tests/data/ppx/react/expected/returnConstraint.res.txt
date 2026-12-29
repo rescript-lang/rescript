@@ -51,3 +51,34 @@ module Async = {
     \"ReturnConstraint$Async"
   })
 }
+
+module Placeholder = {
+  let make = (__x): React.element => render(__x, 1)
+
+  let make = React.component({
+    let \"ReturnConstraint$Placeholder" = (props): React.element => make(props)
+    \"ReturnConstraint$Placeholder"
+  })
+}
+
+module BracedPlaceholder = {
+  let make = {(__x): React.element => render(__x, 1)}
+
+  let make = React.component({
+    let \"ReturnConstraint$BracedPlaceholder" = (props): React.element => make(props)
+    \"ReturnConstraint$BracedPlaceholder"
+  })
+}
+
+module PlaceholderForwardRef = {
+  @res.jsxComponentProps
+  type props = {}
+
+  let make = (_: props, __x): React.element => render(__x, 1)
+
+  let make = React.forwardRef({
+    let \"ReturnConstraint$PlaceholderForwardRef" = (props, ref) => make(props, ref)
+
+    \"ReturnConstraint$PlaceholderForwardRef"
+  })
+}

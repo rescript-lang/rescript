@@ -345,6 +345,13 @@ module E = struct
     | Pexp_apply {funct = e; args = l; partial; transformed_jsx} ->
       apply ~loc ~attrs ~partial ~transformed_jsx (sub.expr sub e)
         (List.map (map_snd (sub.expr sub)) l)
+    | Pexp_placeholder_apply {funct; args; partial} ->
+      placeholder_apply ~loc ~attrs ~partial (sub.expr sub funct)
+        (List.map
+           (map_snd (function
+             | Parg_value e -> Parg_value (sub.expr sub e)
+             | Parg_placeholder loc -> Parg_placeholder (sub.location sub loc)))
+           args)
     | Pexp_match (e, pel) ->
       match_ ~loc ~attrs (sub.expr sub e) (sub.cases sub pel)
     | Pexp_try (e, pel, finally) ->

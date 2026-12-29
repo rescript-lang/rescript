@@ -60,11 +60,12 @@ let inlay ~source ~kind_file ~pos ~max_length ~full ~state ~debug =
     | {pvb_pat = {ppat_desc = Ppat_var _}; pvb_constraint = None} -> (
       match expr.pexp_desc with
       | Pexp_constant _ | Pexp_tuple _ | Pexp_record _ | Pexp_variant _
-      | Pexp_apply _ | Pexp_match _ | Pexp_construct _ | Pexp_ifthenelse _
-      | Pexp_ternary _ | Pexp_array _ | Pexp_dict _ | Pexp_spread _
-      | Pexp_ident _ | Pexp_try _ | Pexp_object_get _ | Pexp_object_set _
-      | Pexp_array_get _ | Pexp_array_set _ | Pexp_field _ | Pexp_open _
-      | Pexp_fun _ | Pexp_template _ | Pexp_tagged_template _ ->
+      | Pexp_apply _ | Pexp_placeholder_apply _ | Pexp_match _
+      | Pexp_construct _ | Pexp_ifthenelse _ | Pexp_ternary _ | Pexp_array _
+      | Pexp_dict _ | Pexp_spread _ | Pexp_ident _ | Pexp_try _
+      | Pexp_object_get _ | Pexp_object_set _ | Pexp_array_get _
+      | Pexp_array_set _ | Pexp_field _ | Pexp_open _ | Pexp_fun _
+      | Pexp_template _ | Pexp_tagged_template _ ->
         push vb.pvb_pat.ppat_loc Type
       | _ -> ())
     | {pvb_pat = {ppat_desc = Ppat_tuple _}} -> process_pattern vb.pvb_pat
@@ -121,7 +122,7 @@ let code_lens ~source ~kind_file ~full ~debug =
     (match vb with
     | {pvb_pat = {ppat_desc = Ppat_var _; ppat_loc}; pvb_constraint = None} -> (
       match (Res_parsetree_viewer.unwrap_braces vb.pvb_expr).pexp_desc with
-      | Pexp_fun _ -> push ppat_loc
+      | Pexp_fun _ | Pexp_placeholder_apply _ -> push ppat_loc
       | _ -> ())
     | _ -> ());
     Ast_iterator.default_iterator.value_binding iterator vb

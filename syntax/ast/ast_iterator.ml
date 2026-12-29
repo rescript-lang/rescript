@@ -326,6 +326,13 @@ module E = struct
     | Pexp_apply {funct = e; args = l} ->
       sub.expr sub e;
       List.iter (iter_snd (sub.expr sub)) l
+    | Pexp_placeholder_apply {funct; args} ->
+      sub.expr sub funct;
+      List.iter
+        (iter_snd (function
+          | Parg_value e -> sub.expr sub e
+          | Parg_placeholder loc -> sub.location sub loc))
+        args
     | Pexp_match (e, pel) ->
       sub.expr sub e;
       sub.cases sub pel

@@ -1,0 +1,3 @@
+- Fix the formatter changing calls with a `_` argument to code that no longer compiles: it dropped the `...` of `f(_, 1, ...)`, the label in `x->f(~a=_, 1)`, and the `_` in `x->f(_)` and `x->\"->"(_, f)`.
+- Fix the formatter dropping the `async` of `async __x => f(__x, 1)`.
+- Fix `f(__x, _)` using the function's argument in place of a variable `__x`.
