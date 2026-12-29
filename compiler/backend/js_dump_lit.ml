@@ -112,7 +112,7 @@ let false_ = "false"
 
 let debugger = "debugger"
 
-let tag = "TAG"
+let tag = Variant_runtime.default_tag_name
 
 let null = "null"
 

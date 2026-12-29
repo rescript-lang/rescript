@@ -1647,7 +1647,6 @@ let transl_type_decl env rec_flag sdecl_list =
       (fun (id, decl) ->
         match decl.type_kind with
         | Type_variant (cstrs, pending_layout) ->
-          Runtime_attributes.check_tag_field_conflicts cstrs;
           let configuration : Variant_runtime.configuration =
             {
               unboxed = Runtime_attributes.has_untagged decl.type_attributes;
@@ -1655,6 +1654,8 @@ let transl_type_decl env rec_flag sdecl_list =
                 Runtime_attributes.process_tag_name decl.type_attributes;
             }
           in
+          if not configuration.unboxed then
+            Runtime_attributes.check_tag_field_conflicts cstrs;
           let layout =
             Variant_layout.layout_from_type_variant ~configuration ~env:newenv
               cstrs

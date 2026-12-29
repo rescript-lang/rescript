@@ -654,22 +654,29 @@ let declared_tag (cstr : Types.constructor_declaration) =
 let get_cstr_loc_tag (cstr : Types.constructor_declaration) =
   (cstr.cd_loc, declared_tag cstr)
 
+(* The tag and the fields of an inline record are properties of the same
+   object, so a field with the tag's name would overwrite the tag. Don't call
+   this for an [@unboxed] variant: its payloads have no tag to overwrite. *)
 let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
   List.iter
     (fun (cstr : Types.constructor_declaration) ->
       let constructor_name = Ident.name cstr.cd_id in
       let effective_tag_name =
-        match process_tag_name cstr.cd_attributes with
-        | Some explicit_tag -> explicit_tag
-        | None -> constructor_name
+        Option.value
+          (process_tag_name cstr.cd_attributes)
+          ~default:default_tag_name
       in
       match cstr.cd_args with
       | Cstr_record fields ->
         List.iter
           (fun (field : Types.label_declaration) ->
             let field_name = Ident.name field.ld_id in
-            let effective_field_name = Record_runtime.declaration_name field in
-            (* Check if effective field name conflicts with tag *)
+            (* A field written [\"TAG"] keeps the quotes in its name, but is
+               the property [TAG] in JavaScript. *)
+            let effective_field_name =
+              Ext_ident.unwrap_uppercase_exotic
+                (Record_runtime.declaration_name field)
+            in
             if effective_field_name = effective_tag_name then
               raise
                 (Error

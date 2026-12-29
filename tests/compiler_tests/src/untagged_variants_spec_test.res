@@ -247,6 +247,11 @@ let someWithUnboxedString = (v: withUnboxedString): option<withUnboxedString> =>
 
 // Rule 14: `@tag` names the tag field of a tagged variant.
 @tag("kind") type tagged = TA({x: int}) | @as("bee") TB({y: int}) | TC
+// Only a field named like the tag field conflicts with it, not one named like
+// the constructor, and an unboxed payload has no tag field.
+type defaultTag = DA({@as("DA") x: int}) | DB(int)
+@unboxed type noTag = NA({@as("TAG") x: int, @as("NA") y: int}) | NB(int)
+@unboxed @tag("kind") type noCustomTag = CA({kind: int}) | CB(int)
 
 describe(__MODULE__, () => {
   test("rule 1: @unboxed on the type applies to every constructor", () => {
@@ -377,5 +382,11 @@ describe(__MODULE__, () => {
     eq(__LOC__, raw(id(TA({x: 1}))), {"kind": "TA", "x": 1})
     eq(__LOC__, raw(id(TB({y: 1}))), {"kind": "bee", "y": 1})
     eq(__LOC__, raw(id(TC)), "TC")
+  })
+
+  test("rule 13: fields that don't conflict with the tag", () => {
+    eq(__LOC__, raw(id(DA({x: 1}))), {"TAG": "DA", "DA": 1})
+    eq(__LOC__, raw(id(NA({x: 1, y: 2}))), {"TAG": 1, "NA": 2})
+    eq(__LOC__, raw(id(CA({kind: 1}))), {"kind": 1})
   })
 })

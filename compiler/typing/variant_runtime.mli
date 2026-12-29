@@ -105,6 +105,10 @@ type tag = {name: string; literal: literal_tag}
 (** A constructor's name and its runtime literal: what [@as] states, or the
     name itself *)
 
+val default_tag_name : string
+(** The object field that holds a constructor's tag when the type has no
+    [@tag]: [TAG] *)
+
 type tagged_block = {tag: tag; tag_name: string option}
 
 (** An untagged payload always carries the runtime shape used for dispatch.
