@@ -31,3 +31,5 @@ type nonrec t = [ `a ] as 'x
 type t =
   | A of t 
 external open : int -> int (a:1) = "open"
+type nonrec rec
+let x = 1[@@deprecated ]

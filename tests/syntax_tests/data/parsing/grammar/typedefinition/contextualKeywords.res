@@ -32,3 +32,8 @@ type t =
 type t = [#a] as 'x
 type rec t = A(t)
 external open: int => int = "open"
+
+// An attribute on the next line starts the next item: this declares a type
+// named rec
+type rec
+@deprecated let x = 1
