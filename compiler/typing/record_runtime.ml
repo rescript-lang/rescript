@@ -46,20 +46,24 @@ let rec check_duplicated_labels_aux (lbls : Parsetree.label_declaration list)
     (coll : Set_string.t) =
   match lbls with
   | [] -> None
-  | ({pld_name = {txt}} as lbl) :: rest -> (
-    if Set_string.mem txt coll && txt <> "..." then Some lbl.pld_name
-    else
-      let coll_with_lbl = Set_string.add txt coll in
-      match lbl.pld_runtime_name with
-      | None -> check_duplicated_labels_aux rest coll_with_lbl
+  | {pld_name = {txt = "..."}} :: rest -> check_duplicated_labels_aux rest coll
+  | {pld_name; pld_runtime_name} :: rest ->
+    let runtime_name =
+      match pld_runtime_name with
       | Some {txt; loc} ->
-        let name = String_literal.string_semantic txt in
-        (* Checked against the fields seen before this one rather than against
-           [coll_with_lbl], so that [@as("x") x] renames a field to the name it
-           already has. *)
-        if Set_string.mem name coll then Some {Asttypes.txt = name; loc}
-        else
-          check_duplicated_labels_aux rest (Set_string.add name coll_with_lbl))
+        {Asttypes.txt = String_literal.string_semantic txt; loc}
+      | None ->
+        (* [\"Foo"] keeps the quotes in its declared name, but not in
+           JavaScript *)
+        {pld_name with txt = Ext_ident.unwrap_uppercase_exotic pld_name.txt}
+    in
+    (* Both names are checked before either is added, so that [@as("x") x]
+       renames a field to the name it already has. *)
+    if Set_string.mem pld_name.txt coll then Some pld_name
+    else if Set_string.mem runtime_name.txt coll then Some runtime_name
+    else
+      check_duplicated_labels_aux rest
+        (coll |> Set_string.add pld_name.txt |> Set_string.add runtime_name.txt)
 
 (* A field has one runtime name, so only the first [@as] naming it is taken
    out; a second one is left behind and reported here. *)
@@ -72,3 +76,19 @@ let extra_as_attribute (lbl : Parsetree.label_declaration) =
 
 let check_duplicated_labels lbls =
   check_duplicated_labels_aux lbls Set_string.empty
+
+let find_duplicated_label lbls =
+  let rec find declared_names js_names = function
+    | [] -> None
+    | lbl :: rest ->
+      let declared_name = Ident.name lbl.Types.ld_id in
+      let js_name = property_name lbl in
+      if Set_string.mem declared_name declared_names then Some declared_name
+      else if Set_string.mem js_name js_names then Some js_name
+      else
+        find
+          (Set_string.add declared_name declared_names)
+          (Set_string.add js_name js_names)
+          rest
+  in
+  find Set_string.empty Set_string.empty lbls

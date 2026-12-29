@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/extension_field_overlaps_with_id.res[0m:[2m2:11-38[0m
+
+  1 [2m│[0m type t = ..
+  [1;31m2[0m [2m│[0m type t += [1;31mX({@as("RE_EXN_ID") y: int})[0m
+  3 [2m│[0m 
+  4 [2m│[0m let v = X({y: 3})
+
+  Constructor "X": the inline record field "y" can't be named "RE_EXN_ID" in JavaScript, because the compiler adds a field with that name. Use a different name.

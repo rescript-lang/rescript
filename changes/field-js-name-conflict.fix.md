@@ -1,0 +1,1 @@
+- Report an error when two fields would get the same name in JavaScript and one would overwrite the other: record fields, or an inline record field and the variant's tag or the exception's own fields. A field can now be named like its constructor.

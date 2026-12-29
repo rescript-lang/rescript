@@ -69,6 +69,9 @@ let ns_sep = "-"
 
 let exception_id = "RE_EXN_ID"
 
+(* The field with the JavaScript [Error] object of a thrown exception *)
+let exception_error = "Error"
+
 let polyvar_hash = "NAME"
 
 let polyvar_value = "VAL"

@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/duplicate_labels_renamed_in_spread.res[0m:[2m2:1-25[0m
+
+  1 [2m│[0m type a = {@as("foo") x: int}
+  [1;31m2[0m [2m│[0m [1;31mtype b = {...a, foo: int}[0m
+  3 [2m│[0m 
+  4 [2m│[0m let v = {x: 1, foo: 2}
+
+  The field [1;33mfoo[0m is defined several times in the record [1;33mb[0m. Fields can only be added once to a record.

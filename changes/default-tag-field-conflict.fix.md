@@ -1,1 +1,0 @@
-- Report an error when an inline record field is named `TAG` and would overwrite the variant's tag, and allow a field named like its constructor.

@@ -40,6 +40,7 @@ type error =
   | InvalidVariantTagAnnotation
   | InvalidUntaggedVariantDefinition of untagged_error
   | TagFieldNameConflict of string * string * string
+  | ReservedExtensionField of string * string * string
   | ProtoFieldName
   | UnboxedOnConstructor of {constructor: string; single_field_record: bool}
   | InvalidInstanceOf
@@ -115,6 +116,12 @@ let report_error ppf =
        value of inline record field \"%s\". Use a different @tag name or \
        rename the field."
       constructor_name runtime_value field_name
+  | ReservedExtensionField (constructor_name, field_name, js_name) ->
+    fprintf ppf
+      "Constructor \"%s\": the inline record field \"%s\" can't be named \
+       \"%s\" in JavaScript, because the compiler adds a field with that name. \
+       Use a different name."
+      constructor_name field_name js_name
   | ProtoFieldName ->
     fprintf ppf
       "A field's JavaScript name can't be __proto__: in JavaScript, it sets \
@@ -671,12 +678,7 @@ let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
         List.iter
           (fun (field : Types.label_declaration) ->
             let field_name = Ident.name field.ld_id in
-            (* A field written [\"TAG"] keeps the quotes in its name, but is
-               the property [TAG] in JavaScript. *)
-            let effective_field_name =
-              Ext_ident.unwrap_uppercase_exotic
-                (Record_runtime.declaration_name field)
-            in
+            let effective_field_name = Record_runtime.property_name field in
             if effective_field_name = effective_tag_name then
               raise
                 (Error
@@ -686,3 +688,28 @@ let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
           fields
       | _ -> ())
     cstrs
+
+(* The constructors of extensible variants are not tagged. Their values have
+   the constructor's identity in [RE_EXN_ID] instead, and an exception built
+   directly inside [throw] also gets a JavaScript [Error] object, for its stack
+   trace. Both are properties of the same object as the inline record's
+   fields. *)
+let check_extension_field_conflicts ~is_exception ~loc constructor_name
+    (args : Types.constructor_arguments) =
+  let is_reserved name =
+    name = Literals.exception_id
+    || (is_exception && name = Literals.exception_error)
+  in
+  match args with
+  | Cstr_tuple _ -> ()
+  | Cstr_record fields ->
+    List.iter
+      (fun (field : Types.label_declaration) ->
+        let js_name = Record_runtime.property_name field in
+        if is_reserved js_name then
+          raise
+            (Error
+               ( loc,
+                 ReservedExtensionField
+                   (constructor_name, Ident.name field.ld_id, js_name) )))
+      fields

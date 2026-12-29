@@ -101,7 +101,10 @@ let exn_block_as_obj ~(stack : bool) (el : J.expression list) (ext : J.tag_info)
        (if stack then
           Ext_list.mapi_append el
             (fun i e -> (Js_op.Lit (field_name i), e))
-            [(Js_op.Lit "Error", E.new_ (E.js_global "Error") [])]
+            [
+              ( Js_op.Lit Literals.exception_error,
+                E.new_ (E.js_global "Error") [] );
+            ]
         else List.mapi (fun i e -> (Js_op.Lit (field_name i), e)) el))
 
 let rec iter_lst cxt (f : P.t) ls element inter =

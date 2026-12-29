@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/exception_field_overlaps_with_error.res[0m:[2m1:1-28[0m
+
+  [1;31m1[0m [2m│[0m [1;31mexception E({\"Error": int})[0m
+  2 [2m│[0m 
+  3 [2m│[0m let f = () => throw(E({\"Error": 3}))
+
+  Constructor "E": the inline record field "\"Error"" can't be named "Error" in JavaScript, because the compiler adds a field with that name. Use a different name.
