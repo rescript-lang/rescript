@@ -1,0 +1,188 @@
+(* The optional browser analysis entry point runs in a separate worker. The
+   ordinary playground compiler neither links the analysis engine nor loads
+   dependency typed trees. *)
+module Js = Js_of_ocaml.Js
+module A = Analysis
+module S = A.Shared_types
+
+let static = "/static"
+let filename = "/playground/Playground.res"
+let module_name = "Playground"
+
+let () =
+  Compiler_setup.init ();
+  Config.set_load_path [static];
+  (Clflags.current ()).binary_annotations := false
+
+(* Side-loaded typed trees have exactly the same format as the editor's
+   native dependency artifacts. Prefer the public interface if present. *)
+let package ~open_modules =
+  let paths_for_module = Hashtbl.create 128 in
+  Sys.readdir static
+  |> Array.iter (fun file ->
+      if Filename.check_suffix file ".cmt" || Filename.check_suffix file ".cmti"
+      then (
+        let name = Filename.remove_extension file in
+        let cmt = Filename.concat static (name ^ ".cmt") in
+        let cmti = Filename.concat static (name ^ ".cmti") in
+        let res = Filename.concat static (name ^ ".res") in
+        let resi = Filename.concat static (name ^ ".resi") in
+        let paths =
+          if Sys.file_exists cmti then S.IntfAndImpl {cmt; cmti; res; resi}
+          else S.Impl {cmt; res}
+        in
+        Hashtbl.replace paths_for_module name paths));
+  let dependencies_files =
+    Hashtbl.fold
+      (fun name _ files -> S.File_set.add name files)
+      paths_for_module S.File_set.empty
+  in
+  let opens =
+    List.map (String.split_on_char '.') open_modules
+    @ [["Stdlib"]; ["Pervasives"; "JsxModules"]]
+    |> List.map (fun path -> path @ ["place holder"])
+  in
+  S.{
+    generic_jsx_module = None;
+    jsx_elements_module = None;
+    suffix = ".mjs";
+    root_path = "/playground";
+    project_files = File_set.singleton module_name;
+    dependencies_files;
+    paths_for_module;
+    opens;
+    namespace = None;
+    autocomplete = Misc.String_map.empty;
+  }
+
+let type_source ~open_modules ~experimental_features ~jsx_preserve_mode source =
+  Env.reset_cache_toplevel ();
+  Warnings.reset_fatal ();
+  Experimental_features.reset ();
+  Utf16_column.forget_sources ();
+  Utf16_column.set_source ~file:filename source;
+  Cmt_format.clear ();
+  Delayed_checks.reset_delayed_checks ();
+  (Clflags.current ()).open_modules := open_modules;
+  (Clflags.current ()).jsx_preserve := jsx_preserve_mode;
+  (Js_config.current ()).jsx_version := Some Js_config.Jsx_v4;
+  (Js_config.current ()).jsx_module := React;
+  (Js_config.current ()).jsx_elements := None;
+  Error_message_utils.set_configured_jsx_module "react";
+  List.iter Experimental_features.enable_from_string experimental_features;
+  Loc_report.set_input_name filename;
+  let parser = Res_parser.make source filename in
+  let ast = Res_core.parse_implementation parser in
+  (* The parser's recovered tree and the typechecker's saved partial tree
+     let the same completion engine handle incomplete editor input. *)
+  let annots =
+    try
+      let ast = Ppx_entry.rewrite_implementation ast in
+      let env = Res_compmisc.initial_env () in
+      let structure, _, _ = Typemod.type_structure env ast in
+      Cmt_format.Implementation structure
+    with exn ->
+      match Loc_report.error_of_exn exn with
+      | Some _ ->
+        Bs_cmi_load.discard_cached_cmis ();
+        Cmt_format.Partial_implementation
+          (Array.of_list (Cmt_format.get_saved_types ()))
+      | None -> raise exn
+  in
+  let infos : Cmt_format.cmt_infos =
+    {
+      cmt_modname = module_name;
+      cmt_annots = Cmt_format.clear_env annots;
+      cmt_value_dependencies = [];
+      cmt_source_digest = None;
+      cmt_extra_info = {deprecated_used = []};
+    }
+  in
+  Cmt_format.clear ();
+  infos
+
+(* Use the existing lexer to identify a plain identifier edit. The analysis
+   engine determines candidates; this only defines the editor replacement.
+   In the middle of a token, mask its unread suffix to keep locations stable. *)
+let identifier_range ~source ~offset =
+  let scanner = Res_scanner.make ~filename source in
+  let rec scan () =
+    let start_pos, end_pos, token = Res_scanner.scan scanner in
+    let start = start_pos.pos_cnum and stop = end_pos.pos_cnum in
+    match token with
+    | Res_token.Eof -> Some (offset, offset)
+    | (Lident _ | Uident _) when start <= offset && offset <= stop ->
+      Some (start, stop)
+    | (String _ | Comment _) when start < offset && offset < stop -> None
+    | _ when start >= offset || stop > offset -> Some (offset, offset)
+    | _ -> scan ()
+  in
+  scan ()
+
+let position_json (line, character) =
+  `Assoc [("line", `Int line); ("character", `Int character)]
+
+let complete ~open_modules ~experimental_features ~jsx_preserve_mode ~source
+    ~line ~character =
+  match A.Pos.line_text source line with
+  | None -> `Null
+  | Some text when character < 0 || character > String_literal.utf16_length_between text 0 (String.length text) -> `Null
+  | Some _ -> (
+    let pos = A.Pos.of_editor ~text:source (line, character) in
+    match A.Pos.position_to_offset source pos with
+    | None -> `Null
+    | Some offset -> (
+      match identifier_range ~source ~offset with
+      | None -> `Null
+      | Some (start, stop) ->
+        let line_start = offset - snd pos in
+        let edit_range =
+          `Assoc
+            [
+              ("start", position_json (A.Pos.to_editor ~text:source (line, start - line_start)));
+              ("end", position_json (A.Pos.to_editor ~text:source (line, stop - line_start)));
+            ]
+        in
+        let source =
+          if stop = offset then source
+          else
+            String.sub source 0 offset ^ String.make (stop - offset) ' '
+            ^ String.sub source stop (String.length source - stop)
+        in
+        let state = S.create_state () in
+        let package = package ~open_modules in
+        let infos = type_source ~open_modules ~experimental_features ~jsx_preserve_mode source in
+        let uri = A.Uri.from_path filename in
+        let file = A.Process_cmt.file_for_cmt_infos ~module_name ~uri infos in
+        let extra = A.Process_extra.get_extra ~file ~infos in
+        let full = S.{file; extra; package} in
+        let items =
+          match
+            A.Completions.get_completions ~debug:false ~source ~kind_file:Res
+              ~pos ~for_hover:false ~full:(Some full) ~state
+          with
+          | None -> []
+          | Some (completions, full, _) ->
+            completions
+            |> List.map (A.Completion_back_end.completion_to_item ~state ~full)
+            |> List.map Lsp.Types.CompletionItem.yojson_of_t
+        in
+        `Assoc [("range", edit_range); ("items", `List items)]))
+
+let parse_json value =
+  Js.Unsafe.(meth_call (get global "JSON") "parse"
+      [|inject (Js.string (Yojson.Safe.to_string value))|])
+
+let () =
+  Js.export "rescript_analysis"
+    Js.Unsafe.(obj [|
+      ("api_version", inject (Js.string "1"));
+      ("version", inject (Js.string Rescript_version.version));
+      ("complete", inject (Js.wrap_callback (fun source line character open_modules experimental_features jsx_preserve_mode ->
+        let strings values = Js.to_array values |> Array.to_list |> List.map Js.to_string in
+        complete ~source:(Js.to_string source) ~line ~character
+          ~open_modules:(strings open_modules)
+          ~experimental_features:(strings experimental_features)
+          ~jsx_preserve_mode:(Js.to_bool jsx_preserve_mode)
+        |> parse_json)));
+    |])

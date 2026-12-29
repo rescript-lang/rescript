@@ -53,14 +53,26 @@ function buildCmij(pkgDir, pkgName) {
   const outputFolder = path.join(playgroundPackagesDir, pkgName);
   fs.mkdirSync(outputFolder, { recursive: true });
 
-  const cmijFile = path.join(outputFolder, "cmij.js");
-  const files = fs
-    .readdirSync(artifactFolder)
-    .filter(isCmij)
-    .map(basename => {
-      const bytes = fs.readFileSync(path.join(artifactFolder, basename));
-      return `  a("/static/${basename}", "${jsBytesLiteral(bytes)}");\n`;
-    });
+  const files = fs.readdirSync(artifactFolder);
+  writeVirtualFiles(artifactFolder, path.join(outputFolder, "cmij.js"), files.filter(isCmij));
+  // Public interfaces carry the same exported declarations as native editor
+  // tooling, so avoid downloading both implementations and interfaces.
+  const interfaces = new Set(files.filter(file => file.endsWith(".cmti")));
+  writeVirtualFiles(artifactFolder, path.join(outputFolder, "analysis.js"),
+    files.filter(file => file.endsWith(".cmti") ||
+      (file.endsWith(".cmt") && !interfaces.has(file + "i"))));
+}
+
+/**
+ * @param {string} artifactFolder
+ * @param {string} outputFile
+ * @param {string[]} basenames
+ */
+function writeVirtualFiles(artifactFolder, outputFile, basenames) {
+  const files = basenames.map(basename => {
+    const bytes = fs.readFileSync(path.join(artifactFolder, basename));
+    return `  a("/static/${basename}", "${jsBytesLiteral(bytes)}");\n`;
+  });
 
   // The same pseudo filesystem file as `js_of_ocaml build-fs` writes. The
   // compiler bundle creates the files when it is loaded after it
@@ -69,7 +81,7 @@ function buildCmij(pkgDir, pkgName) {
   // the contents in base64, which compresses much worse, and decodes them
   // with a runtime primitive that a standalone file cannot reach.
   fs.writeFileSync(
-    cmijFile,
+    outputFile,
     `(function (c) {
   "use strict";
   function a(name, content) {

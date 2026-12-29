@@ -1,0 +1,44 @@
+name: Validate browser analysis prototype
+on:
+  push:
+    branches: [resi/playground-analysis]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-26.04-arm
+    env:
+      DUNE_PROFILE: static
+      OCAMLRUNPARAM: b
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-linux-dependencies
+      - uses: ./.github/actions/setup-ocaml
+        with:
+          compiler: ocaml-variants.5.5.2+options,ocaml-option-static
+          os: ubuntu-26.04-arm
+          cache-prefix: opam-env-v9
+          binaryen: 'false'
+      - name: Format new source for review
+        run: |
+          opam exec -- ocamlformat --inplace compiler/playground/playground_analysis_main.ml
+          git diff -- compiler/playground/playground_analysis_main.ml
+      - name: Build native compiler and browser analysis
+        run: |
+          opam exec -- dune build --display quiet
+          yarn workspace @rescript/runtime build
+          yarn workspace @rescript/belt build
+          opam exec -- make playground
+      - name: Test compiler and analysis exports
+        run: |
+          yarn workspace playground test
+          node packages/playground/playground_analysis_test.cjs
+          ls -lh packages/playground/compiler.js packages/playground/packages/analysis-engine.js packages/playground/packages/compiler-builtins/analysis.js
+          for file in packages/playground/compiler.js packages/playground/packages/analysis-engine.js packages/playground/packages/compiler-builtins/{cmij,analysis}.js; do printf '%s: ' "$file"; gzip -c "$file" | wc -c; done
+      - name: Stage browser assets
+        run: yarn workspace dev-playground stage-local-bundle test-analysis
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-analysis-bundle
+          path: packages/dev-playground/public/playground-bundles/test-analysis
