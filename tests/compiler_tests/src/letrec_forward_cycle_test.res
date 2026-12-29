@@ -40,6 +40,47 @@ let local_forward = y => {
   (a, b)
 }
 
+// Only one member is used outside the group, so the others are inlined.
+let picked = {
+  let rec a = x => b(x)
+  and b = x => c(x)
+  and c = x => a(x)
+  a
+}
+
+let local_picked = () => {
+  let rec a = x => b(x)
+  and b = x => c(x)
+  and c = x => a(x)
+  a
+}
+
+// Members that are blocks ending in a function (#9636).
+let effects = ref(0)
+
+let rec block_a = {
+  effects := effects.contents + 1
+  x => block_b(x)
+}
+and block_b = {
+  effects := effects.contents + 1
+  x => x > 0 ? block_a(x - 1) : 7
+}
+
+let rec block_cycle_a = {
+  effects := effects.contents + 1
+  x => block_cycle_b(x)
+}
+and block_cycle_b = {
+  effects := effects.contents + 1
+  x => block_cycle_a(x)
+}
+
+let rec block_self = {
+  effects := effects.contents + 1
+  x => block_self(x)
+}
+
 open Mocha
 open Test_utils
 
@@ -69,5 +110,17 @@ describe(__MODULE__, () => {
     let (a, b) = local_forward(7)
     eq(__LOC__, 7, a(3))
     eq(__LOC__, 7, b(3))
+  })
+  test("cycle with one member used outside", () => {
+    eq(__LOC__, "function", typeof(picked)->Obj.magic)
+    eq(__LOC__, "function", typeof(local_picked())->Obj.magic)
+  })
+  test("members that are blocks ending in a function", () => {
+    eq(__LOC__, 5, effects.contents)
+    eq(__LOC__, 7, block_a(3))
+    eq(__LOC__, 7, block_b(3))
+    eq(__LOC__, "function", typeof(block_cycle_a)->Obj.magic)
+    eq(__LOC__, "function", typeof(block_cycle_b)->Obj.magic)
+    eq(__LOC__, "function", typeof(block_self)->Obj.magic)
   })
 })

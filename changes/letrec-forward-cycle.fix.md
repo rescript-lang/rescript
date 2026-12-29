@@ -1,1 +1,1 @@
-- Fix a runtime crash on load when recursive functions only call each other in a cycle.
+- Fix a runtime crash on load when recursive functions, or blocks ending in one, only call a function of the group that is not defined yet.

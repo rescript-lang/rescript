@@ -722,9 +722,11 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
             would otherwise see, defers the name's resolution to call time, and
             keeps it from capturing a local of the same name. Never for an
             async function or one with a directive, which must stay a
-            function, see [Lambda.lfunction_can_be_inlined]. *)
+            function, see [Lambda.lfunction_can_be_inlined], or when [u] is
+            not initialized yet, as in a recursive group: reading it throws. *)
          (not is_method) && (not async) && directive = None
-         && params_match_call l ls v -> (
+         && params_match_call l ls v
+         && not (Js_fun_env.forwards_to_uninitialized env) -> (
     match fn_state with
     | Name_top i | Name_non_top i ->
       let cxt = pp_var_assign cxt f i in
