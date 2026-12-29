@@ -12,6 +12,7 @@ let a = f(~type?)
 let a = f(~type: int)
 let a = <input type />
 let a = <input ?type />
+let a = <input type disabled=true />
 
 // Still errors: a reserved word as a variable, a value or a qualified tag
 let a = <M.type />

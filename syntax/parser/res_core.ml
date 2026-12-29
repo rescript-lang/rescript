@@ -3104,13 +3104,20 @@ and parse_jsx_prop p : Parsetree.jsx_prop option =
   | Question | Lident _ -> parse_jsx_named_prop p
   (* [type="a"], [type=?a], [data-type="a"]. A reserved word followed by
      anything else is not taken as a prop: [<b] can be followed by the [let]
-     of the next binding while the tag is still being written. [/] and [>]
-     make a shorthand, which is reported. *)
+     of the next binding while the tag is still being written. [/], [>] and
+     another prop on the same line make a shorthand, which is reported. *)
   | token
     when is_jsx_keyword_name token
          &&
          match Parser.peek2 p with
          | Equal | Minus | Forwardslash | GreaterThan -> true
+         | next
+           when Grammar.is_jsx_attribute_start next || is_jsx_keyword_name next
+           ->
+           on_same_line p
+           && Parser.lookahead p (fun p ->
+               Parser.next p;
+               on_same_line p)
          | _ -> false ->
     parse_jsx_named_prop p
   (* {...props} *)

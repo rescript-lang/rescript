@@ -148,7 +148,7 @@
   12 │ let a = f(~type: int)
   13 │ let a = <input type />
   14 │ let a = <input ?type />
-  15 │ 
+  15 │ let a = <input type disabled=true />
 
   `type` is a reserved keyword, so it can't be a variable name and this shorthand can't be used.
   Write it out instead: `type={value}`
@@ -160,8 +160,21 @@
   12 │ let a = f(~type: int)
   13 │ let a = <input type />
   14 │ let a = <input ?type />
-  15 │ 
-  16 │ // Still errors: a reserved word as a variable, a value or a qualified 
+  15 │ let a = <input type disabled=true />
+  16 │ 
+
+  `type` is a reserved keyword, so it can't be a variable name and this shorthand can't be used.
+  Write it out instead: `type={value}`
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/other/keywordShorthands.res:15:16-19
+
+  13 │ let a = <input type />
+  14 │ let a = <input ?type />
+  15 │ let a = <input type disabled=true />
+  16 │ 
+  17 │ // Still errors: a reserved word as a variable, a value or a qualified 
      │ tag
 
   `type` is a reserved keyword, so it can't be a variable name and this shorthand can't be used.
@@ -169,59 +182,59 @@
 
 
   Syntax error!
-  syntax_tests/data/parsing/errors/other/keywordShorthands.res:17:12-15
+  syntax_tests/data/parsing/errors/other/keywordShorthands.res:18:12-15
 
-  15 │ 
-  16 │ // Still errors: a reserved word as a variable, a value or a qualified 
+  16 │ 
+  17 │ // Still errors: a reserved word as a variable, a value or a qualified 
      │ tag
-  17 │ let a = <M.type />
-  18 │ let type = 1
-  19 │ let a = M.type
+  18 │ let a = <M.type />
+  19 │ let type = 1
+  20 │ let a = M.type
 
   expected identifier after '.' in JSX tag name
 
 
   Syntax error!
-  syntax_tests/data/parsing/errors/other/keywordShorthands.res:18:5-8
+  syntax_tests/data/parsing/errors/other/keywordShorthands.res:19:5-8
 
-  16 │ // Still errors: a reserved word as a variable, a value or a qualified 
+  17 │ // Still errors: a reserved word as a variable, a value or a qualified 
      │ tag
-  17 │ let a = <M.type />
-  18 │ let type = 1
-  19 │ let a = M.type
-  20 │ 
+  18 │ let a = <M.type />
+  19 │ let type = 1
+  20 │ let a = M.type
+  21 │ 
 
   `type` is a reserved keyword. Keywords need to be escaped: \"type"
 
 
   Syntax error!
-  syntax_tests/data/parsing/errors/other/keywordShorthands.res:19:11-14
+  syntax_tests/data/parsing/errors/other/keywordShorthands.res:20:11-14
 
-  17 │ let a = <M.type />
-  18 │ let type = 1
-  19 │ let a = M.type
-  20 │ 
+  18 │ let a = <M.type />
+  19 │ let type = 1
+  20 │ let a = M.type
+  21 │ 
 
   This let-binding misses an expression
 
 
   Syntax error!
-  syntax_tests/data/parsing/errors/other/keywordShorthands.res:19:11-14
+  syntax_tests/data/parsing/errors/other/keywordShorthands.res:20:11-14
 
-  17 │ let a = <M.type />
-  18 │ let type = 1
-  19 │ let a = M.type
-  20 │ 
+  18 │ let a = <M.type />
+  19 │ let type = 1
+  20 │ let a = M.type
+  21 │ 
 
   Consecutive statements on a line must be separated by ';' or a newline
 
 
   Syntax error!
-  syntax_tests/data/parsing/errors/other/keywordShorthands.res:20:1
+  syntax_tests/data/parsing/errors/other/keywordShorthands.res:21:1
 
-  18 │ let type = 1
-  19 │ let a = M.type
-  20 │ 
+  19 │ let type = 1
+  20 │ let a = M.type
+  21 │ 
 
   I'm not sure what to parse here when looking at "eof".
 
@@ -239,6 +252,7 @@ let a = f ?type
 let a = f ~type:(type : int)
 let a = <input type />
 let a = <input ?type />
+let a = <input type disabled=true />
 let a = <M. type />
 let [%rescript.patternhole ] = 1
 let a = M._
