@@ -8,8 +8,12 @@ external raw: 'a => 'b = "%identity"
 // a collision but don't have one.
 type renamedAway = {@as("x") \"Foo": int, @as("Foo") y: int}
 
-type swapped = {@as("b") a: int}
-type swappedSpread = {...swapped, @as("a") b: int}
+type swapped = {@as("b") a: int, @as("a") b: string}
+type partlySwapped = {@as("d") c: int, @as("c") e: string}
+type swappedInline = Swapped({@as("b") a: int, @as("a") b: string})
+
+type renamed = {@as("g") f: int}
+type swappedSpread = {...renamed, @as("f") g: int}
 
 // Only thrown values get an `Error` field, and only exceptions are thrown.
 type extensible = ..
@@ -20,7 +24,19 @@ exception E({error: int, @as("TAG") tag: int})
 describe(__MODULE__, () => {
   test("a field can take the name another field was renamed from", () => {
     eq(__LOC__, raw(id({\"Foo": 1, y: 2})), {"x": 1, "Foo": 2})
-    eq(__LOC__, raw(id({a: 1, b: 2})), {"b": 1, "a": 2})
+    eq(__LOC__, raw(id({a: 1, b: "x"})), {"b": 1, "a": "x"})
+    eq(__LOC__, raw(id({c: 1, e: "x"})), {"d": 1, "c": "x"})
+    eq(__LOC__, raw(id(Swapped({a: 1, b: "x"}))), {"TAG": "Swapped", "b": 1, "a": "x"})
+    eq(__LOC__, raw(id({f: 1, g: 2})), {"g": 1, "f": 2})
+  })
+
+  test("fields with swapped names are read, updated and matched correctly", () => {
+    let swapped = id({a: 1, b: "x"})
+    eq(__LOC__, (swapped.a, swapped.b), (1, "x"))
+    eq(__LOC__, raw({...swapped, a: 5}), {"b": 5, "a": "x"})
+    switch id(Swapped({a: 1, b: "x"})) {
+    | Swapped({a, b}) => eq(__LOC__, (a, b), (1, "x"))
+    }
   })
 
   test("extensible variants and exceptions only reserve their own fields", () => {

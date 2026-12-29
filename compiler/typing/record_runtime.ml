@@ -40,30 +40,23 @@ let is_array (lbls : Types.label_declaration list) =
   in
   lbls <> [] && loop 0 lbls
 
-(* Two fields collide when they end up with the same runtime name, which a
-   rename can cause between fields whose declared names differ. *)
-let rec check_duplicated_labels_aux (lbls : Parsetree.label_declaration list)
-    (coll : Set_string.t) =
-  match lbls with
-  | [] -> None
-  | {pld_name = {txt = "..."}} :: rest -> check_duplicated_labels_aux rest coll
-  | {pld_name; pld_runtime_name} :: rest ->
-    let runtime_name =
-      match pld_runtime_name with
-      | Some {txt; loc} ->
-        {Asttypes.txt = String_literal.string_semantic txt; loc}
-      | None ->
-        (* [\"Foo"] keeps the quotes in its declared name, but not in
-           JavaScript *)
-        {pld_name with txt = Ext_ident.unwrap_uppercase_exotic pld_name.txt}
-    in
-    (* Both names are checked before either is added, so that [@as("x") x]
-       renames a field to the name it already has. *)
-    if Set_string.mem pld_name.txt coll then Some pld_name
-    else if Set_string.mem runtime_name.txt coll then Some runtime_name
-    else
-      check_duplicated_labels_aux rest
-        (coll |> Set_string.add pld_name.txt |> Set_string.add runtime_name.txt)
+(* Two fields collide when they have the same declared name, or the same name
+   in JavaScript. A declared name and a JavaScript name can't collide, so
+   [{@as("b") a: int, @as("a") b: int}] is fine. Takes the declared and the
+   JavaScript name of each field. *)
+let find_collision names =
+  let rec find declared_names js_names = function
+    | [] -> None
+    | ((declared : string Asttypes.loc), (js : string Asttypes.loc)) :: rest ->
+      if Set_string.mem declared.txt declared_names then Some declared
+      else if Set_string.mem js.txt js_names then Some js
+      else
+        find
+          (Set_string.add declared.txt declared_names)
+          (Set_string.add js.txt js_names)
+          rest
+  in
+  find Set_string.empty Set_string.empty names
 
 (* A field has one runtime name, so only the first [@as] naming it is taken
    out; a second one is left behind and reported here. *)
@@ -74,21 +67,29 @@ let extra_as_attribute (lbl : Parsetree.label_declaration) =
       then Some loc
       else None)
 
-let check_duplicated_labels lbls =
-  check_duplicated_labels_aux lbls Set_string.empty
+let check_duplicated_labels (lbls : Parsetree.label_declaration list) =
+  lbls
+  |> List.filter_map
+       (fun ({pld_name; pld_runtime_name} : Parsetree.label_declaration) ->
+         if pld_name.txt = "..." then None
+         else
+           let js_name =
+             match pld_runtime_name with
+             | Some {txt; loc} ->
+               {Asttypes.txt = String_literal.string_semantic txt; loc}
+             | None -> pld_name
+           in
+           Some
+             ( pld_name,
+               {
+                 js_name with
+                 txt = Ext_ident.unwrap_uppercase_exotic js_name.txt;
+               } ))
+  |> find_collision
 
-let find_duplicated_label lbls =
-  let rec find declared_names js_names = function
-    | [] -> None
-    | lbl :: rest ->
-      let declared_name = Ident.name lbl.Types.ld_id in
-      let js_name = property_name lbl in
-      if Set_string.mem declared_name declared_names then Some declared_name
-      else if Set_string.mem js_name js_names then Some js_name
-      else
-        find
-          (Set_string.add declared_name declared_names)
-          (Set_string.add js_name js_names)
-          rest
-  in
-  find Set_string.empty Set_string.empty lbls
+let find_duplicated_label (lbls : Types.label_declaration list) =
+  lbls
+  |> List.map (fun (lbl : Types.label_declaration) ->
+      (Location.mknoloc (Ident.name lbl.ld_id), Location.mknoloc (property_name lbl)))
+  |> find_collision
+  |> Option.map (fun (name : string Asttypes.loc) -> name.txt)
