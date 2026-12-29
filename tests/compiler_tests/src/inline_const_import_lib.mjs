@@ -10,9 +10,12 @@ let string = "s";
 
 let float = 1.5;
 
+let flag = true;
+
 export {
   int,
   string,
   float,
+  flag,
 }
 /*  Not a pure module */

@@ -1587,12 +1587,16 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
                sources)
         e.exp_loc)
   | Texp_ifthenelse (cond, ifso, Some ifnot) ->
+    let cond = transl_exp cond in
+    let then_ = transl_branch ~cond ~taken_if:true ifso in
+    let else_ = transl_branch ~cond ~taken_if:false ifnot in
     if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc)
-      ~else_loc:(branch_loc ifnot.exp_loc) (transl_exp cond) (transl_exp ifso)
-      (transl_exp ifnot)
+      ~else_loc:(branch_loc ifnot.exp_loc) cond then_ else_
   | Texp_ifthenelse (cond, ifso, None) ->
-    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) (transl_exp cond)
-      (transl_exp ifso) lambda_unit
+    let cond = transl_exp cond in
+    let then_ = transl_branch ~cond ~taken_if:true ifso in
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) cond then_
+      lambda_unit
   | Texp_sequence (expr1, expr2) -> seq (transl_exp expr1) (transl_exp expr2)
   | Texp_break -> break
   | Texp_continue -> continue
@@ -1647,13 +1651,27 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
 
 and transl_list expr_list = List.map transl_exp expr_list
 
+(* Translates a branch that runs when [cond] is [taken_if]. When [cond] is a
+   constant, [Lambda.if_] drops the branch not taken, so the [@inline]
+   constants used there must not make this unit import their units. *)
+and transl_branch ~cond ~taken_if branch =
+  let units = inline_const_units () in
+  let units_before = !units in
+  let lam = transl_exp branch in
+  (match cond with
+  | Lconst c when eval_const_as_bool c = Some (not taken_if) ->
+    units := units_before
+  | _ -> ());
+  lam
+
 and transl_guard ~pat_loc guard rhs =
   let loc = branch_loc ~pat_loc rhs.exp_loc in
-  let body = transl_exp rhs in
   match guard with
-  | None -> Matching.unguarded ~loc body
-  | Some cond ->
-    Matching.guarded ~loc ~guard:(transl_exp cond) ~guard_loc:cond.exp_loc body
+  | None -> Matching.unguarded ~loc (transl_exp rhs)
+  | Some guard ->
+    let cond = transl_exp guard in
+    let body = transl_branch ~cond ~taken_if:true rhs in
+    Matching.guarded ~loc ~guard:cond ~guard_loc:guard.exp_loc body
 
 and transl_case {c_lhs; c_guard; c_rhs} =
   (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)

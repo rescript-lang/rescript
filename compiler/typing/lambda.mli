@@ -554,6 +554,10 @@ val try_ : t -> Ident.t -> t -> t
 
 val try_finally : t -> t -> t
 
+val eval_const_as_bool : structured_constant -> bool option
+(** Which branch [if_] keeps for a constant condition: [None] when it keeps
+    the test. *)
+
 val if_ :
   ?loc:Location.t ->
   ?then_loc:branch_loc ->

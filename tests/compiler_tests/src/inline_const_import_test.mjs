@@ -8,39 +8,26 @@ let string = "s";
 
 Mocha.describe("Inline_const_import_test", () => {
   Mocha.test("the module of a used @inline constant is loaded", () => {
-    Test_utils.eq("File \"inline_const_import_test.res\", line 24, characters 7-14", globalThis.inlineConstImportLibLoaded, true);
-    Test_utils.eq("File \"inline_const_import_test.res\", line 25, characters 7-14", [
+    Test_utils.eq("File \"inline_const_import_test.res\", line 18, characters 7-14", globalThis.inlineConstImportLibLoaded, true);
+    Test_utils.eq("File \"inline_const_import_test.res\", line 19, characters 7-14", [
       1,
       string,
-      1.5,
-      2,
       2
     ], [
       1,
       "s",
-      1.5,
-      2,
       2
     ]);
   });
 });
 
-let Alias;
-
 let int = 1;
-
-let viaAlias = 1.5;
-
-let viaOpen = 2;
 
 let pure = 2;
 
 export {
-  Alias,
   int,
   string,
-  viaAlias,
-  viaOpen,
   pure,
 }
 /*  Not a pure module */

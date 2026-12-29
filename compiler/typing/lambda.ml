@@ -1288,6 +1288,7 @@ let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
     ?(else_loc = no_branch_loc) (a : t) (b : t) (c : t) : t =
   match a with
   | Lconst v -> (
+    (* [Translcore.transl_branch] relies on this choice of branch *)
     match eval_const_as_bool v with
     | Some v -> if v then b else c
     | None -> make_if ~loc ~then_loc ~else_loc a b c)
