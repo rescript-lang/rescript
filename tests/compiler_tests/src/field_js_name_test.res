@@ -15,6 +15,9 @@ type swappedInline = Swapped({@as("b") a: int, @as("a") b: string})
 type renamed = {@as("g") f: int}
 type swappedSpread = {...renamed, @as("f") g: int}
 
+// The tag is named like the second argument, but no case has two.
+@tag("_1") type tagLikeArgument = OneArgument(int) | Record({x: int})
+
 // Only thrown values get an `Error` field, and only exceptions are thrown.
 type extensible = ..
 type extensible += X({@as("Error") y: int, @as("TAG") z: int})
@@ -37,6 +40,11 @@ describe(__MODULE__, () => {
     switch id(Swapped({a: 1, b: "x"})) {
     | Swapped({a, b}) => eq(__LOC__, (a, b), (1, "x"))
     }
+  })
+
+  test("the tag can have the name of an argument that no case has", () => {
+    eq(__LOC__, raw(id(OneArgument(1))), {"_1": "OneArgument", "_0": 1})
+    eq(__LOC__, raw(id(Record({x: 1}))), {"_1": "Record", "x": 1})
   })
 
   test("extensible variants and exceptions only reserve their own fields", () => {

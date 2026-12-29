@@ -733,7 +733,8 @@ hold `undefined`.
 In a tagged variant, `@tag("f")` names the field that holds the tag of a case
 with a payload (`TAG` by default), and `@as` on such a case sets the tag's
 value. An inline-record field whose runtime name equals the tag field is an
-error. The payloads of an `@unboxed` variant have no tag field, so there any
+error, and so is a tag field named like an argument of the case (`_0`, `_1`,
+...). The payloads of an `@unboxed` variant have no tag field, so there any
 field name is allowed.
 
 An interface and its implementation must agree on `@unboxed`, on `@tag`, on
@@ -752,7 +753,8 @@ Type declarations in messages print the `@as` of nullary and tagged cases.
 - Tests: `spec_test` rule 13; fixtures `UntaggedTagFieldNameConflict.res`,
   `variant_tag_overlaps_with_field.res`,
   `variant_default_tag_overlaps_with_field.res`,
-  `variant_tag_overlaps_with_quoted_field.res`, `UntaggedInvalidVariantTagAnnotation.res`,
+  `variant_tag_overlaps_with_quoted_field.res`,
+  `variant_tag_overlaps_with_argument.res`, `UntaggedInvalidVariantTagAnnotation.res`,
   `UntaggedImplIntf.res`; `tests/error_tests/multi/fixtures/`
   `Iface_unboxed_variant_mismatch`, `Iface_tag_name_mismatch`,
   `Iface_variant_representation_mismatch`; `variant_payload_tag_mismatch.res`.

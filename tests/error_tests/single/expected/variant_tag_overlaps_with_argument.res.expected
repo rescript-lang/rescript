@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_tag_overlaps_with_argument.res[0m:[2m2:17-29[0m
+
+  1 [2m│[0m @tag("_1")
+  [1;31m2[0m [2m│[0m type t = A(int) [1;31m| B(int, int)[0m
+  3 [2m│[0m 
+  4 [2m│[0m let x = B(1, 2)
+
+  Constructor "B": the @tag name "_1" is also the JavaScript name of one of its arguments. Use a different @tag name.

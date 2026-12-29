@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_quoted_tag_overlaps_with_quoted_field.res[0m:[2m2:10-26[0m
+
+  1 [2m│[0m @tag("\\\"Kind\"")
+  [1;31m2[0m [2m│[0m type t = [1;31mA({\"Kind": int})[0m | B(int)
+  3 [2m│[0m 
+  4 [2m│[0m let x = A({\"Kind": 1})
+
+  Constructor "A": the @tag name "Kind" conflicts with the runtime value of inline record field "\"Kind"". Use a different @tag name or rename the field.

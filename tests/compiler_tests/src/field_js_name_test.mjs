@@ -14,37 +14,37 @@ let E = /* @__PURE__ */Primitive_exceptions.create("Field_js_name_test.E");
 
 Mocha.describe("Field_js_name_test", () => {
   Mocha.test("a field can take the name another field was renamed from", () => {
-    Test_utils.eq("File \"field_js_name_test.res\", line 26, characters 7-14", id({
-      x: 1,
-      Foo: 2
-    }), {
-      x: 1,
-      Foo: 2
-    });
-    Test_utils.eq("File \"field_js_name_test.res\", line 27, characters 7-14", id({
-      b: 1,
-      a: "x"
-    }), {
-      b: 1,
-      a: "x"
-    });
-    Test_utils.eq("File \"field_js_name_test.res\", line 28, characters 7-14", id({
-      d: 1,
-      c: "x"
-    }), {
-      d: 1,
-      c: "x"
-    });
     Test_utils.eq("File \"field_js_name_test.res\", line 29, characters 7-14", id({
-      TAG: "Swapped",
-      b: 1,
-      a: "x"
+      x: 1,
+      Foo: 2
     }), {
-      TAG: "Swapped",
-      b: 1,
-      a: "x"
+      x: 1,
+      Foo: 2
     });
     Test_utils.eq("File \"field_js_name_test.res\", line 30, characters 7-14", id({
+      b: 1,
+      a: "x"
+    }), {
+      b: 1,
+      a: "x"
+    });
+    Test_utils.eq("File \"field_js_name_test.res\", line 31, characters 7-14", id({
+      d: 1,
+      c: "x"
+    }), {
+      d: 1,
+      c: "x"
+    });
+    Test_utils.eq("File \"field_js_name_test.res\", line 32, characters 7-14", id({
+      TAG: "Swapped",
+      b: 1,
+      a: "x"
+    }), {
+      TAG: "Swapped",
+      b: 1,
+      a: "x"
+    });
+    Test_utils.eq("File \"field_js_name_test.res\", line 33, characters 7-14", id({
       g: 1,
       f: 2
     }), {
@@ -57,14 +57,14 @@ Mocha.describe("Field_js_name_test", () => {
       b: 1,
       a: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 35, characters 7-14", [
+    Test_utils.eq("File \"field_js_name_test.res\", line 38, characters 7-14", [
       swapped.b,
       swapped.a
     ], [
       1,
       "x"
     ]);
-    Test_utils.eq("File \"field_js_name_test.res\", line 36, characters 7-14", {
+    Test_utils.eq("File \"field_js_name_test.res\", line 39, characters 7-14", {
       b: 5,
       a: swapped.a
     }, {
@@ -76,13 +76,29 @@ Mocha.describe("Field_js_name_test", () => {
       b: 1,
       a: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 38, characters 28-35", [
+    Test_utils.eq("File \"field_js_name_test.res\", line 41, characters 28-35", [
       match.b,
       match.a
     ], [
       1,
       "x"
     ]);
+  });
+  Mocha.test("the tag can have the name of an argument that no case has", () => {
+    Test_utils.eq("File \"field_js_name_test.res\", line 46, characters 7-14", id({
+      _1: "OneArgument",
+      _0: 1
+    }), {
+      _1: "OneArgument",
+      _0: 1
+    });
+    Test_utils.eq("File \"field_js_name_test.res\", line 47, characters 7-14", id({
+      _1: "Record",
+      x: 1
+    }), {
+      _1: "Record",
+      x: 1
+    });
   });
   Mocha.test("extensible variants and exceptions only reserve their own fields", () => {
     let match = id({
@@ -91,7 +107,7 @@ Mocha.describe("Field_js_name_test", () => {
       TAG: 2
     });
     if (match.RE_EXN_ID === X) {
-      Test_utils.eq("File \"field_js_name_test.res\", line 44, characters 22-29", [
+      Test_utils.eq("File \"field_js_name_test.res\", line 52, characters 22-29", [
         match.Error,
         match.TAG
       ], [
@@ -103,7 +119,7 @@ Mocha.describe("Field_js_name_test", () => {
         RE_EXN_ID: "Assert_failure",
         _1: [
           "field_js_name_test.res",
-          45,
+          53,
           11
         ],
         Error: new Error()
@@ -118,7 +134,7 @@ Mocha.describe("Field_js_name_test", () => {
     } catch (raw_exn) {
       let exn = Primitive_exceptions.internalToException(raw_exn);
       if (exn.RE_EXN_ID === E) {
-        return Test_utils.eq("File \"field_js_name_test.res\", line 48, characters 38-45", [
+        return Test_utils.eq("File \"field_js_name_test.res\", line 56, characters 38-45", [
           exn.error,
           exn.TAG
         ], [
@@ -132,7 +148,7 @@ Mocha.describe("Field_js_name_test", () => {
       RE_EXN_ID: "Assert_failure",
       _1: [
         "field_js_name_test.res",
-        49,
+        57,
         11
       ],
       Error: new Error()

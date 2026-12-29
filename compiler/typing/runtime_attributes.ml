@@ -40,6 +40,7 @@ type error =
   | InvalidVariantTagAnnotation
   | InvalidUntaggedVariantDefinition of untagged_error
   | TagFieldNameConflict of string * string * string
+  | TagArgumentNameConflict of string * string
   | ReservedExtensionField of string * string * string
   | ProtoFieldName
   | UnboxedOnConstructor of {constructor: string; single_field_record: bool}
@@ -116,6 +117,11 @@ let report_error ppf =
        value of inline record field \"%s\". Use a different @tag name or \
        rename the field."
       constructor_name runtime_value field_name
+  | TagArgumentNameConflict (constructor_name, tag_name) ->
+    fprintf ppf
+      "Constructor \"%s\": the @tag name \"%s\" is also the JavaScript name of \
+       one of its arguments. Use a different @tag name."
+      constructor_name tag_name
   | ReservedExtensionField (constructor_name, field_name, js_name) ->
     fprintf ppf
       "Constructor \"%s\": the inline record field \"%s\" can't be named \
@@ -661,17 +667,21 @@ let declared_tag (cstr : Types.constructor_declaration) =
 let get_cstr_loc_tag (cstr : Types.constructor_declaration) =
   (cstr.cd_loc, declared_tag cstr)
 
-(* The tag and the fields of an inline record are properties of the same
-   object, so a field with the tag's name would overwrite the tag. Don't call
-   this for an [@unboxed] variant: its payloads have no tag to overwrite. *)
+(* The tag and the payload are properties of the same object, so a field with
+   the tag's name would overwrite the tag. The payload is either the fields of
+   an inline record, or the arguments, which are named [_0], [_1] and so on.
+   Don't call this for an [@unboxed] variant: its payloads have no tag to
+   overwrite. *)
 let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
   List.iter
     (fun (cstr : Types.constructor_declaration) ->
       let constructor_name = Ident.name cstr.cd_id in
       let effective_tag_name =
-        Option.value
-          (process_tag_name cstr.cd_attributes)
-          ~default:default_tag_name
+        process_tag_name cstr.cd_attributes
+        |> Option.value ~default:default_tag_name
+        (* The JavaScript printer removes these quotes from every property
+           name, so also from a tag name that contains them *)
+        |> Ext_ident.unwrap_uppercase_exotic
       in
       match cstr.cd_args with
       | Cstr_record fields ->
@@ -686,7 +696,16 @@ let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
                      TagFieldNameConflict
                        (constructor_name, field_name, effective_field_name) )))
           fields
-      | _ -> ())
+      | Cstr_tuple args ->
+        List.iteri
+          (fun i _ ->
+            if effective_tag_name = "_" ^ string_of_int i then
+              raise
+                (Error
+                   ( cstr.cd_loc,
+                     TagArgumentNameConflict
+                       (constructor_name, effective_tag_name) )))
+          args)
     cstrs
 
 (* The constructors of extensible variants are not tagged. Their values have
