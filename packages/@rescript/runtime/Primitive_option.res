@@ -14,8 +14,6 @@ let isNested = (x: Obj.t): bool => {
   Obj.repr((Obj.magic(x): nested).depth) !== Obj.repr(Primitive_js_extern.undefined)
 }
 
-external getUnsafe: (array<'a>, int) => 'a = "%array_unsafe_get"
-external setUnsafe: (array<'a>, int, 'a) => unit = "%array_unsafe_set"
 @scope("Object") external freeze: nested => nested = "freeze"
 
 /* One frozen representation per depth, created on first use, so that
@@ -24,12 +22,12 @@ external setUnsafe: (array<'a>, int, 'a) => unit = "%array_unsafe_set"
 let markers: array<nested> = []
 
 let marker = (depth: int): Obj.t => {
-  let m = getUnsafe(markers, depth)
+  let m = Primitive_array.getUnsafe(markers, depth)
   if Obj.repr(m) !== Obj.repr(Primitive_js_extern.undefined) {
     Obj.repr(m)
   } else {
     let m = freeze({depth: depth})
-    setUnsafe(markers, depth, m)
+    Primitive_array.setUnsafe(markers, depth, m)
     Obj.repr(m)
   }
 }
@@ -57,9 +55,6 @@ let fromNull = (type t, x: Primitive_js_extern.null<t>): option<t> =>
   } else {
     Obj.magic(some((Obj.magic(x): 'a)))
   }
-
-/* external valFromOption : 'a option -> 'a =
- "#val_from_option" */
 
 /** Preserves `None`/`undefined` and unwraps one outer option layer.
     Nested `Some` values stay encoded one level deeper. */

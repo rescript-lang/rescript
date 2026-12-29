@@ -1,1 +1,0 @@
-- Fix inlining another module's function that assigns a local variable, as in `let r = ref(x); r := r.contents + 1`: the compiler crashed, the generated code assigned an undeclared variable, a value read from the variable before an assignment was read after it instead, or a condition on the variable was decided by the value it started with.

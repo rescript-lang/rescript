@@ -1,5 +1,6 @@
 module Mini = {
   type element
+  external string: string => element = "%identity"
   type component<'props>
   external component: ('props => element) => component<'props> = "%component_identity"
 }

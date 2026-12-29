@@ -717,12 +717,14 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
   ]
     when (* Eta reduce a wrapper around a saturated call:
             {[ function(x,y){ return u(x,y) } ]} prints as [u].
-            Only for a ReScript callee of exactly this arity: [Call_na] is an
-            FFI name, where the wrapper truncates extra arguments the JS callee
-            would otherwise see, defers the name's resolution to call time, and
-            keeps it from capturing a local of the same name. Never for an
-            async function or one with a directive, which must stay a
-            function, see [Lambda.lfunction_can_be_inlined]. *)
+            Only for a ReScript callee of exactly this arity. Not for
+            [Call_ml_unknown_arity], whose callee's arity is not known, nor
+            for [Call_js], a JavaScript name, where the wrapper truncates
+            extra arguments the JS callee would otherwise see, defers the
+            name's resolution to call time, and keeps it from capturing a
+            local of the same name. Never for an async function or one
+            with a directive, which must stay a function, see
+            [Lambda.lfunction_can_be_inlined]. *)
          (not is_method) && (not async) && directive = None
          && params_match_call l ls v -> (
     match fn_state with
@@ -997,8 +999,8 @@ and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
       (* An explicit undefined key is still passed, as by the call *)
       let key = Option.to_list key in
       expression_desc cxt ~level f
-        (Call (callee, tag :: props :: key, Js_call_info.na_full_call))
-  | Call (e, el, _info) ->
+        (Call (callee, tag :: props :: key, Js_call_info.js_call))
+  | Call (e, el, info) ->
     P.cond_paren_group f (level > 15) (fun _ ->
         P.group f 0 (fun _ ->
             let cxt = expression ~level:15 cxt f e in
@@ -1030,8 +1032,12 @@ and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
                 | _ ->
                   let el =
                     match el with
-                    | [e] when e.expression_desc = Undefined {is_unit = true} ->
-                      (* omit passing undefined when the call is f() *)
+                    (* A ReScript function ignores a single unit argument,
+                       so [f(())] prints as [f()]. A JavaScript function
+                       gets it as [undefined], so [dst->Array.push(())]
+                       prints [dst.push(undefined)] and pushes an element. *)
+                    | [{expression_desc = Undefined {is_unit = true}}]
+                      when Js_call_info.omits_unit_arg info.call_info ->
                       []
                     | _ -> el
                   in

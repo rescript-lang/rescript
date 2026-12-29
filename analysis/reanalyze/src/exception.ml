@@ -335,11 +335,19 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
         case.c_rhs |> iter_expr self)
   in
   let is_throw s = s = "Pervasives.raise" || s = "Pervasives.throw" in
-  (* [/] and [mod] are declared with [@throws(Division_by_zero)] in Pervasives.
-     They cannot throw when the divisor is a non-zero literal, as in [x / 10]. *)
-  let is_division s =
-    s = "Pervasives./" || s = "Pervasives.mod" || s = "Stdlib./"
-    || s = "Stdlib.mod"
+  (* Divisions are declared with [@throws(Division_by_zero)]. They cannot throw
+     when the divisor is a non-zero literal, as in [x / 10], or for floats,
+     which the unified operators accept too. *)
+  let is_division (vd : Types.value_description) =
+    match vd.val_kind with
+    | Val_prim
+        {
+          prim_name =
+            ( "%div" | "%mod" | "%divint" | "%modint" | "%divbigint"
+            | "%modbigint" );
+        } ->
+      true
+    | _ -> false
   in
   let is_non_zero_constant (c : Asttypes.constant) =
     match c with
@@ -352,10 +360,19 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
       String.exists (fun c -> c >= '1' && c <= '9') digits
     | Const_char _ | Const_string _ -> false
   in
-  let divides_by_non_zero_constant args =
+  let is_float (e : Typedtree.expression) =
+    match (Ctype.repr e.exp_type).desc with
+    | Tconstr (path, _, _) -> Path.same path Predef.path_float
+    | _ -> false
+  in
+  let division_cannot_throw args =
     match args with
-    | [_; (_, Some {Typedtree.exp_desc = Texp_constant c})] ->
-      is_non_zero_constant c
+    | [_; (_, Some divisor)] -> (
+      is_float divisor
+      ||
+      match divisor.Typedtree.exp_desc with
+      | Texp_constant c -> is_non_zero_constant c
+      | _ -> false)
     | _ -> false
   in
   let throw_args args =
@@ -422,14 +439,13 @@ let traverse_ast ~file ~values_builder ~checks_builder () =
       current_events :=
         {Event.exceptions; loc; kind = Throws} :: !current_events;
       arg |> snd |> iter_expr_opt self
-    | Texp_apply {funct = {exp_desc = Texp_ident (callee, _, _)} as e; args} ->
-      let callee_name = Path.name callee in
-      if callee_name |> is_throw then
+    | Texp_apply {funct = {exp_desc = Texp_ident (callee, _, vd)} as e; args} ->
+      if callee |> Path.name |> is_throw then
         let exceptions = args |> throw_args in
         current_events :=
           {Event.exceptions; loc; kind = Throws} :: !current_events
-      else if not (is_division callee_name && divides_by_non_zero_constant args)
-      then e |> iter_expr self;
+      else if not (is_division vd && division_cannot_throw args) then
+        e |> iter_expr self;
       args |> List.iter (fun (_, e_opt) -> e_opt |> iter_expr_opt self)
     | Texp_match (e, cases_ok, cases_exn, partial) ->
       let cases = cases_ok @ cases_exn in

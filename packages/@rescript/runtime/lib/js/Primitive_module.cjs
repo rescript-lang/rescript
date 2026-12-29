@@ -11,34 +11,20 @@ function init(loc, shape) {
   };
   let loop = (shape, struct_, idx) => {
     if (typeof shape !== "object") {
-      switch (shape) {
-        case "Function" :
-        case "Lazy" :
-          struct_[idx] = undef_module;
-          return;
-        case "Class" :
-          struct_[idx] = [
-            undef_module,
-            undef_module,
-            undef_module,
-            0
-          ];
-          return;
-      }
-    } else {
-      if (shape.TAG !== "Module") {
-        struct_[idx] = shape._0;
-        return;
-      }
-      let comps = shape._0;
-      let v = {};
-      struct_[idx] = v;
-      let len = comps.length;
-      for (let i = 0; i < len; ++i) {
-        let match = comps[i];
-        loop(match[0], v, match[1]);
-      }
+      struct_[idx] = undef_module;
       return;
+    }
+    if (shape.TAG !== "Module") {
+      struct_[idx] = shape._0;
+      return;
+    }
+    let comps = shape._0;
+    let v = {};
+    struct_[idx] = v;
+    let len = comps.length;
+    for (let i = 0; i < len; ++i) {
+      let match = comps[i];
+      loop(match[0], v, match[1]);
     }
   };
   let res = {};
@@ -50,26 +36,17 @@ function init(loc, shape) {
 function update(shape, o, n) {
   let aux = (shape, o, n, parent, i) => {
     if (typeof shape !== "object") {
-      switch (shape) {
-        case "Function" :
-          parent[i] = n;
-          return;
-        case "Lazy" :
-        case "Class" :
-          Object.assign(o, n);
-          return;
-      }
-    } else {
-      if (shape.TAG !== "Module") {
-        return;
-      }
-      let comps = shape._0;
-      for (let i$1 = 0, i_finish = comps.length; i$1 < i_finish; ++i$1) {
-        let match = comps[i$1];
-        let name = match[1];
-        aux(match[0], o[name], n[name], o, name);
-      }
+      parent[i] = n;
       return;
+    }
+    if (shape.TAG !== "Module") {
+      return;
+    }
+    let comps = shape._0;
+    for (let i$1 = 0, i_finish = comps.length; i$1 < i_finish; ++i$1) {
+      let match = comps[i$1];
+      let name = match[1];
+      aux(match[0], o[name], n[name], o, name);
     }
   };
   if (typeof shape !== "object") {
@@ -77,7 +54,7 @@ function update(shape, o, n) {
       RE_EXN_ID: "Assert_failure",
       _1: [
         "Primitive_module.res",
-        68,
+        63,
         9
       ],
       Error: new Error()
@@ -96,7 +73,7 @@ function update(shape, o, n) {
     RE_EXN_ID: "Assert_failure",
     _1: [
       "Primitive_module.res",
-      68,
+      63,
       9
     ],
     Error: new Error()

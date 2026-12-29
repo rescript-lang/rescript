@@ -129,3 +129,7 @@ let unpackUpperBeforeBlock = () => {
     foo()
   }
 }
+
+// not an arrow: `with` on the next line continues the module type
+module UnpackLowerWithNextLine = unpack((x): s
+  with type t = int)

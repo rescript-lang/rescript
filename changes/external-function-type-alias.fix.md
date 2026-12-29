@@ -1,0 +1,1 @@
+- Fix an external with a named function type that returns `unit` becoming `undefined` when it is used as a value, for example when it is assigned to a variable or passed to a function, or when it has a relative path and is called from another file.

@@ -1,0 +1,1 @@
+- Fix `%raw` object literals with a computed key, and negated objects, being dropped when unused.

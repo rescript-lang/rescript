@@ -18,5 +18,12 @@ val configured_source_path : t -> string -> string option
 val with_root_options : t -> t -> t
 val load : string -> t
 val load_root : string -> t
+
+val check_outputs : t -> unit
+(** Fails when a package-spec would write files with unusable names, or when
+    there is none. Only for the configuration that a build uses, as those of a
+    dependency have no effect (see [with_root_options]), and only for commands
+    that need the outputs: [clean] and [format] work without. *)
+
 val package_spec_suffix : t -> package_spec -> string
 val module_format_name : module_format -> string

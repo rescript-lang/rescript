@@ -247,6 +247,20 @@ and print_expr_item expr ~pos ~indentation =
     ^ "\n"
     ^ add_indentation indentation
     ^ ")"
+  | Pexp_array_get {array; index} ->
+    "Pexp_array_get("
+    ^ print_expr_item array ~pos ~indentation
+    ^ ", "
+    ^ print_expr_item index ~pos ~indentation
+    ^ ")"
+  | Pexp_array_set {array; index; value} ->
+    "Pexp_array_set("
+    ^ print_expr_item array ~pos ~indentation
+    ^ ", "
+    ^ print_expr_item index ~pos ~indentation
+    ^ ", "
+    ^ print_expr_item value ~pos ~indentation
+    ^ ")"
   | Pexp_match (match_expr, cases) ->
     "Pexp_match("
     ^ print_expr_item match_expr ~pos ~indentation:0

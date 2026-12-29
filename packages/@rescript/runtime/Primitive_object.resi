@@ -6,8 +6,6 @@
 
 type t = Primitive_object_extern.t
 
-let updateDummy: (t, t) => unit
-
 let compare: (t, t) => int
 
 type eq = (t, t) => bool

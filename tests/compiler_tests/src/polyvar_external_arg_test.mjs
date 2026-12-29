@@ -303,7 +303,7 @@ Mocha.describe("Polyvar_external_arg_test", () => {
         case "high" :
           return 10;
       }
-    })(defer(async () => await Promise.resolve(), opaque("high"))));
+    })(defer(async () => await Promise.resolve(undefined), opaque("high"))));
     Test_utils.eq("File \"polyvar_external_arg_test.res\", line 288, characters 7-14", 1, pending.length);
     Test_utils.eq("File \"polyvar_external_arg_test.res\", line 289, characters 7-14", ["10"], t.calls);
   });

@@ -260,20 +260,10 @@ let command ~debug ~emitter ~source ~kind_file =
     | Pexp_ident {txt = lid; loc} ->
       if lid <> Lident "not" then
         if not loc.loc_ghost then (
-          (* Don't emit semantic tokens for identifiers not present in source code *)
-          let should_emit =
-            match lid with
-            (* Array access (`arr[index]`) is converted to `Array.get` *)
-            | Ldot (Lident "Array", "get") -> false
-            (* Array mutation (`arr[index]`) is converted to `Array.set` *)
-            | Ldot (Lident "Array", "set") -> false
-            | _ -> true
-          in
-          if should_emit then
-            emitter
-            |> emit_longident ~pos:(Loc.start loc)
-                 ~pos_end:(Some (Loc.end_ loc))
-                 ~lid ~debug;
+          emitter
+          |> emit_longident ~pos:(Loc.start loc)
+               ~pos_end:(Some (Loc.end_ loc))
+               ~lid ~debug;
           Ast_iterator.default_iterator.expr iterator e)
     | Pexp_jsx_element (Jsx_unary_element {jsx_unary_element_tag_name = lident})
       ->

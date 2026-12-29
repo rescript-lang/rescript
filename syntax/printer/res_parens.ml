@@ -60,9 +60,9 @@ let call_expr expr =
     | {
      pexp_desc =
        ( Pexp_assert _ | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _
-       | Pexp_setfield _ | Pexp_match _ | Pexp_try _ | Pexp_while _ | Pexp_for _
-       | Pexp_for_of _ | Pexp_for_await_of _ | Pexp_ifthenelse _
-       | Pexp_ternary _ );
+       | Pexp_setfield _ | Pexp_array_set _ | Pexp_object_set _ | Pexp_match _
+       | Pexp_try _ | Pexp_while _ | Pexp_for _ | Pexp_for_of _
+       | Pexp_for_await_of _ | Pexp_ifthenelse _ | Pexp_ternary _ );
     } ->
       Parenthesized
     | _ when Parsetree_viewer.expr_is_await expr -> Parenthesized
@@ -112,13 +112,20 @@ let unary_expr_operand expr =
        ( Pexp_assert _ | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _
        | Pexp_setfield _ | Pexp_extension _ (* readability? maybe remove *)
        | Pexp_raw _ | Pexp_todo _ | Pexp_object_literal _ (* ({"a": 1})["a"] *)
-       | Pexp_object_set _ (* (o["x"] = v)["y"] *) | Pexp_match _ | Pexp_try _
-       | Pexp_while _ | Pexp_for _ | Pexp_for_of _ | Pexp_for_await_of _
-       | Pexp_ifthenelse _ | Pexp_ternary _ );
+       | Pexp_array_set _ | Pexp_object_set _ (* (o["x"] = v)["y"] *)
+       | Pexp_match _ | Pexp_try _ | Pexp_while _ | Pexp_for _ | Pexp_for_of _
+       | Pexp_for_await_of _ | Pexp_ifthenelse _ | Pexp_ternary _ );
     } ->
       Parenthesized
     | _ when Parsetree_viewer.expr_is_await expr -> Parenthesized
     | _ -> Nothing)
+
+(* The assigned value extends as far as possible: without parentheses,
+   [a == (x.f = b) ? c : d] would assign [b ? c : d]. *)
+let is_assignment expr =
+  match expr.Parsetree.pexp_desc with
+  | Pexp_setfield _ | Pexp_array_set _ | Pexp_object_set _ -> true
+  | _ -> false
 
 let binary_expr_operand ~is_lhs expr =
   let opt_braces, _ = Parsetree_viewer.process_braces expr in
@@ -139,6 +146,7 @@ let binary_expr_operand ~is_lhs expr =
     | expr when Parsetree_viewer.is_binary_expression expr -> Parenthesized
     | expr when Parsetree_viewer.is_ternary_expr expr -> Parenthesized
     | {pexp_desc = Pexp_assert _} when is_lhs -> Parenthesized
+    | expr when is_assignment expr -> Parenthesized
     | _ when Parsetree_viewer.expr_is_await expr -> Parenthesized
     | {Parsetree.pexp_attributes = attrs} ->
       if attrs <> [] then Parenthesized else Nothing)
@@ -191,7 +199,8 @@ let flatten_operand_rhs parent_operator rhs =
     false
   | Pexp_fun {params = {p_pat = {ppat_desc = Ppat_var {txt = "__x"}}} :: _} ->
     false
-  | Pexp_fun _ | Pexp_setfield _ | Pexp_constraint _ | Pexp_coerce _ -> true
+  | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _ -> true
+  | _ when is_assignment rhs -> true
   | _ when Parsetree_viewer.is_ternary_expr rhs -> true
   | _ -> false
 
@@ -230,9 +239,9 @@ let assert_or_await_expr_rhs ?(in_await = false) expr =
     | {
      pexp_desc =
        ( Pexp_assert _ | Pexp_fun _ | Pexp_constraint _ | Pexp_coerce _
-       | Pexp_setfield _ | Pexp_match _ | Pexp_try _ | Pexp_while _ | Pexp_for _
-       | Pexp_for_of _ | Pexp_for_await_of _ | Pexp_ifthenelse _
-       | Pexp_ternary _ );
+       | Pexp_setfield _ | Pexp_array_set _ | Pexp_match _ | Pexp_try _
+       | Pexp_while _ | Pexp_for _ | Pexp_for_of _ | Pexp_for_await_of _
+       | Pexp_ifthenelse _ | Pexp_ternary _ );
     } ->
       Parenthesized
     | _ when (not in_await) && Parsetree_viewer.expr_is_await expr ->
@@ -278,9 +287,10 @@ let field_expr expr =
        ( Pexp_assert _ | Pexp_extension _ (* %extension.x vs (%extension).x *)
        | Pexp_raw _ | Pexp_todo _ | Pexp_regexp _
        | Pexp_object_literal _ (* ({"a": 1})["a"] *) | Pexp_fun _
-       | Pexp_constraint _ | Pexp_coerce _ | Pexp_setfield _ | Pexp_match _
-       | Pexp_try _ | Pexp_while _ | Pexp_for _ | Pexp_for_of _
-       | Pexp_for_await_of _ | Pexp_ifthenelse _ | Pexp_ternary _ );
+       | Pexp_constraint _ | Pexp_coerce _ | Pexp_setfield _ | Pexp_array_set _
+       | Pexp_object_set _ | Pexp_match _ | Pexp_try _ | Pexp_while _
+       | Pexp_for _ | Pexp_for_of _ | Pexp_for_await_of _ | Pexp_ifthenelse _
+       | Pexp_ternary _ );
     } ->
       Parenthesized
     | _ when Parsetree_viewer.expr_is_await expr -> Parenthesized
@@ -299,6 +309,7 @@ let ternary_operand ~is_condition expr =
       Nothing
     (* A leading condition attribute otherwise attaches to the whole statement. *)
     | _ when is_condition && expr.pexp_attributes <> [] -> Parenthesized
+    | _ when is_condition && is_assignment expr -> Parenthesized
     | {pexp_desc = Pexp_ternary _} -> Parenthesized
     | {pexp_desc = Pexp_constraint _ | Pexp_coerce _} -> Parenthesized
     | _ when Res_parsetree_viewer.is_fun_expr expr -> (
@@ -468,18 +479,11 @@ let rec starts_with_regexp e =
   | Pexp_regexp _ -> true
   | Pexp_apply
       {
-        funct =
-          {
-            pexp_desc =
-              Pexp_ident {txt = Lident "##" | Ldot (Lident "Array", "get")};
-          };
+        funct = {pexp_desc = Pexp_ident {txt = Lident "##"}};
         args = [(Nolabel, parent); (Nolabel, _)];
       }
-  | Pexp_apply
-      {
-        funct = {pexp_desc = Pexp_ident {txt = Ldot (Lident "Array", "set")}};
-        args = [(Nolabel, parent); (Nolabel, _); (Nolabel, _)];
-      }
+  | Pexp_array_get {array = parent}
+  | Pexp_array_set {array = parent}
   | Pexp_object_get (parent, _)
   | Pexp_object_set (parent, _, _) ->
     starts_unwrapped (unary_expr_operand parent) parent
@@ -498,7 +502,7 @@ let rec starts_with_regexp e =
       when Parsetree_viewer.is_binary_expression lhs ->
       (not (sub_binary_expr_operand operator child_operator))
       && starts_with_regexp lhs
-    | Pexp_setfield _ | Pexp_object_set _ -> false
+    | Pexp_setfield _ | Pexp_array_set _ | Pexp_object_set _ -> false
     | _ -> starts_unwrapped (binary_expr_operand ~is_lhs:true lhs) lhs)
   | Pexp_apply {funct} -> starts_unwrapped (call_expr funct) funct
   | Pexp_ternary (condition, _consequent, _alternate) ->

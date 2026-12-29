@@ -278,6 +278,8 @@ let rec expr_to_context_path_inner ~(in_jsx_context : bool)
            expr_loc = e1.pexp_loc;
            in_jsx = in_jsx_context;
          })
+  | Pexp_array_get _ | Pexp_array_set _ ->
+    expr_to_context_path_inner ~in_jsx_context (Ast_array_access.to_call e)
   | Pexp_object_get (e1, {txt}) -> (
     match expr_to_context_path ~in_jsx_context e1 with
     | None -> None
@@ -499,6 +501,10 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
             ~pattern_path:(NTupleItem {item_num = index} :: pattern_path)
             ?context_path)
     | Ppat_construct (_, {txt = []}) -> ()
+    | Ppat_construct ({txt = Lident "::"}, {txt = [head; tail]}) ->
+      (* A list pattern: the tail has the type of the list *)
+      scope_pattern head ~pattern_path:(NList :: pattern_path) ?context_path;
+      scope_pattern tail ~pattern_path ?context_path
     | Ppat_construct ({txt}, {txt = patterns}) ->
       patterns
       |> List.iteri (fun index p ->
@@ -1137,6 +1143,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
         expr iterator prop.exp;
         reset_current_ctx_path previous_ctx_path)
   and expr (iterator : Ast_iterator.iterator) (expr : Parsetree.expression) =
+    (* The index and the assigned value are completed like the arguments of the
+       call. *)
+    let expr = Ast_array_access.to_call expr in
     let old_in_jsx_context = !in_jsx_context in
     let processed = ref false in
     let set_found () =
@@ -1816,6 +1825,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
           (Pos.to_string pos_no_white)
           (Loc.to_string pat.ppat_loc);
       (match pat.ppat_desc with
+      | Ppat_construct ({txt = Lident ("::" | "[]")}, _) ->
+        (* A list pattern, which has no constructor name to complete *)
+        ()
       | Ppat_construct (lid, _) -> (
         let lid_path = flatten_lid_check_dot lid in
         if debug then

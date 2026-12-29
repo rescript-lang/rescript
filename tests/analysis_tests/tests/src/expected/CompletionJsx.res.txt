@@ -394,7 +394,7 @@ Path
     "detail": "(int, int) => int",
     "documentation": {
       "kind": "markdown",
-      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
+      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\nThrows `Division_by_zero` if `n2` is `0`.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
     },
     "kind": 12,
     "label": "Int.mod",
@@ -607,7 +607,7 @@ Path
     "detail": "(int, int) => int",
     "documentation": {
       "kind": "markdown",
-      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
+      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\nThrows `Division_by_zero` if `n2` is `0`.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
     },
     "kind": 12,
     "label": "Int.mod",

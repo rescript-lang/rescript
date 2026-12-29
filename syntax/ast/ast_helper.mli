@@ -236,6 +236,23 @@ module Exp : sig
   val coerce : ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
   val constraint_ :
     ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
+  val array_get :
+    ?loc:loc ->
+    ?attrs:attrs ->
+    brackets_loc:loc ->
+    expression ->
+    expression ->
+    expression
+
+  val array_set :
+    ?loc:loc ->
+    ?attrs:attrs ->
+    brackets_loc:loc ->
+    expression ->
+    expression ->
+    expression ->
+    expression
+
   val object_get :
     ?loc:loc ->
     ?attrs:attrs ->

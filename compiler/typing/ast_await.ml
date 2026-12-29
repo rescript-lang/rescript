@@ -1,32 +1,3 @@
-(* The call that [await e] is lowered to. [loc] is the location of the whole
-   [await e], so that an error about the awaited value covers the [await]. *)
-let create_await_expression ~loc (e : Parsetree.expression) =
-  let loc = {loc with Location.loc_ghost = true} in
-  let unsafe_await =
-    Ast_helper.Exp.ident ~loc
-      {txt = Ldot (Lident Primitive_modules.promise, "unsafe_await"); loc}
-  in
-  Ast_helper.Exp.apply ~loc unsafe_await [(Nolabel, e)]
-
-let is_await_expr (e : Parsetree.expression) =
-  match e with
-  | {
-   pexp_loc = {loc_ghost = true};
-   pexp_desc =
-     Pexp_apply
-       {
-         funct =
-           {
-             pexp_loc = {loc_ghost = true};
-             pexp_desc = Pexp_ident {txt = Ldot (Lident ident, "unsafe_await")};
-           };
-         args = [(Nolabel, _)];
-       };
-  }
-    when ident = Primitive_modules.promise ->
-    true
-  | _ -> false
-
 (* [m] without its outer awaits, e.g. [await (await M)], whose attributes
    (e.g. [@warning]) stay on the module they wrap, after its own as in the v0
    encoding, and whether it had any ([awaited] for the awaits already
@@ -67,7 +38,7 @@ let create_await_module_expression ~module_type_lid (e : Parsetree.module_expr)
     e with
     pmod_desc =
       Pmod_unpack
-        (create_await_expression ~loc:e.pmod_loc
+        (Exp.await ~loc:e.pmod_loc
            (Exp.apply ~loc:e.pmod_loc
               (Exp.ident ~loc:e.pmod_loc
                  {

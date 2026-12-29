@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/regex_literal_shadowed_type.res[0m:[2m7:9-13[0m
+
+  5 [2m│[0m }
+  6 [2m│[0m 
+  [1;31m7[0m [2m│[0m let x = [1;31m/ab/g[0m
+  8 [2m│[0m let y: array<int> = x
+  9 [2m│[0m 
+
+  The type constructor `Stdlib_RegExp.t` expects 1 type argument,
+  but is given 0

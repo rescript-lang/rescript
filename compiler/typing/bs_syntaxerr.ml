@@ -35,6 +35,11 @@ type error =
   | Conflict_ffi_attribute of string
   | Illegal_attribute
   | Invalid_scope of Ast_payload.scope_error
+  | External_global_keyword of {
+      global: string;
+      scopes: string list;
+      name: string;
+    }
   (* we still rqeuire users to have explicit annotation to avoid
      {[ (((int -> int) -> int) -> int )]}
   *)
@@ -48,12 +53,16 @@ type error =
 
 (* A [@scope] attribute whose payload is [properties] *)
 let scope_example properties =
-  Printf.sprintf "@scope((%s))"
-    (String.concat ", "
-       (List.map
-          (fun property ->
-            "\"" ^ String_literal.encode_js_string property ^ "\"")
-          properties))
+  let quoted =
+    List.map
+      (fun property -> "\"" ^ String_literal.encode_js_string property ^ "\"")
+      properties
+  in
+  Printf.sprintf
+    (match quoted with
+    | [_] -> "@scope(%s)"
+    | _ -> "@scope((%s))")
+    (String.concat ", " quoted)
 
 let pp_error fmt err =
   Format.pp_print_string fmt
@@ -97,6 +106,12 @@ let pp_error fmt err =
          instead, as in %s."
         (String_literal.encode_js_string path)
         (scope_example fix)
+    | External_global_keyword {global; scopes; name} ->
+      Printf.sprintf
+        "Without @module and @scope, the name of this external is a global, \
+         which cannot be named like the keyword \"%s\". To read a property of \
+         the global object of that name, write %s external ... = \"%s\"."
+        global (scope_example scopes) name
     | Duplicated_bs_deriving ->
       "Duplicate @deriving attribute; a type can only have one."
     | Conflict_attributes names ->

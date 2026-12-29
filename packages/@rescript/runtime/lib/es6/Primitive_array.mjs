@@ -1,10 +1,6 @@
 
 
 
-function length(prim) {
-  return prim.length;
-}
-
 function get(xs, index) {
   if (index < 0 || index >= xs.length) {
     throw {
@@ -35,7 +31,6 @@ function spread(arrays) {
 }
 
 export {
-  length,
   get,
   spread,
 }

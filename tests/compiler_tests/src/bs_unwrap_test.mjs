@@ -28,7 +28,7 @@ let arg_pair = {
 
 console.log(arg_pair.VAL);
 
-console.log();
+console.log(undefined);
 
 console.log(1, undefined);
 

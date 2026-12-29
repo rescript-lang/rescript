@@ -75,7 +75,7 @@ All dependencies are resolved via `Project_context.dependency_candidates_in`, wh
 | 3 | `<rootDir>/node_modules/<dep>` | Always (monorepo root) |
 | 4 | Upward traversal through ancestors | **Only in single-project mode** |
 
-If no path exists, the build fails with: *"are node_modules up-to-date?"*
+If no path exists, the build fails with: *"Could not resolve dependency X of the package at '…'. Is it installed?"*
 
 ---
 
@@ -236,7 +236,7 @@ A monorepo root that wants to "build everything" should:
 
 | Symptom | Likely Cause |
 |---------|--------------|
-| "Package X not found" | Missing from `dependencies` or `node_modules` not linked |
+| "Could not resolve dependency X of the package at '…'" | Not installed, or not linked in `node_modules` |
 | Module from sibling package not visible | Sibling not in current package's `dependencies` |
 | Dev sources not compiled | Package is not detected as "local" |
 | Wrong JSX settings | JSX comes from root config, not per-package |

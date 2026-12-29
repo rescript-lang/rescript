@@ -1,1 +1,0 @@
-- Inline `@inline` functions of other modules in the same pass when a call passes a parameter of the caller, so that a known argument such as `Some(x)` is read directly and a function argument is inlined.

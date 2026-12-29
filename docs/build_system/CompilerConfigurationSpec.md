@@ -11,6 +11,7 @@ recommended for new projects.
 | name                  | string                  |                                                             |     [x]      |
 | namespace             | boolean                 |                                                             |     [x]      |
 | namespace             | string                  |                                                             |     [x]      |
+| namespace-entry       | string                  | Entry module of the namespace; requires `namespace`         |     [x]      |
 | sources               | string                  |                                                             |     [x]      |
 | sources               | array of string         |                                                             |     [x]      |
 | sources               | Source                  |                                                             |     [x]      |
@@ -21,6 +22,7 @@ recommended for new projects.
 | dev-dependencies      | array of string         |                                                             |     [x]      |
 | dev-dependencies      | array of Dependency     | See [Features.md](./Features.md). Build system extension.   |     [x]      |
 | features              | map of string to array  | See [Features.md](./Features.md). Build system extension.   |     [x]      |
+| allowed-dependents    | array of string         | Packages that may depend on this one; default: any          |     [x]      |
 | generators            | array of Rule-Generator |                                                             |     [_]      |
 | cut-generators        | boolean                 |                                                             |     [_]      |
 | jsx                   | JSX                     |                                                             |     [x]      |
@@ -31,9 +33,12 @@ recommended for new projects.
 | pp-flags              | array of string         |                                                             |     [_]      |
 | js-post-build         | Js-Post-Build           | Path respects `in-source` setting; stdout/stderr are logged |     [x]      |
 | package-specs         | array of Module-Format  |                                                             |     [_]      |
+| package-specs         | Package-Spec            |                                                             |     [x]      |
 | package-specs         | array of Package-Spec   |                                                             |     [x]      |
 | entries               | array of Target-Item    |                                                             |     [_]      |
 | bs-external-includes  | array of string         |                                                             |     [_]      |
+| sourceMap             | false                   |                                                             |     [x]      |
+| sourceMap             | Source-Map              |                                                             |     [x]      |
 | suffix                | Suffix                  |                                                             |     [x]      |
 | reanalyze             | Reanalyze               | Reanalyze config; ignored by the build system               |     [x]      |
 | experimental-features | ExperimentalFeatures    |                                                             |     [x]      |
@@ -87,7 +92,9 @@ recommended for new projects.
 | Parameter       | JSON type       | Remark | Implemented? |
 | --------------- | --------------- | ------ | :----------: |
 | version         | JSX-Version     |        |     [x]      |
-| module          | "react"         |        |     [x]      |
+| module          | string          | "react" or the path of another JSX module, such as "MyLib.Jsx" |     [x]      |
+| elements        | string          | The module that defines the host elements, such as `<div>` |     [x]      |
+| preserve        | boolean         | Keep the JSX in the output; with React, it requires `version` |     [x]      |
 
 ### JSX-Version
 
@@ -95,22 +102,37 @@ enum: 4
 
 ### Gentype
 
-| Parameter | JSON type | Remark | Implemented? |
-| --------- | --------- | ------ | :----------: |
-| path      | string    |        |     [_]      |
+| Parameter              | JSON type                      | Remark                                                | Implemented? |
+| ---------------------- | ------------------------------ | ----------------------------------------------------- | :----------: |
+| module                 | "esmodule" \| "commonjs"       | From a single `package-specs` object, else "esmodule" |     [x]      |
+| moduleResolution       | "node" \| "node16" \| "bundler" | As in tsconfig.json; default: "node"                  |     [x]      |
+| exportInterfaces       | boolean                        | Default: false                                        |     [x]      |
+| generatedFileExtension | string                         | Default: ".gen.tsx"                                   |     [x]      |
+| shims                  | map of string to string        | ReScript module to TypeScript module                  |     [x]      |
+| shims                  | array of string                | The same, written as "From=To"                        |     [x]      |
+| debug                  | map of string to boolean       | Debug output, such as "all" or "translation"          |     [x]      |
+
+### Source-Map
+
+| Parameter      | JSON type                        | Remark                                          | Implemented? |
+| -------------- | -------------------------------- | ----------------------------------------------- | :----------: |
+| enabled        | "dev" \| "always"                | Required; "dev" means only in watch mode        |     [x]      |
+| mode           | "linked" \| "inline" \| "hidden" | Required                                        |     [x]      |
+| sourcesContent | boolean                          | Include the ReScript source; default: false     |     [x]      |
+| sourceRoot     | string                           |                                                 |     [x]      |
 
 ### Reanalyze
 
 | Parameter  | JSON type                   | Remark | Implemented? |
 | ---------- | --------------------------- | ------ | :----------: |
-| analysis   | array of Reanalyze-Analysis |        |     [_]      |
-| suppress   | array of string             |        |     [_]      |
-| unsuppress | array of string             |        |     [_]      |
-| transitive | boolean                     |        |     [_]      |
+| analysis   | array of Reanalyze-Analysis |        |     [x]      |
+| suppress   | array of string             |        |     [x]      |
+| unsuppress | array of string             |        |     [x]      |
+| transitive | boolean                     |        |     [x]      |
 
 ### Reanalyze-Analysis
 
-enum: | "dce" | "exception" | "termination"
+enum: "all" | "dce" | "exception" | "termination"
 
 ### ExperimentalFeatures
 
@@ -142,7 +164,7 @@ The path passed to the command respects the `in-source` setting:
 - `in-source: true` → path next to the source file (e.g., `src/Foo.js`)
 - `in-source: false` → path in `lib/<module>/` directory (e.g., `lib/es6/src/Foo.mjs`)
 
-The command runs with the same working directory as the rescript process (typically the project root).
+The command runs in the root of the package whose `rescript.json` defines it, also when `rescript` is started elsewhere.
 
 stdout and stderr from the command are logged.
 
@@ -150,9 +172,9 @@ stdout and stderr from the command are logged.
 
 | Parameter | JSON type     | Remark | Implemented? |
 | --------- | ------------- | ------ | :----------: |
-| module    | Module-Format |        |     [_]      |
+| module    | Module-Format |        |     [x]      |
 | in-source | boolean       |        |     [x]      |
-| suffix    | Suffix        |        |     [_]      |
+| suffix    | Suffix        |        |     [x]      |
 
 ### Module-Format
 
@@ -162,7 +184,7 @@ default: "esmodule"
 
 ### Suffix
 
-enum: ".js" | ".mjs" | ".cjs" | ".bs.js" | ".bs.mjs" | ".bs.cjs"
+A string such as ".js", ".mjs", ".cjs", ".jsx" or ".res.js". Default: ".js"
 
 ### Target-Item
 

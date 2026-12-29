@@ -184,7 +184,7 @@ let promise = new Promise((resolve, _reject) => {
 
 promise.then(x => Promise.resolve(x + 1 | 0)).then(x => Promise.resolve(x + 2 | 0)).then(x => {
   console.log(x);
-  return Promise.resolve();
+  return Promise.resolve(undefined);
 }).finally(() => {
   console.log("Promise finally");
 });

@@ -7,10 +7,6 @@ import * as Primitive_string from "./Primitive_string.mjs";
 let for_in = (function(o,foo){
         for (var x in o) { foo(x) }});
 
-function updateDummy(prim0, prim1) {
-  Object.assign(prim0, prim1);
-}
-
 function compare(a, b) {
   if (a === b) {
     return 0;
@@ -131,7 +127,7 @@ function compare(a, b) {
             continue;
           };
         } else if ((a instanceof Date && b instanceof Date)) {
-          return (a - b);
+          return Primitive_float.compare(a.getTime(), b.getTime());
         } else {
           return aux_obj_compare(a, b);
         }
@@ -256,7 +252,7 @@ function equal(a, b) {
         continue;
       };
     } else if ((a instanceof Date && b instanceof Date)) {
-      return !(a > b || a < b);
+      return a.getTime() === b.getTime();
     } else {
       let result = true;
       let do_key_a = key => {
@@ -339,7 +335,6 @@ function max(x, y) {
 }
 
 export {
-  updateDummy,
   compare,
   equal,
   notequal,

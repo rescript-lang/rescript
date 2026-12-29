@@ -94,3 +94,4 @@ let constrainedPartialCall = foo ((1, 2) : (int * int)) ...
 module UnpackLowerWith = (val (x : (module s with type t = int)))
 let unpackUpperBeforeBlock [arity:1]() =
   {let module M = (val (x : (module S))) in {foo ()}}
+module UnpackLowerWithNextLine = (val (x : (module s with type t = int)))

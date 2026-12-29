@@ -164,8 +164,25 @@ let with_build ?(poll = fun () -> ()) ?(attempts = 1200) root action =
     root
     (fun lock -> action ~release:(fun () -> release lock))
 
+let watch_lock_name = "watch.lock"
+
+let watcher root =
+  let path =
+    Filename.concat (Build_artifacts.artifact_dir root) watch_lock_name
+  in
+  (* A lock left by a killed watcher can name the process ID that this process
+     got. *)
+  let is_other owner =
+    owner <> string_of_int (Platform.current_process_id ())
+  in
+  match read_owner path with
+  | Some owner
+    when valid_owner owner && is_other owner && process_is_active owner ->
+    Some owner
+  | _ -> None
+
 let with_watch ~running root action =
-  acquire ~name:"watch.lock" ~prefix:".watch-lock-" ~attempts:1000
+  acquire ~name:watch_lock_name ~prefix:".watch-lock-" ~attempts:1000
     ~delay:(fun () -> ignore (Unix.select [] [] [] 0.01))
     ~timeout:"Timed out recovering a stale ReScript watch lock"
     ~on_live_owner:(fun ~first_attempt:_ owner ->

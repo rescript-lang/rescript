@@ -11,6 +11,7 @@ import * as path from "node:path";
 import * as readline from "node:readline/promises";
 import { createRequire } from "node:module";
 import semver from "semver";
+import { publishVerifiedCatalogue } from "./verifyReleaseAssets.mjs";
 
 import {
   exec,
@@ -103,10 +104,12 @@ exec(`rclone copyto ${rcloneOpts} \\
   "${remote}:${bucket}/playground-bundles/${tag}.tar.zst"
 `);
 
-console.log("Update versions.json");
-{
+// Do not advertise a new version while its immutable archive is missing or
+// stale in the CDN cache. Website builds fetch this exact public URL.
+await publishVerifiedCatalogue(tag, fs.readFileSync(archivePath), () => {
+  console.log("Update versions.json");
   const bundles = exec(
-    `rclone lsf --include="*.tar.zst" rescript:cdn-assets/playground-bundles`,
+    `rclone lsf --include="*.tar.zst" ${remote}:${bucket}/playground-bundles`,
     { stdio: ['ignore', 'pipe', 'pipe'] },
   ).trimEnd().split("\n");
 
@@ -116,6 +119,9 @@ console.log("Update versions.json");
     playgroundVersions.push(bundle.replace(".tar.zst", ""));
   }
   playgroundVersions = semver.sort(playgroundVersions);
+  if (!playgroundVersions.includes(tag)) {
+    throw new Error(`Uploaded archive ${tag} is absent from the R2 catalogue listing.`);
+  }
 
   console.log('Versions: ', playgroundVersions);
 
@@ -128,4 +134,4 @@ console.log("Update versions.json");
     "${versionsPath}" \\
     "${remote}:${bucket}/playground-bundles/versions.json"
   `);
-}
+});

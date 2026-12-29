@@ -183,6 +183,10 @@ module Exp = struct
     mk ?loc ?attrs (Pexp_for_await_of (a, b, c))
   let constraint_ ?loc ?attrs a b = mk ?loc ?attrs (Pexp_constraint (a, b))
   let coerce ?loc ?attrs a c = mk ?loc ?attrs (Pexp_coerce (a, c))
+  let array_get ?loc ?attrs ~brackets_loc array index =
+    mk ?loc ?attrs (Pexp_array_get {array; index; brackets_loc})
+  let array_set ?loc ?attrs ~brackets_loc array index value =
+    mk ?loc ?attrs (Pexp_array_set {array; index; value; brackets_loc})
   let object_get ?loc ?attrs a b = mk ?loc ?attrs (Pexp_object_get (a, b))
   let object_set ?loc ?attrs a b c = mk ?loc ?attrs (Pexp_object_set (a, b, c))
   let object_literal ?loc ?attrs a = mk ?loc ?attrs (Pexp_object_literal a)

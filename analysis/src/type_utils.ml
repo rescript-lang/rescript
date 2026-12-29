@@ -925,7 +925,7 @@ let rec resolve_nested_pattern_path (typ : inner_type) ~env ~full ~state ~nested
         in
         TypeExpr error_type
         |> resolve_nested_pattern_path ~env ~state ~full ~nested
-      | NArray, Tarray (env, typ) ->
+      | NArray, Tarray (env, typ) | NList, Tlist (env, typ) ->
         typ |> resolve_nested_pattern_path ~env ~state ~full ~nested
       | NDictValue {optional = true}, Tdict (env, TypeExpr typ) ->
         (* [?P] matches the value as an option *)

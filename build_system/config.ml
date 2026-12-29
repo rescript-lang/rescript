@@ -344,8 +344,8 @@ let deprecation_diagnostics path ~name fields =
     [
       Printf.sprintf
         "\n\
-         Package '%s' uses deprecated config (support will be removed in a \
-         future version):\n\
+         warning: package '%s' uses deprecated config (support will be removed \
+         in a future version):\n\
          %s"
         name
         (String.concat "\n" deprecated);
@@ -444,14 +444,14 @@ let load path =
     @ (Config_decode.unsupported_fields fields
       |> List.map (fun field ->
           Printf.sprintf
-            "The field '%s' found in the package config of '%s' is not \
-             supported by the ReScript build system."
+            "warning: the field '%s' found in the package config of '%s' is \
+             not supported by the ReScript build system."
             field name))
     @ (unknown_fields fields
       |> List.map (fun field ->
           Printf.sprintf
-            "Unknown field '%s' found in the package config of '%s'. This \
-             option will be ignored."
+            "warning: unknown field '%s' found in the package config of '%s'. \
+             This option will be ignored."
             field name))
   in
   {
@@ -488,3 +488,35 @@ let package_spec_suffix (config : t) (spec : package_spec) =
 let module_format_name = function
   | Esmodule -> "esmodule"
   | Commonjs -> "commonjs"
+
+(* The endings JavaScript tools know. [.jsx] is for [jsx.preserve]. *)
+let suffix_endings = [".js"; ".mjs"; ".cjs"; ".jsx"]
+
+(* It is appended to the name of the module, so it starts with a separator. *)
+let is_valid_suffix suffix =
+  suffix <> ""
+  && String.contains ".-_" suffix.[0]
+  && String.for_all
+       (function
+         | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' | '.' -> true
+         | _ -> false)
+       suffix
+  && List.exists
+       (fun ending -> String.ends_with ~suffix:ending suffix)
+       suffix_endings
+
+let check_outputs (config : t) =
+  if config.package_specs = [] then
+    fail config.path
+      "field \"package-specs\" must not be empty: no JavaScript would be \
+       written";
+  List.iter
+    (fun spec ->
+      let suffix = package_spec_suffix config spec in
+      if not (is_valid_suffix suffix) then
+        fail config.path
+          (Printf.sprintf
+             "field \"suffix\" must start with \".\", \"-\" or \"_\" and end \
+              in .js, .mjs, .cjs or .jsx, but it is %S"
+             suffix))
+    config.package_specs

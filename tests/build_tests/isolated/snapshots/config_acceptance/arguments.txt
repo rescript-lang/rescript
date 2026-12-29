@@ -136,9 +136,6 @@ package-specs/es6-alias
 package-specs/cjs-alias
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output commonjs:src:.js A.ast
   parser: -absname -bs-ast -o A.ast ../../src/A.res
-package-specs/empty-list
-  compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src A.ast
-  parser: -absname -bs-ast -o A.ast ../../src/A.res
 package-specs/in-source-false
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:lib/es6/src:.js A.ast
   parser: -absname -bs-ast -o A.ast ../../src/A.res
@@ -147,9 +144,6 @@ package-specs/null-suffix
   parser: -absname -bs-ast -o A.ast ../../src/A.res
 package-specs/explicit-suffix
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.mjs A.ast
-  parser: -absname -bs-ast -o A.ast ../../src/A.res
-package-specs/empty-suffix
-  compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src: A.ast
   parser: -absname -bs-ast -o A.ast ../../src/A.res
 package-specs/top-level-suffix
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.mjs A.ast
@@ -162,6 +156,12 @@ package-specs/same-suffix-different-location
   parser: -absname -bs-ast -o A.ast ../../src/A.res
 package-specs/unknown-field
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast
+  parser: -absname -bs-ast -o A.ast ../../src/A.res
+package-specs/jsx-suffix
+  compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.res.jsx A.ast
+  parser: -absname -bs-ast -o A.ast ../../src/A.res
+package-specs/unused-top-level-suffix
+  compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.mjs A.ast
   parser: -absname -bs-ast -o A.ast ../../src/A.res
 jsx/omitted
   compiler: -I . -runtime-path <RUNTIME> -bs-package-name config-shape -bs-project-root <PROJECT> -bs-source-dir src -bs-package-output esmodule:src:.js A.ast

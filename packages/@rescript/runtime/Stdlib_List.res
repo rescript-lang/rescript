@@ -47,7 +47,7 @@ type t<'a> = list<'a>
 
 module A = {
   @new external makeUninitializedUnsafe: int => array<'a> = "Array"
-  external min: ('a, 'a) => 'a = "%bs_min"
+  external min: ('a, 'a) => 'a = "%min"
 
   let reduceReverseU = (a, x, f) => {
     let r = ref(x)

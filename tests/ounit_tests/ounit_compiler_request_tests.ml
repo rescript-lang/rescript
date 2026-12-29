@@ -1301,6 +1301,17 @@ let state_boundary_tests _context =
       check
         (contains_text after_source_flags.stderr "Warning number 39")
         "source-level compiler flags are reset between requests";
+      List.iter
+        (fun flag ->
+          let _, not_a_module =
+            run root ~extra:["-bs-jsx"; "4"; flag; "./CustomJsx"] "Mapped.res"
+          in
+          expect_code 2 not_a_module;
+          check
+            (contains_text not_a_module.stderr
+               (flag ^ " must be a module or the path of one"))
+            (flag ^ " rejects a value that is not the path of a module"))
+        ["-bs-jsx-module"; "-bs-jsx-elements"];
       write root "Mapped.res" "let mapped = 1\n";
       let _, mapped =
         run root ~extra:["-bs-source-map"; "linked"] "Mapped.res"
@@ -1514,6 +1525,7 @@ let concurrent_jsx_diagnostic_tests _context =
            type component<'props> = Jsx.component<'props>\n\
            external component: componentLike<'props, element> => \
            component<'props> = \"%component_identity\"\n\
+           external string: string => element = \"%identity\"\n\
            @module(\"react/jsx-runtime\")\n\
            external jsx: (component<'props>, 'props) => element = \"jsx\"\n\
            type fragmentProps = {children?: element}\n\
@@ -1707,6 +1719,31 @@ let concurrent_async_context_tests _context =
       in
       List.init 8 run_domain |> join_all)
 
+(* The message is formatted before the error is reported, and must follow
+   [-color] too. *)
+let message_color_tests _ =
+  with_temp_dir "message-color" (fun root ->
+      write_file
+        (Filename.concat root "A.res")
+        "let f = g => try g() catch { | Unknown => 1 }\n";
+      let stderr color =
+        let result =
+          Rescript_compiler_driver.run_request ~run_external:None ~cwd:root
+            ~argv:["-nostdlib"; "-nopervasives"; "-color"; color]
+            ~input:"A.res"
+        in
+        check
+          (contains_text result.stderr "Unknown")
+          ("the unknown constructor is reported: " ^ result.stderr);
+        result.stderr
+      in
+      check
+        (not (contains_text (stderr "never") "\x1b["))
+        "-color never leaves out all color codes";
+      check
+        (contains_text (stderr "always") "\x1b[1;31mUnknown\x1b[0m")
+        "-color always colors the message")
+
 let suites =
   __FILE__
   >::: [
@@ -1739,6 +1776,7 @@ let suites =
          "output_capture_isolation" >:: output_capture_isolation_tests;
          "backend_module_cache_isolation"
          >:: backend_module_cache_isolation_tests;
+         "message_color" >:: message_color_tests;
          "input_name_isolation" >:: input_name_isolation_tests;
          "request_root_io_isolation" >:: request_root_io_isolation_tests;
          "cmt_accumulator_isolation" >:: cmt_accumulator_isolation_tests;

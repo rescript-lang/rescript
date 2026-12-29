@@ -66,8 +66,8 @@ let nestedArrayAccess = (i, j) => {
 
 let arrayCalls = (i, value) => {
   Console.log("before")
-  (/a/[i])
-  (/a/g[i] = value)
+  Array.get(/a/, i)
+  Array.set(/a/g, i, value)
 }
 
 let arrayComments = i => {
