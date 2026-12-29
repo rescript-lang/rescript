@@ -189,7 +189,7 @@ playground-analysis: playground-compiler playground-cmijs
 # Creates all the relevant core and third party cmij files to side-load together with the playground bundle
 playground-cmijs: $(PLAYGROUND_CMI_BUILD_STAMP)
 
-$(PLAYGROUND_CMI_BUILD_STAMP): $(RUNTIME_BUILD_STAMP) $(BELT_BUILD_STAMP)
+$(PLAYGROUND_CMI_BUILD_STAMP): $(RUNTIME_BUILD_STAMP) $(BELT_BUILD_STAMP) packages/playground/scripts/generate_cmijs.mjs packages/playground/rescript.json
 	yarn workspace playground build
 
 playground-test: playground
