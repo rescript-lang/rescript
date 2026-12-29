@@ -59,17 +59,6 @@ function buildCmij(pkgDir, pkgName) {
     path.join(outputFolder, "cmij.js"),
     files.filter(isCmij),
   );
-  // Public interfaces carry the same exported declarations as native editor
-  // tooling, so avoid downloading both implementations and interfaces.
-  const interfaces = new Set(files.filter(file => file.endsWith(".cmti")));
-  writeVirtualFiles(
-    artifactFolder,
-    path.join(outputFolder, "analysis.js"),
-    files.filter(file =>
-      file.endsWith(".cmti") ||
-      (file.endsWith(".cmt") && !interfaces.has(file + "i")),
-    ),
-  );
 }
 
 /**

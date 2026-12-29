@@ -1,0 +1,27 @@
+; Reuse the standalone compiler's exact source without changing its target.
+; Dune owns modules per stanza, so the optional executable has its own copy.
+
+(rule
+ (target playground_main.ml)
+ (deps ../playground_main.ml)
+ (action
+  (copy %{deps} %{target})))
+
+(executable
+ (name playground_combined_main)
+ (modules playground_main playground_analysis playground_combined_main)
+ (flags
+  (:standard -open Rescript_ast -open Rescript_printer -open Rescript_parser))
+ (modes js)
+ (enabled_if
+  (= %{profile} browser))
+ (libraries
+  frontend
+  backend
+  rescript_printer
+  rescript_parser
+  typing
+  gentype
+  analysis
+  js_of_ocaml
+  rescript_version))

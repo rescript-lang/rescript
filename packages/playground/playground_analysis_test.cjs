@@ -1,8 +1,8 @@
 const assert = require("node:assert/strict");
-const { rescript_analysis } = require("./packages/analysis-engine.js");
+const { rescript_compiler, rescript_analysis } = require("./packages/compiler-with-analysis.js");
 
-// A fresh worker loads precisely the same compiler metadata as the compile
-// worker, plus the optional editor metadata. No generated JavaScript is run.
+// Both compiler and completion use only the ordinary compiler metadata.
+// No generated JavaScript is run.
 for (const name of [
   "compiler-builtins",
   "@rescript/belt",
@@ -10,9 +10,13 @@ for (const name of [
   "@rescript/react-dom",
 ]) {
   require(`./packages/${name}/cmij.js`);
-  require(`./packages/${name}/analysis.js`);
 }
 assert.equal(rescript_analysis.api_version, "1");
+assert.equal(rescript_analysis.compiler_api_version, rescript_compiler.api_version);
+const compiler = rescript_compiler.make();
+const compileSource = "let nums = [1,2,3]\nlet updated = nums->Array.map(x => x + 1)";
+const expectedCompile = compiler.rescript.compile(compileSource);
+assert.equal(expectedCompile.type, "success");
 function complete(source, openModules = [], experimentalFeatures = []) {
   const offset = source.indexOf("|");
   assert.notEqual(offset, -1);
@@ -58,4 +62,17 @@ assert.equal(complete('let x = "Array.ma|"'), null);
 assert.equal(complete("// Array.ma|").items.length, 0);
 assert.match(candidate(complete("let malformed = !!!\nlet a = Array.ma|"), "map").detail, /array/);
 assert.match(candidate(complete("let a = Array.ma|\nlet incomplete = "), "map").detail, /array/);
+for (const [module, name] of [["Dict", "get"], ["Promise", "then"], ["Date", "now"], ["Temporal.Instant", "fromString"], ["Intl.NumberFormat.Grouping", "parseJsValue"]]) {
+  assert.ok(candidate(complete("let value = " + module + ".|"), name).detail);
+}
+for (const name of ["Dict", "Promise", "Date"]) {
+  assert.ok(complete("let value = " + name + ".|").items.length > 10);
+}
+assert.deepEqual(compiler.rescript.compile(compileSource), expectedCompile);
+compiler.setExperimentalFeatures(["LetUnwrap"]);
+const featureSource = "let f = () => {let? Some(number) = Some(42); Some(number)}";
+const expectedFeature = compiler.rescript.compile(featureSource);
+assert.equal(expectedFeature.type, "success");
+complete("let value = Array.ma|");
+assert.deepEqual(compiler.rescript.compile(featureSource), expectedFeature);
 console.log("Browser analysis completion tests passed");

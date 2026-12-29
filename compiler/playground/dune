@@ -17,20 +17,3 @@
   gentype
   js_of_ocaml
   rescript_version))
-
-(executable
- (name playground_analysis_main)
- (modules playground_analysis_main)
- (flags
-  (:standard -open Rescript_ast -open Rescript_printer -open Rescript_parser))
- (modes js)
- (enabled_if
-  (= %{profile} browser))
- (libraries
-  analysis
-  frontend
-  rescript_printer
-  rescript_parser
-  typing
-  js_of_ocaml
-  rescript_version))

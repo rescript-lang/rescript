@@ -1,6 +1,5 @@
-(* The optional browser analysis entry point runs in a separate worker. The
-   ordinary playground compiler neither links the analysis engine nor loads
-   dependency typed trees. *)
+(* Browser completion reuses public CMI signatures and an in-memory typed
+   tree for the source buffer. *)
 module Js = Js_of_ocaml.Js
 module A = Analysis
 module S = A.Shared_types
@@ -9,34 +8,34 @@ let static = "/static"
 let filename = "/playground/Playground.res"
 let module_name = "Playground"
 
-let () =
-  Compiler_setup.init ();
-  Config.set_load_path [static];
-  (Clflags.current ()).binary_annotations := false
-
-(* Side-loaded typed trees have exactly the same format as the editor's
-   native dependency artifacts. Prefer the public interface if present. *)
-let package ~open_modules =
-  let paths_for_module = Hashtbl.create 128 in
+(* The browser's compiler already loads public CMI signatures. They are
+   sufficient for dependency completions; only the edited source needs a
+   typed implementation tree. Cache decoded public signatures for one request. *)
+let dependency_files () =
   Sys.readdir static
-  |> Array.iter (fun file ->
-      if Filename.check_suffix file ".cmt" || Filename.check_suffix file ".cmti"
-      then
-        let name = Filename.remove_extension file in
-        let cmt = Filename.concat static (name ^ ".cmt") in
-        let cmti = Filename.concat static (name ^ ".cmti") in
-        let res = Filename.concat static (name ^ ".res") in
-        let resi = Filename.concat static (name ^ ".resi") in
-        let paths =
-          if Sys.file_exists cmti then S.IntfAndImpl {cmt; cmti; res; resi}
-          else S.Impl {cmt; res}
+  |> Array.fold_left
+       (fun files file ->
+         if Filename.check_suffix file ".cmi" then
+           S.File_set.add (Filename.remove_extension file) files
+         else files)
+       S.File_set.empty
+
+let dependency_file files =
+  let cache = Hashtbl.create 30 in
+  fun module_name ->
+    if not (S.File_set.mem module_name files) then None
+    else
+      match Hashtbl.find_opt cache module_name with
+      | Some file -> file
+      | None ->
+        let file =
+          A.Process_cmt.file_for_cmi
+            ~cmi:(Filename.concat static (module_name ^ ".cmi")) ~module_name
         in
-        Hashtbl.replace paths_for_module name paths);
-  let dependencies_files =
-    Hashtbl.fold
-      (fun name _ files -> S.File_set.add name files)
-      paths_for_module S.File_set.empty
-  in
+        Hashtbl.replace cache module_name file;
+        file
+
+let package ~open_modules ~dependency_files =
   let opens =
     List.map (String.split_on_char '.') open_modules
     @ [["Stdlib"]; ["Pervasives"; "JsxModules"]]
@@ -49,8 +48,8 @@ let package ~open_modules =
       suffix = ".mjs";
       root_path = "/playground";
       project_files = File_set.singleton module_name;
-      dependencies_files;
-      paths_for_module;
+      dependencies_files = dependency_files;
+      paths_for_module = Hashtbl.create 0;
       opens;
       namespace = None;
       autocomplete = Misc.String_map.empty;
@@ -160,8 +159,11 @@ let complete ~open_modules ~experimental_features ~jsx_preserve_mode ~source
             ^ String.make (stop - offset) ' '
             ^ String.sub source stop (String.length source - stop)
         in
-        let state = S.create_state () in
-        let package = package ~open_modules in
+        let dependency_files = dependency_files () in
+        let state =
+          S.create_state ~dependency_file:(dependency_file dependency_files) ()
+        in
+        let package = package ~open_modules ~dependency_files in
         let infos =
           type_source ~open_modules ~experimental_features ~jsx_preserve_mode
             source
@@ -183,17 +185,34 @@ let complete ~open_modules ~experimental_features ~jsx_preserve_mode ~source
         in
         `Assoc [("range", edit_range); ("items", `List items)]))
 
+(* The combined worker also compiles. Use the same request-local isolation as
+   a native compiler request so an incomplete buffer cannot leave mutable
+   typing/diagnostic/JSX settings behind for the next compile. *)
+let with_fresh_state f =
+  Predef.with_fresh (fun () ->
+      Env.with_fresh_initial (fun () ->
+          Ident.with_fresh (fun () ->
+              Request_local.with_fresh (fun () ->
+                  Compiler_request_state.with_fresh ~cwd:"/" (fun () ->
+                      Config.set_load_path [static];
+                      Clflags.reset ();
+                      (Clflags.current ()).binary_annotations := false;
+                      Fun.protect
+                        (fun () -> Warnings.without_warnings f)
+                        ~finally:Btype.cleanup_abbrev)))))
+
 let parse_json value =
   Js.Unsafe.(
     meth_call (get global "JSON") "parse"
       [|inject (Js.string (Yojson.Safe.to_string value))|])
 
-let () =
+let export ~compiler_api_version =
   Js.export "rescript_analysis"
     Js.Unsafe.(
       obj
         [|
           ("api_version", inject (Js.string "1"));
+          ("compiler_api_version", inject (Js.string compiler_api_version));
           ("version", inject (Js.string Rescript_version.version));
           ( "complete",
             inject
@@ -210,9 +229,10 @@ let () =
                      Js.to_array values |> Array.to_list
                      |> List.map Js.to_string
                    in
-                   complete ~source:(Js.to_string source) ~line ~character
-                     ~open_modules:(strings open_modules)
-                     ~experimental_features:(strings experimental_features)
-                     ~jsx_preserve_mode:(Js.to_bool jsx_preserve_mode)
-                   |> parse_json)) );
+                   with_fresh_state (fun () ->
+                       complete ~source:(Js.to_string source) ~line ~character
+                         ~open_modules:(strings open_modules)
+                         ~experimental_features:(strings experimental_features)
+                         ~jsx_preserve_mode:(Js.to_bool jsx_preserve_mode)
+                       |> parse_json))) );
         |])

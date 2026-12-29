@@ -180,11 +180,11 @@ $(PLAYGROUND_BUILD_STAMP): $(COMPILER_SOURCES)
 	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR) compiler/playground/playground_main.bc.js
 	cp -f $(PLAYGROUND_BUILD_DIR)/default/compiler/playground/playground_main.bc.js $(PLAYGROUND_COMPILER)
 
-# The editor analysis is optional, in a separate worker/runtime. Building the
-# ordinary compiler for benchmark comparisons does not link it.
+# The optional combined compiler/editor shares one runtime. The ordinary
+# compiler target does not link completion.
 playground-analysis: playground-compiler playground-cmijs
-	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR) compiler/playground/playground_analysis_main.bc.js
-	cp -f $(PLAYGROUND_BUILD_DIR)/default/compiler/playground/playground_analysis_main.bc.js packages/playground/packages/analysis-engine.js
+	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR) compiler/playground/combined/playground_combined_main.bc.js
+	cp -f $(PLAYGROUND_BUILD_DIR)/default/compiler/playground/combined/playground_combined_main.bc.js packages/playground/packages/compiler-with-analysis.js
 
 # Creates all the relevant core and third party cmij files to side-load together with the playground bundle
 playground-cmijs: $(PLAYGROUND_CMI_BUILD_STAMP)

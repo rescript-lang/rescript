@@ -1,2 +1,2 @@
-- The browser playground bundle now provides optional typed editor completion through
-  a separate analysis worker bundle, reusing the native editor’s analysis engine.
+- The browser playground now provides typed editor completion through an optional
+  compiler bundle that shares the compiler runtime and public interface metadata.
