@@ -30,7 +30,8 @@ let dependency_file files =
       | None ->
         let file =
           A.Process_cmt.file_for_cmi
-            ~cmi:(Filename.concat static (module_name ^ ".cmi")) ~module_name
+            ~cmi:(Filename.concat static (module_name ^ ".cmi"))
+            ~module_name
         in
         Hashtbl.replace cache module_name file;
         file
