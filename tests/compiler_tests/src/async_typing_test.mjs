@@ -115,7 +115,7 @@ Mocha.describe("Async_typing_test", () => {
     return Test_utils.eq("File \"async_typing_test.res\", line 79, characters 7-14", "a", await identity("a"));
   });
   Mocha.test("awaiting default argument", async () => Test_utils.eq("File \"async_typing_test.res\", line 83, characters 7-14", 13, await withDefault(undefined, undefined, undefined)));
-  Mocha.test("unit result", async () => Test_utils.eq("File \"async_typing_test.res\", line 87, characters 7-14", undefined, await unitResult(Promise.resolve())));
+  Mocha.test("unit result", async () => Test_utils.eq("File \"async_typing_test.res\", line 87, characters 7-14", undefined, await unitResult(Promise.resolve(undefined))));
 });
 
 export {
