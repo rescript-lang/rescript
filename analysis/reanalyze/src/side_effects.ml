@@ -43,7 +43,7 @@ let rec expr_no_side_effects (expr : Typedtree.expression) =
   | Texp_record {fields; extended_expression} ->
     fields |> Array.for_all field_no_side_effects
     && extended_expression |> expr_opt_no_side_effects
-  | Texp_assert _ -> false
+  | Texp_assert _ | Texp_raw _ | Texp_todo _ -> false
   | Texp_match (e, cases_ok, cases_exn, partial) ->
     let cases = cases_ok @ cases_exn in
     partial = Total && e |> expr_no_side_effects
@@ -75,7 +75,9 @@ let rec expr_no_side_effects (expr : Typedtree.expression) =
     e1 |> expr_no_side_effects && e2 |> expr_no_side_effects
     && e3 |> expr_no_side_effects
   | Texp_template {values} -> values |> List.for_all expr_no_side_effects
-  | Texp_for_of _ | Texp_for_await_of _ | Texp_tagged_template _ -> false
+  | Texp_for_of _ | Texp_for_await_of _ | Texp_tagged_template _ | Texp_await _
+    ->
+    false
   | Texp_object_literal fields ->
     fields |> List.for_all (fun (_name, e) -> e |> expr_no_side_effects)
   | Texp_object_get _ -> false

@@ -499,10 +499,7 @@ let traverse_structure ~config ~decls ~refs ~cross_file ~file ~do_types
                 in
                 let id = vd.val_id |> Ident.name in
                 Printf.printf "Primitive %s\n" id;
-                if
-                  (not exists) && id <> "unsafe_expr"
-                  (* see https://github.com/BuckleScript/bucklescript/issues/4532 *)
-                then
+                if not exists then
                   id
                   |> Name.create ~is_interface:false
                   |> add_value_declaration ~config ~decls ~file ~path

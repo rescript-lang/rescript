@@ -230,6 +230,21 @@ let eq_literal (x : J.expression_desc) (y : J.expression_desc) : bool option =
 
    ]}
 *)
+(* Whether two calls of the same callee with the same arguments [args] print
+   the same. A single unit argument is left out of a ReScript call and passed
+   to a JavaScript function, so [cb()] and [cb(undefined)] differ when one
+   call is of each kind. The argument need not be unit yet: in
+   [x => c ? count(x) : countAlias(x)], the JS inliner puts [()] in place of
+   [x] after the two calls are compared. So any two calls with a single
+   argument must be of the same kind. *)
+let same_unit_arg (args : J.expression list) (info0 : Js_call_info.t)
+    (info1 : Js_call_info.t) =
+  match args with
+  | [_] ->
+    Js_call_info.omits_unit_arg info0.call_info
+    = Js_call_info.omits_unit_arg info1.call_info
+  | _ -> true
+
 let rec eq_expression ({expression_desc = x0} : J.expression)
     ({expression_desc = y0} : J.expression) =
   match x0 with
@@ -253,10 +268,12 @@ let rec eq_expression ({expression_desc = x0} : J.expression)
     match y0 with
     | Array_index (b0, b1) -> eq_expression a0 b0 && eq_expression a1 b1
     | _ -> false)
-  | Call (a0, args00, _) -> (
+  | Call (a0, args00, info0) -> (
     match y0 with
-    | Call (b0, args10, _) ->
-      eq_expression a0 b0 && eq_expression_list args00 args10
+    | Call (b0, args10, info1) ->
+      eq_expression a0 b0
+      && eq_expression_list args00 args10
+      && same_unit_arg args00 info0 info1
     | _ -> false)
   | Var x -> (
     match y0 with

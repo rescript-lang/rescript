@@ -24,8 +24,6 @@
 
 val to_undefined_type : Location.t -> Parsetree.core_type -> Parsetree.core_type
 
-val to_regexp_type : Location.t -> Parsetree.core_type
-
 val single_non_rec_value :
   ?attrs:Parsetree.attributes ->
   Ast_helper.str ->

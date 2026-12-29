@@ -246,7 +246,7 @@ let rec add_expr bv exp =
   | Pexp_apply {funct = e; args = el} ->
     add_expr bv e;
     List.iter (fun (_, e) -> add_expr bv e) el
-  | Pexp_regexp _ -> ()
+  | Pexp_regexp _ -> add_parent bv (Location.mknoloc Ast_literal.Lid.regexp_id)
   | Pexp_template {values} -> List.iter (add_expr bv) values
   | Pexp_tagged_template {tag; values} ->
     add_expr bv tag;
@@ -321,6 +321,8 @@ let rec add_expr bv exp =
   | Pexp_constraint (e1, ty2) ->
     add_expr bv e1;
     add_type bv ty2
+  | Pexp_array_get _ | Pexp_array_set _ ->
+    add_expr bv (Ast_array_access.to_call exp)
   | Pexp_object_get (e, _m) -> add_expr bv e
   | Pexp_object_set (e, _m, v) ->
     add_expr bv e;
@@ -335,8 +337,11 @@ let rec add_expr bv exp =
   | Pexp_open (_ovf, m, e) ->
     let bv = open_module bv m.txt in
     add_expr bv e
+  (* The type checker makes it a call of this module. *)
+  | Pexp_todo _ | Pexp_extension ({txt = "todo"}, _) ->
+    add_path bv (Lident "Stdlib_JsError")
   | Pexp_extension e -> handle_extension e
-  | Pexp_raw _ | Pexp_todo _ -> ()
+  | Pexp_raw _ -> ()
   | Pexp_await e -> add_expr bv e
   | Pexp_jsx_element (Jsx_fragment {jsx_fragment_children = children}) ->
     add_jsx_children bv children

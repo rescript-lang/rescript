@@ -1,1 +1,0 @@
-- Integer literals with an `l` suffix, such as `1l`, are an error instead of meaning `1`: remove the `l`.

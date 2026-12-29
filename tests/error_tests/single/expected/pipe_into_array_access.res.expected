@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/pipe_into_array_access.res[0m:[2m2:12-17[0m
+
+  1 [2m│[0m let fns = [x => x + 1]
+  [1;31m2[0m [2m│[0m let a = 1->[1;31mfns[0][0m
+  3 [2m│[0m 
+
+  This can't be called, it's not a function.
+  It has type: option<int => int>

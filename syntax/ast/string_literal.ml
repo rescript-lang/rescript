@@ -415,22 +415,3 @@ let utf16_length_between s start stop =
         (utf16_index + utf16_units (String.get_utf_8_uchar s byte_index))
   in
   loop (max 0 start) 0
-
-let code_point_at_utf16_index s index =
-  if index < 0 then None
-  else
-    let len = String.length s in
-    let rec loop utf16_index byte_index =
-      if byte_index = len then None
-      else
-        let decoded = decode_utf8_uchar_exn s byte_index in
-        let codepoint = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
-        if utf16_index = index then Some codepoint
-        else if codepoint > 0xffff && utf16_index + 1 = index then
-          Some (0xdc00 + ((codepoint - 0x10000) land 0x3ff))
-        else
-          loop
-            (utf16_index + utf16_units decoded)
-            (byte_index + Uchar.utf_decode_length decoded)
-    in
-    loop 0 0

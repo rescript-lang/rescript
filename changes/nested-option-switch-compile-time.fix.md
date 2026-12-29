@@ -1,1 +1,0 @@
-- Fix compile time that grew with the cube of the depth of nested `switch`es on options.

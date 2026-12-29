@@ -381,6 +381,20 @@ and expression_desc =
     *)
   | Pexp_constraint of expression * core_type (* (E : T) *)
   | Pexp_coerce of expression * core_type (* (E :> T) *)
+  | Pexp_array_get of {
+      array: expression;
+      index: expression;
+      brackets_loc: Location.t;
+    }
+    (* arr[i]. [brackets_loc] covers [[i]], brackets included. A handwritten
+       Array.get(arr, i) is a [Pexp_apply]. *)
+  | Pexp_array_set of {
+      array: expression;
+      index: expression;
+      value: expression;
+      brackets_loc: Location.t;
+    }
+    (* arr[i] = v *)
   | Pexp_object_get of expression * label loc (* obj["x"] *)
   | Pexp_object_set of expression * label loc * expression (* obj["x"] = v *)
   | Pexp_object_literal of (label loc * expression) list
@@ -420,7 +434,7 @@ and expression_desc =
   (* for await pattern of iterable_expr do body_expr *)
   | Pexp_regexp of {pattern: string; flags: string}
   (* Literal source without delimiters; escapes and flag order are preserved.
-     Validation happens during frontend lowering, not AST construction. *)
+     The type checker validates it, not AST construction. *)
   | Pexp_template of {source_segments: string loc list; values: expression list}
   (* An ordinary backquoted expression. [source_segments] contains the validated
      text between and around the interpolations, including escape spelling;
@@ -541,10 +555,10 @@ and value_description = {
   pval_name: string loc;
   pval_type: core_type;
   pval_prim: string option;
-      (* The primitive string as written: an intrinsic ("%identity",
-         "#raw_expr") or the JS name of an FFI external. Its FFI attributes
-         stay in [pval_attributes] and on the argument types; the type
-         checker resolves them through [Ast_external.resolve]. *)
+      (* The primitive string as written: an intrinsic ("%identity") or
+         the JS name of an FFI external. Its FFI attributes stay in
+         [pval_attributes] and on the argument types; the type checker
+         resolves them through [Ast_external.resolve]. *)
   pval_jsx_component: jsx_component option;
       (* The [@react.component] annotation, taken out of the attributes when
          the description is built. *)

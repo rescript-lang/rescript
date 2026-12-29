@@ -28,6 +28,10 @@ val is_js_value_keyword : string -> bool
 (** Whether a word of {!is_js_keyword} is itself an expression, such as [this]
     or [null], so that JavaScript reads it where a global is expected *)
 
+val is_js_keyword_operator : string -> bool
+(** Whether a word of {!is_js_keyword} can be followed by an argument in
+    parentheses, like a function that is called: [typeof(x)], [import("x")] *)
+
 val is_js_identifier : string -> bool
 (** A JavaScript identifier of ASCII characters, such as [THREE] or [$x1], which
     may be named like a keyword *)

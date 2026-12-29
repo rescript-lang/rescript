@@ -1,1 +1,0 @@
-- Run Mocha in the test scripts without npx, which failed on Windows with Node 26.14.0.

@@ -2,17 +2,16 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
 
 let a = {};
 
 let b = {};
 
-Primitive_object.updateDummy(a, {
+Object.assign(a, {
   b: b
 });
 
-Primitive_object.updateDummy(b, {
+Object.assign(b, {
   a: a
 });
 

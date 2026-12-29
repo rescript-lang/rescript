@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-module Array = Primitive_array_extern
+module Array = Primitive_array
 
 type t = Primitive_object_extern.t
 
@@ -33,12 +33,14 @@ module O = {
   external hasOwnProperty: (t, key) => bool = "call"
 
   @get_index external get_value: (t, key) => t = ""
+
+  /* Dates have no keys of their own, so they are compared by their time. Don't
+     add more classes here, as each one slows down every object comparison: use
+     the type's own comparison functions instead. */
+  @send external getTime: t => float = "getTime"
 }
 
-let updateDummy = Primitive_object_extern.updateDummy
-
-/** TODO: investigate total
-    [compare x y] returns [0] if [x] is equal to [y],
+/** [compare x y] returns [0] if [x] is equal to [y],
     a negative integer if [x] is less than [y],
     and a positive integer if [x] is greater than [y].
     The ordering implemented by compare is compatible with the comparison
@@ -86,7 +88,7 @@ let rec compare = (a: t, b: t): int =>
       } else {
         /* Some (Some ..) < x */
         -1
-      } /* Integer < Block in OCaml runtime GPR #1195, except Some.. */
+      }
     | (_, "number") =>
       if a === repr(Primitive_js_extern.null) || Primitive_option.isNested(a) {
         -1
@@ -107,11 +109,7 @@ let rec compare = (a: t, b: t): int =>
         } else {
           1
         }
-      } else if (
-        /* double_array_tag: 254
-         */
-        Primitive_option.isNested(a)
-      ) {
+      } else if Primitive_option.isNested(a) {
         if Primitive_option.isNested(b) {
           aux_obj_compare(a, b)
         } else {
@@ -137,7 +135,7 @@ let rec compare = (a: t, b: t): int =>
             if O.isArray(a) {
               aux_same_length((magic(a): array<t>), (magic(b): array<t>), 0, len_a)
             } else if %raw(`a instanceof Date && b instanceof Date`) {
-              %raw(`a - b`)
+              Pervasives.compare(O.getTime(a), O.getTime(b))
             } else {
               aux_obj_compare(a, b)
             }
@@ -261,7 +259,7 @@ let rec equal = (a: t, b: t): bool =>
             if O.isArray(a) {
               aux_equal_length((magic(a): array<t>), (magic(b): array<t>), 0, len_a)
             } else if %raw(`a instanceof Date && b instanceof Date`) {
-              !(Primitive_js_extern.gt(a, b) || Primitive_js_extern.lt(a, b))
+              O.getTime(a) == O.getTime(b)
             } else {
               aux_obj_equal(a, b)
             }

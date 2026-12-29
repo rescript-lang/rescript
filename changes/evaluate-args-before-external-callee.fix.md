@@ -1,1 +1,0 @@
-- Fix an argument with side effects running after JavaScript reads the external function, method or `@scope` path when a wrapper around a `@val`, `@new`, `@send` or `@scope` external is inlined.

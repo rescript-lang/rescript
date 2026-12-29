@@ -24,3 +24,9 @@
 
 (* Rewrite to using globalThis when shadowing would break @val/@scope globals. *)
 val program : imports:J.module_id list -> J.program -> J.program
+
+val raw_declared : J.block -> Set_string.t
+(** The names that the [%%raw] programs among the statements of the block
+    declare. Those in a function or an inner scope, such as an [if], are left
+    out. A [var] there is in scope in the whole function, which isn't tracked:
+    outside its block, the name is taken for a global. *)

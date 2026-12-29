@@ -388,6 +388,7 @@ let signature_help ~debug ~source ~kind_file ~pos
       in
       let expr (iterator : Ast_iterator.iterator) (expr : Parsetree.expression)
           =
+        let expr = Ast_array_access.to_call expr in
         (match expr with
         (* Handle pipes, like someVar->someFunc(... *)
         | {

@@ -82,8 +82,7 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
   (* Test if the (integer) argument is outside an interval *)
   (* Operations on big arrays: (unsafe, #dimensions, kind, layout) *)
   (* Compile time constants *)
-  | Pstringadd | Ptemplate _ | Phash | Phash_mixstring | Phash_mixint
-  | Phash_finalmix
+  | Pstringadd | Ptemplate _ | Phash_mixstring | Phash_mixint | Phash_finalmix
   | Praw_js_code
       {code_info = Exp (Js_function _ | Js_literal _) | Stmt Js_stmt_comment} ->
     true
@@ -94,15 +93,15 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
      proxy traps *)
   | Pdict_spread | Pjs_object_get _ | Pjs_object_set _ | Pdebugger
   (* Runtime calls, like the [Lapply] they were parsed into *)
-  | Parray_spread | Plist_spread | Pjs_fn_method
+  | Parray_spread | Plist_spread | Pcaught_to_exn | Pjs_fn_method
   (* Await promise *)
   | Pawait
   (* TODO *)
   | Praw_js_code _
   (* byte swap *)
   | Parraysetu | Praise | Psetfield _
-  (* bounds-checked reads throw when the index is out of range *)
-  | Parrayrefs | Pstringrefs | Pstringrefu ->
+  (* a bounds-checked read throws when the index is out of range *)
+  | Parrayrefs ->
     false
 
 let rec no_side_effects (lam : Lambda.t) : bool =

@@ -22,14 +22,32 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
+(* What a call calls. The printer reads it to decide whether a single unit
+   argument may be left out, see [omits_unit_arg], and whether a function
+   that only returns the call may be printed as the callee itself. *)
 type call_info =
-  | Call_ml (* called by plain ocaml expression *)
-  | Call_builtin_runtime (* built-in externals *)
-  | Call_na
-(* either from [@@val] or not available,
-   such calls does not follow such rules
-   {[ fun x y -> (f x y) === f ]} when [f] is an atom
-*)
+  | Call_ml
+  (* A ReScript function whose arity is known and which the call saturates.
+     A wrapper that only returns such a call may be eta reduced:
+     [function(x,y){ return u(x,y) }] prints as [u]. *)
+  | Call_ml_unknown_arity
+  (* A ReScript function whose arity is not known, or which the call does
+     not saturate, such as a function parameter [g] in [g(())] or a [%raw]
+     function value. An external whose type does not spell out its
+     parameters, as in [@val external cb: cb = "cb"] with
+     [type cb = unit => unit], is called as such a value too. It is never
+     eta reduced, since the wrapper may adapt the arity. *)
+  | Call_builtin_runtime
+  (* A function of the ReScript runtime, such as [Primitive_option.some].
+     The compiler calls it with all its arguments, so a wrapper that only
+     returns such a call may be eta reduced, as for [Call_ml]. *)
+  | Call_js
+(* A JavaScript function: the function, method or module of an external
+   whose type spells out its parameters, [import(...)] and its [then],
+   [Array.isArray] or the function a JSX element calls. A
+   JavaScript function sees how many arguments it gets, so it gets every
+   argument it is given. It is never eta reduced, since the wrapper drops the
+   extra arguments a JavaScript caller passes. *)
 
 type t = {call_info: call_info}
 
@@ -37,4 +55,10 @@ let builtin_runtime_call = {call_info = Call_builtin_runtime}
 
 let ml_full_call = {call_info = Call_ml}
 
-let na_full_call = {call_info = Call_na}
+let ml_unknown_arity_call = {call_info = Call_ml_unknown_arity}
+
+let js_call = {call_info = Call_js}
+
+let omits_unit_arg = function
+  | Call_ml | Call_ml_unknown_arity | Call_builtin_runtime -> true
+  | Call_js -> false

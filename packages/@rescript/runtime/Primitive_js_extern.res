@@ -5,8 +5,6 @@ type undefined<+'a>
 
 @unboxed type nullable<+'a> = Value('a) | @as(null) Null | @as(undefined) Undefined
 
-type null_undefined<+'a> = nullable<'a>
-
 external null: null<'a> = "%null"
 
 external undefined: undefined<'a> = "%undefined"
@@ -16,10 +14,6 @@ external isNullable: nullable<'a> => bool = "%is_nullable"
 external testAny: 'a => bool = "%is_nullable"
 
 external typeof: 'a => string = "%typeof"
-
-external lt: ('a, 'a) => bool = "%unsafe_lt"
-
-external gt: ('a, 'a) => bool = "%unsafe_gt"
 
 external unsafe_to_method: 'a => 'a = "%unsafe_to_method"
 

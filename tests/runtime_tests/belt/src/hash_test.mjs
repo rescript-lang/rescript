@@ -46,21 +46,21 @@ function normalize(x) {
   return x & 1073741823;
 }
 
-function caml_hash(x) {
-  return Hash_utils.hash(x) & 1073741823;
+function hashString(x) {
+  return Hash_utils.hashString(x) & 1073741823;
 }
 
 Mocha.describe("Hash_test", () => {
-  Mocha.test("test strings hash results", () => Test_utils.eq("File \"hash_test.res\", line 47, characters 7-14", Belt_Array.map(test_strings, caml_hash), test_strings_hash_results));
-  Mocha.test("hash 0", () => Test_utils.eq("File \"hash_test.res\", line 51, characters 7-14", Hash_utils.hash(0) & 1073741823, 129913994));
-  Mocha.test("hash x", () => Test_utils.eq("File \"hash_test.res\", line 55, characters 7-14", Hash_utils.hash("x") & 1073741823, 780510073));
-  Mocha.test("hash xy", () => Test_utils.eq("File \"hash_test.res\", line 59, characters 7-14", Hash_utils.hash("xy") & 1073741823, 194127723));
+  Mocha.test("test strings hash results", () => Test_utils.eq("File \"hash_test.res\", line 47, characters 7-14", Belt_Array.map(test_strings, hashString), test_strings_hash_results));
+  Mocha.test("hash 0", () => Test_utils.eq("File \"hash_test.res\", line 51, characters 7-14", Hash_utils.hashInt(0) & 1073741823, 129913994));
+  Mocha.test("hash x", () => Test_utils.eq("File \"hash_test.res\", line 55, characters 7-14", Hash_utils.hashString("x") & 1073741823, 780510073));
+  Mocha.test("hash xy", () => Test_utils.eq("File \"hash_test.res\", line 59, characters 7-14", Hash_utils.hashString("xy") & 1073741823, 194127723));
 });
 
 export {
   test_strings,
   test_strings_hash_results,
   normalize,
-  caml_hash,
+  hashString,
 }
 /* test_strings Not a pure module */

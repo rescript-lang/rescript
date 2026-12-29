@@ -105,10 +105,9 @@ let package_identity ~report_diagnostics (config : Config.t) =
   | Ok (Some package_name) when package_name <> config.name ->
     if report_diagnostics then
       Printf.eprintf
-        "WARN:\n\n\
-         Package name mismatch for %s:\n\
-         The package.json name is %S, while the rescript.json name is %S\n\
-         This inconsistency will cause issues with package resolution.\n\n\
+        "warning: package name mismatch for %s:\n\
+         The package.json name is %S, while the rescript.json name is %S.\n\
+         This inconsistency will cause issues with package resolution.\n\
          %!"
         config.root package_name config.name;
     package_name

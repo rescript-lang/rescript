@@ -1,1 +1,0 @@
-- Editor completion for JSX now follows a `@@jsxConfig` in the file, both its `module_` and its `elements`, instead of only the `jsx` settings of `rescript.json`.

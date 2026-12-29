@@ -628,7 +628,7 @@ let extract_embedded ~extension_points ~filename =
       when extension_points |> List.exists (fun v -> v = txt) ->
       Option.iter
         (fun contents -> append (pexp_loc, txt, contents))
-        (Ast_payload.semantic_string_of_expression expression)
+        (Analysis.Process_attributes.semantic_string_of_expression expression)
     | _ -> ());
     Ast_iterator.default_iterator.extension iterator ext
   in

@@ -1,6 +1,6 @@
 {
   "name": "rescript",
-  "version": "13.0.0-alpha.8",
+  "version": "13.0.0-alpha.9",
   "description": "ReScript toolchain",
   "type": "module",
   "keywords": [
@@ -48,7 +48,7 @@
     "rescript-tools": "cli/rescript-tools.js"
   },
   "scripts": {
-    "test-release-plan": "node --test scripts/releasePlan.test.js",
+    "test-release-plan": "node --test scripts/releasePlan.test.js scripts/publishWebsiteRelease.test.js packages/playground/scripts/verifyReleaseAssets.test.mjs",
     "test-compiler-benchmarks": "node --test scripts/compilerBenchmarks.test.js",
     "check": "biome check --no-errors-on-unmatched .",
     "check:all": "biome check .",

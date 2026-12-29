@@ -1,0 +1,12 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/removed_file_module.res[0m:[2m1:19-24[0m
+
+  [1;31m1[0m [2m│[0m let name = (file: [1;31mFile.t[0m) => file
+  2 [2m│[0m 
+
+  [1;33mThe module or file File can't be found.[0m
+  The standard library's File was removed in ReScript 13.
+  - Use the types of a DOM binding library, or declare the class as a subclass of Blob: @instanceOf("Blob") type blob, then @instanceOf("File") type file = private blob.
+  - If the error is in a dependency, update it to a version for ReScript 13.
+  - If it's a module of your project, did you include the file's directory to the "sources" in rescript.json?
