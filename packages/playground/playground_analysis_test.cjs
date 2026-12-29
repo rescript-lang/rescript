@@ -27,7 +27,7 @@ assert.match(candidate(array, "map").detail, /array/);
 assert.ok(!array.items.some(item => item.label === "getOrThrow"));
 assert.match(candidate(complete("let a = Option.ma|"), "map").detail, /option/);
 assert.match(candidate(complete("let someValue = 42\nlet a = someV|"), "someValue").detail, /int/);
-assert.ok(!complete("let notInScope = () => {let localOnly = 42}\nlet a = localO|").items.some(item => item.label === "localOnly"));
+assert.ok(!complete("let notInScope = () => {let localOnly = 42; localOnly}\nlet a = localO|").items.some(item => item.label === "localOnly"));
 const middle = complete('let x = "😀"; let a = Array.ma|zz');
 assert.match(candidate(middle, "map").detail, /array/);
 assert.deepEqual(middle.range, { start: {line: 0, character: 28}, end: {line: 0, character: 32} });

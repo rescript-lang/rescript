@@ -21,7 +21,7 @@ let package ~open_modules =
   Sys.readdir static
   |> Array.iter (fun file ->
       if Filename.check_suffix file ".cmt" || Filename.check_suffix file ".cmti"
-      then (
+      then
         let name = Filename.remove_extension file in
         let cmt = Filename.concat static (name ^ ".cmt") in
         let cmti = Filename.concat static (name ^ ".cmti") in
@@ -31,7 +31,7 @@ let package ~open_modules =
           if Sys.file_exists cmti then S.IntfAndImpl {cmt; cmti; res; resi}
           else S.Impl {cmt; res}
         in
-        Hashtbl.replace paths_for_module name paths));
+        Hashtbl.replace paths_for_module name paths);
   let dependencies_files =
     Hashtbl.fold
       (fun name _ files -> S.File_set.add name files)
@@ -42,18 +42,19 @@ let package ~open_modules =
     @ [["Stdlib"]; ["Pervasives"; "JsxModules"]]
     |> List.map (fun path -> path @ ["place holder"])
   in
-  S.{
-    generic_jsx_module = None;
-    jsx_elements_module = None;
-    suffix = ".mjs";
-    root_path = "/playground";
-    project_files = File_set.singleton module_name;
-    dependencies_files;
-    paths_for_module;
-    opens;
-    namespace = None;
-    autocomplete = Misc.String_map.empty;
-  }
+  S.
+    {
+      generic_jsx_module = None;
+      jsx_elements_module = None;
+      suffix = ".mjs";
+      root_path = "/playground";
+      project_files = File_set.singleton module_name;
+      dependencies_files;
+      paths_for_module;
+      opens;
+      namespace = None;
+      autocomplete = Misc.String_map.empty;
+    }
 
 let type_source ~open_modules ~experimental_features ~jsx_preserve_mode source =
   Env.reset_cache_toplevel ();
@@ -81,18 +82,18 @@ let type_source ~open_modules ~experimental_features ~jsx_preserve_mode source =
       let env = Res_compmisc.initial_env () in
       let structure, _, _ = Typemod.type_structure env ast in
       Cmt_format.Implementation structure
-    with exn ->
+    with exn -> (
       match Loc_report.error_of_exn exn with
       | Some _ ->
         Bs_cmi_load.discard_cached_cmis ();
         Cmt_format.Partial_implementation
           (Array.of_list (Cmt_format.get_saved_types ()))
-      | None -> raise exn
+      | None -> raise exn)
   in
   let infos : Cmt_format.cmt_infos =
     {
       cmt_modname = module_name;
-      cmt_annots = Cmt_format.clear_env annots;
+      cmt_annots = annots;
       cmt_value_dependencies = [];
       cmt_source_digest = None;
       cmt_extra_info = {deprecated_used = []};
@@ -126,7 +127,11 @@ let complete ~open_modules ~experimental_features ~jsx_preserve_mode ~source
     ~line ~character =
   match A.Pos.line_text source line with
   | None -> `Null
-  | Some text when character < 0 || character > String_literal.utf16_length_between text 0 (String.length text) -> `Null
+  | Some text
+    when character < 0
+         || character
+            > String_literal.utf16_length_between text 0 (String.length text) ->
+    `Null
   | Some _ -> (
     let pos = A.Pos.of_editor ~text:source (line, character) in
     match A.Pos.position_to_offset source pos with
@@ -139,19 +144,27 @@ let complete ~open_modules ~experimental_features ~jsx_preserve_mode ~source
         let edit_range =
           `Assoc
             [
-              ("start", position_json (A.Pos.to_editor ~text:source (line, start - line_start)));
-              ("end", position_json (A.Pos.to_editor ~text:source (line, stop - line_start)));
+              ( "start",
+                position_json
+                  (A.Pos.to_editor ~text:source (line, start - line_start)) );
+              ( "end",
+                position_json
+                  (A.Pos.to_editor ~text:source (line, stop - line_start)) );
             ]
         in
         let source =
           if stop = offset then source
           else
-            String.sub source 0 offset ^ String.make (stop - offset) ' '
+            String.sub source 0 offset
+            ^ String.make (stop - offset) ' '
             ^ String.sub source stop (String.length source - stop)
         in
         let state = S.create_state () in
         let package = package ~open_modules in
-        let infos = type_source ~open_modules ~experimental_features ~jsx_preserve_mode source in
+        let infos =
+          type_source ~open_modules ~experimental_features ~jsx_preserve_mode
+            source
+        in
         let uri = A.Uri.from_path filename in
         let file = A.Process_cmt.file_for_cmt_infos ~module_name ~uri infos in
         let extra = A.Process_extra.get_extra ~file ~infos in
@@ -170,19 +183,35 @@ let complete ~open_modules ~experimental_features ~jsx_preserve_mode ~source
         `Assoc [("range", edit_range); ("items", `List items)]))
 
 let parse_json value =
-  Js.Unsafe.(meth_call (get global "JSON") "parse"
+  Js.Unsafe.(
+    meth_call (get global "JSON") "parse"
       [|inject (Js.string (Yojson.Safe.to_string value))|])
 
 let () =
   Js.export "rescript_analysis"
-    Js.Unsafe.(obj [|
-      ("api_version", inject (Js.string "1"));
-      ("version", inject (Js.string Rescript_version.version));
-      ("complete", inject (Js.wrap_callback (fun source line character open_modules experimental_features jsx_preserve_mode ->
-        let strings values = Js.to_array values |> Array.to_list |> List.map Js.to_string in
-        complete ~source:(Js.to_string source) ~line ~character
-          ~open_modules:(strings open_modules)
-          ~experimental_features:(strings experimental_features)
-          ~jsx_preserve_mode:(Js.to_bool jsx_preserve_mode)
-        |> parse_json)));
-    |])
+    Js.Unsafe.(
+      obj
+        [|
+          ("api_version", inject (Js.string "1"));
+          ("version", inject (Js.string Rescript_version.version));
+          ( "complete",
+            inject
+              (Js.wrap_callback
+                 (fun
+                   source
+                   line
+                   character
+                   open_modules
+                   experimental_features
+                   jsx_preserve_mode
+                 ->
+                   let strings values =
+                     Js.to_array values |> Array.to_list
+                     |> List.map Js.to_string
+                   in
+                   complete ~source:(Js.to_string source) ~line ~character
+                     ~open_modules:(strings open_modules)
+                     ~experimental_features:(strings experimental_features)
+                     ~jsx_preserve_mode:(Js.to_bool jsx_preserve_mode)
+                   |> parse_json)) );
+        |])

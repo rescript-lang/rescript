@@ -182,7 +182,7 @@ $(PLAYGROUND_BUILD_STAMP): $(COMPILER_SOURCES)
 
 # The editor analysis is optional, in a separate worker/runtime. Building the
 # ordinary compiler for benchmark comparisons does not link it.
-playground-analysis: playground-cmijs
+playground-analysis: playground-compiler playground-cmijs
 	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR) compiler/playground/playground_analysis_main.bc.js
 	cp -f $(PLAYGROUND_BUILD_DIR)/default/compiler/playground/playground_analysis_main.bc.js packages/playground/packages/analysis-engine.js
 
