@@ -535,6 +535,9 @@ let starts_exception_pattern p =
       Parser.lookahead p (fun p ->
           Parser.next p;
           escaped p)
+    (* [exception /** doc */ E]: [parse_pattern] takes a doc comment as an
+       attribute *)
+    | DocComment _ -> true
     | token -> Grammar.is_pattern_start token)
   | _ -> false
 

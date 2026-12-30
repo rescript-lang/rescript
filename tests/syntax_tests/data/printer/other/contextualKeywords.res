@@ -56,3 +56,22 @@ let firstBeforeModule = () => {x; Console.log(1)}
 let firstBeforeFunction = () => {x; open => open}
 let firstBeforeAsync = () => {x; async y => y}
 let firstBeforeTemplate = () => {open; tag`text`}
+
+// An attribute goes before the escaped name: in parentheses it would be the
+// payload of the exception declared just before
+let attributedAfterException = () => {
+  exception E
+  @warning("-26") \"open"
+  E
+}
+
+// The type annotation stays outside the parentheses
+let (rec as recAlias): type a. a => a = x => x
+let (rec as recPoly): 'a. 'a => 'a = x => x
+
+// A doc comment after `exception` starts its pattern
+let exceptionDoc = switch f() {
+| exception /** Recover */ Oops => 0
+| exception (/** Recover */ Oops) => 0
+| x => x
+}
