@@ -336,6 +336,7 @@ let shorthands word =
     Printf.sprintf "let v = <div %s />" word;
     Printf.sprintf "let v = <div ?%s />" word;
     Printf.sprintf "type t = {x: int, %s}" word;
+    Printf.sprintf "type t = {@as(\"a\") %s?}" word;
   ]
 
 (* A row that follows another without a comma *)
@@ -347,6 +348,7 @@ let missing_commas word =
     Printf.sprintf "let v = {a: 1 %s: 2}" word;
     Printf.sprintf "let v = {...r, a: 1\n%s: 2}" word;
     Printf.sprintf "type t = {a: int %s: int}" word;
+    Printf.sprintf "type t = {@as(\"a\") a: int %s: int}" word;
   ]
 
 (* A name position left unfinished at the end of a line *)
@@ -361,8 +363,13 @@ let unfinished_names =
     "let v = <";
     "let v = <div></";
     "let v = <div data-";
+    "let v = <div ?";
     "let v = {a: 1, M.";
   ]
+
+(* A record row left unfinished after [M.]: a field on the next line doesn't
+   complete the path, in the first row or a later one *)
+let unfinished_rows = ["let v = {M."; "let v = {a: 1, M."]
 
 (* Whether [word] is a field, label, tag or JSX name in the parse tree *)
 let names_word word (result : _ Res_driver.parse_result) =
@@ -456,6 +463,14 @@ let run () =
             fail ~seed:0
               ~what:"a reserved word on the next line completes a name" ~source
               "")
-        unfinished_names)
+        unfinished_names;
+      List.iter
+        (fun prefix ->
+          let source = Printf.sprintf "%s\n%s: 1}\n" prefix word in
+          if not (parse source).invalid then
+            fail ~seed:0
+              ~what:"a reserved word on the next line completes a record row"
+              ~source "")
+        unfinished_rows)
     reserved_words;
   Printf.printf "✅ reserved words as names (%d random programs)\n" programs

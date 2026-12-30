@@ -3141,38 +3141,46 @@ and parse_jsx_prop p : Parsetree.jsx_prop option =
 
 and parse_jsx_named_prop p : Parsetree.jsx_prop option =
   let optional = Parser.optional p Question in
-  (* A reserved word is a prop name, but a punned prop also names a variable.
+  match Parser.peek p with
+  (* [<div ?] then [let x = 1]: a reserved word on the next line starts what
+     follows, as in [parse_jsx_prop] *)
+  | token when optional && is_jsx_keyword_name token && not (on_same_line p) ->
+    Parser.err p (Diagnostics.lident token);
+    None
+  | _ -> (
+    (* A reserved word is a prop name, but a punned prop also names a variable.
      A hyphenated name such as [data-type] is never a variable. *)
-  let name_is_keyword = is_jsx_keyword_name (Parser.peek p) in
-  (* allow hyphens inside prop names by reading a local jsx name *)
-  match read_local_jsx_name p with
-  | Some (name, loc, `Lower) -> (
-    if optional then (
-      if name_is_keyword && Token.is_keyword_txt name then
-        report_keyword_pun p ~loc (Error_messages.keyword_jsx_prop_punned name);
-      Some (Parsetree.JSXPropPunning (true, {txt = name; loc})))
-    else
-      match Parser.peek p with
-      | Equal ->
-        Parser.next p;
-        let optional = Parser.optional p Question in
-        let attr_expr =
-          match Parser.peek p with
-          | Forwardslash as token when Parser.peek2 p = GreaterThan ->
-            Parser.err p (Diagnostics.unexpected token p.breadcrumbs);
-            Recover.default_expr ()
-          | _ -> parse_primary_expr ~operand:(parse_atomic_expr p) p
-        in
-        Some (Parsetree.JSXPropValue ({txt = name; loc}, optional, attr_expr))
-      | _ ->
+    let name_is_keyword = is_jsx_keyword_name (Parser.peek p) in
+    (* allow hyphens inside prop names by reading a local jsx name *)
+    match read_local_jsx_name p with
+    | Some (name, loc, `Lower) -> (
+      if optional then (
         if name_is_keyword && Token.is_keyword_txt name then
           report_keyword_pun p ~loc
             (Error_messages.keyword_jsx_prop_punned name);
-        Some (Parsetree.JSXPropPunning (false, {txt = name; loc})))
-  | Some (_name, _loc, `Upper) ->
-    Parser.err p (Diagnostics.message "JSX prop names must be lowercase");
-    None
-  | None -> None
+        Some (Parsetree.JSXPropPunning (true, {txt = name; loc})))
+      else
+        match Parser.peek p with
+        | Equal ->
+          Parser.next p;
+          let optional = Parser.optional p Question in
+          let attr_expr =
+            match Parser.peek p with
+            | Forwardslash as token when Parser.peek2 p = GreaterThan ->
+              Parser.err p (Diagnostics.unexpected token p.breadcrumbs);
+              Recover.default_expr ()
+            | _ -> parse_primary_expr ~operand:(parse_atomic_expr p) p
+          in
+          Some (Parsetree.JSXPropValue ({txt = name; loc}, optional, attr_expr))
+        | _ ->
+          if name_is_keyword && Token.is_keyword_txt name then
+            report_keyword_pun p ~loc
+              (Error_messages.keyword_jsx_prop_punned name);
+          Some (Parsetree.JSXPropPunning (false, {txt = name; loc})))
+    | Some (_name, _loc, `Upper) ->
+      Parser.err p (Diagnostics.message "JSX prop names must be lowercase");
+      None
+    | None -> None)
 
 and parse_jsx_props p : Parsetree.jsx_prop list =
   parse_region ~grammar:Grammar.JsxAttribute ~f:parse_jsx_prop p
@@ -4394,6 +4402,7 @@ and parse_value_or_constructor ?(keyword_field = false) p =
     | token
       when keyword_field && acc <> [] && is_keyword_name token
            && token <> Let {unwrap = true}
+           && on_same_line p
            && Parser.peek2 p = Colon ->
       let ident, _ = take_keyword_name p in
       let loc = mk_loc start_pos (Parser.position p) in
@@ -5220,8 +5229,9 @@ and parse_field_declaration ?current_type_name_path ?inline_types_context
      constructor as the rest so that [@as] is interpreted in one place. *)
   let attrs = extra_attrs @ parse_attributes p in
   let mut = parse_field_mutable_flag p in
+  let keyword_name = is_keyword_field_start p in
   let lident, loc =
-    if is_keyword_field_start p then take_keyword_name p else parse_lident p
+    if keyword_name then take_keyword_name p else parse_lident p
   in
   let optional = parse_optional_label p in
   let name = Location.mkloc lident loc in
@@ -5240,6 +5250,11 @@ and parse_field_declaration ?current_type_name_path ?inline_types_context
       let current_type_name_path =
         extend_current_type_name_path current_type_name_path name.txt
       in
+      parse_poly_type_expr ?current_type_name_path ?inline_types_context p
+    (* [{type?}] would name a type [type]; reported as in
+       [parse_field_declaration_region] *)
+    | _ when keyword_name ->
+      Parser.expect Colon p;
       parse_poly_type_expr ?current_type_name_path ?inline_types_context p
     | _ ->
       Ast_helper.Typ.constr ~loc:name.loc {name with txt = Lident name.txt} []
@@ -6046,7 +6061,9 @@ and parse_record_or_object_decl ?current_type_name_path ?inline_types_context p
               parse_field_declaration ?current_type_name_path
                 ?inline_types_context ~extra_attrs:attrs p
             in
-            Parser.optional p Comma |> ignore;
+            (match Parser.peek p with
+            | Rbrace | Eof -> ()
+            | _ -> Parser.expect Comma p);
             {
               field with
               Parsetree.pld_loc =
