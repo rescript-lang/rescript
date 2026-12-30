@@ -1647,11 +1647,13 @@ and transl_list expr_list = List.map transl_exp expr_list
    constant, [Lambda.if_] drops the branch not taken, so the units of the
    [@inline] constants used there don't count. *)
 and transl_branch ~cond ~taken_if branch =
-  let lam, units = Inline_const_units.collect (fun () -> transl_exp branch) in
-  (match cond with
-  | Lconst c when eval_const_as_bool c = Some (not taken_if) -> ()
-  | _ -> Inline_const_units.add units);
-  lam
+  match cond with
+  | Lconst c when eval_const_as_bool c = Some (not taken_if) ->
+    let lam, _dropped_units =
+      Inline_const_units.collect (fun () -> transl_exp branch)
+    in
+    lam
+  | _ -> transl_exp branch
 
 (* The match compiler may drop a case, so it adds the units of the [@inline]
    constants used in the cases it keeps. *)

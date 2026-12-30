@@ -2961,14 +2961,20 @@ let rec compile_match ~switch_loc repr partial ctx m =
     | None ->
       (action_body_with ~fail:lambda_unit action, action.loc, jumps_empty)
     | Some (guard, _) ->
-      let (fail, fail_loc, total), fail_units =
-        Inline_const_units.collect (fun () ->
-            compile_match ~switch_loc None partial ctx {m with cases = rem})
+      let compile_fail () =
+        compile_match ~switch_loc None partial ctx {m with cases = rem}
       in
-      (* [if_] in [action_body_with] drops [fail] when the guard always holds *)
-      (match guard with
-      | Lconst c when eval_const_as_bool c = Some true -> ()
-      | _ -> Inline_const_units.add fail_units);
+      let fail, fail_loc, total =
+        match guard with
+        | Lconst c when eval_const_as_bool c = Some true ->
+          (* [if_] in [action_body_with] drops [fail], so its units don't
+             count *)
+          let result, _dropped_units =
+            Inline_const_units.collect compile_fail
+          in
+          result
+        | _ -> compile_fail ()
+      in
       ( action_body_with ~fail ~fail_loc action,
         branch_loc ~pat_loc:(branch_pat_loc action.loc) Location.none,
         total ))
