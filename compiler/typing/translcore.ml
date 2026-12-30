@@ -660,6 +660,12 @@ let transl_dynamic_import loc (arg : Typedtree.expression) : Lambda.t =
       ~arg_types ~return_wrapper p val_type
   | _ -> prim ~primitive:(Pimport (import_source_of_arg arg)) ~args:[] loc
 
+let record_inline_const_unit loc env path =
+  (* normalized like [Transl_path.transl_value_path], so a module alias or an
+     open names the unit itself *)
+  let unit = Path.head (Env.normalize_path_prefix (Some loc) env path) in
+  if Ident.persistent unit then Inline_const_units.add [unit]
+
 let transl_external_application loc env (p : Primitive.description)
     ~(val_type : type_expr) argl : Lambda.t =
   match p.prim_kind with
@@ -1268,7 +1274,10 @@ let rec transl_exp e =
 
 and transl_exp0 (e : Typedtree.expression) : Lambda.t =
   match e.exp_desc with
-  | Texp_ident (_, _, ({val_kind = Val_prim p} as vd)) ->
+  | Texp_ident (path, _, ({val_kind = Val_prim p} as vd)) ->
+    (match p.prim_kind with
+    | Kind_inline_const _ -> record_inline_const_unit e.exp_loc e.exp_env path
+    | Kind_external _ | Kind_intrinsic -> ());
     transl_primitive e.exp_loc p e.exp_env e.exp_type ~val_type:vd.val_type
   | Texp_ident (path, _, {val_kind = Val_reg}) ->
     Transl_path.transl_value_path ~loc:e.exp_loc e.exp_env path
@@ -1575,12 +1584,16 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
                sources)
         e.exp_loc)
   | Texp_ifthenelse (cond, ifso, Some ifnot) ->
+    let cond = transl_exp cond in
+    let then_ = transl_branch ~cond ~taken_if:true ifso in
+    let else_ = transl_branch ~cond ~taken_if:false ifnot in
     if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc)
-      ~else_loc:(branch_loc ifnot.exp_loc) (transl_exp cond) (transl_exp ifso)
-      (transl_exp ifnot)
+      ~else_loc:(branch_loc ifnot.exp_loc) cond then_ else_
   | Texp_ifthenelse (cond, ifso, None) ->
-    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) (transl_exp cond)
-      (transl_exp ifso) lambda_unit
+    let cond = transl_exp cond in
+    let then_ = transl_branch ~cond ~taken_if:true ifso in
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) cond then_
+      lambda_unit
   | Texp_sequence (expr1, expr2) -> seq (transl_exp expr1) (transl_exp expr2)
   | Texp_break -> break
   | Texp_continue -> continue
@@ -1635,13 +1648,36 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
 
 and transl_list expr_list = List.map transl_exp expr_list
 
+(* Translates a branch that runs when [cond] is [taken_if]. When [cond] is a
+   constant, [Lambda.if_] drops the branch not taken, so the units of the
+   [@inline] constants used there don't count. *)
+and transl_branch ~cond ~taken_if branch =
+  match cond with
+  | Lconst c when eval_const_as_bool c = Some (not taken_if) ->
+    let lam, _dropped_units =
+      Inline_const_units.collect (fun () -> transl_exp branch)
+    in
+    lam
+  | _ -> transl_exp branch
+
+(* The match compiler may drop a case, so it adds the units of the [@inline]
+   constants used in the cases it keeps. *)
 and transl_guard ~pat_loc guard rhs =
   let loc = branch_loc ~pat_loc rhs.exp_loc in
-  let body = transl_exp rhs in
   match guard with
-  | None -> Matching.unguarded ~loc body
-  | Some cond ->
-    Matching.guarded ~loc ~guard:(transl_exp cond) ~guard_loc:cond.exp_loc body
+  | None ->
+    let body, inline_const_units =
+      Inline_const_units.collect (fun () -> transl_exp rhs)
+    in
+    Matching.unguarded ~loc ~inline_const_units body
+  | Some guard ->
+    let (cond, body), inline_const_units =
+      Inline_const_units.collect (fun () ->
+          let cond = transl_exp guard in
+          (cond, transl_branch ~cond ~taken_if:true rhs))
+    in
+    Matching.guarded ~loc ~inline_const_units ~guard:cond
+      ~guard_loc:guard.exp_loc body
 
 and transl_case {c_lhs; c_guard; c_rhs} =
   (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)

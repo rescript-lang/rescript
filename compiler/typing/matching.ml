@@ -376,13 +376,16 @@ type action = {
   guard: (Lambda.t * Location.t) option;
   body: Lambda.t;
   loc: Lambda.branch_loc;
+  inline_const_units: Ident.t list;
+      (** Of the guard and the body, see {!Inline_const_units} *)
 }
 
-let unguarded ?(loc = no_branch_loc) body =
-  {binds = []; guard = None; body; loc}
+let unguarded ?(loc = no_branch_loc) ?(inline_const_units = []) body =
+  {binds = []; guard = None; body; loc; inline_const_units}
 
-let guarded ?(loc = no_branch_loc) ~guard ?(guard_loc = Location.none) body =
-  {binds = []; guard = Some (guard, guard_loc); body; loc}
+let guarded ?(loc = no_branch_loc) ?(inline_const_units = []) ~guard
+    ?(guard_loc = Location.none) body =
+  {binds = []; guard = Some (guard, guard_loc); body; loc; inline_const_units}
 
 (* Bring [id = e] into scope over the whole right-hand side. Like
    [Lambda.bind], an alias of a variable to itself is dropped. *)
@@ -547,8 +550,14 @@ let same_actions = function
 
 let up_ok_action (a1 : action) (a2 : action) =
   let fail = Lambda.var (Ident.create "fallthrough") in
-  try tr_raw (action_key_term ~fail a1) = tr_raw (action_key_term ~fail a2)
-  with Exit -> false
+  (* [up_ok] lets overlapping rows with equal actions swap, which can leave one
+     of them unreachable. An [@inline] constant is a literal here, so rows that
+     use different units may look equal, but the import of the unreachable
+     one's unit would be lost. *)
+  Inline_const_units.same a1.inline_const_units a2.inline_const_units
+  &&
+    try tr_raw (action_key_term ~fail a1) = tr_raw (action_key_term ~fail a2)
+    with Exit -> false
 
 let up_ok (ps, act_p) l =
   List.for_all
@@ -2947,12 +2956,24 @@ let rec compile_match ~switch_loc repr partial ctx m =
     (* The row matches. An unguarded action is the result; a guarded one
        falls through to the remaining rows when the guard fails, so those
        are compiled first and become the alternative. *)
+    Inline_const_units.add action.inline_const_units;
     match action.guard with
     | None ->
       (action_body_with ~fail:lambda_unit action, action.loc, jumps_empty)
-    | Some _ ->
-      let fail, fail_loc, total =
+    | Some (guard, _) ->
+      let compile_fail () =
         compile_match ~switch_loc None partial ctx {m with cases = rem}
+      in
+      let fail, fail_loc, total =
+        match guard with
+        | Lconst c when eval_const_as_bool c = Some true ->
+          (* [if_] in [action_body_with] drops [fail], so its units don't
+             count *)
+          let result, _dropped_units =
+            Inline_const_units.collect compile_fail
+          in
+          result
+        | _ -> compile_fail ()
       in
       ( action_body_with ~fail ~fail_loc action,
         branch_loc ~pat_loc:(branch_pat_loc action.loc) Location.none,
