@@ -15,6 +15,8 @@
 
 val check_attribute : Typedtree.expression -> Parsetree.attribute -> unit
 
+val record_tailcall : Typedtree.expression -> unit
+
 val check_attribute_on_module :
   Typedtree.module_expr -> Parsetree.attribute -> unit
 

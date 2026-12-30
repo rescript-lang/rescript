@@ -79,9 +79,26 @@ let check_attribute (e : Typedtree.expression) (({txt; loc}, _) : t) =
     match e.exp_desc with
     | Texp_function _ -> ()
     | _ -> Loc_report.prerr_warning loc (Warnings.Misplaced_attribute txt))
+  | "tailcall" -> (
+    match e.exp_desc with
+    | Texp_apply _ -> ()
+    | _ -> Loc_report.prerr_warning loc (Warnings.Misplaced_attribute txt))
   | "inlined" ->
     (* Call-site inlining hints are not supported *)
     Loc_report.prerr_warning loc (Warnings.Misplaced_attribute txt)
+  | _ -> ()
+
+let record_tailcall (e : Typedtree.expression) =
+  match e.exp_desc with
+  | Texp_apply _ -> (
+    let is_tailcall_attribute (({txt; _}, _) : t) = txt = "tailcall" in
+    match find_attribute is_tailcall_attribute e.exp_attributes with
+    | Some ({loc; _}, PStr []) ->
+      Tailcall_check.record ~call_loc:e.exp_loc ~attribute_loc:loc
+    | Some ({loc; _}, _) ->
+      Loc_report.prerr_warning loc
+        (Warnings.Attribute_payload ("tailcall", "It must be empty."))
+    | None -> ())
   | _ -> ()
 
 let check_attribute_on_module (e : Typedtree.module_expr) (({txt; loc}, _) : t)

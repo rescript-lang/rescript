@@ -51,6 +51,7 @@ type t =
   | Open_shadow_label_constructor of string * string (* 45 *)
   | Attribute_payload of string * string (* 47 *)
   | No_cmi_file of string * string option (* 49 *)
+  | Expect_tailcall (* 51 *)
   | Fragile_literal_pattern (* 52 *)
   | Misplaced_attribute of string (* 53 *)
   | Duplicated_attribute of string (* 54 *)
