@@ -47,3 +47,6 @@ type u<'a> = {.. ...hi, "superLongFieldName": string, ...hi, "superLongFieldName
 // The spelling of a name is kept
 type t = {...a, "a\nb": int, @attr "\"q\"": int, ...b, "\u0041": int}
 type t = User({...a, "\u0041": int, @attr "\"q\"": int})
+
+// The text of a quoted identifier is taken literally
+type t = {...a, "x": int, \"a\nb": int, \"Foo-bar": int}

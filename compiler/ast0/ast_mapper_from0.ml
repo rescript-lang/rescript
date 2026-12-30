@@ -152,17 +152,15 @@ let is_quoted_identifier name =
 
 (* The name of an object field or a polymorphic variant, which v0 stores as a
    plain string: the source between the quotes, as the parser writes it. A PPX
-   can also pass a quoted identifier or a name that is no valid source, which are
-   taken as they are. *)
-let quoted_name name =
+   can also pass a quoted identifier, whose text is taken literally, as in the
+   parser. *)
+let quoted_name ~loc name =
   if is_quoted_identifier name then
     String_literal.string_from_semantic (Ext_ident.unwrap_uppercase_exotic name)
-  else
-    match String_literal.string_from_source name with
-    | Some name -> name
-    | None -> String_literal.string_from_semantic name
+  else string_literal_of_source ~loc name
 
-let quoted_name_loc {Location.txt; loc} = {Location.txt = quoted_name txt; loc}
+let quoted_name_loc {Location.txt; loc} =
+  {Location.txt = quoted_name ~loc txt; loc}
 
 let source_string ~loc source =
   Pt.Pconst_string (string_literal_of_source ~loc source)
@@ -473,7 +471,7 @@ module T = struct
       Typ.variant ~loc ~attrs
         (List.map (row_field sub) rl)
         b
-        (Option.map (List.map quoted_name) ll)
+        (Option.map (List.map (quoted_name ~loc)) ll)
     | Ptyp_poly (sl, t) ->
       Typ.poly ~loc ~attrs (List.map (map_loc sub) sl) (sub.typ sub t)
     | Ptyp_package (lid, l) ->
@@ -1362,7 +1360,7 @@ module E = struct
             | _ -> None)
           ~split_tuple:has_constructor_args arg
       in
-      variant ~loc ~attrs (quoted_name lab) {txt = args; loc = args_loc}
+      variant ~loc ~attrs (quoted_name ~loc lab) {txt = args; loc = args_loc}
     | Pexp_record (l, eo) ->
       record ~loc ~attrs
         (List.map
@@ -1627,7 +1625,7 @@ module P = struct
             | _ -> None)
           ~split_tuple:has_constructor_args arg
       in
-      variant ~loc ~attrs (quoted_name l) {txt = args; loc = args_loc}
+      variant ~loc ~attrs (quoted_name ~loc l) {txt = args; loc = args_loc}
     | Ppat_record (lpl, Open)
       when List.exists (fun ({txt}, _) -> txt = "res.dictPattern") attrs
            && List.for_all

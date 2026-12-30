@@ -144,6 +144,10 @@ let twoIntString = #2(3, "payload")
 let x = #"a\nb"
 let x = #"\"q\""(1)
 let x = #"\u0041"
+let x = #"easeIn"
+
+// The text of a quoted identifier is taken literally
 let x = #\"Foo"
 let x = #\"a\nb"
-let x = #"easeIn"
+let x = #\"x\u12"
+let x = #\"a\"

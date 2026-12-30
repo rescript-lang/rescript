@@ -633,8 +633,18 @@ let parse_string_literal (p : Parser.t) ~start_pos ~end_pos source =
             else "Invalid code point"));
     String_literal.invalid_string_for_recovery source
 
-(* The name of a polymorphic variant, after its [#]. [#\"Name"] is another
-   spelling of [#"Name"]. *)
+(* The name of an object field or a polymorphic variant that is written as an
+   identifier. The text of a quoted identifier is taken literally: [\"a\nb"] has
+   a backslash and an [n], as when it names a value. *)
+let name_of_ident (name : string Location.loc) =
+  {
+    name with
+    txt =
+      String_literal.string_from_semantic
+        (Scanner.unwrap_uppercase_exotic name.txt);
+  }
+
+(* The name of a polymorphic variant, after its [#] *)
 let parse_poly_variant_name ~start_pos:hash_pos (p : Parser.t) =
   let start_pos = Parser.start_pos p in
   let end_pos = Parser.end_pos p in
@@ -666,10 +676,7 @@ let parse_poly_variant_name ~start_pos:hash_pos (p : Parser.t) =
     let ident, loc =
       parse_ident ~start_pos:hash_pos ~msg:Error_messages.variant_ident p
     in
-    Location.mkloc
-      (parse_string_literal p ~start_pos ~end_pos
-         (Scanner.unwrap_uppercase_exotic ident))
-      loc
+    name_of_ident (Location.mkloc ident loc)
 
 let parse_hash_ident ~start_pos p =
   Parser.expect Hash p;
@@ -953,18 +960,8 @@ let parse_quoted_name (p : Parser.t) source =
     (parse_string_literal p ~start_pos ~end_pos source)
     (mk_loc start_pos end_pos)
 
-(* The name of an object field that is written as an identifier. The escapes of
-   a quoted identifier aren't decoded. *)
-let object_name_of_ident (name : string Location.loc) =
-  {
-    name with
-    txt =
-      String_literal.string_from_semantic
-        (Scanner.unwrap_uppercase_exotic name.txt);
-  }
-
-(* The value of [{"x"}] or [dict{"x"}]. The escapes of a quoted identifier
-   aren't decoded, so [{"a\nb"}] is [{"a\nb": \"a\nb"}] with the name's source
+(* The value of [{"x"}] or [dict{"x"}]. The text of a quoted identifier is taken
+   literally, so [{"a\nb"}] is [{"a\nb": \"a\nb"}] with the name's source
    as the identifier. *)
 let punned_quoted_name (name : String_literal.string_literal Location.loc) =
   Ast_helper.Exp.ident ~loc:name.loc
@@ -991,7 +988,7 @@ let classify_fields_after_spread rows =
              | "..." -> Parsetree.Oinherit pld_type
              | _ ->
                Otag
-                 ( object_name_of_ident pld_name,
+                 ( name_of_ident pld_name,
                    Ast_helper.Type.field_attributes ld,
                    pld_type )))
          rows)
@@ -4977,7 +4974,7 @@ and parse_string_field_declaration p =
     Parser.err p
       (Diagnostics.message (Error_messages.object_quoted_field_name name));
     Parser.next p;
-    let field_name = object_name_of_ident (Location.mkloc name name_loc) in
+    let field_name = name_of_ident (Location.mkloc name name_loc) in
     (match Parser.peek p with
     | Colon -> Parser.next p
     | Equal ->

@@ -2,6 +2,7 @@ let a = #"a\nb"
 let b = #"\"q\""(1)
 let c = #"\u0041"
 let d = #"Quoted-identifier"
+let e = #"a\\nb"
 
 let read = value =>
   switch value {

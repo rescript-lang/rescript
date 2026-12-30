@@ -1673,7 +1673,7 @@ let test_polyvariant_names_through_ast0 _ =
   in
   let typed = Ast_helper.Exp.constraint_ ~loc expr typ in
   OUnit.assert_bool "type roundtrips" (map_expr0 (map_expr_to0 typed) = typed);
-  (* A PPX can pass a name that is no source of a string *)
+  (* A PPX can pass a quoted identifier, whose text is taken literally *)
   List.iter
     (fun (wire_name, expected) ->
       match
@@ -1689,8 +1689,12 @@ let test_polyvariant_names_through_ast0 _ =
       ("Name", "Name");
       ({|\"quoted\"|}, {|"quoted"|});
       ({|\"Quoted-identifier"|}, "Quoted-identifier");
-      ({|C:\x|}, {|C:\x|});
-    ]
+      ({|\"C:\x"|}, {|C:\x|});
+    ];
+  (* As in a string or a dict key, an invalid escape is an error *)
+  match map_expr0 (Ast_helper0.Exp.variant ~loc ~attrs:[] {|C:\x|} None) with
+  | _ -> assert_failure "Expected an invalid escape to be rejected"
+  | exception Loc_report.Error _ -> ()
 
 let test_polyvariant_type_payload_attributes_through_ast0 _ =
   let payload_loc = source_loc 10 30 in
@@ -2259,7 +2263,7 @@ let test_object_names_through_ast0 _ =
     (Ast_helper.Exp.constraint_ ~loc o
        (Ast_helper.Typ.object_ ~loc [Otag (name, [], field_type)] Closed))
   |> ignore;
-  (* A PPX can pass a name that is no source of a string *)
+  (* A PPX can pass a quoted identifier, whose text is taken literally *)
   List.iter
     (fun (wire_name, expected) ->
       match
@@ -2279,8 +2283,17 @@ let test_object_names_through_ast0 _ =
       ("name", "name");
       ({|\"quoted\"|}, {|"quoted"|});
       ({|\"Quoted-identifier"|}, "Quoted-identifier");
-      ({|C:\x|}, {|C:\x|});
-    ]
+      ({|\"C:\x"|}, {|C:\x|});
+    ];
+  (* As in a string or a dict key, an invalid escape is an error *)
+  match
+    map_expr0
+      (Ast_helper0.Exp.send ~loc
+         (Ast_helper0.Exp.ident ~loc (located_string (Longident.Lident "o")))
+         (located_string {|C:\x|}))
+  with
+  | _ -> assert_failure "Expected an invalid escape to be rejected"
+  | exception Loc_report.Error _ -> ()
 
 let test_dict_literal_through_ast0 _ =
   List.iter
