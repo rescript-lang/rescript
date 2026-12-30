@@ -24,8 +24,8 @@
 
 (** Records in the environment of each function its free variables
     ([Js_fun_env.set_unbounded]), its unused parameters
-    ([Js_fun_env.mark_unused]), and whether it only calls a variable that is
-    not initialized yet ([Js_fun_env.mark_forwards_to_uninitialized]).
+    ([Js_fun_env.mark_unused]), and whether it only calls a variable that may
+    not be initialized yet ([Js_fun_env.mark_forwards_to_uninitialized]).
     [Js_shake] runs it, as the last pass, and the printer reads them too. *)
 
 val program : J.program -> unit

@@ -81,6 +81,35 @@ let rec block_self = {
   x => block_self(x)
 }
 
+// Members that are declared first and assigned in a branch or a try body
+// (#9691).
+type fn = int => int
+let one = ref(1)
+
+let rec assigned_in_switch: fn = {
+  let h: fn = switch one.contents {
+  | 1 =>
+    let forwards: array<fn> = [x => assigned_in_switch(x)]
+    effects := effects.contents + 1
+    x => x > 0 ? Array.getUnsafe(forwards, 0)(x - 1) : 5
+  | _ => x => x + 1
+  }
+  h
+}
+
+let rec assigned_in_try: fn = {
+  let h: fn = try {
+    if one.contents > 5 {
+      throw(Not_found)
+    }
+    let forwards: array<fn> = [x => assigned_in_try(x)]
+    x => x > 0 ? Array.getUnsafe(forwards, 0)(x - 1) : 6
+  } catch {
+  | _ => x => x + 1
+  }
+  h
+}
+
 open Mocha
 open Test_utils
 
@@ -116,11 +145,15 @@ describe(__MODULE__, () => {
     eq(__LOC__, "function", typeof(local_picked())->Obj.magic)
   })
   test("members that are blocks ending in a function", () => {
-    eq(__LOC__, 5, effects.contents)
+    eq(__LOC__, 6, effects.contents)
     eq(__LOC__, 7, block_a(3))
     eq(__LOC__, 7, block_b(3))
     eq(__LOC__, "function", typeof(block_cycle_a)->Obj.magic)
     eq(__LOC__, "function", typeof(block_cycle_b)->Obj.magic)
     eq(__LOC__, "function", typeof(block_self)->Obj.magic)
+  })
+  test("members assigned in a branch or a try body", () => {
+    eq(__LOC__, 5, assigned_in_switch(3))
+    eq(__LOC__, 6, assigned_in_try(3))
   })
 })

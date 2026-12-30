@@ -1,0 +1,1 @@
+- Fix "is not a function" error when a recursive function defined with a `switch` or `try` is wrapped in another function.

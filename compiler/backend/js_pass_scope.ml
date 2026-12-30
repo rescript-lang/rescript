@@ -26,12 +26,18 @@
    their definition or without one. The free variables of a function are the
    used ones minus those defined anywhere in its body and its parameters.
 
+   [unassigned_idents] are the defined ones declared without a value, as in
+   [let u;]. A branch or a [try] body assigns them later. The walk does not
+   track where, so they stay in the set.
+
    [forwards] are the functions created in this scope that only call a variable
-   not defined so far. That variable is either defined later in the scope or
-   comes from outside it, which is known once the whole scope is walked. *)
+   not defined so far, or an unassigned one. A variable not defined so far is
+   either defined later in the scope or comes from outside it, which is known
+   once the whole scope is walked. *)
 type state = {
   defined_idents: Set_ident.t;
   used_idents: Set_ident.t;
+  unassigned_idents: Set_ident.t;
   forwards: (Js_fun_env.t * Ident.t) list;
 }
 
@@ -39,6 +45,7 @@ let empty =
   {
     defined_idents = Set_ident.empty;
     used_idents = Set_ident.empty;
+    unassigned_idents = Set_ident.empty;
     forwards = [];
   }
 
@@ -56,7 +63,8 @@ let add_forward (st : state) env (body : J.block) =
        Return {expression_desc = Call ({expression_desc = Var (Id id)}, _, _)};
    };
   ]
-    when not (Set_ident.mem id st.defined_idents) ->
+    when (not (Set_ident.mem id st.defined_idents))
+         || Set_ident.mem id st.unassigned_idents ->
     {st with forwards = (env, id) :: st.forwards}
   | _ -> st
 
@@ -102,7 +110,12 @@ let record_scope_pass =
     variable_declaration =
       (fun self state {ident; value} ->
         match value with
-        | None -> add_defined_ident state ident
+        | None ->
+          let state = add_defined_ident state ident in
+          {
+            state with
+            unassigned_idents = Set_ident.add ident state.unassigned_idents;
+          }
         | Some x ->
           let state =
             match x.expression_desc with

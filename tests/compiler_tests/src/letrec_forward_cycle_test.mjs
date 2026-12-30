@@ -158,44 +158,91 @@ function block_self(x) {
   return block_self(x);
 }
 
+let one = {
+  contents: 1
+};
+
+let match = one.contents;
+
+let assigned_in_switch;
+
+if (match !== 1) {
+  assigned_in_switch = x => x + 1 | 0;
+} else {
+  let forwards = [x => assigned_in_switch(x)];
+  effects.contents = effects.contents + 1 | 0;
+  assigned_in_switch = x => {
+    if (x > 0) {
+      return forwards[0](x - 1 | 0);
+    } else {
+      return 5;
+    }
+  };
+}
+
+let assigned_in_try;
+
+try {
+  if (one.contents > 5) {
+    throw {
+      RE_EXN_ID: "Not_found",
+      Error: new Error()
+    };
+  }
+  let forwards$1 = [x => assigned_in_try(x)];
+  assigned_in_try = x => {
+    if (x > 0) {
+      return forwards$1[0](x - 1 | 0);
+    } else {
+      return 6;
+    }
+  };
+} catch (exn) {
+  assigned_in_try = x => x + 1 | 0;
+}
+
 Mocha.describe("Letrec_forward_cycle_test", () => {
   Mocha.test("module loads with forwarding cycles", () => {
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 89, characters 7-14", "function", typeof p);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 90, characters 7-14", "function", typeof q);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 91, characters 7-14", "function", typeof r);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 92, characters 7-14", "function", typeof two_a);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 93, characters 7-14", "function", typeof two_b);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 94, characters 7-14", "function", typeof self);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 95, characters 7-14", "function", typeof labelled_c);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 96, characters 7-14", "function", typeof optional_c);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 97, characters 7-14", "function", typeof part_c);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 118, characters 7-14", "function", typeof p);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 119, characters 7-14", "function", typeof q);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 120, characters 7-14", "function", typeof r);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 121, characters 7-14", "function", typeof two_a);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 122, characters 7-14", "function", typeof two_b);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 123, characters 7-14", "function", typeof self);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 124, characters 7-14", "function", typeof labelled_c);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 125, characters 7-14", "function", typeof optional_c);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 126, characters 7-14", "function", typeof part_c);
   });
   Mocha.test("a cycle member that does work", () => {
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 100, characters 7-14", 0, count_step(3));
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 101, characters 7-14", 0, count_step(3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 129, characters 7-14", 0, count_step(3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 130, characters 7-14", 0, count_step(3));
   });
   Mocha.test("local cycle", () => {
     let match = local_cycle();
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 105, characters 7-14", "function", typeof match[0]);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 106, characters 7-14", "function", typeof match[1]);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 107, characters 7-14", "function", typeof match[2]);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 134, characters 7-14", "function", typeof match[0]);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 135, characters 7-14", "function", typeof match[1]);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 136, characters 7-14", "function", typeof match[2]);
   });
   Mocha.test("local forward to a later function", () => {
     let match = local_forward(7);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 111, characters 7-14", 7, match[0](3));
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 112, characters 7-14", 7, match[1](3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 140, characters 7-14", 7, match[0](3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 141, characters 7-14", 7, match[1](3));
   });
   Mocha.test("cycle with one member used outside", () => {
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 115, characters 7-14", "function", typeof a);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 116, characters 7-14", "function", typeof local_picked());
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 144, characters 7-14", "function", typeof a);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 145, characters 7-14", "function", typeof local_picked());
   });
   Mocha.test("members that are blocks ending in a function", () => {
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 119, characters 7-14", 5, effects.contents);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 120, characters 7-14", 7, block_a(3));
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 121, characters 7-14", 7, block_b(3));
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 122, characters 7-14", "function", typeof block_cycle_a);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 123, characters 7-14", "function", typeof block_cycle_b);
-    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 124, characters 7-14", "function", typeof block_self);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 148, characters 7-14", 6, effects.contents);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 149, characters 7-14", 7, block_a(3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 150, characters 7-14", 7, block_b(3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 151, characters 7-14", "function", typeof block_cycle_a);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 152, characters 7-14", "function", typeof block_cycle_b);
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 153, characters 7-14", "function", typeof block_self);
+  });
+  Mocha.test("members assigned in a branch or a try body", () => {
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 156, characters 7-14", 5, assigned_in_switch(3));
+    Test_utils.eq("File \"letrec_forward_cycle_test.res\", line 157, characters 7-14", 6, assigned_in_try(3));
   });
 });
 
@@ -229,5 +276,8 @@ export {
   block_cycle_a,
   block_cycle_b,
   block_self,
+  one,
+  assigned_in_switch,
+  assigned_in_try,
 }
 /* block_a Not a pure module */
