@@ -301,32 +301,46 @@ let encode_raw_template_source source =
 
 type encode_js_mode = String | Template
 
+let needs_escape mode = function
+  | '\000' .. '\031' | '\127' | '\\' -> true
+  | '"' -> mode = String
+  | '`' | '$' -> mode = Template
+  | _ -> false
+
+let rec has_nothing_to_escape mode s index =
+  index = String.length s
+  || (not (needs_escape mode (String.unsafe_get s index)))
+     && has_nothing_to_escape mode s (index + 1)
+
 let encode_js mode s =
-  let buf = Buffer.create (String.length s) in
-  String.iter
-    (function
-      | '\b' -> Buffer.add_string buf {e|\b|e}
-      | '\012' -> Buffer.add_string buf {e|\f|e}
-      | '\n' -> Buffer.add_string buf {e|\n|e}
-      | '\r' -> Buffer.add_string buf {e|\r|e}
-      | '\t' -> Buffer.add_string buf {e|\t|e}
-      | '\011' -> Buffer.add_string buf {e|\v|e}
-      | '\\' -> Buffer.add_string buf {e|\\|e}
-      | ('\000' .. '\031' | '\127') as c ->
-        Buffer.add_string buf (Printf.sprintf {e|\x%02X|e} (Char.code c))
-      | '"' as c -> (
-        match mode with
-        | String -> Buffer.add_string buf {e|\"|e}
-        | Template -> Buffer.add_char buf c)
-      | ('`' | '$') as c -> (
-        match mode with
-        | String -> Buffer.add_char buf c
-        | Template ->
-          Buffer.add_char buf '\\';
-          Buffer.add_char buf c)
-      | c -> Buffer.add_char buf c)
-    s;
-  Buffer.contents buf
+  (* Most strings and nearly all names have nothing to escape: don't copy them *)
+  if has_nothing_to_escape mode s 0 then s
+  else
+    let buf = Buffer.create (String.length s) in
+    String.iter
+      (function
+        | '\b' -> Buffer.add_string buf {e|\b|e}
+        | '\012' -> Buffer.add_string buf {e|\f|e}
+        | '\n' -> Buffer.add_string buf {e|\n|e}
+        | '\r' -> Buffer.add_string buf {e|\r|e}
+        | '\t' -> Buffer.add_string buf {e|\t|e}
+        | '\011' -> Buffer.add_string buf {e|\v|e}
+        | '\\' -> Buffer.add_string buf {e|\\|e}
+        | ('\000' .. '\031' | '\127') as c ->
+          Buffer.add_string buf (Printf.sprintf {e|\x%02X|e} (Char.code c))
+        | '"' as c -> (
+          match mode with
+          | String -> Buffer.add_string buf {e|\"|e}
+          | Template -> Buffer.add_char buf c)
+        | ('`' | '$') as c -> (
+          match mode with
+          | String -> Buffer.add_char buf c
+          | Template ->
+            Buffer.add_char buf '\\';
+            Buffer.add_char buf c)
+        | c -> Buffer.add_char buf c)
+      s;
+    Buffer.contents buf
 
 let encode_js_string = encode_js String
 

@@ -403,6 +403,34 @@ let test_equal_literals_have_one_form _ =
   (* Without escapes, but malformed *)
   OUnit.assert_equal None (String_literal.string_from_source "a\xffb")
 
+let test_encoding_copies_only_to_escape _ =
+  List.iter
+    (fun semantic ->
+      let source =
+        String_literal.string_source
+          (String_literal.string_from_semantic semantic)
+      in
+      OUnit.assert_bool ("not copied: " ^ semantic) (source == semantic))
+    [""; "name"; "é😀"; "a`$b"];
+  (* The check for characters to escape has to agree with the encoder *)
+  for code = 0 to 127 do
+    let semantic = "a" ^ String.make 1 (Char.chr code) in
+    let assert_decodes kind decoded =
+      OUnit.assert_equal
+        ~msg:(Printf.sprintf "%s with character %d" kind code)
+        (Some semantic) decoded
+    in
+    assert_decodes "string"
+      (String_literal.decode_js_escapes
+         (String_literal.encode_js_string semantic));
+    assert_decodes "template"
+      (String_literal.decode_js_template_escapes
+         (String_literal.template_source
+            (String_literal.template_from_semantic semantic)))
+  done;
+  OUnit.assert_equal ~printer:(Printf.sprintf "%S") {|\x00\x1F\x7F|}
+    (String_literal.encode_js_string "\000\031\127")
+
 let contains_text text fragment =
   let text_length = String.length text in
   let fragment_length = String.length fragment in
@@ -456,6 +484,8 @@ let suites =
            assert_encoded ~semantic:"\b\012\n\r\t\011\000\"\\😀"
              ~expected:{|\b\f\n\r\t\v\x00\"\\😀|} );
          "equal literals have one form" >:: test_equal_literals_have_one_form;
+         "encoding copies only to escape"
+         >:: test_encoding_copies_only_to_escape;
          "names in the parse tree dump" >:: test_names_in_the_parse_tree_dump;
          ( "escaped punctuation and non-escapes" >:: fun _ ->
            assert_decoded ~encoded:{|\\\"\'\ \$\`\a|} ~expected:{|\"' $`a|};
