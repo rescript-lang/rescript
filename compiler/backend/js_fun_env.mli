@@ -39,3 +39,10 @@ val mark_unused : t -> int -> unit
 val get_unused : t -> int -> bool
 
 val get_unbounded : t -> Set_ident.t
+
+val mark_forwards_to_uninitialized : t -> unit
+
+val forwards_to_uninitialized : t -> bool
+(** The function only calls a variable that is not initialized yet where the
+    function is created, so it must not be replaced by that variable. Set by
+    {!Js_pass_scope}. *)

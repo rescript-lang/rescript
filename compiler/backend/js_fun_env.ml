@@ -46,6 +46,7 @@ type t = {
   mutable unbounded: Set_ident.t;
   used_mask: bool array;
   immutable_mask: immutable_mask;
+  mutable forwards_to_uninitialized: bool;
 }
 (** Invariant: unused param has to be immutable *)
 
@@ -57,6 +58,7 @@ let make ?immutable_mask n =
       (match immutable_mask with
       | Some x -> Immutable_mask x
       | None -> All_immutable_and_no_tail_call);
+    forwards_to_uninitialized = false;
   }
 
 let no_tailcall x =
@@ -71,3 +73,7 @@ let get_unused t i = t.used_mask.(i)
 let get_unbounded t = t.unbounded
 
 let set_unbounded env v = env.unbounded <- v
+
+let forwards_to_uninitialized t = t.forwards_to_uninitialized
+
+let mark_forwards_to_uninitialized t = t.forwards_to_uninitialized <- true
