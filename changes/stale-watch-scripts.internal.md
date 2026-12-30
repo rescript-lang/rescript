@@ -1,1 +1,0 @@
-- The watch scripts of the repository's packages use `rescript watch`, since the CLI has no `-w` option.

@@ -741,7 +741,12 @@ let transl_primitive loc p env ty ~val_type =
     | None ->
       (* an external: expand its FFI spec, eta-expanded to its arity *)
       if p.prim_from_constructor || p.prim_arity = 0 then
-        transl_external_application loc env p ~val_type []
+        (* The external's value itself, not the result of calling it: with
+           arity 0, [external_returns_unit] looks at the external's own type,
+           not at the return type of the function type it names. *)
+        transl_external_application loc env
+          (Primitive.with_arity p ~arity:0 ~from_constructor:false)
+          ~val_type []
       else
         let params =
           if p.prim_arity = 1 then [Ident.create "prim"]

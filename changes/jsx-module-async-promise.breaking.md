@@ -1,1 +1,0 @@
-- Async components now call `promise` of the configured JSX module instead of the runtime's `Jsx.promise`. `React` already has it. A custom JSX module (`"jsx": {"module": ...}` or `@@jsxConfig`) must declare it to support async components: `external promise: promise<element> => element = "%identity"`.

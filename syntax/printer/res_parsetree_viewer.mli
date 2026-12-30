@@ -141,8 +141,6 @@ val rewrite_underscore_apply_in_pipe :
 (* (__x) => f(a, __x, c) -----> f(a, _, c)  *)
 val is_underscore_apply_sugar : Parsetree.expression -> bool
 
-val is_rewritten_underscore_apply_sugar : Parsetree.expression -> bool
-
 val is_fun_expr : Parsetree.expression -> bool
 
 val get_jsx_prop_loc : Parsetree.jsx_prop -> Location.t

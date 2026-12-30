@@ -1,1 +1,0 @@
-- Reject an `external` without `@module` and `@scope` whose name is a JavaScript keyword, such as `class`, instead of generating invalid JavaScript. Names that can be valid when read or called, such as `null`, `typeof(x)`, `import("x")` and `import.meta`, still work.

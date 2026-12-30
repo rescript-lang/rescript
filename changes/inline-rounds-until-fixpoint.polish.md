@@ -1,1 +1,0 @@
-- Inline functors that are reached one application at a time, such as a functor defined in the result of another functor, beyond the three levels the optimizer used to stop at.

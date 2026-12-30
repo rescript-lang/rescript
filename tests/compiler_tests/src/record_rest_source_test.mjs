@@ -628,7 +628,7 @@ Mocha.describe("Record_rest_source_test", () => {
       x: 1,
       y: 2
     };
-    let p = Promise.resolve().then(() => {
+    let p = Promise.resolve(undefined).then(() => {
       a.x = 42;
     });
     let match = await awaitThenRead(a, p);
@@ -686,7 +686,7 @@ Mocha.describe("Record_rest_source_test", () => {
   });
   Mocha.test("a bound field after an await", async () => {
     let c = makeCounter();
-    let p = Promise.resolve().then(() => setName(c, "new"));
+    let p = Promise.resolve(undefined).then(() => setName(c, "new"));
     let match = await boundThenAwait(c, p);
     Nodeassert.deepStrictEqual([
       match[0],

@@ -1,1 +1,0 @@
-- Recursive values now compile to a plain `Object.assign` instead of a call into the runtime.

@@ -402,6 +402,15 @@ and expression i ppf x =
     line i ppf "Pexp_coerce\n";
     expression i ppf e;
     core_type i ppf cto2
+  | Pexp_array_get {array; index} ->
+    line i ppf "Pexp_array_get\n";
+    expression i ppf array;
+    expression i ppf index
+  | Pexp_array_set {array; index; value} ->
+    line i ppf "Pexp_array_set\n";
+    expression i ppf array;
+    expression i ppf index;
+    expression i ppf value
   | Pexp_object_set (e, s, v) ->
     line i ppf "Pexp_object_set \"%s\"\n" s.txt;
     expression i ppf e;

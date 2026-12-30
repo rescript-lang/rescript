@@ -144,6 +144,11 @@ let spread_call ~loc ~attrs kind elements =
         Ast_helper.Exp.array ~loc (Ast_spread.parts kind elements) );
     ]
 
+(* v0 has no array access: it's the call it used to be parsed into. The marker
+   on [Array.get] or [Array.set] tells it from a call written by hand, which
+   [Ast_mapper_from0] leaves as it is. *)
+let array_access_marker = "res.arrayAccess"
+
 (* Internal Parsetree0 bridge metadata; public res.* attributes pass through. *)
 let record_rest_attr_name = "_res.record_rest"
 let constructor_args_attr_name = "_res.constructor_args"
@@ -840,6 +845,9 @@ module E = struct
       coerce ~loc ~attrs (sub.expr sub e) (sub.typ sub t2)
     | Pexp_constraint (e, t) ->
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
+    | Pexp_array_get _ | Pexp_array_set _ ->
+      let marker = (Location.mknoloc array_access_marker, PStr []) in
+      sub.expr sub (Ast_array_access.to_call ~function_attrs:[marker] e)
     | Pexp_object_get (e, s) ->
       send ~loc ~attrs (sub.expr sub e) (map_loc sub s)
     | Pexp_object_set (e, s, v) ->

@@ -1,1 +1,0 @@
-- Warnings about `rescript.json`, such as an unknown field or a package name mismatch, start with `warning:` like the build system's other warnings.

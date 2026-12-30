@@ -1,1 +1,0 @@
-- Fix a compiler crash, and rows missing from the dict, when `Primitive_dict.make` is called with rows that are not literals.

@@ -1,1 +1,0 @@
-- Remove the undocumented runtime module `Primitive_promise`, which only the compiler used.

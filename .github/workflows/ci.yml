@@ -697,10 +697,23 @@ jobs:
           node ./scripts/updateArtifactList.js
           git diff --exit-code packages/artifacts.json
 
+      # pkg.pr.new rejects a second upload for the same commit. The commit is
+      # already there when publish.yml runs this job after the push to the
+      # release branch did, or when the job is rerun. All packages are uploaded
+      # in one request, so looking up one of them is enough.
       - name: Publish packages to pkg.pr.new
         id: publish
+        env:
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          yarn dlx pkg-pr-new publish --yarn "." "./packages/@rescript/*"
+          url="https://pkg.pr.new/rescript-lang/rescript/rescript@${COMMIT_SHA::7}"
+          if curl --silent --fail --location --head --retry 3 --output /dev/null "$url"; then
+            echo "Using the packages already published at $url"
+            echo "sha=${COMMIT_SHA::7}" >> "$GITHUB_OUTPUT"
+          else
+            yarn dlx pkg-pr-new publish --yarn "." "./packages/@rescript/*"
+          fi
+        shell: bash
 
   test-devcontainer:
     runs-on: ubuntu-26.04-arm

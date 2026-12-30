@@ -1,1 +1,0 @@
-- Editor: fix hover, find references and rename on the first parameter of an async function. They used an internal function of the compiler instead of the parameter.

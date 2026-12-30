@@ -1,1 +1,0 @@
-- Explain that an external with a relative path, such as `@module("./mathLib.js")`, cannot be passed to `import()` in its own file, instead of calling it a local value.

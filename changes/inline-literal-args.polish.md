@@ -1,1 +1,0 @@
-- Put a literal or a function passed to an inlined function from another module straight into its body when the body uses it once, instead of binding it to a variable first.
