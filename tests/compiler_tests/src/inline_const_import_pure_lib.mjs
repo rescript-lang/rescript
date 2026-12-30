@@ -3,7 +3,13 @@
 
 let value = 2;
 
+let enabled = true;
+
+let disabled = false;
+
 export {
   value,
+  enabled,
+  disabled,
 }
 /* No side effect */

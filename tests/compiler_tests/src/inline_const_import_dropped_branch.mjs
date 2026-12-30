@@ -9,6 +9,18 @@ function falseGuard(x) {
   return 0;
 }
 
+function caseAfterTrueGuard(x) {
+  return 0;
+}
+
+function catchAfterTrueGuard(f) {
+  try {
+    return f();
+  } catch (exn) {
+    return 0;
+  }
+}
+
 let ifFalse = 0;
 
 let ifTrue = 0;
@@ -21,5 +33,7 @@ export {
   nested,
   ifFalseWithoutElse,
   falseGuard,
+  caseAfterTrueGuard,
+  catchAfterTrueGuard,
 }
 /* No side effect */

@@ -32,3 +32,15 @@ let falseGuard = x =>
   | 1 if false => Inline_const_import_lib.int
   | _ => 0
   }
+
+let caseAfterTrueGuard = x =>
+  switch x {
+  | _ if Inline_const_import_pure_lib.enabled => 0
+  | _ => Inline_const_import_lib.int
+  }
+
+let catchAfterTrueGuard = f =>
+  try f() catch {
+  | _ if Inline_const_import_pure_lib.enabled => 0
+  | _ => Inline_const_import_lib.int
+  }

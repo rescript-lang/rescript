@@ -660,19 +660,11 @@ let transl_dynamic_import loc (arg : Typedtree.expression) : Lambda.t =
       ~arg_types ~return_wrapper p val_type
   | _ -> prim ~primitive:(Pimport (import_source_of_arg arg)) ~args:[] loc
 
-(* The compilation units whose [@inline] constants this unit uses. A use is
-   replaced by the literal, so the Lambda no longer names the unit; the
-   backend still imports it when it has side effects. *)
-let inline_const_units_key = Request_local.new_key (fun () -> ref [])
-let inline_const_units () : Ident.t list ref =
-  Domain.DLS.get inline_const_units_key
-
 let record_inline_const_unit loc env path =
   (* normalized like [Transl_path.transl_value_path], so a module alias or an
      open names the unit itself *)
   let unit = Path.head (Env.normalize_path_prefix (Some loc) env path) in
-  if Ident.persistent unit then
-    inline_const_units () := unit :: !(inline_const_units ())
+  if Ident.persistent unit then Inline_const_units.add [unit]
 
 let transl_external_application loc env (p : Primitive.description)
     ~(val_type : type_expr) argl : Lambda.t =
@@ -1652,26 +1644,33 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
 and transl_list expr_list = List.map transl_exp expr_list
 
 (* Translates a branch that runs when [cond] is [taken_if]. When [cond] is a
-   constant, [Lambda.if_] drops the branch not taken, so the [@inline]
-   constants used there must not make this unit import their units. *)
+   constant, [Lambda.if_] drops the branch not taken, so the units of the
+   [@inline] constants used there don't count. *)
 and transl_branch ~cond ~taken_if branch =
-  let units = inline_const_units () in
-  let units_before = !units in
-  let lam = transl_exp branch in
+  let lam, units = Inline_const_units.collect (fun () -> transl_exp branch) in
   (match cond with
-  | Lconst c when eval_const_as_bool c = Some (not taken_if) ->
-    units := units_before
-  | _ -> ());
+  | Lconst c when eval_const_as_bool c = Some (not taken_if) -> ()
+  | _ -> Inline_const_units.add units);
   lam
 
+(* The match compiler may drop a case, so it adds the units of the [@inline]
+   constants used in the cases it keeps. *)
 and transl_guard ~pat_loc guard rhs =
   let loc = branch_loc ~pat_loc rhs.exp_loc in
   match guard with
-  | None -> Matching.unguarded ~loc (transl_exp rhs)
+  | None ->
+    let body, inline_const_units =
+      Inline_const_units.collect (fun () -> transl_exp rhs)
+    in
+    Matching.unguarded ~loc ~inline_const_units body
   | Some guard ->
-    let cond = transl_exp guard in
-    let body = transl_branch ~cond ~taken_if:true rhs in
-    Matching.guarded ~loc ~guard:cond ~guard_loc:guard.exp_loc body
+    let (cond, body), inline_const_units =
+      Inline_const_units.collect (fun () ->
+          let cond = transl_exp guard in
+          (cond, transl_branch ~cond ~taken_if:true rhs))
+    in
+    Matching.guarded ~loc ~inline_const_units ~guard:cond
+      ~guard_loc:guard.exp_loc body
 
 and transl_case {c_lhs; c_guard; c_rhs} =
   (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)
