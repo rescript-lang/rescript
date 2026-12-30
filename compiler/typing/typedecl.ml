@@ -1656,8 +1656,8 @@ let transl_type_decl env rec_flag sdecl_list =
                 Runtime_attributes.process_tag_name decl.type_attributes;
             }
           in
-          if not configuration.unboxed then
-            Runtime_attributes.check_tag_field_conflicts cstrs;
+          Runtime_attributes.check_constructor_tag_names
+            ~unboxed:configuration.unboxed cstrs;
           let layout =
             Variant_layout.layout_from_type_variant ~configuration ~env:newenv
               cstrs
@@ -1703,6 +1703,16 @@ let transl_type_decl env rec_flag sdecl_list =
 
 (* Translating type extensions *)
 
+(* Whether an extensible type is [exn], also under another name, as in
+   [type e = exn = ..] *)
+let is_exn env type_path type_params =
+  Path.same type_path Predef.path_exn
+  || type_params = []
+     &&
+     match (Ctype.expand_head env (Ctype.newconstr type_path [])).desc with
+     | Tconstr (path, _, _) -> Path.same path Predef.path_exn
+     | _ -> false
+
 let transl_extension_constructor env type_path type_params typext_params priv
     sext =
   let id = Ident.create sext.pext_name.txt in
@@ -1715,7 +1725,7 @@ let transl_extension_constructor env type_path type_params typext_params priv
           sret_type
       in
       Runtime_attributes.check_extension_field_conflicts
-        ~is_exception:(Path.same type_path Predef.path_exn)
+        ~is_exception:(is_exn env type_path type_params)
         ~loc:sext.pext_loc sext.pext_name.txt args;
       ( args,
         ret_type,

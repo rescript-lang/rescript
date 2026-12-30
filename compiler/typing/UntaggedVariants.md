@@ -748,7 +748,7 @@ payload does not change its representation (rule 2) and is not compared.
 Type declarations in messages print the `@as` of nullary and tagged cases.
 
 - Implementation: `variant_layout.ml:layout_from_type_variant`,
-  `runtime_attributes.ml:process_tag_name`, `check_tag_field_conflicts`;
+  `runtime_attributes.ml:process_tag_name`, `check_constructor_tag_names`;
   `includecore.ml:compare_variants`, `type_declarations`.
 - Tests: `spec_test` rule 13; fixtures `UntaggedTagFieldNameConflict.res`,
   `variant_tag_overlaps_with_field.res`,

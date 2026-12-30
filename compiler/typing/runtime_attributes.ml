@@ -669,47 +669,51 @@ let get_cstr_loc_tag (cstr : Types.constructor_declaration) =
 
 (* The tag and the payload are properties of the same object, so a field with
    the tag's name would overwrite the tag. The payload is either the fields of
-   an inline record, or the arguments, which are named [_0], [_1] and so on.
-   Don't call this for an [@unboxed] variant: its payloads have no tag to
-   overwrite. *)
-let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
-  List.iter
-    (fun (cstr : Types.constructor_declaration) ->
-      let constructor_name = Ident.name cstr.cd_id in
-      let effective_tag_name =
-        process_tag_name cstr.cd_attributes
-        |> Option.value ~default:default_tag_name
-        (* The JavaScript printer removes these quotes from every property
+   an inline record, or the arguments, which are named [_0], [_1] and so on. *)
+let check_tag_field_conflicts ~tag_name (cstr : Types.constructor_declaration) =
+  let constructor_name = Ident.name cstr.cd_id in
+  let effective_tag_name =
+    tag_name
+    |> Option.value ~default:default_tag_name
+    (* The JavaScript printer removes these quotes from every property
            name, so also from a tag name that contains them *)
-        |> Ext_ident.unwrap_uppercase_exotic
-      in
-      match cstr.cd_args with
-      | Cstr_record fields ->
-        List.iter
-          (fun (field : Types.label_declaration) ->
-            let field_name = Ident.name field.ld_id in
-            let effective_field_name = Record_runtime.property_name field in
-            if effective_field_name = effective_tag_name then
-              raise
-                (Error
-                   ( cstr.cd_loc,
-                     TagFieldNameConflict
-                       (constructor_name, field_name, effective_field_name) )))
-          fields
-      | Cstr_tuple args ->
-        (* Hardly any tag starts with an underscore, so the argument names are
-           rarely needed *)
-        if
-          effective_tag_name <> ""
-          && effective_tag_name.[0] = '_'
-          && List.mem effective_tag_name
-               (List.mapi (fun i _ -> "_" ^ string_of_int i) args)
-        then
+    |> Ext_ident.unwrap_uppercase_exotic
+  in
+  match cstr.cd_args with
+  | Cstr_record fields ->
+    List.iter
+      (fun (field : Types.label_declaration) ->
+        let field_name = Ident.name field.ld_id in
+        let effective_field_name = Record_runtime.property_name field in
+        if effective_field_name = effective_tag_name then
           raise
             (Error
                ( cstr.cd_loc,
-                 TagArgumentNameConflict (constructor_name, effective_tag_name)
-               )))
+                 TagFieldNameConflict
+                   (constructor_name, field_name, effective_field_name) )))
+      fields
+  | Cstr_tuple args ->
+    (* Hardly any tag starts with an underscore, so the argument names are
+       rarely needed *)
+    if
+      effective_tag_name <> ""
+      && effective_tag_name.[0] = '_'
+      && List.mem effective_tag_name
+           (List.mapi (fun i _ -> "_" ^ string_of_int i) args)
+    then
+      raise
+        (Error
+           ( cstr.cd_loc,
+             TagArgumentNameConflict (constructor_name, effective_tag_name) ))
+
+let check_constructor_tag_names ~unboxed
+    (cstrs : Types.constructor_declaration list) =
+  List.iter
+    (fun (cstr : Types.constructor_declaration) ->
+      (* Reports an invalid [@tag], so this also runs for the constructors that
+         have no tag field to overwrite: those of an [@unboxed] variant *)
+      let tag_name = process_tag_name cstr.cd_attributes in
+      if not unboxed then check_tag_field_conflicts ~tag_name cstr)
     cstrs
 
 (* The constructors of extensible variants are not tagged. Their values have

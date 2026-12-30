@@ -21,6 +21,8 @@ type swappedSpread = {...renamed, @as("f") g: int}
 // Only thrown values get an `Error` field, and only exceptions are thrown.
 type extensible = ..
 type extensible += X({@as("Error") y: int, @as("TAG") z: int})
+type extensibleAlias = extensible = ..
+type extensibleAlias += Y({@as("Error") y: int})
 
 exception E({error: int, @as("TAG") tag: int})
 
@@ -50,6 +52,10 @@ describe(__MODULE__, () => {
   test("extensible variants and exceptions only reserve their own fields", () => {
     switch id(X({y: 1, z: 2})) {
     | X({y, z}) => eq(__LOC__, (y, z), (1, 2))
+    | _ => assert(false)
+    }
+    switch id(Y({y: 1})) {
+    | Y({y}) => eq(__LOC__, y, 1)
     | _ => assert(false)
     }
     switch throw(id(E({error: 1, tag: 2}))) {

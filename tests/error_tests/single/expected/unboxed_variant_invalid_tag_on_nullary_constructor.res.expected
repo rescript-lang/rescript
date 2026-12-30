@@ -1,0 +1,8 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/unboxed_variant_invalid_tag_on_nullary_constructor.res[0m:[2m1:21-24[0m
+
+  [1;31m1[0m [2m│[0m @unboxed type t = | [1;31m@tag[0m(123) A | B(int)
+  2 [2m│[0m 
+
+  A variant tag annotation @tag(...) must be a string
