@@ -460,7 +460,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
               let field_name =
                 match Ast_attributes.as_string param_attrs with
                 | Some alias -> alias
-                | None -> label
+                | None -> Ext_ident.unwrap_uppercase_exotic label
               in
               let obj_arg_type =
                 match fixed with
@@ -521,7 +521,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
               let field_name =
                 match Ast_attributes.as_string param_attrs with
                 | Some alias -> alias
-                | None -> label
+                | None -> Ext_ident.unwrap_uppercase_exotic label
               in
               let obj_arg_type = get_opt_arg_type ~nolabel:false ty in
               match obj_arg_type with

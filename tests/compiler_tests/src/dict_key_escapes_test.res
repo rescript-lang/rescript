@@ -15,6 +15,26 @@ let match_ = (d: dict<int>) =>
   | _ => 0
   }
 
+// These keys look like quoted identifiers, but they are strings, so they keep
+// their quotes
+let quoted = dict{"\\\"x\"": 1, "x": 2}
+
+let quotedSpread = dict{...quoted, "\\\"y\"": 3}
+
+let proto = dict{"\\\"__proto__\"": {"x": 1}}
+
+let matchQuoted = d =>
+  switch d {
+  | dict{"\\\"x\"": n} => n
+  | _ => 0
+  }
+
+let matchProto = d =>
+  switch d {
+  | dict{"\\\"__proto__\"": _} => true
+  | _ => false
+  }
+
 describe(__MODULE__, () => {
   test("a literal's keys are decoded", () => {
     eq(__LOC__, keys->Dict.get("a\nb"), Some(1))
@@ -39,5 +59,18 @@ describe(__MODULE__, () => {
     eq(__LOC__, match_(Dict.fromArray([("A", 5)])), 500)
     eq(__LOC__, match_(Dict.fromArray([("\\", 5)])), 0)
     eq(__LOC__, match_(dict{}), -1)
+  })
+  test("a key that looks like a quoted identifier keeps its quotes", () => {
+    eq(__LOC__, quoted->Dict.keysToArray, ["\\\"x\"", "x"])
+    eq(__LOC__, quoted->Dict.get("\\\"x\""), Some(1))
+    eq(__LOC__, quotedSpread->Dict.keysToArray, ["\\\"x\"", "x", "\\\"y\""])
+    eq(__LOC__, matchQuoted(quoted), 1)
+    eq(__LOC__, matchQuoted(dict{"x": 2}), 0)
+  })
+  test("such a key doesn't set the prototype", () => {
+    eq(__LOC__, proto->Dict.keysToArray, ["\\\"__proto__\""])
+    eq(__LOC__, proto->Dict.get("x"), None)
+    eq(__LOC__, matchProto(proto), true)
+    eq(__LOC__, matchProto(dict{}), false)
   })
 })

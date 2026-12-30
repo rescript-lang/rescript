@@ -22,6 +22,15 @@ let declaration_name (lbl : Types.label_declaration) =
   | Some name -> name
   | None -> Ident.name lbl.ld_id
 
+(* The name of a field's property in the generated JavaScript. An identifier
+   that starts with an uppercase letter keeps its quotes, [\"Name"], which the
+   property doesn't have. The name of an [@as] is a string, so it is taken as it
+   is, even if it looks like such an identifier. *)
+let property_name (lbl : Types.label_declaration) =
+  match lbl.ld_runtime_name with
+  | Some name -> name
+  | None -> Ext_ident.unwrap_uppercase_exotic (Ident.name lbl.ld_id)
+
 (* A record whose fields have the runtime names "0", "1", ... in declaration
    order is represented as a JavaScript array ([Record_array]). *)
 let is_array (lbls : Types.label_declaration list) =
