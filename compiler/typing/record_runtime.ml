@@ -40,23 +40,31 @@ let is_array (lbls : Types.label_declaration list) =
   in
   lbls <> [] && loop 0 lbls
 
+let rec find_repeated ~name seen = function
+  | [] -> None
+  | lbl :: rest ->
+    let lbl_name = name lbl in
+    if Set_string.mem lbl_name seen then Some lbl
+    else find_repeated ~name (Set_string.add lbl_name seen) rest
+
+type 'a collision = Same_declared_name of 'a | Same_js_name of 'a
+
 (* Two fields collide when they have the same declared name, or the same name
    in JavaScript. A declared name and a JavaScript name can't collide, so
-   [{@as("b") a: int, @as("a") b: int}] is fine. Takes the declared and the
-   JavaScript name of each field. *)
-let find_collision names =
-  let rec find declared_names js_names = function
-    | [] -> None
-    | ((declared : string Asttypes.loc), (js : string Asttypes.loc)) :: rest ->
-      if Set_string.mem declared.txt declared_names then Some declared
-      else if Set_string.mem js.txt js_names then Some js
-      else
-        find
-          (Set_string.add declared.txt declared_names)
-          (Set_string.add js.txt js_names)
-          rest
-  in
-  find Set_string.empty Set_string.empty names
+   [{@as("b") a: int, @as("a") b: int}] is fine. In most records, every field
+   has the same name in both, and then one pass over the names is enough. *)
+let find_collision ~declared_name ~js_name lbls =
+  match find_repeated ~name:declared_name Set_string.empty lbls with
+  | Some lbl -> Some (Same_declared_name lbl)
+  | None ->
+    if
+      List.for_all
+        (fun lbl -> String.equal (declared_name lbl) (js_name lbl))
+        lbls
+    then None
+    else
+      find_repeated ~name:js_name Set_string.empty lbls
+      |> Option.map (fun lbl -> Same_js_name lbl)
 
 (* A field has one runtime name, so only the first [@as] naming it is taken
    out; a second one is left behind and reported here. *)
@@ -68,28 +76,35 @@ let extra_as_attribute (lbl : Parsetree.label_declaration) =
       else None)
 
 let check_duplicated_labels (lbls : Parsetree.label_declaration list) =
-  lbls
-  |> List.filter_map
-       (fun ({pld_name; pld_runtime_name} : Parsetree.label_declaration) ->
-         if pld_name.txt = "..." then None
-         else
-           let js_name =
-             match pld_runtime_name with
-             | Some {txt; loc} ->
-               {Asttypes.txt = String_literal.string_semantic txt; loc}
-             | None -> pld_name
-           in
-           Some
-             ( pld_name,
-               {
-                 js_name with
-                 txt = Ext_ident.unwrap_uppercase_exotic js_name.txt;
-               } ))
-  |> find_collision
+  let is_spread (lbl : Parsetree.label_declaration) =
+    lbl.pld_name.txt = "..."
+  in
+  let lbls =
+    if List.exists is_spread lbls then
+      List.filter (fun lbl -> not (is_spread lbl)) lbls
+    else lbls
+  in
+  let declared_name (lbl : Parsetree.label_declaration) = lbl.pld_name.txt in
+  let js_name (lbl : Parsetree.label_declaration) =
+    Ext_ident.unwrap_uppercase_exotic
+      (match lbl.pld_runtime_name with
+      | Some {txt} -> String_literal.string_semantic txt
+      | None -> lbl.pld_name.txt)
+  in
+  match find_collision ~declared_name ~js_name lbls with
+  | None -> None
+  | Some (Same_declared_name lbl) -> Some lbl.pld_name
+  | Some (Same_js_name lbl) ->
+    let loc =
+      match lbl.pld_runtime_name with
+      | Some {loc} -> loc
+      | None -> lbl.pld_name.loc
+    in
+    Some {txt = js_name lbl; loc}
 
 let find_duplicated_label (lbls : Types.label_declaration list) =
-  lbls
-  |> List.map (fun (lbl : Types.label_declaration) ->
-      (Location.mknoloc (Ident.name lbl.ld_id), Location.mknoloc (property_name lbl)))
-  |> find_collision
-  |> Option.map (fun (name : string Asttypes.loc) -> name.txt)
+  let declared_name (lbl : Types.label_declaration) = Ident.name lbl.ld_id in
+  match find_collision ~declared_name ~js_name:property_name lbls with
+  | None -> None
+  | Some (Same_declared_name lbl) -> Some (declared_name lbl)
+  | Some (Same_js_name lbl) -> Some (property_name lbl)

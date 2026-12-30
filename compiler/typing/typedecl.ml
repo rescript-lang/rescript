@@ -240,10 +240,13 @@ let first_non_spread_field (lbls_ : Parsetree.label_declaration list) =
       if ld.pld_name.txt <> "..." then Some ld else None)
     lbls_
 
-let check_expanded_labels ?record_name ~loc lbls =
-  match Record_runtime.find_duplicated_label lbls with
-  | None -> ()
-  | Some name -> raise (Error (loc, Duplicate_label (name, record_name)))
+(* [transl_labels] has already checked the fields of a record without type
+   spreads. *)
+let check_expanded_labels ?record_name ~loc ~has_spread lbls =
+  if has_spread then
+    match Record_runtime.find_duplicated_label lbls with
+    | None -> ()
+    | Some name -> raise (Error (loc, Duplicate_label (name, record_name)))
 
 let transl_constructor_arguments ~loc env closed = function
   | Pcstr_tuple l ->
@@ -251,12 +254,13 @@ let transl_constructor_arguments ~loc env closed = function
     (Types.Cstr_tuple (List.map (fun t -> t.ctyp_type) l), Cstr_tuple l)
   | Pcstr_record l -> (
     let lbls, lbls' = transl_labels env closed l in
+    let has_spread = Record_type_spread.has_type_spread lbls in
     let expanded =
       Record_type_spread.expand_labels_with_type_spreads env lbls lbls'
     in
     match expanded with
     | Some (lbls, lbls') ->
-      check_expanded_labels ~loc lbls';
+      check_expanded_labels ~loc ~has_spread lbls';
       (Types.Cstr_record lbls', Cstr_record lbls)
     | None -> (
       match l with
@@ -691,13 +695,14 @@ let transl_declaration ~type_record_as_object env sdecl id =
       let lbls, lbls' =
         transl_labels ~record_name:sdecl.ptype_name.txt env true lbls
       in
+      let has_spread = Record_type_spread.has_type_spread lbls in
       let lbls_opt =
         Record_type_spread.expand_labels_with_type_spreads env lbls lbls'
       in
       match lbls_opt with
       | Some (lbls, lbls') ->
         check_expanded_labels ~record_name:sdecl.ptype_name.txt
-          ~loc:sdecl.ptype_loc lbls';
+          ~loc:sdecl.ptype_loc ~has_spread lbls';
         ( Ttype_record lbls,
           Type_record
             ( lbls',

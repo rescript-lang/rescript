@@ -697,15 +697,19 @@ let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
                        (constructor_name, field_name, effective_field_name) )))
           fields
       | Cstr_tuple args ->
-        List.iteri
-          (fun i _ ->
-            if effective_tag_name = "_" ^ string_of_int i then
-              raise
-                (Error
-                   ( cstr.cd_loc,
-                     TagArgumentNameConflict
-                       (constructor_name, effective_tag_name) )))
-          args)
+        (* Hardly any tag starts with an underscore, so the argument names are
+           rarely needed *)
+        if
+          effective_tag_name <> ""
+          && effective_tag_name.[0] = '_'
+          && List.mem effective_tag_name
+               (List.mapi (fun i _ -> "_" ^ string_of_int i) args)
+        then
+          raise
+            (Error
+               ( cstr.cd_loc,
+                 TagArgumentNameConflict (constructor_name, effective_tag_name)
+               )))
     cstrs
 
 (* The constructors of extensible variants are not tagged. Their values have
