@@ -574,8 +574,7 @@ and translateTypeExprFromTypes_ ~config ~type_vars_gen ~type_env
     | {no_payloads; payloads; unknowns = []} ->
       let no_payloads =
         no_payloads
-        |> List.map (fun label ->
-            {label_js = StringLabel (Emit_text.escape_string_contents label)})
+        |> List.map (fun label -> {label_js = label_js_of_polyvar label})
       in
       let payload_translations =
         payloads
@@ -588,10 +587,7 @@ and translateTypeExprFromTypes_ ~config ~type_vars_gen ~type_env
         payload_translations
         |> List.map (fun (label, translation) ->
             {
-              case =
-                {
-                  label_js = StringLabel (Emit_text.escape_string_contents label);
-                };
+              case = {label_js = label_js_of_polyvar label};
               t = translation.type_;
             })
       in

@@ -53,7 +53,8 @@ let is_number s =
   done;
   res.contents
 
-(* The runtime value of a polymorphic variant without a payload *)
+(* The runtime value of a polymorphic variant without a payload, or the [NAME] of
+   one with a payload *)
 let label_js_of_polyvar label =
   if is_number label then IntLabel label
   else StringLabel (Emit_text.escape_string_contents label)

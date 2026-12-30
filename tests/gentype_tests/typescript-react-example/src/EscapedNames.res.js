@@ -9,6 +9,10 @@ function polymorphicVariantWithPayload(x) {
   return x;
 }
 
+function numericVariantWithPayload(x) {
+  return x;
+}
+
 let object_ = {
   "escape\"me": 1,
   "line\nbreak": 2,
@@ -33,6 +37,7 @@ let SomeValue = "hello";
 export {
   polymorphicVariant,
   polymorphicVariantWithPayload,
+  numericVariantWithPayload,
   object_,
   myRecord,
   make,

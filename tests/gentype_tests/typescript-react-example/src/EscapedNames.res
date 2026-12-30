@@ -19,6 +19,12 @@ let polymorphicVariant = (x: [#"line\nbreak" | #"\u0041"]) => x
 let polymorphicVariantWithPayload = (x: [#"line\nbreak"(int) | #"\"q\""]) => x
 
 @genType
+type numericVariantWithPayload = [#1 | #"\u0032" | #3(int) | #"04"(string)]
+
+@genType
+let numericVariantWithPayload = (x: [#1 | #"\u0032" | #3(int) | #"04"(string)]) => x
+
+@genType
 type object_ = {"normalField": int, "escape\"me": int, "line\nbreak": int, "\u0041": int}
 
 @genType

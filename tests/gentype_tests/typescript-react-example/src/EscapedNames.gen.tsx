@@ -16,6 +16,12 @@ export type polymorphicVariantWithPayload =
   | { NAME: "line\nbreak"; VAL: number }
   | { NAME: "\"q\""; VAL: string };
 
+export type numericVariantWithPayload = 
+    1
+  | 2
+  | { NAME: 3; VAL: number }
+  | { NAME: "04"; VAL: string };
+
 export type object_ = {
   readonly normalField: number; 
   readonly "escape\"me": number; 
@@ -39,6 +45,16 @@ export const polymorphicVariantWithPayload: (x:
   | { NAME: "line\nbreak"; VAL: number }) => 
     "\"q\""
   | { NAME: "line\nbreak"; VAL: number } = EscapedNamesJS.polymorphicVariantWithPayload as any;
+
+export const numericVariantWithPayload: (x:
+    1
+  | 2
+  | { NAME: "04"; VAL: string }
+  | { NAME: 3; VAL: number }) => 
+    1
+  | 2
+  | { NAME: "04"; VAL: string }
+  | { NAME: 3; VAL: number } = EscapedNamesJS.numericVariantWithPayload as any;
 
 export const object_: {
   readonly A: number; 
