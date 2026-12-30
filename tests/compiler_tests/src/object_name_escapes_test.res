@@ -14,6 +14,10 @@ type extended = {...base, "a\\b": string}
 
 let extended: extended = {"A": 1, "a\\b": "x"}
 
+// These names look like quoted identifiers, but their quotes belong to them
+let quoted = {"\\\"__proto__\"": {"x": 1}, "\\\"y\"": 2}
+let settableQuoted: {@set "\\\"__proto__\"": int} = %raw(`{}`)
+
 let settable: {@set "x\ty": int} = %raw(`{"x\ty": 0}`)
 
 @obj external make: (@as("a\nb") ~a: int, ~\"Foo-bar": int, ~\"with space": int) => _ = ""
@@ -37,6 +41,13 @@ describe(__MODULE__, () => {
     settable["x\ty"] = 2
     eq(__LOC__, keysOf(settable), ["x\ty"])
     eq(__LOC__, settable["x\ty"], 2)
+  })
+  test("a name that looks like a quoted identifier keeps its quotes", () => {
+    eq(__LOC__, keysOf(quoted), ["\\\"__proto__\"", "\\\"y\""])
+    eq(__LOC__, quoted["\\\"__proto__\""]["x"], 1)
+    eq(__LOC__, quoted["\\\"y\""], 2)
+    settableQuoted["\\\"__proto__\""] = 3
+    eq(__LOC__, keysOf(settableQuoted), ["\\\"__proto__\""])
   })
   test("the fields of @obj externals are found by their names", () => {
     let made = make(~a=1, ~\"Foo-bar"=2, ~\"with space"=3)

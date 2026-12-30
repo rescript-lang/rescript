@@ -21,10 +21,19 @@ let extended = {
   "a\\b": "x"
 };
 
+let quoted = {
+  "\\\"__proto__\"": {
+    x: 1
+  },
+  "\\\"y\"": 2
+};
+
+let settableQuoted = {};
+
 let settable = {"x\ty": 0};
 
 Mocha.describe("Object_name_escapes_test", () => {
-  Mocha.test("a literal has the decoded names", () => Test_utils.eq("File \"object_name_escapes_test.res\", line 23, characters 7-14", keysOf(object), [
+  Mocha.test("a literal has the decoded names", () => Test_utils.eq("File \"object_name_escapes_test.res\", line 27, characters 7-14", keysOf(object), [
     "a\nb",
     "\"q\"",
     "A",
@@ -33,20 +42,30 @@ Mocha.describe("Object_name_escapes_test", () => {
     "é"
   ]));
   Mocha.test("an object made in JS is read", () => {
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 26, characters 7-14", fromJs["a\nb"], 1);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 27, characters 7-14", fromJs["\"q\""], 2);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 28, characters 7-14", fromJs.A, 3);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 30, characters 7-14", fromJs["a\nb"], 1);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 31, characters 7-14", fromJs["\"q\""], 2);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 32, characters 7-14", fromJs.A, 3);
   });
   Mocha.test("two spellings name one field", () => {
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 31, characters 7-14", object["a\nb"], 1);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 32, characters 7-14", object.A, 3);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 33, characters 7-14", extended.A, 1);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 34, characters 7-14", extended["a\\b"], "x");
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 35, characters 7-14", object["a\nb"], 1);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 36, characters 7-14", object.A, 3);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 37, characters 7-14", extended.A, 1);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 38, characters 7-14", extended["a\\b"], "x");
   });
   Mocha.test("a field is set", () => {
     settable["x\ty"] = 2;
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 38, characters 7-14", keysOf(settable), ["x\ty"]);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 39, characters 7-14", settable["x\ty"], 2);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 42, characters 7-14", keysOf(settable), ["x\ty"]);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 43, characters 7-14", settable["x\ty"], 2);
+  });
+  Mocha.test("a name that looks like a quoted identifier keeps its quotes", () => {
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 46, characters 7-14", keysOf(quoted), [
+      "\\\"__proto__\"",
+      "\\\"y\""
+    ]);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 47, characters 7-14", quoted["\\\"__proto__\""].x, 1);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 48, characters 7-14", quoted["\\\"y\""], 2);
+    settableQuoted["\\\"__proto__\""] = 3;
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 50, characters 7-14", keysOf(settableQuoted), ["\\\"__proto__\""]);
   });
   Mocha.test("the fields of @obj externals are found by their names", () => {
     let made = {
@@ -54,9 +73,9 @@ Mocha.describe("Object_name_escapes_test", () => {
       "Foo-bar": 2,
       "with space": 3
     };
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 43, characters 7-14", made["a\nb"], 1);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 44, characters 7-14", made["Foo-bar"], 2);
-    Test_utils.eq("File \"object_name_escapes_test.res\", line 45, characters 7-14", made["with space"], 3);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 54, characters 7-14", made["a\nb"], 1);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 55, characters 7-14", made["Foo-bar"], 2);
+    Test_utils.eq("File \"object_name_escapes_test.res\", line 56, characters 7-14", made["with space"], 3);
   });
 });
 
@@ -65,6 +84,8 @@ export {
   object,
   fromJs,
   extended,
+  quoted,
+  settableQuoted,
   settable,
 }
 /*  Not a pure module */
