@@ -1,3 +1,3 @@
-- Add `@tailcall` on a call to check that it is lowered to a JavaScript
-  self-recursion loop. If the compiler cannot verify this, it reports warning
-  51. The decorator does not change code generation.
+- Add `@tailcall` to check whether a call compiles to a JavaScript
+  self-recursion loop. Warning 51 fires once if any copy remains an ordinary
+  call. Calls eliminated by inlining are exempt.

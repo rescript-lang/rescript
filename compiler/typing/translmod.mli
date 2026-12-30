@@ -28,7 +28,6 @@ type implementation = {
   flat_make_paths: flat_make_path list;
       (** The nested [make] values of the final signature, which are also
           exported under [flat_export_name] of their path. *)
-  tailcalls: Tailcall_check.expectation list;
 }
 
 val transl_implementation :

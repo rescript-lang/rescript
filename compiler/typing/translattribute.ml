@@ -88,18 +88,18 @@ let check_attribute (e : Typedtree.expression) (({txt; loc}, _) : t) =
     Loc_report.prerr_warning loc (Warnings.Misplaced_attribute txt)
   | _ -> ()
 
-let record_tailcall (e : Typedtree.expression) =
+let get_tailcall (e : Typedtree.expression) =
   match e.exp_desc with
   | Texp_apply _ -> (
     let is_tailcall_attribute (({txt; _}, _) : t) = txt = "tailcall" in
     match find_attribute is_tailcall_attribute e.exp_attributes with
-    | Some ({loc; _}, PStr []) ->
-      Tailcall_check.record ~call_loc:e.exp_loc ~attribute_loc:loc
+    | Some ({loc; _}, PStr []) -> Tailcall_check.create loc
     | Some ({loc; _}, _) ->
       Loc_report.prerr_warning loc
-        (Warnings.Attribute_payload ("tailcall", "It must be empty."))
-    | None -> ())
-  | _ -> ()
+        (Warnings.Attribute_payload ("tailcall", "It must be empty."));
+      None
+    | None -> None)
+  | _ -> None
 
 let check_attribute_on_module (e : Typedtree.module_expr) (({txt; loc}, _) : t)
     =

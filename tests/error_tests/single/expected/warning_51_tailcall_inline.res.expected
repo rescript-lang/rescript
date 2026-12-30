@@ -1,0 +1,14 @@
+
+  [1;33mWarning number 51[0m
+  [36m/.../fixtures/warning_51_tailcall_inline.res[0m:[2m8:19-27[0m
+
+   6 [2m│[0m let twice = (f, x) => {
+   7 [2m│[0m   @inline
+   [1;33m8[0m [2m│[0m   let call = y => [1;33m@tailcall[0m f(y)
+   9 [2m│[0m   call(x) + call(x + 1)
+  10 [2m│[0m }
+
+  This @tailcall call was not compiled to a self-recursion loop.
+For a loop, call the same function directly with no work left afterward.
+For example, use an accumulator instead of adding to the call's result.
+If you intended a regular call, remove @tailcall.
