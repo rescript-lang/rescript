@@ -1,0 +1,1 @@
+- Fix the formatter dropping the re-exported type of an extensible type or an empty record, as in `type e = exn = ..`.
