@@ -149,9 +149,7 @@ let rec is_dotted_path (e : J.expression) =
   match e.expression_desc with
   | Var _ -> true
   | Static_index (obj, name, _) ->
-    Js_dump_property.obj_property_no_need_quot
-      (Ext_ident.unwrap_uppercase_exotic name)
-    && is_dotted_path obj
+    Js_dump_property.obj_property_no_need_quot name && is_dotted_path obj
   | _ -> false
 
 let is_jsx_tag (tag : J.expression) =
@@ -169,8 +167,7 @@ let is_jsx_tag (tag : J.expression) =
     is_jsx_value_name (printed_ident_name id)
   | Var (Qualified ({kind = Ml | Runtime}, Some _)) -> true
   | Var (Qualified ({kind = External _}, Some name)) ->
-    Js_dump_property.obj_property_no_need_quot
-      (Ext_ident.unwrap_uppercase_exotic name)
+    Js_dump_property.obj_property_no_need_quot name
   | Static_index _ -> is_dotted_path tag
   | _ -> false
 
@@ -183,10 +180,7 @@ let jsx_printable ~tag ~spread ~props ~(children : J.expression list option)
      into one compiled without preserve mode *)
   !((Clflags.current ()).jsx_preserve)
   && (is_empty_fragment ~fragment ~spread ~props ~key || is_jsx_tag tag)
-  && List.for_all
-       (fun (name, _) ->
-         is_jsx_attribute_name (Ext_ident.unwrap_uppercase_exotic name))
-       props
+  && List.for_all (fun (name, _) -> is_jsx_attribute_name name) props
   &&
   (* JSX makes [children] an array exactly when there are several children *)
   match children with
@@ -1495,10 +1489,7 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
             P.string f "}";
             cxt);
         ])
-    @ List.map
-        (fun (name, value) ->
-          print_attribute (Ext_ident.unwrap_uppercase_exotic name) value)
-        props
+    @ List.map (fun (name, value) -> print_attribute name value) props
   in
   let print_child _level cxt f (child : J.expression) =
     let bare = is_printable_jsx child in

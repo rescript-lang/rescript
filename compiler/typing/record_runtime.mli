@@ -17,6 +17,11 @@
 
 val declaration_name : Types.label_declaration -> string
 
+val property_name : Types.label_declaration -> string
+(** The name of the field's property in the generated JavaScript:
+    {!declaration_name}, but without the quotes that an identifier that starts
+    with an uppercase letter keeps, as in [\"Name"] *)
+
 val is_array : Types.label_declaration list -> bool
 (** Whether the fields have the runtime names ["0"], ["1"], ... in declaration
     order, so the record is represented as a JavaScript array. *)
