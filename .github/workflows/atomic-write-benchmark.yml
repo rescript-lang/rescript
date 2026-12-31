@@ -1,4 +1,4 @@
-name: Atomic artifact write benchmark (experiment)
+name: Atomic artifact write original scalability benchmark
 on:
   push:
     branches: [resi/atomic-write-benchmark]
@@ -39,7 +39,7 @@ jobs:
           opam exec -- ocamlopt -version
       - name: Build-system unit tests (candidate)
         run: opam exec -- make -C tests/build_tests unit
-      - name: Checkout public packed benchmark
+      - name: Checkout public original scalability benchmark
         uses: actions/checkout@v7
         with:
           repository: fhammerschmidt/rescript-bun-aot-lab
@@ -49,20 +49,20 @@ jobs:
       - name: Install exact workload toolchain
         working-directory: scalability-lab/benchmarks/scalability
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Run paired clean and incremental build benchmark
+      - name: Run original three-size ReScript and TS7 scalability comparison
         shell: bash
         run: |
-          node tests/build_tests/atomic-write-benchmark.mjs \
+          node tests/build_tests/atomic-write-original-scale.mjs \
             "$PWD/scalability-lab/benchmarks/scalability" \
             "$RUNNER_TEMP/baseline-rescript.exe" \
             "$RUNNER_TEMP/candidate-rescript.exe" \
-            "$RUNNER_TEMP/atomic-write-results"
+            "$RUNNER_TEMP/atomic-write-original-results"
       - name: Upload raw benchmark results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: atomic-write-results
+          name: atomic-write-original-results
           path: |
-            ${{ runner.temp }}/atomic-write-results/results.json
-            ${{ runner.temp }}/atomic-write-results/partial.json
+            ${{ runner.temp }}/atomic-write-original-results/results.json
+            ${{ runner.temp }}/atomic-write-original-results/partial.json
           if-no-files-found: warn
