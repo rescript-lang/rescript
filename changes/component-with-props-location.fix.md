@@ -1,0 +1,3 @@
+- Fix `rescript-tools reanalyze` reporting every component defined with `@react.componentWithProps` as dead, even when it is used.
+- Fix editor hover, go to definition and references not finding a component defined with `@react.componentWithProps` from its uses.
+- Fix the "unused value" warning of a component defined with `@react.componentWithProps` not saying where the component is.

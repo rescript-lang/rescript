@@ -4,8 +4,7 @@
 module WithProps = {
   type props = {name: string}
 
-  // Uses of a component with `componentWithProps` are not counted yet
-  @live @jsx.componentWithProps
+  @jsx.componentWithProps
   let make = async (props: props) => AsyncJsxModuleRuntime.string(props.name)
 }
 
