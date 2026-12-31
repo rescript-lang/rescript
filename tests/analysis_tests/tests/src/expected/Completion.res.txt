@@ -1675,6 +1675,16 @@ Path As
     "kind": 9,
     "label": "AstDict",
     "tags": []
+  },
+  {
+    "data": {
+      "modulePath": "AstPolyVariant",
+      "filePath": "src/Completion.res"
+    },
+    "detail": "module AstPolyVariant",
+    "kind": 9,
+    "label": "AstPolyVariant",
+    "tags": []
   }
 ]
 

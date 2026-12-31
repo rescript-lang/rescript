@@ -79,7 +79,8 @@ let untype typed =
         | None -> []
         | Some p -> [loop p]
       in
-      mkpat (Ppat_variant (label, mknoloc args))
+      mkpat
+        (Ppat_variant (String_literal.string_from_semantic label, mknoloc args))
     | Tpat_record (subpatterns, closed_flag, rest) ->
       let fields, saw_optional_rewrite =
         List.fold_right

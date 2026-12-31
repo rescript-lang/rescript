@@ -426,7 +426,8 @@ module Expand_catch_all_for_variants = struct
           when mode = `option ->
           find_all_constructor_names ~mode ~constructor_names payload
         | Ppat_construct ({txt}, _) -> Longident.last txt :: constructor_names
-        | Ppat_variant (name, _) -> name :: constructor_names
+        | Ppat_variant (name, _) ->
+          String_literal.string_semantic name :: constructor_names
         | Ppat_or (a, b) ->
           find_all_constructor_names ~mode ~constructor_names a
           @ find_all_constructor_names ~mode ~constructor_names b

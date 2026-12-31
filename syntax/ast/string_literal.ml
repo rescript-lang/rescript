@@ -1,16 +1,25 @@
 (* [source] is the original literal body and [semantic] is exactly what
-   JavaScript evaluates that body to. [Invalid_source] is confined by the
-   interface to ordinary-string parser recovery. *)
+   JavaScript evaluates that body to. Most literals have no escape: [Plain] has
+   the one string that is both, which takes less space in every tree. Build
+   them with [valid], so that equal literals have the same form.
+   [Invalid_source] is confined by the interface to ordinary-string parser
+   recovery. *)
 type payload =
+  | Plain of string
   | Valid of {source: string; semantic: string}
   | Invalid_source of string
+
+let valid ~source ~semantic =
+  if String.equal source semantic then Plain source
+  else Valid {source; semantic}
+
 type string_literal = payload
 type template_segment = payload
 
 let payload_source = function
-  | Valid {source} | Invalid_source source -> source
+  | Plain source | Valid {source} | Invalid_source source -> source
 let payload_semantic = function
-  | Valid {semantic} -> semantic
+  | Plain semantic | Valid {semantic} -> semantic
   | Invalid_source _ -> ""
 
 let string_source (literal : string_literal) = payload_source literal
@@ -212,8 +221,13 @@ let decode_js_escapes_with ~normalize_template_line_endings s =
   in
   loop 0
 
-let decode_js_escapes =
-  decode_js_escapes_with ~normalize_template_line_endings:false
+(* Most strings and nearly all names have no escape, and are their own value *)
+let is_own_value source =
+  (not (String.contains source '\\')) && is_valid_utf8 source
+
+let decode_js_escapes s =
+  if is_own_value s then Some s
+  else decode_js_escapes_with ~normalize_template_line_endings:false s
 
 let decode_js_template_escapes =
   decode_js_escapes_with ~normalize_template_line_endings:true
@@ -287,32 +301,46 @@ let encode_raw_template_source source =
 
 type encode_js_mode = String | Template
 
+let needs_escape mode = function
+  | '\000' .. '\031' | '\127' | '\\' -> true
+  | '"' -> mode = String
+  | '`' | '$' -> mode = Template
+  | _ -> false
+
+let rec has_nothing_to_escape mode s index =
+  index = String.length s
+  || (not (needs_escape mode (String.unsafe_get s index)))
+     && has_nothing_to_escape mode s (index + 1)
+
 let encode_js mode s =
-  let buf = Buffer.create (String.length s) in
-  String.iter
-    (function
-      | '\b' -> Buffer.add_string buf {e|\b|e}
-      | '\012' -> Buffer.add_string buf {e|\f|e}
-      | '\n' -> Buffer.add_string buf {e|\n|e}
-      | '\r' -> Buffer.add_string buf {e|\r|e}
-      | '\t' -> Buffer.add_string buf {e|\t|e}
-      | '\011' -> Buffer.add_string buf {e|\v|e}
-      | '\\' -> Buffer.add_string buf {e|\\|e}
-      | ('\000' .. '\031' | '\127') as c ->
-        Buffer.add_string buf (Printf.sprintf {e|\x%02X|e} (Char.code c))
-      | '"' as c -> (
-        match mode with
-        | String -> Buffer.add_string buf {e|\"|e}
-        | Template -> Buffer.add_char buf c)
-      | ('`' | '$') as c -> (
-        match mode with
-        | String -> Buffer.add_char buf c
-        | Template ->
-          Buffer.add_char buf '\\';
-          Buffer.add_char buf c)
-      | c -> Buffer.add_char buf c)
-    s;
-  Buffer.contents buf
+  (* Most strings and nearly all names have nothing to escape: don't copy them *)
+  if has_nothing_to_escape mode s 0 then s
+  else
+    let buf = Buffer.create (String.length s) in
+    String.iter
+      (function
+        | '\b' -> Buffer.add_string buf {e|\b|e}
+        | '\012' -> Buffer.add_string buf {e|\f|e}
+        | '\n' -> Buffer.add_string buf {e|\n|e}
+        | '\r' -> Buffer.add_string buf {e|\r|e}
+        | '\t' -> Buffer.add_string buf {e|\t|e}
+        | '\011' -> Buffer.add_string buf {e|\v|e}
+        | '\\' -> Buffer.add_string buf {e|\\|e}
+        | ('\000' .. '\031' | '\127') as c ->
+          Buffer.add_string buf (Printf.sprintf {e|\x%02X|e} (Char.code c))
+        | '"' as c -> (
+          match mode with
+          | String -> Buffer.add_string buf {e|\"|e}
+          | Template -> Buffer.add_char buf c)
+        | ('`' | '$') as c -> (
+          match mode with
+          | String -> Buffer.add_char buf c
+          | Template ->
+            Buffer.add_char buf '\\';
+            Buffer.add_char buf c)
+        | c -> Buffer.add_char buf c)
+      s;
+    Buffer.contents buf
 
 let encode_js_string = encode_js String
 
@@ -321,24 +349,26 @@ let encode_js_string = encode_js String
 let encode_js_template = encode_js Template
 
 let string_from_source source : string_literal option =
-  match decode_js_escapes source with
-  | Some semantic -> Some (Valid {source; semantic})
-  | None -> None
+  if is_own_value source then Some (Plain source)
+  else
+    match decode_js_escapes source with
+    | Some semantic -> Some (valid ~source ~semantic)
+    | None -> None
 
 let string_from_semantic semantic : string_literal =
   let semantic = normalize_semantic semantic in
-  Valid {source = encode_js_string semantic; semantic}
+  valid ~source:(encode_js_string semantic) ~semantic
 
 let invalid_string_for_recovery source : string_literal = Invalid_source source
 
 let template_from_source source : template_segment option =
   match decode_js_template_escapes source with
-  | Some semantic -> Some (Valid {source; semantic})
+  | Some semantic -> Some (valid ~source ~semantic)
   | None -> None
 
 let template_from_semantic semantic : template_segment =
   let semantic = normalize_semantic semantic in
-  Valid {source = encode_js_template semantic; semantic}
+  valid ~source:(encode_js_template semantic) ~semantic
 
 let concat_template segments =
   let source = String.concat "" (List.map template_source segments) in
@@ -347,7 +377,7 @@ let concat_template segments =
      boundary, most notably by creating an unescaped [${]. Preserve the joined
      spelling only if decoding it still produces the joined semantic value. *)
   match decode_js_template_escapes source with
-  | Some decoded when decoded = semantic -> Valid {source; semantic}
+  | Some decoded when decoded = semantic -> valid ~source ~semantic
   | _ -> template_from_semantic semantic
 
 let encode_char_source codepoint =

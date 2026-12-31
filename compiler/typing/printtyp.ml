@@ -1369,21 +1369,25 @@ let explanation unif t3 t4 ppf =
        Types for field @{<info>\"%s\"@} are incompatible:@,\
        Field @{<info>\"%s\"@} in the passed object has type @{<error>%a@}, but \
        is expected to have type @{<info>%a@}."
-      l l type_expr f1 type_expr f2
+      (String_literal.encode_js_string l)
+      (String_literal.encode_js_string l)
+      type_expr f1 type_expr f2
   | (Tnil | Tconstr _), Tfield {name = l; typ = f1} ->
     fprintf ppf
       "@,\
        @,\
        @[The first object is expected to have a field @{<info>\"%s\"@} of type \
        @{<info>%a@}, but it does not.@]"
-      l type_expr f1
+      (String_literal.encode_js_string l)
+      type_expr f1
   | Tfield {name = l; typ = f1}, (Tnil | Tconstr _) ->
     fprintf ppf
       "@,\
        @,\
        @[The second object is expected to have a field @{<info>\"%s\"@} of \
        type @{<info>%a@}, but it does not.@]"
-      l type_expr f1
+      (String_literal.encode_js_string l)
+      type_expr f1
   | Tnil, Tconstr _ | Tconstr _, Tnil ->
     fprintf ppf
       "@,@[The %s object type has an abstract row, it cannot be closed@]"

@@ -37,7 +37,7 @@ let create_polyvariant_case (label, attributes) =
       | Some (_, IntPayload i) -> IntLabel i
       | Some (_, StringPayload as_label) ->
         StringLabel (Emit_text.escape_string_contents as_label)
-      | _ -> if is_number label then IntLabel label else StringLabel label);
+      | _ -> label_js_of_polyvar label);
   }
 
 let create_variant_case = function

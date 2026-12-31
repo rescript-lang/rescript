@@ -1072,8 +1072,9 @@ and walk_expression expr t comments =
   | Pexp_object_literal fields ->
     walk_list
       (List.map
-         (fun ((s : string Asttypes.loc), e) ->
-           ExprRecordRow (Location.mkloc (Longident.Lident s.txt) s.loc, e))
+         (fun ((s : String_literal.string_literal Asttypes.loc), e) ->
+           let name = Longident.Lident (String_literal.string_source s.txt) in
+           ExprRecordRow (Location.mkloc name s.loc, e))
          fields)
       t comments
   | Pexp_extension extension -> walk_extension extension t comments

@@ -726,11 +726,11 @@ let transl_declaration ~type_record_as_object env sdecl id =
           (* Only a spread present: treat as object type (syntax ambiguity). *)
           type_record_as_object := true;
           let fields =
-            List.map
+            List.filter_map
               (fun ld ->
                 match ld.pld_name.txt with
-                | "..." -> Parsetree.Oinherit ld.pld_type
-                | _ -> Otag (ld.pld_name, ld.pld_attributes, ld.pld_type))
+                | "..." -> Some (Parsetree.Oinherit ld.pld_type)
+                | _ -> None)
               lbls_
           in
           let sdecl =
@@ -2313,7 +2313,8 @@ let explain_unbound_single ppf tv ty =
       explain_unbound ppf tv tl
         (fun (f : Ctype.field_info) -> f.f_typ)
         "field"
-        (fun (f : Ctype.field_info) -> f.f_name ^ ": ")
+        (fun (f : Ctype.field_info) ->
+          String_literal.encode_js_string f.f_name ^ ": ")
   | Tvariant row ->
     let row = Btype.row_repr row in
     if row.row_more == tv then trivial ty
@@ -2326,7 +2327,7 @@ let explain_unbound_single ppf tv ty =
           | Reither (_, tl, _, _) -> Btype.newgenty (Ttuple tl)
           | _ -> Btype.newgenty (Ttuple []))
         "case"
-        (fun (lab, _) -> "`" ^ lab ^ " of ")
+        (fun (lab, _) -> Res_printer.polyvar_ident_to_string lab ^ " of ")
   | _ -> trivial ty
 
 let tys_of_constr_args = function

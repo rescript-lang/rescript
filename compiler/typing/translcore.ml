@@ -1267,11 +1267,6 @@ let transl_marked_result (e : expression) (lam : Lambda.t) =
     Lambda.apply ~result_not_nested:true ap_func ap_args ap_loc
   | _ -> lam
 
-(* The name of an object field is still the source between its quotes, or a
-   quoted identifier from a PPX, whose quotes the property doesn't have *)
-let object_property_name (name : string Location.loc) =
-  Ext_ident.unwrap_uppercase_exotic name.txt
-
 let rec transl_exp e =
   Builtin_attributes.replay_warning_scope (exp_warning_attributes e) (fun () ->
       List.iter (Translattribute.check_attribute e) e.exp_attributes;
@@ -1619,8 +1614,7 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
       List.map
         (fun ((s : string Asttypes.loc), _) ->
           {
-            External_arg_spec.obj_arg_label =
-              External_arg_spec.obj_label (object_property_name s);
+            External_arg_spec.obj_arg_label = External_arg_spec.obj_label s.txt;
             obj_arg_type = External_arg_spec.Nothing;
           })
         fields
@@ -1629,13 +1623,9 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
       ~args:(List.map (fun (_, field) -> transl_exp field) fields)
       e.exp_loc
   | Texp_object_get (expr, nm) ->
-    prim
-      ~primitive:(Pjs_object_get (object_property_name nm))
-      ~args:[transl_exp expr]
-      e.exp_loc
+    prim ~primitive:(Pjs_object_get nm.txt) ~args:[transl_exp expr] e.exp_loc
   | Texp_object_set (expr, nm, value) ->
-    prim
-      ~primitive:(Pjs_object_set (object_property_name nm))
+    prim ~primitive:(Pjs_object_set nm.txt)
       ~args:[transl_exp expr; transl_exp value]
       e.exp_loc
   | Texp_letmodule (id, _loc, modl, body) ->

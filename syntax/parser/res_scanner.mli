@@ -21,6 +21,10 @@ type t = {
    it, and the formatter keeps it. *)
 val byte_order_mark : string -> string
 
+(* The name of a quoted identifier, without the [\"..."] that the scanner keeps
+   around the ones that start with an uppercase letter *)
+val unwrap_uppercase_exotic : string -> string
+
 val make : filename:string -> string -> t
 val position : t -> Lexing.position
 

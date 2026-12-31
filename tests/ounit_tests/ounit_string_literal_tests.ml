@@ -376,6 +376,102 @@ let tagged_payload tag source =
         (Ast_helper.Exp.tagged_template tag [located_string source] []);
     ]
 
+(* Equal literals compare equal, however they were built: the parser and the
+   conversions from and to the v0 AST rely on it *)
+let test_equal_literals_have_one_form _ =
+  let from_source source =
+    match String_literal.string_from_source source with
+    | Some literal -> literal
+    | None -> OUnit.assert_failure ("invalid source: " ^ source)
+  in
+  List.iter
+    (fun (source, semantic) ->
+      let literal = from_source source in
+      OUnit.assert_equal ~printer:(Printf.sprintf "%S") source
+        (String_literal.string_source literal);
+      OUnit.assert_equal ~printer:(Printf.sprintf "%S") semantic
+        (String_literal.string_semantic literal);
+      OUnit.assert_bool ("one form of " ^ source)
+        (literal = String_literal.string_from_semantic semantic))
+    [("", ""); ("name", "name"); ("é😀", "é😀"); ({|a\nb|}, "a\nb")];
+  (* A source without escapes that isn't the canonical spelling is kept *)
+  let quote = from_source {|a"b|} in
+  OUnit.assert_equal {|a"b|} (String_literal.string_source quote);
+  OUnit.assert_equal {|a"b|} (String_literal.string_semantic quote);
+  OUnit.assert_equal {|a\"b|}
+    (String_literal.string_source (String_literal.string_from_semantic {|a"b|}));
+  (* Without escapes, but malformed *)
+  OUnit.assert_equal None (String_literal.string_from_source "a\xffb")
+
+let test_encoding_copies_only_to_escape _ =
+  List.iter
+    (fun semantic ->
+      let source =
+        String_literal.string_source
+          (String_literal.string_from_semantic semantic)
+      in
+      OUnit.assert_bool ("not copied: " ^ semantic) (source == semantic))
+    [""; "name"; "é😀"; "a`$b"];
+  (* The check for characters to escape has to agree with the encoder *)
+  for code = 0 to 127 do
+    let semantic = "a" ^ String.make 1 (Char.chr code) in
+    let assert_decodes kind decoded =
+      OUnit.assert_equal
+        ~msg:(Printf.sprintf "%s with character %d" kind code)
+        (Some semantic) decoded
+    in
+    assert_decodes "string"
+      (String_literal.decode_js_escapes
+         (String_literal.encode_js_string semantic));
+    assert_decodes "template"
+      (String_literal.decode_js_template_escapes
+         (String_literal.template_source
+            (String_literal.template_from_semantic semantic)))
+  done;
+  OUnit.assert_equal ~printer:(Printf.sprintf "%S") {|\x00\x1F\x7F|}
+    (String_literal.encode_js_string "\000\031\127")
+
+let contains_text text fragment =
+  let text_length = String.length text in
+  let fragment_length = String.length fragment in
+  let rec from index =
+    index + fragment_length <= text_length
+    && (String.sub text index fragment_length = fragment || from (index + 1))
+  in
+  from 0
+
+(* [-dparsetree] prints names as they are spelled in the source *)
+let test_names_in_the_parse_tree_dump _ =
+  let source =
+    {|let o = {"\u0041": 1}
+let read = o["\u0042"]
+let write = () => o["\u0043"] = 1
+type o = {"\u0044": int}
+let f = x => switch x { | #"\u0045" => #"\u0046" }
+type t = [< #"\u0047" > #"\u0047"]
+|}
+  in
+  let parsed =
+    Res_driver.parse_implementation_from_source ~display_filename:"Names.res"
+      ~source
+  in
+  OUnit.assert_bool "the source is valid" (not parsed.invalid);
+  let dump = Format.asprintf "%a" Printast.implementation parsed.parsetree in
+  List.iter
+    (fun expected ->
+      OUnit.assert_bool
+        (expected ^ " is in the dump:\n" ^ dump)
+        (contains_text dump expected))
+    [
+      {|field "\u0041"|};
+      {|Pexp_object_get "\u0042"|};
+      {|Pexp_object_set "\u0043"|};
+      {|method \u0044|};
+      {|Ppat_variant "\u0045"|};
+      {|Pexp_variant "\u0046"|};
+      {|Rtag "\u0047" true|};
+    ]
+
 let suites =
   __FILE__
   >::: [
@@ -387,6 +483,10 @@ let suites =
          ( "semantic strings get canonical source spelling" >:: fun _ ->
            assert_encoded ~semantic:"\b\012\n\r\t\011\000\"\\😀"
              ~expected:{|\b\f\n\r\t\v\x00\"\\😀|} );
+         "equal literals have one form" >:: test_equal_literals_have_one_form;
+         "encoding copies only to escape"
+         >:: test_encoding_copies_only_to_escape;
+         "names in the parse tree dump" >:: test_names_in_the_parse_tree_dump;
          ( "escaped punctuation and non-escapes" >:: fun _ ->
            assert_decoded ~encoded:{|\\\"\'\ \$\`\a|} ~expected:{|\"' $`a|};
            assert_decoded ~encoded:"\\é" ~expected:"é" );

@@ -7,10 +7,28 @@ type variant =
 type \"UppercaseVariant" = | @as("Illegal\"Name") IllegalName
 
 @genType
-type polymorphicVariant = [#"Illegal\"Name"]
+type polymorphicVariant = [#"Illegal\"Name" | #"line\nbreak" | #"\u0041"]
 
 @genType
-type object_ = {"normalField": int, "escape\"me": int}
+type polymorphicVariantWithPayload = [#"line\nbreak"(int) | #"\"q\""(string) | #"back\\slash"]
+
+@genType
+let polymorphicVariant = (x: [#"line\nbreak" | #"\u0041"]) => x
+
+@genType
+let polymorphicVariantWithPayload = (x: [#"line\nbreak"(int) | #"\"q\""]) => x
+
+@genType
+type numericVariantWithPayload = [#1 | #"\u0032" | #3(int) | #"04"(string)]
+
+@genType
+let numericVariantWithPayload = (x: [#1 | #"\u0032" | #3(int) | #"04"(string)]) => x
+
+@genType
+type object_ = {"normalField": int, "escape\"me": int, "line\nbreak": int, "\u0041": int}
+
+@genType
+let object_ = {"escape\"me": 1, "line\nbreak": 2, "\u0041": 3}
 
 @genType
 type record = {
