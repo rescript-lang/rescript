@@ -100,20 +100,35 @@ let tests =
       let atomic = Filename.concat root "atomic" in
       write_file atomic "previous";
       if not Sys.win32 then Unix.chmod atomic 0o640;
-      File_util.write_file_atomic ~ensure_parent:false atomic "replacement";
+      let replacement = "replacement\000\r\n\255" in
+      File_util.write_file_atomic ~ensure_parent:false atomic replacement;
       check
-        (File_util.read_file atomic = "replacement")
+        (File_util.read_file atomic = replacement)
         "atomic writes should publish the complete replacement";
       if not Sys.win32 then
         check
           ((Unix.stat atomic).Unix.st_perm = 0o644)
           "atomic replacement should publish world-readable permissions";
-      check
-        (Sys.readdir root |> Array.to_list
-        |> List.for_all (fun name ->
+      let no_atomic_temps () =
+        Sys.readdir root
+        |> Array.for_all (fun name ->
             not (String.starts_with ~prefix:File_util.atomic_write_prefix name))
-        )
+      in
+      check (no_atomic_temps ())
         "successful atomic writes should not leave temporary files";
+      let directory = Filename.concat root "atomic-directory" in
+      Unix.mkdir directory 0o755;
+      check
+        (try
+           File_util.write_file_atomic directory replacement;
+           false
+         with Sys_error _ | Unix.Unix_error _ -> true)
+        "atomic writes should reject a destination directory";
+      check (Sys.is_directory directory)
+        "failed atomic replacement should preserve the destination";
+      check (no_atomic_temps ())
+        "failed atomic writes should not leave temporary files";
+      Unix.rmdir directory;
       if (not Sys.win32) && Sys.file_exists "/dev/full" then
         check
           (try
