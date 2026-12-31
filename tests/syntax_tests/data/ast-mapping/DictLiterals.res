@@ -13,3 +13,6 @@ let spreadDictLiteral = dict{"a": 1, ...dict{"b": 2}}
 let spreadDictLiterals = dict{...dict{"b": 2}, "c": 3, ...dict{"d": 4, ...dict{}}}
 let userMake = Primitive_dict.make([("a", 1)])
 let userSpread = Primitive_dict.spread(Primitive_dict.make([]), [d])
+let escapes = dict{"a\nb": 1, "\"q\"": 2, "\u0041": 3, "é": 4}
+let escapesSpread = dict{"a\tb": 1, ...a, "\\": 2}
+let escapesPunned = dict{"a\nb"}

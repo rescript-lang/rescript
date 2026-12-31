@@ -40,6 +40,10 @@ module L = Js_dump_lit
    ]}
 *)
 
+(* The names printed here are the names of the properties. They can come from a
+   string, such as a dict key, so a name that looks like a quoted identifier
+   [\"Name"] is not one: identifiers lose their quotes before they get here. *)
+
 (** used in printing keys 
     {[
       {"x" : x};;
@@ -68,7 +72,6 @@ let obj_property_no_need_quot s =
     ]}
 *)
 let property_access f s =
-  let s = Ext_ident.unwrap_uppercase_exotic s in
   if obj_property_no_need_quot s then (
     P.string f L.dot;
     P.string f s)
@@ -88,6 +91,5 @@ let property_key (s : J.property_name) : string =
      and may occur only once in it *)
   | Lit "__proto__" -> {|["__proto__"]|}
   | Lit s ->
-    let s = Ext_ident.unwrap_uppercase_exotic s in
     if obj_property_no_need_quot s then s else Js_dump_string.escape_to_string s
   | Symbol_name -> {|[Symbol.for("name")]|}

@@ -2012,7 +2012,8 @@ module Conv = struct
              (List.map
                 (fun (_, lbl, p, optional) ->
                   {
-                    pdp_key = mknoloc lbl.lbl_name;
+                    pdp_key =
+                      mknoloc (String_literal.string_from_semantic lbl.lbl_name);
                     pdp_pattern = loop p;
                     pdp_optional = optional;
                   })
@@ -2023,7 +2024,11 @@ module Conv = struct
              (List.map
                 (fun {tdp_key; tdp_pattern; tdp_optional} ->
                   {
-                    pdp_key = tdp_key;
+                    pdp_key =
+                      {
+                        tdp_key with
+                        txt = String_literal.string_from_semantic tdp_key.txt;
+                      };
                     pdp_pattern = loop tdp_pattern;
                     pdp_optional = tdp_optional;
                   })

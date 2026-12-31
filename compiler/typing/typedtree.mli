@@ -114,7 +114,7 @@ and pattern_desc =
          *)
 
 and dict_pattern_entry = {
-  tdp_key: string loc;
+  tdp_key: string loc;  (** The decoded value, not the source spelling *)
   tdp_pattern: pattern;
       (** Matches the key's value as an option, [None] when the key is absent:
           [Some(P)] for ["k": P], and [P] itself for ["k": ?P] *)

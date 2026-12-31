@@ -14,3 +14,19 @@ Source:
     )
 )
 
+Dump AST src/AstDict.res 6:4
+
+Source:
+// let dict{"a\nb": ?x, "c": ?_} = other
+//  ^ast
+
+<*>Pstr_value(
+  value:
+    <*>Ppat_dict(
+      a\nb: Ppat_var(x)
+      c: Ppat_any
+    )
+  expr:
+    Pexp_ident:other
+)
+
