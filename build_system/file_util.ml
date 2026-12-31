@@ -104,9 +104,9 @@ let atomic_write_prefix = ".rescript-write-"
 
 let write_file_atomic ?(ensure_parent = true) path contents =
   if ensure_parent then ensure_dir (Filename.dirname path);
-  let candidate =
-    Filename.temp_file ~temp_dir:(Filename.dirname path) atomic_write_prefix
-      ".tmp"
+  let candidate, channel =
+    Filename.open_temp_file ~mode:[Open_binary]
+      ~temp_dir:(Filename.dirname path) atomic_write_prefix ".tmp"
   in
   let published = ref false in
   Fun.protect
@@ -114,8 +114,10 @@ let write_file_atomic ?(ensure_parent = true) path contents =
       if not !published then
         try Sys.remove candidate with Sys_error _ | Unix.Unix_error _ -> ())
     (fun () ->
-      Unix.chmod candidate 0o644;
-      write_file candidate contents;
+      with_output_channel channel (fun channel ->
+          Unix.chmod candidate 0o644;
+          Build_file_store.forget candidate;
+          output_string channel contents);
       Build_file_store.forget path;
       Sys.rename candidate path;
       published := true)
