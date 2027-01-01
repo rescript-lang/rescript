@@ -10,7 +10,10 @@ const original = await fs.readFile(configPath, "utf8");
 const config = JSON.parse(original);
 const output = name => fs.readFile(path.join(dir, "src", name), "utf8");
 const setFlags = async flags =>
-  fs.writeFile(configPath, JSON.stringify({ ...config, "compiler-flags": flags }, null, 2) + "\n");
+  fs.writeFile(
+    configPath,
+    JSON.stringify({ ...config, "compiler-flags": flags }, null, 2) + "\n",
+  );
 const i32 = 'import("@pocketjs/framework/solid/std").i32';
 const f64 = 'import("@pocketjs/framework/solid/std").f64';
 
@@ -33,7 +36,10 @@ try {
   assert(flavored.includes("readonly scale: " + f64));
   assert(flavored.includes("undefined | " + i32));
   assert(flavoredDivision.includes("Primitive_int.div"));
-  assert.equal(flavored.replaceAll(i32, "number").replaceAll(f64, "number"), baseline);
+  assert.equal(
+    flavored.replaceAll(i32, "number").replaceAll(f64, "number"),
+    baseline,
+  );
   assert.equal(flavoredDivision.replaceAll(i32, "number"), baselineDivision);
 
   // The host may use native integer types, but ordinary JS semantics must
@@ -41,7 +47,11 @@ try {
   const actual = await import("./src/Counter.res.ts");
   assert.equal(actual.increment(2147483647), -2147483648);
   assert.equal(actual.half(3.0), 1.5);
-  assert.deepEqual(actual.step(actual.initial()), {count: 1, scale: 0.5, enabled: true});
+  assert.deepEqual(actual.step(actual.initial()), {
+    count: 1,
+    scale: 0.5,
+    enabled: true,
+  });
   assert.equal(actual.read(undefined), 0);
   assert.equal(actual.read(5), 5);
   const division = await import("./src/CheckedDivision.res.ts");
