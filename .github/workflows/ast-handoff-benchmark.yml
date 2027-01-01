@@ -1,0 +1,108 @@
+name: Parsed AST handoff scalability benchmark
+on:
+  push:
+    branches: [resi/parsed-ast-handoff-benchmark]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      DUNE_PROFILE: static
+      BASE: 2f1d04cf343476645213b50f1557610d50dcb4c9
+      CANDIDATE: b5ba129c3153d00f1a52ab65c8f82c1e3acbd486
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Pin the exact PR head and parent
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cp tests/build_tests/ast-handoff-packed-scale.mjs "$RUNNER_TEMP/packed-benchmark.mjs"
+          cp tests/build_tests/ast-handoff-original-scale.mjs "$RUNNER_TEMP/original-benchmark.mjs"
+          git fetch --depth=2 origin "$CANDIDATE"
+          test "$(git rev-parse "$CANDIDATE^")" = "$BASE"
+          git diff --stat "$BASE" "$CANDIDATE"
+          git checkout --detach "$BASE"
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-linux-dependencies
+      - uses: ./.github/actions/setup-ocaml
+        with:
+          compiler: ocaml-variants.5.5.2+options,ocaml-option-static
+          os: ubuntu-26.04
+          cache-prefix: opam-env-v9
+      - name: Build exact parent and exact candidate
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          opam exec -- dune build --profile static --display quiet build_system/rescript.exe
+          cp _build/default/build_system/rescript.exe "$RUNNER_TEMP/baseline-rescript.exe"
+          git checkout --detach "$CANDIDATE"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          opam exec -- dune build --profile static --display quiet
+          cp _build/default/build_system/rescript.exe "$RUNNER_TEMP/candidate-rescript.exe"
+          cp packages/@rescript/linux-x64/bin/bsc.exe "$RUNNER_TEMP/bsc.exe"
+          sha256sum "$RUNNER_TEMP/"{baseline-rescript,candidate-rescript,bsc}.exe
+          if cmp -s "$RUNNER_TEMP/baseline-rescript.exe" "$RUNNER_TEMP/candidate-rescript.exe"; then exit 1; fi
+          opam exec -- ocamlopt -version
+      - name: Build matching runtime (shared source and binary artifact format)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          yarn workspace @rescript/runtime build
+          node -e 'const fs=require("fs"), d="packages/@rescript/runtime/lib/rescript";const cmi=fs.readdirSync(d).filter(f=>f.endsWith(".cmi"));if(!cmi.length)process.exit(1);const magic=fs.readFileSync(d+"/"+cmi[0]).subarray(0,9).toString();console.log("Matching runtime CMI magic",magic);if(magic!=="ResCmi041")process.exit(1)'
+      - name: Compiler/request and build-system unit tests (exact candidate)
+        run: |
+          opam exec -- node scripts/test.js -ounit
+          opam exec -- make -C tests/build_tests unit
+      - name: Checkout exact public benchmark
+        uses: actions/checkout@v7
+        with:
+          repository: fhammerschmidt/rescript-bun-aot-lab
+          ref: 612d1d2bc2b067534f086104ce0dd4eeb9a5b5c3
+          path: scalability-lab
+          persist-credentials: false
+      - name: Install workload toolchain and exact matching runtime
+        shell: bash
+        run: |
+          set -euxo pipefail
+          LAB="$PWD/scalability-lab/benchmarks/scalability"
+          (cd "$LAB" && npm ci --ignore-scripts --no-audit --no-fund)
+          RUNTIME="$LAB/node_modules/@rescript/runtime"
+          rm -rf "$RUNTIME/lib/rescript"
+          cp -a packages/@rescript/runtime/lib/rescript "$RUNTIME/lib/rescript"
+          rm -f "$RUNTIME/lib/rescript/compiler-info.json"
+          find "$RUNTIME/lib/rescript" -maxdepth 1 -type f \( -name '*.ast' -o -name '*.iast' \) -delete
+          cp "$RUNNER_TEMP/bsc.exe" "$LAB/node_modules/@rescript/linux-x64/bin/bsc.exe"
+          chmod +x "$LAB/node_modules/@rescript/linux-x64/bin/bsc.exe"
+          echo "Baseline and candidate use the same runtime built from exact candidate source; identical runtime source on parent and head."
+      - name: Run exact AST handoff original three-size ReScript and TS7 comparison
+        shell: bash
+        run: |
+          node "$RUNNER_TEMP/original-benchmark.mjs" \
+            "$PWD/scalability-lab/benchmarks/scalability" \
+            "$RUNNER_TEMP/baseline-rescript.exe" \
+            "$RUNNER_TEMP/candidate-rescript.exe" \
+            "$RUNNER_TEMP/ast-handoff-original"
+      - name: Run exact PR fixed-workload comparison
+        shell: bash
+        run: |
+          node "$RUNNER_TEMP/packed-benchmark.mjs" \
+            "$PWD/scalability-lab/benchmarks/scalability" \
+            "$RUNNER_TEMP/baseline-rescript.exe" \
+            "$RUNNER_TEMP/candidate-rescript.exe" \
+            "$RUNNER_TEMP/ast-handoff-packed"
+      - name: Upload raw benchmark results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ast-handoff-exact-results
+          path: |
+            ${{ runner.temp }}/ast-handoff-original/results.json
+            ${{ runner.temp }}/ast-handoff-original/partial.json
+            ${{ runner.temp }}/ast-handoff-packed/results.json
+            ${{ runner.temp }}/ast-handoff-packed/partial.json
+          if-no-files-found: warn
