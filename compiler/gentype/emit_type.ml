@@ -369,8 +369,8 @@ let emit_export_type ~(config : Config.t) ~emitters ~name_as ~opaque ~type_
     match name_as with
     | None -> ""
     | Some s ->
-      "\n" ^ export ^ "type " ^ s ^ type_params_string ^ " = " ^ resolved_type_name
-      ^ type_params_string ^ ";"
+      "\n" ^ export ^ "type " ^ s ^ type_params_string ^ " = "
+      ^ resolved_type_name ^ type_params_string ^ ";"
   in
   if opaque then
     (* Represent an opaque type as an absract class with a field called 'opaque'.

@@ -445,7 +445,8 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
           let config = Js_config.current () in
           config.emit_ts_view := Some module_name;
           config.emit_ts := true),
-      "*internal* (experimental) Emit the selected module as a default-exported TSX view" );
+      "*internal* (experimental) Emit the selected module as a \
+       default-exported TSX view" );
     ( "-bs-cmi-only",
       set (Js_config.current ()).cmi_only,
       "*internal* Stop after generating cmi file" );

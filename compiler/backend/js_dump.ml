@@ -1568,10 +1568,14 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
   let print_attribute name (value : J.expression) cxt =
     P.string f name;
     match value.expression_desc with
-    | Str text when Js_ts_annot.is_view () && name = "class"
-        && String.for_all (function
-            | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | ' ' | '_' | '-' -> true
-            | _ -> false) text ->
+    | Str text
+      when Js_ts_annot.is_view () && name = "class"
+           && String.for_all
+                (function
+                  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | ' ' | '_' | '-' ->
+                    true
+                  | _ -> false)
+                text ->
       P.string f "=";
       Js_dump_string.pp_string f text;
       cxt

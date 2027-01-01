@@ -576,7 +576,8 @@ let lambda_as_module (lambda_output : J.deps_program) (output_prefix : string) :
             if module_system <> Esmodule then
               Misc.fatal_error "TSX view requires an ES module output";
             ".tsx")
-          else if !((Js_config.current ()).emit_ts) then Js_ts_annot.ts_suffix suffix
+          else if !((Js_config.current ()).emit_ts) then
+            Js_ts_annot.ts_suffix suffix
           else suffix
         in
         let basename =
