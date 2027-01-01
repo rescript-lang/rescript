@@ -1545,6 +1545,16 @@ let compare_agrees_with_js_operators (module_ident : Ident.t) =
   List.mem (Ident.name module_ident)
     Primitive_modules.[int; bool; string; bigint]
 
+(* [a <cmp> b] is [b <swap_comparison cmp> a] *)
+let swap_comparison (cmp : Lambda.comparison) : Lambda.comparison =
+  match cmp with
+  | Ceq -> Ceq
+  | Cneq -> Cneq
+  | Clt -> Cgt
+  | Cgt -> Clt
+  | Cle -> Cge
+  | Cge -> Cle
+
 let rec int_comp (cmp : Lambda.comparison) (e0 : t) (e1 : t) =
   match (cmp, e0.expression_desc, e1.expression_desc) with
   | _, Number (Int {i = l}), Number (Int {i = r}) ->
@@ -1560,6 +1570,18 @@ let rec int_comp (cmp : Lambda.comparison) (e0 : t) (e1 : t) =
       Number (Int {i = 0l}) )
     when compare_agrees_with_js_operators id ->
     int_comp cmp l r (* = 0 > 0 < 0 *)
+  | ( _,
+      Number (Int {i = 0l}),
+      Call
+        ( {
+            expression_desc =
+              Var (Qualified ({kind = Runtime; id}, Some "compare"));
+          },
+          [l; r],
+          _ ) )
+    when compare_agrees_with_js_operators id ->
+    (* [0 > compare l r] is [compare l r < 0] *)
+    int_comp (swap_comparison cmp) l r
   | (Ceq, Optional_block _, Undefined _ | Ceq, Undefined _, Optional_block _)
     when no_side_effect e0 && no_side_effect e1 ->
     false_

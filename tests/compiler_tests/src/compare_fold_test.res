@@ -71,4 +71,20 @@ describe(__MODULE__, () => {
     eq(__LOC__, compare(id(2.5), id(2.5)) == 0, true)
     eq(__LOC__, compare(id(-0.5), id(-1.5)) > 0, true)
   })
+
+  test("zero on the left, which folds to the reversed operator", () => {
+    eq(__LOC__, 0 > compare(id(1), id(2)), true)
+    eq(__LOC__, 0 < compare(id(1), id(2)), false)
+    eq(__LOC__, 0 >= compare(id("b"), id("a")), false)
+    eq(__LOC__, 0 <= compare(id(2n), id(2n)), true)
+    eq(__LOC__, 0 == compare(id(true), id(true)), true)
+    eq(__LOC__, 0 != compare(id(A), id(C)), true)
+  })
+
+  test("zero on the left of a runtime call", () => {
+    let nan = id(Float.Constants.nan)
+    eq(__LOC__, 0 > compare(nan, id(1.0)), true)
+    eq(__LOC__, 0 == compare(nan, nan), true)
+    eq(__LOC__, 0 > compare(id({x: 1}), id({x: 2})), true)
+  })
 })

@@ -1,0 +1,1 @@
+- Generate a direct comparison for `0 > compare(a, b)`, as for `compare(a, b) < 0`.

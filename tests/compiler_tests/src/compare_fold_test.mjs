@@ -70,6 +70,24 @@ Mocha.describe("Compare_fold_test", () => {
     Test_utils.eq("File \"compare_fold_test.res\", line 71, characters 7-14", Primitive_float.compare(id(2.5), id(2.5)) === 0, true);
     Test_utils.eq("File \"compare_fold_test.res\", line 72, characters 7-14", Primitive_float.compare(id(-0.5), id(-1.5)) > 0, true);
   });
+  Mocha.test("zero on the left, which folds to the reversed operator", () => {
+    Test_utils.eq("File \"compare_fold_test.res\", line 76, characters 7-14", id(1) < id(2), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 77, characters 7-14", id(1) > id(2), false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 78, characters 7-14", id("b") <= id("a"), false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 79, characters 7-14", id(2n) >= id(2n), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 80, characters 7-14", id(true) === id(true), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 81, characters 7-14", id("A") !== id("C"), true);
+  });
+  Mocha.test("zero on the left of a runtime call", () => {
+    let nan = id(NaN);
+    Test_utils.eq("File \"compare_fold_test.res\", line 86, characters 7-14", 0 > Primitive_float.compare(nan, id(1.0)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 87, characters 7-14", 0 === Primitive_float.compare(nan, nan), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 88, characters 7-14", 0 > Primitive_object.compare(id({
+      x: 1
+    }), id({
+      x: 2
+    })), true);
+  });
 });
 
 export {
