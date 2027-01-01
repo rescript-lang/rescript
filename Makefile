@@ -170,20 +170,26 @@ PLAYGROUND_BUILD_STAMP := $(PLAYGROUND_BUILD_DIR)/log # touched by dune on each 
 PLAYGROUND_COMPILER := packages/playground/compiler.js
 PLAYGROUND_CMI_BUILD_STAMP := packages/playground/.buildstamp # touched by playground npm build script
 
-playground: playground-compiler playground-cmijs
+playground: playground-compiler playground-cmijs playground-analysis
 
 playground-compiler: $(PLAYGROUND_COMPILER)
 
 $(PLAYGROUND_COMPILER): $(PLAYGROUND_BUILD_STAMP)
 
 $(PLAYGROUND_BUILD_STAMP): $(COMPILER_SOURCES)
-	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR)
+	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR) compiler/playground/playground_main.bc.js
 	cp -f $(PLAYGROUND_BUILD_DIR)/default/compiler/playground/playground_main.bc.js $(PLAYGROUND_COMPILER)
+
+# The optional combined compiler/editor shares one runtime. The ordinary
+# compiler target does not link completion.
+playground-analysis: playground-compiler playground-cmijs
+	dune build --profile browser --build-dir $(PLAYGROUND_BUILD_DIR) compiler/playground/combined/playground_combined_main.bc.js
+	cp -f $(PLAYGROUND_BUILD_DIR)/default/compiler/playground/combined/playground_combined_main.bc.js packages/playground/packages/compiler-with-analysis.js
 
 # Creates all the relevant core and third party cmij files to side-load together with the playground bundle
 playground-cmijs: $(PLAYGROUND_CMI_BUILD_STAMP)
 
-$(PLAYGROUND_CMI_BUILD_STAMP): $(RUNTIME_BUILD_STAMP) $(BELT_BUILD_STAMP)
+$(PLAYGROUND_CMI_BUILD_STAMP): $(RUNTIME_BUILD_STAMP) $(BELT_BUILD_STAMP) packages/playground/scripts/generate_cmijs.mjs packages/playground/rescript.json
 	yarn workspace playground build
 
 playground-test: playground
@@ -355,4 +361,4 @@ clean: clean-lib clean-compiler clean-coverage
 
 .DEFAULT_GOAL := build
 
-.PHONY: yarn-install build compiler lib artifacts test test-analysis test-reanalyze benchmark-reanalyze test-tools test-syntax test-syntax-roundtrip test-gentype test-build test-all playground playground-compiler playground-test playground-cmijs playground-release format checkformat semantic-diff clean-compiler clean-lib clean-gentype clean-tests clean
+.PHONY: yarn-install build compiler lib artifacts test test-analysis test-reanalyze benchmark-reanalyze test-tools test-syntax test-syntax-roundtrip test-gentype test-build test-all playground playground-compiler playground-analysis playground-test playground-cmijs playground-release format checkformat semantic-diff clean-compiler clean-lib clean-gentype clean-tests clean

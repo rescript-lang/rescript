@@ -45,10 +45,9 @@ let maybe_stat path =
 
 let read_file filename = try Some (File_io.load_file filename) with _ -> None
 
-let exists path =
-  match maybe_stat path with
-  | None -> false
-  | Some _ -> true
+(* A presence check does not need file metadata. This also works for the
+   playground runtime's virtual files, where Unix.stat is unavailable. *)
+let exists = Sys.file_exists
 let if_exists path = if exists path then Some path else None
 
 let read_directory dir =

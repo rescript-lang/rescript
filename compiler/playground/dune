@@ -2,6 +2,7 @@
 
 (executables
  (names playground_main)
+ (modules playground_main)
  (flags
   (:standard -open Rescript_ast -open Rescript_printer -open Rescript_parser))
  (modes js wasm)
