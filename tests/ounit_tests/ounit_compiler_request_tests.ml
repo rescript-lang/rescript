@@ -1797,10 +1797,12 @@ let ast_handoff_tests _context =
               publish implementation;
               assert_equal expected (read_file implementation);
               let first =
-                Domain.spawn (fun () -> read Binary_ast.Ml implementation source)
+                Domain.spawn (fun () ->
+                    read Binary_ast.Ml implementation source)
                 |> Domain.join
               in
-              assert_bool "published tree transfers to another domain" (first == ast);
+              assert_bool "published tree transfers to another domain"
+                (first == ast);
               let second = read Binary_ast.Ml implementation source in
               assert_equal ast second;
               assert_bool "subsequent read decodes the bytes" (second != ast);

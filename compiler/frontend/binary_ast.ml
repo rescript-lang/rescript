@@ -59,14 +59,14 @@ let header_source contents header =
 let read_ast_exn (type t) ~fname (kind : t kind) : t =
   let contents = File_io.load_file fname in
   match read_header contents with
-  | Some header ->
+  | Some header -> (
     Loc_report.set_input_name (header_source contents header);
     let ast =
       Build_file_store.take_ast
         (Compiler_request_state.resolve_path fname)
         contents
     in
-    (match (kind, ast) with
+    match (kind, ast) with
     | Ml, Some (Build_file_store.Implementation ast) -> ast
     | Mli, Some (Build_file_store.Interface ast) -> ast
     | _ -> File_io.unmarshal contents (header.source_end + 1))

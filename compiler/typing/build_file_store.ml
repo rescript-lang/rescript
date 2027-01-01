@@ -153,7 +153,8 @@ let read ?(keep = true) path =
   else
     let key = key path in
     match find key with
-    | Some (Contents contents | Parsed_ast {contents; _} | Held {contents; _}) ->
+    | Some (Contents contents | Parsed_ast {contents; _} | Held {contents; _})
+      ->
       Some contents
     | Some Absent -> None
     | Some Exists | None ->
@@ -227,7 +228,8 @@ let cached path =
   if not state.enabled then None
   else
     match find (key path) with
-    | Some (Contents contents | Parsed_ast {contents; _} | Held {contents; _}) ->
+    | Some (Contents contents | Parsed_ast {contents; _} | Held {contents; _})
+      ->
       Some contents
     | Some (Exists | Absent) | None -> None
 
