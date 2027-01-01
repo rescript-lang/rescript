@@ -12,11 +12,20 @@
 (* What the disk holds for a path, as far as the build has read it. *)
 type on_disk = Read of string | Missing | Unknown
 
+(* Parsed trees use the immutable ReScript parsetree, not typed trees or
+   request-local compiler state. The serialized contents remain the source of
+   truth for publication and for any later request. *)
+type parsed_ast =
+  | Implementation of Parsetree.structure
+  | Interface of Parsetree.signature
+
 type entry =
   | Contents of string
+  | Parsed_ast of {contents: string; ast: parsed_ast}
+      (** Published AST, with its one-shot parsed tree still available. *)
   | Exists  (** On disk, contents not read yet. *)
   | Absent
-  | Held of {contents: string; on_disk: on_disk}
+  | Held of {contents: string; on_disk: on_disk; ast: parsed_ast option}
       (** Written by a request, not on disk until {!publish_held}. *)
 
 (* [enabled] and [generation] are read without the lock: only [with_build]
@@ -144,7 +153,8 @@ let read ?(keep = true) path =
   else
     let key = key path in
     match find key with
-    | Some (Contents contents | Held {contents; _}) -> Some contents
+    | Some (Contents contents | Parsed_ast {contents; _} | Held {contents; _}) ->
+      Some contents
     | Some Absent -> None
     | Some Exists | None ->
       let contents = (Atomic.get disk_reader) path in
@@ -159,7 +169,7 @@ let exists path =
   else
     let key = key path in
     match find key with
-    | Some (Contents _ | Exists | Held _) -> true
+    | Some (Contents _ | Parsed_ast _ | Exists | Held _) -> true
     | Some Absent -> false
     | None ->
       let exists = Sys.file_exists path in
@@ -174,7 +184,7 @@ let write_to_disk path contents =
       output_string channel contents;
       close_out channel)
 
-let write ?(keep = true) path contents =
+let write ?(keep = true) ?ast path contents =
   if state.enabled && (Atomic.get held_writes) path then
     let key = key path in
     locked (fun () ->
@@ -182,12 +192,12 @@ let write ?(keep = true) path contents =
            what this build read instead of reading it again. *)
         let on_disk =
           match Hashtbl.find_opt state.entries key with
-          | Some (Contents contents) -> Read contents
+          | Some (Contents contents | Parsed_ast {contents; _}) -> Read contents
           | Some Absent -> Missing
           | Some (Held {on_disk; _}) -> on_disk
           | Some Exists | None -> Unknown
         in
-        Hashtbl.replace state.entries key (Held {contents; on_disk}))
+        Hashtbl.replace state.entries key (Held {contents; on_disk; ast}))
   else
     match write_to_disk path contents with
     | () ->
@@ -204,7 +214,8 @@ let evict path =
     let key = key path in
     locked (fun () ->
         match Hashtbl.find_opt state.entries key with
-        | Some (Contents _) -> Hashtbl.replace state.entries key Exists
+        | Some (Contents _ | Parsed_ast _) ->
+          Hashtbl.replace state.entries key Exists
         (* Held contents exist nowhere else. *)
         | Some (Exists | Absent | Held _) | None -> ())
 
@@ -216,13 +227,28 @@ let cached path =
   if not state.enabled then None
   else
     match find (key path) with
-    | Some (Contents contents | Held {contents; _}) -> Some contents
+    | Some (Contents contents | Parsed_ast {contents; _} | Held {contents; _}) ->
+      Some contents
     | Some (Exists | Absent) | None -> None
+
+(* Reuse the same tree only once, and only if it belongs to the exact
+   serialized string read by the consumer. The check is physical because a
+   different write, even of identical bytes, must supply its own tree. *)
+let take_ast path contents =
+  if not state.enabled then None
+  else
+    let key = key path in
+    locked (fun () ->
+        match Hashtbl.find_opt state.entries key with
+        | Some (Parsed_ast {contents = saved; ast}) when contents == saved ->
+          Hashtbl.replace state.entries key (Contents saved);
+          Some ast
+        | _ -> None)
 
 let publish_held ~if_changed ~write path =
   let key = key path in
   match find key with
-  | Some (Held {contents; on_disk}) ->
+  | Some (Held {contents; on_disk; ast}) ->
     let changed =
       (not if_changed)
       ||
@@ -235,6 +261,9 @@ let publish_held ~if_changed ~write path =
       on_disk <> Some contents
     in
     if changed then write path contents;
-    record key (Contents contents);
+    record key
+      (match ast with
+      | None -> Contents contents
+      | Some ast -> Parsed_ast {contents; ast});
     changed
-  | Some (Contents _ | Exists | Absent) | None -> raise Not_found
+  | Some (Contents _ | Parsed_ast _ | Exists | Absent) | None -> raise Not_found

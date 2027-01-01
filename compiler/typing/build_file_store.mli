@@ -38,10 +38,24 @@ val read : ?keep:bool -> string -> string option
 
 val exists : string -> bool
 
-val write : ?keep:bool -> string -> string -> unit
+type parsed_ast =
+  | Implementation of Parsetree.structure
+  | Interface of Parsetree.signature
+
+val write : ?keep:bool -> ?ast:parsed_ast -> string -> string -> unit
 (** [write path contents] writes [contents] to [path] and, unless [keep] is
     [false], keeps them for later reads. [keep:false] suits outputs nothing in
-    the build reads again. Raises [Sys_error] like [open_out_bin]. *)
+    the build reads again. A held AST write can additionally carry its
+    immutable parsed tree until one request takes it; the ordinary file
+    contents are still published unchanged. Raises [Sys_error] like
+    [open_out_bin]. *)
+
+val take_ast : string -> string -> parsed_ast option
+(** [take_ast path contents] removes and returns the published parsed tree attached to
+    this exact (physically identical) serialized string, if any. Subsequent
+    readers use the bytes. A new write, forget, eviction of a published file
+    or end of build discards the attachment. Held, unpublished ASTs still use
+    the serialized contents. *)
 
 val evict : string -> unit
 (** [evict path] drops the kept contents of [path], to bound memory once

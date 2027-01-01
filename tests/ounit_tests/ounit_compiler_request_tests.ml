@@ -1744,6 +1744,98 @@ let message_color_tests _ =
         (contains_text (stderr "always") "\x1b[1;31mUnknown\x1b[0m")
         "-color always colors the message")
 
+(* The parse request publishes unchanged bytes, then one independent compiler
+   request can take the parsed tree. Later requests decode the same bytes,
+   including after an aborted parse or a new build. *)
+let ast_handoff_tests _context =
+  with_temp_dir "compiler-ast-handoff-" (fun root ->
+      let implementation = Filename.concat root "A.ast" in
+      let interface = Filename.concat root "A.iast" in
+      let source = Filename.concat root "A.res" in
+      let source_interface = Filename.concat root "A.resi" in
+      write_file source "let value = 42\n";
+      write_file source_interface "let value: int\n";
+      let ast =
+        Compiler_request_state.with_fresh ~cwd:root (fun () ->
+            Syntax_driver.parse_implementation ~ignore_parse_errors:false source)
+      in
+      let sig_ast =
+        Compiler_request_state.with_fresh ~cwd:root (fun () ->
+            Syntax_driver.parse_interface ~ignore_parse_errors:false
+              source_interface)
+      in
+      let write kind path sourcefile tree =
+        Compiler_request_state.with_fresh ~cwd:root (fun () ->
+            Binary_ast.write_ast ~sourcefile ~output:path kind tree)
+      in
+      let read kind path sourcefile =
+        Compiler_request_state.with_fresh ~cwd:root (fun () ->
+            let result = Binary_ast.read_ast_exn ~fname:path kind in
+            assert_equal sourcefile (Loc_report.get_input_name ());
+            result)
+      in
+      let publish path =
+        ignore
+          (Build_file_store.publish_held ~if_changed:false ~write:write_file
+             path)
+      in
+      let bytes path = Option.get (Build_file_store.cached path) in
+      (* The standalone bsc path always writes and reads serialized bytes. *)
+      write Binary_ast.Ml implementation source ast;
+      let expected = read_file implementation in
+      let disk_ast = read Binary_ast.Ml implementation source in
+      assert_equal ast disk_ast;
+      assert_bool "standalone read decodes the bytes" (ast != disk_ast);
+      Build_file_store.set_held_writes (fun _ -> true);
+      Fun.protect
+        ~finally:(fun () -> Build_file_store.set_held_writes (fun _ -> false))
+        (fun () ->
+          Build_file_store.with_build (fun () ->
+              write Binary_ast.Ml implementation source ast;
+              assert_equal None
+                (Build_file_store.take_ast implementation (bytes implementation));
+              publish implementation;
+              assert_equal expected (read_file implementation);
+              let first =
+                Domain.spawn (fun () -> read Binary_ast.Ml implementation source)
+                |> Domain.join
+              in
+              assert_bool "published tree transfers to another domain" (first == ast);
+              let second = read Binary_ast.Ml implementation source in
+              assert_equal ast second;
+              assert_bool "subsequent read decodes the bytes" (second != ast);
+              (* Forgetting an unpublished replacement must leave the previous
+                 AST on disk, without handing its replacement to a consumer. *)
+              let replacement = ast @ ast in
+              write Binary_ast.Ml implementation source replacement;
+              Build_file_store.forget implementation;
+              assert_equal ast (read Binary_ast.Ml implementation source);
+              write Binary_ast.Ml implementation source ast;
+              publish implementation;
+              let saved = bytes implementation in
+              assert_equal None
+                (Build_file_store.take_ast implementation
+                   (Bytes.to_string (Bytes.of_string saved)));
+              Build_file_store.evict implementation;
+              assert_bool "eviction discards the tree"
+                (read Binary_ast.Ml implementation source != ast);
+              (* The interface kind is independent even with the same module
+                 basename. The next build must go through the disk fallback. *)
+              write Binary_ast.Mli interface source_interface sig_ast;
+              publish interface;
+              assert_bool "interface tree is handed off, not the implementation"
+                (read Binary_ast.Mli interface source_interface == sig_ast);
+              write Binary_ast.Mli interface source_interface sig_ast;
+              publish interface;
+              write Binary_ast.Ml implementation source ast;
+              publish implementation);
+          Build_file_store.with_build (fun () ->
+              assert_equal ast (read Binary_ast.Ml implementation source);
+              assert_bool "next build decodes the disk AST"
+                (read Binary_ast.Ml implementation source != ast);
+              assert_equal sig_ast
+                (read Binary_ast.Mli interface source_interface))))
+
 let suites =
   __FILE__
   >::: [
@@ -1754,6 +1846,7 @@ let suites =
          "captured_binary_output" >:: captured_binary_output_tests;
          "failed_decoding_closes_files" >:: failed_decoding_closes_files_tests;
          "ast_header" >:: ast_header_tests;
+         "ast_handoff" >:: ast_handoff_tests;
          "gentype_source_lookup" >:: gentype_source_lookup_tests;
          "standalone_output" >:: standalone_output_tests;
          "ctype_level_isolation" >:: ctype_level_isolation_tests;

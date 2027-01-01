@@ -56,12 +56,20 @@ let header_source contents header =
   String.sub contents header.source_start
     (header.source_end - header.source_start)
 
-let read_ast_exn (type t) ~fname (_ : t kind) : t =
+let read_ast_exn (type t) ~fname (kind : t kind) : t =
   let contents = File_io.load_file fname in
   match read_header contents with
   | Some header ->
     Loc_report.set_input_name (header_source contents header);
-    File_io.unmarshal contents (header.source_end + 1)
+    let ast =
+      Build_file_store.take_ast
+        (Compiler_request_state.resolve_path fname)
+        contents
+    in
+    (match (kind, ast) with
+    | Ml, Some (Build_file_store.Implementation ast) -> ast
+    | Mli, Some (Build_file_store.Interface ast) -> ast
+    | _ -> File_io.unmarshal contents (header.source_end + 1))
   | None -> raise End_of_file
 
 (*
@@ -83,7 +91,12 @@ let write_ast (type t) ~(sourcefile : string) ~output (kind : t kind) (pt : t) :
     output_set;
   let length = Bytes.create 4 in
   Bytes.set_int32_be length 0 (Int32.of_int (Buffer.length buf));
-  Build_file_store.write
+  let ast =
+    match kind with
+    | Ml -> Build_file_store.Implementation pt
+    | Mli -> Build_file_store.Interface pt
+  in
+  Build_file_store.write ~ast
     (Compiler_request_state.resolve_path output)
     (String.concat ""
        [
