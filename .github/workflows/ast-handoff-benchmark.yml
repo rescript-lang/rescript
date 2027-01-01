@@ -11,7 +11,9 @@ jobs:
     env:
       DUNE_PROFILE: static
       BASE: 2f1d04cf343476645213b50f1557610d50dcb4c9
-      CANDIDATE: b5ba129c3153d00f1a52ab65c8f82c1e3acbd486
+      CANDIDATE: 583bf90f98c97a53ce91d47d05bd6b376dbb180b
+      IMPLEMENTATION: b5ba129c3153d00f1a52ab65c8f82c1e3acbd486
+      NATIVE_VERSION: 13.0.0-alpha.9
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,8 +24,11 @@ jobs:
           set -euxo pipefail
           cp tests/build_tests/ast-handoff-packed-scale.mjs "$RUNNER_TEMP/packed-benchmark.mjs"
           cp tests/build_tests/ast-handoff-original-scale.mjs "$RUNNER_TEMP/original-benchmark.mjs"
-          git fetch --depth=2 origin "$CANDIDATE"
-          test "$(git rev-parse "$CANDIDATE^")" = "$BASE"
+          git fetch --depth=3 origin "$CANDIDATE"
+          test "$(git rev-parse "$CANDIDATE^")" = "$IMPLEMENTATION"
+          test "$(git rev-parse "$IMPLEMENTATION^")" = "$BASE"
+          test "$(git show "$BASE:package.json" | node -pe 'JSON.parse(require("fs").readFileSync(0)).version')" = "$NATIVE_VERSION"
+          test "$(git show "$CANDIDATE:package.json" | node -pe 'JSON.parse(require("fs").readFileSync(0)).version')" = "$NATIVE_VERSION"
           git diff --stat "$BASE" "$CANDIDATE"
           git checkout --detach "$BASE"
       - uses: ./.github/actions/setup-node
@@ -46,6 +51,9 @@ jobs:
           cp _build/default/build_system/rescript.exe "$RUNNER_TEMP/candidate-rescript.exe"
           cp packages/@rescript/linux-x64/bin/bsc.exe "$RUNNER_TEMP/bsc.exe"
           sha256sum "$RUNNER_TEMP/"{baseline-rescript,candidate-rescript,bsc}.exe
+          for executable in "$RUNNER_TEMP/"{baseline-rescript,candidate-rescript}.exe; do
+            test "$("$executable" --version)" = "rescript $NATIVE_VERSION"
+          done
           if cmp -s "$RUNNER_TEMP/baseline-rescript.exe" "$RUNNER_TEMP/candidate-rescript.exe"; then exit 1; fi
           opam exec -- ocamlopt -version
       - name: Build matching runtime (shared source and binary artifact format)
@@ -79,6 +87,30 @@ jobs:
           cp "$RUNNER_TEMP/bsc.exe" "$LAB/node_modules/@rescript/linux-x64/bin/bsc.exe"
           chmod +x "$LAB/node_modules/@rescript/linux-x64/bin/bsc.exe"
           echo "Baseline and candidate use the same runtime built from exact candidate source; identical runtime source on parent and head."
+      - name: Validate the benchmark lab version guard against the exact native compiler
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$PWD/scalability-lab/benchmarks/scalability"
+          test "$(git rev-parse HEAD)" = "612d1d2bc2b067534f086104ce0dd4eeb9a5b5c3"
+          # The published npm CLI/manifest and TS7 are intentionally left at
+          # their pinned versions; only the two exact native binaries and the
+          # matching runtime artifacts are substituted.
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const file = "scale.mjs";
+          const original = fs.readFileSync(file, "utf8");
+          const oldGuard = String.raw`assert.match(run(process.cwd(),[rs,'--version']).stdout,/13\.0\.0-alpha\.8/);`;
+          assert.equal(original.split(oldGuard).length, 2, "expected unique pinned native guard");
+          assert.equal(process.env.NATIVE_VERSION, "13.0.0-alpha.9");
+          const versionGuard = `const nativeCompilerVersion = run(process.cwd(),[rs,'--version']).stdout.trim();\nassert.equal(nativeCompilerVersion, "rescript " + process.env.NATIVE_VERSION);`;
+          const source = original.replace(oldGuard, versionGuard);
+          const oldInfo = "const info={binarySha256,packages,";
+          assert.equal(source.split(oldInfo).length, 2);
+          fs.writeFileSync(file, source.replace(oldInfo, "const info={nativeCompilerVersion,nativeCompilerRef:process.env.NATIVE_COMPILER_REF,binarySha256,packages,"));
+          JS
+          git diff -- scale.mjs
       - name: Run exact AST handoff original three-size ReScript and TS7 comparison
         shell: bash
         run: |

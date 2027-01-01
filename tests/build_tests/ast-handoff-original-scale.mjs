@@ -19,16 +19,20 @@ for(const pair of [1,2]){
     fs.copyFileSync(compiler==='baseline'?baseline:candidate,binary);
     fs.chmodSync(binary,0o755);
     const dir=path.join(out,'pair-'+pair+'-'+compiler);
-    const env={...process.env,SIZES:'28,280,2800',SAMPLES:'2',OUT:dir};
+    const nativeCompilerRef=compiler==='baseline'?process.env.BASE:process.env.CANDIDATE;
+    assert.match(nativeCompilerRef,/^[0-9a-f]{40}$/);
+    const env={...process.env,SIZES:'28,280,2800',SAMPLES:'2',OUT:dir,NATIVE_COMPILER_REF:nativeCompilerRef};
     delete env.PACKING;
     delete env.RESCRIPT_TRACE;
     delete env.OCAMLRUNPARAM;
     delete env.RESCRIPT_COMPILER_DOMAINS;
     console.log('Original scalability workload:',pair,compiler);
     const result=spawnSync(process.execPath,[path.join(lab,'scale.mjs')],{cwd:lab,env,stdio:'inherit'});
-    assert.equal(result.status,0,result.error?.message);
+    assert.equal(result.status,0,result.error?.message??"Original benchmark process failed");
     const doc=JSON.parse(fs.readFileSync(path.join(dir,'results.json'),'utf8'));
     assert.equal(doc.binarySha256['@rescript/linux-x64/bin/rescript.exe'],identities[compiler]);
+    assert.equal(doc.nativeCompilerVersion,'rescript '+process.env.NATIVE_VERSION);
+    assert.equal(doc.nativeCompilerRef,nativeCompilerRef);
     assert.deepEqual(doc.sizes.map(x=>x.n),[28,280,2800]);
     assert.equal(doc.samples,2);
     assert.equal(doc.rows.filter(x=>x.status===0).length,72);
@@ -38,7 +42,7 @@ for(const pair of [1,2]){
     }
     if(!expectedSizes)expectedSizes=doc.sizes;
     else assert.deepEqual(doc.sizes,expectedSizes,'Original source, graph, runtime and emitted JS fingerprints must match exactly');
-    runs.push({pair,compiler,identity:doc.binarySha256,packages:doc.packages});
+    runs.push({pair,compiler,nativeCompilerVersion:doc.nativeCompilerVersion,nativeCompilerRef:doc.nativeCompilerRef,identity:doc.binarySha256,packages:doc.packages});
     rows.push(...doc.rows.map(row=>({...row,compiler,pair})));
     fs.writeFileSync(path.join(out,'partial.json'),JSON.stringify({identities,runs,rows},null,2));
   }
