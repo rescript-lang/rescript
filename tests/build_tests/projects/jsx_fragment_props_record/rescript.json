@@ -1,0 +1,10 @@
+{
+  "name": "jsx-fragment-props-record",
+  "sources": ["src"],
+  "jsx": { "version": 4, "module": "OwnJsx" },
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true,
+    "suffix": ".mjs"
+  }
+}

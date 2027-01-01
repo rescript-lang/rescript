@@ -1,1 +1,0 @@
-- Fix presence checks such as `Option.isSome` dropping the side effects of a known `Some`.

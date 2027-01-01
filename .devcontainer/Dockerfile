@@ -7,7 +7,6 @@ RUN sudo apt-get update && export DEBIAN_FRONTEND=noninteractive \
     binaryen \
     cmake \
     musl-tools \
-    ninja-build \
     && rm -rf /var/lib/apt/lists/*
 
 # Install OPAM

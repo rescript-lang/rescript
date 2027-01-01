@@ -21,6 +21,7 @@ let get_completions ~debug ~source ~kind_file ~pos ~for_hover
       match full with
       | None -> None
       | Some full ->
+        let full = Scope.apply_jsx_config scope full in
         let env = Shared_types.Query_env.from_file full.file in
         let completables =
           completable

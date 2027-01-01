@@ -253,6 +253,13 @@ let iter_expression f e =
     | Pexp_object_set (e1, _, e2) ->
       expr e1;
       expr e2
+    | Pexp_array_get {array; index} ->
+      expr array;
+      expr index
+    | Pexp_array_set {array; index; value} ->
+      expr array;
+      expr index;
+      expr value
     | Pexp_object_literal fields -> List.iter (fun (_, e) -> expr e) fields
     | Pexp_while (e1, e2) | Pexp_sequence (e1, e2) | Pexp_setfield (e1, _, e2)
       ->
@@ -288,7 +295,7 @@ let iter_expression f e =
         (function
           | Pspread_item e | Pspread e -> expr e)
         elements
-    | Pexp_await _ -> assert false (* should be handled earlier *)
+    | Pexp_await e -> expr e
     | Pexp_jsx_element _ ->
       raise (Error (e.pexp_loc, Env.empty, Jsx_not_enabled))
   and case {pc_lhs = _; pc_guard; pc_rhs} =
@@ -380,6 +387,8 @@ let check_polyvar_name env loc name =
 (* The type [ty option], created at the current level *)
 
 let type_option ty = newty (Tconstr (Predef.path_option, [ty], ref Mnil))
+
+let type_promise ty = newty (Tconstr (Predef.path_promise, [ty], ref Mnil))
 
 let mkexp exp_desc exp_type exp_loc exp_env =
   {exp_desc; exp_type; exp_loc; exp_env; exp_extra = []; exp_attributes = []}
@@ -1623,7 +1632,8 @@ and type_pat_aux ~constrs ~labels ~no_existentials ~mode ~explode ~env sp
             pat_attributes = sp.ppat_attributes;
             pat_env = !env;
           })
-  | Ppat_variant (l, {txt = sargs; loc = args_loc}) -> (
+  | Ppat_variant (name, {txt = sargs; loc = args_loc}) -> (
+    let l = String_literal.string_semantic name in
     check_polyvar_name !env loc l;
     let sarg =
       match sargs with
@@ -1669,11 +1679,15 @@ and type_pat_aux ~constrs ~labels ~no_existentials ~mode ~explode ~env sp
        absent, like an optional record field *)
     let seen = Hashtbl.create 7 in
     List.iter
-      (fun {pdp_key} ->
-        if Hashtbl.mem seen pdp_key.txt then
+      (fun {pdp_key = {txt; loc}} ->
+        let key = String_literal.string_semantic txt in
+        if Hashtbl.mem seen key then
           raise
-            (Error (pdp_key.loc, !env, Dict_key_multiply_defined pdp_key.txt))
-        else Hashtbl.add seen pdp_key.txt ())
+            (Error
+               ( loc,
+                 !env,
+                 Dict_key_multiply_defined (String_literal.string_source txt) ))
+        else Hashtbl.add seen key ())
       entries;
     let ty_value = newvar () in
     let ty_option =
@@ -1685,7 +1699,13 @@ and type_pat_aux ~constrs ~labels ~no_existentials ~mode ~explode ~env sp
         else wrap_some pdp_pattern
       in
       type_pat sarg ty_option (fun tdp_pattern ->
-          k {tdp_key = pdp_key; tdp_pattern; tdp_optional = pdp_optional})
+          k
+            {
+              tdp_key =
+                {pdp_key with txt = String_literal.string_semantic pdp_key.txt};
+              tdp_pattern;
+              tdp_optional = pdp_optional;
+            })
     in
     map_fold_cont type_entry entries (fun entries ->
         unify_pat_types loc !env
@@ -2035,15 +2055,10 @@ let is_identity_coercion = function
   | _ -> false
 
 let rec is_nonexpansive exp =
-  List.exists
-    (function
-      | (({txt = "internal.expansive"}, _) : Parsetree.attribute) -> true
-      | _ -> false)
-    exp.exp_attributes
-  ||
   match exp.exp_desc with
   | Texp_ident (_, _, _) -> true
   | Texp_constant _ -> true
+  | Texp_raw {is_function = true} -> true
   | Texp_template {values = []} -> true
   | Texp_let (_rec_flag, pat_exp_list, body) ->
     List.for_all (fun vb -> is_nonexpansive vb.vb_expr) pat_exp_list
@@ -2168,9 +2183,28 @@ and is_nonexpansive_opt = function
   | None -> true
   | Some e -> is_nonexpansive e
 
-(* Approximate the type of an expression, for better recursion *)
+(* The names of the modules that [pat] unpacks, added to [names] *)
+let add_unpacked_modules pat names =
+  let names = ref names in
+  let pat_iter (iter : Ast_iterator.iterator) (p : Parsetree.pattern) =
+    (match p.ppat_desc with
+    | Ppat_unpack {txt} -> names := txt :: !names
+    | _ -> ());
+    Ast_iterator.default_iterator.pat iter p
+  in
+  let iter = {Ast_iterator.default_iterator with pat = pat_iter} in
+  iter.pat iter pat;
+  !names
 
-let rec approx_type env sty =
+(* Approximate the type of an expression, for better recursion.
+
+   [env] lacks what the expression itself binds. [local_names] are the types
+   and modules among that, as in [(type a, module(M: S), x: a): M.t => ...],
+   and the type parameters of its binding, as in [let rec f: type a. ...]. A
+   type that uses one is unknown here, even if [env] has another type or
+   module of that name. *)
+
+let rec approx_type ~local_names env sty =
   match sty.ptyp_desc with
   | Ptyp_arrow {params; ret = sty} ->
     newty
@@ -2187,24 +2221,41 @@ let rec approx_type env sty =
                    (if is_optional p then type_option (newvar ()) else newvar ());
                })
              params,
-           approx_type env sty ))
-  | Ptyp_tuple args -> newty (Ttuple (List.map (approx_type env) args))
+           approx_type ~local_names env sty ))
+  | Ptyp_tuple args ->
+    newty (Ttuple (List.map (approx_type ~local_names env) args))
+  | Ptyp_constr (lid, _)
+    when List.mem (List.hd (Longident.flatten lid.txt)) local_names ->
+    newvar ()
   | Ptyp_constr (lid, ctl) -> (
     try
       let path = Env.lookup_type lid.txt env in
       let decl = Env.find_type path env in
       if List.length ctl <> decl.type_arity then raise Not_found;
-      let tyl = List.map (approx_type env) ctl in
+      let tyl = List.map (approx_type ~local_names env) ctl in
       newconstr path tyl
     with Not_found -> newvar ())
-  | Ptyp_poly (_, sty) -> approx_type env sty
+  | Ptyp_poly (_, sty) -> approx_type ~local_names env sty
   | _ -> newvar ()
 
-let rec type_approx env sexp =
+let rec type_approx ~local_names env sexp =
   match sexp.pexp_desc with
-  | Pexp_braces {expr = e} -> type_approx env e
-  | Pexp_let (_, _, e) -> type_approx env e
-  | Pexp_fun {params; body} ->
+  | Pexp_braces {expr = e} -> type_approx ~local_names env e
+  | Pexp_let (_, bindings, e) ->
+    let local_names =
+      List.fold_right
+        (fun {pvb_pat} -> add_unpacked_modules pvb_pat)
+        bindings local_names
+    in
+    type_approx ~local_names env e
+  | Pexp_fun {newtypes; params; body; async} ->
+    let local_names =
+      List.fold_right
+        (fun {p_pat} -> add_unpacked_modules p_pat)
+        params
+        (List.map (fun ({txt}, _) -> txt) newtypes @ local_names)
+    in
+    let ty_body = type_approx ~local_names env body in
     newty
       (Tarrow
          ( List.map
@@ -2216,16 +2267,18 @@ let rec type_approx env sexp =
                     else newvar ());
                })
              params,
-           type_approx env body ))
-  | Pexp_match (_, {pc_rhs = e} :: _) -> type_approx env e
-  | Pexp_try (e, _, _) -> type_approx env e
-  | Pexp_tuple l -> newty (Ttuple (List.map (type_approx env) l))
-  | Pexp_ifthenelse (_, e, _) -> type_approx env e
-  | Pexp_ternary (_, e, _) -> type_approx env e
-  | Pexp_sequence (_, e) -> type_approx env e
+           if async then type_promise ty_body else ty_body ))
+  | Pexp_match (_, {pc_lhs; pc_rhs = e} :: _) ->
+    let local_names = add_unpacked_modules pc_lhs local_names in
+    type_approx ~local_names env e
+  | Pexp_try (e, _, _) -> type_approx ~local_names env e
+  | Pexp_tuple l -> newty (Ttuple (List.map (type_approx ~local_names env) l))
+  | Pexp_ifthenelse (_, e, _) -> type_approx ~local_names env e
+  | Pexp_ternary (_, e, _) -> type_approx ~local_names env e
+  | Pexp_sequence (_, e) -> type_approx ~local_names env e
   | Pexp_constraint (e, sty) ->
-    let ty = type_approx env e in
-    let ty1 = approx_type env sty in
+    let ty = type_approx ~local_names env e in
+    let ty1 = approx_type ~local_names env sty in
     (try unify env ty ty1
      with Unify trace ->
        raise
@@ -2234,11 +2287,11 @@ let rec type_approx env sexp =
   | Pexp_coerce (e, sty2) ->
     let approx_ty_opt = function
       | None -> newvar ()
-      | Some sty -> approx_type env sty
+      | Some sty -> approx_type ~local_names env sty
     in
-    let ty = type_approx env e
+    let ty = type_approx ~local_names env e
     and ty1 = approx_ty_opt None
-    and ty2 = approx_type env sty2 in
+    and ty2 = approx_type ~local_names env sty2 in
     (try unify env ty ty1
      with Unify trace ->
        raise
@@ -2535,15 +2588,6 @@ let check_jsx_props ~loc env
     | exception Not_found -> ())
   | _ -> ()
 
-let should_unify_expected_result_before_typing_lowered_apply funct sargs =
-  match (extract_function_name funct, sargs) with
-  | ( Some
-        (Longident.Ldot (Longident.Lident "Primitive_promise", "unsafe_async")),
-      [(Asttypes.Nolabel, _)] ) ->
-    (* Async wrapper *)
-    true
-  | _ -> false
-
 type targs = (Asttypes.arg_label * Typedtree.expression option) list
 
 (* Eliminate an object-field scheme for a read. A declared field payload is
@@ -2610,6 +2654,74 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
   let rue exp =
     unify_exp ~context env (re exp) (instance env ty_expected);
     exp
+  in
+  let raw ~is_function js exp_type =
+    rue
+      {
+        exp_desc = Texp_raw {js; is_function};
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
+  in
+  let raw_expression source =
+    let js, arity = Raw_js.expression source in
+    raw ~is_function:(Option.is_some arity) js (newvar ())
+  in
+  let ffi ~name_loc source =
+    match Option.map Raw_js.expression source with
+    | None | Some (_, None) ->
+      Loc_report.raise_errorf ~loc:name_loc
+        "%%ffi extension can only be applied to a string containing a \
+         JavaScript function such as \"(x) => ...\""
+    | Some (js, Some arity) ->
+      (* A function without parameters takes a unit. *)
+      let params =
+        List.init (max arity 1) (fun _ ->
+            {Types.lbl = Nolabel; typ = newvar ()})
+      in
+      raw ~is_function:true js (newty (Tarrow (params, newvar ())))
+  in
+  let todo ~(name_loc : Location.t) message =
+    Loc_report.prerr_warning loc (Bs_todo message);
+    (* Like [__LOC__]: the file's base name, so the generated code does not
+       depend on where it was built, and columns rather than offsets. *)
+    let file, line, start_col = Utf16_column.pos_info name_loc.loc_start in
+    let end_col =
+      start_col + Utf16_column.length name_loc.loc_start name_loc.loc_end
+    in
+    let message =
+      Printf.sprintf "%s:%d:%d-%d - Todo%s" (Filename.basename file) line
+        start_col end_col
+        (match message with
+        | None -> ""
+        | Some message -> ": " ^ message)
+    in
+    (* The compilation unit, not [JsError]: a user module of that name would
+       shadow the [Stdlib] alias. The name is not in the source, so its
+       location is a ghost. *)
+    let result = newvar () in
+    let message_type = instance_def (Predef.type_string ()) in
+    let throw =
+      type_expect ~context:None env
+        (Ast_helper.Exp.ident ~loc:name_loc
+           {
+             txt = Ldot (Lident "Stdlib_JsError", "throwWithMessage");
+             loc = {name_loc with loc_ghost = true};
+           })
+        (newty (Tarrow ([{lbl = Nolabel; typ = message_type}], result)))
+    in
+    rue
+      {
+        exp_desc = Texp_todo {throw; message};
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = result;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
   in
   let process_optional_label (id, ld, e, opt) =
     let exp_optional_attr = check_optional_attr env ld opt e.pexp_loc in
@@ -2745,7 +2857,14 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
   | Pexp_fun {newtypes = []; params; body = sfun_body; async} ->
     type_function ~async loc sexp.pexp_attributes env ty_expected params
       sfun_body
-  | Pexp_regexp _ -> assert false (* Lowered by the built-in frontend mapper. *)
+  | Pexp_regexp {pattern; flags} ->
+    let regexp_type =
+      Typetexp.transl_simple_type env false
+        (Ast_helper.Typ.constr ~loc {txt = Ast_literal.Lid.regexp_id; loc} [])
+    in
+    raw ~is_function:false
+      (Raw_js.regexp ~loc ~pattern ~flags)
+      regexp_type.ctyp_type
   | Pexp_template {source_segments; values} ->
     begin_def ();
     let segments : Asttypes.template_segment list =
@@ -2817,16 +2936,6 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     let funct =
       type_exp ~deprecated_context:FunctionCall ~context:None env sfunct
     in
-    (if should_unify_expected_result_before_typing_lowered_apply funct sargs
-     then
-       (* The async wrapper is lowered to a regular application, so thread the
-          expected result type into the application before typing its
-          arguments. *)
-       let _, ty_res =
-         filter_arrow_n ~env funct.exp_type
-           (List.map (fun _ -> Asttypes.Nolabel) sargs)
-       in
-       unify_exp_types ~context:None loc env ty_res (instance env ty_expected));
     let ty = instance env funct.exp_type in
     end_def ();
     wrap_trace_gadt_instances env (lower_args env []) ty;
@@ -2961,7 +3070,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       }
   | Pexp_construct (lid, sargs) ->
     type_construct ~context env loc lid sargs ty_expected sexp.pexp_attributes
-  | Pexp_variant (l, {txt = sargs; loc = args_loc}) -> (
+  | Pexp_variant (name, {txt = sargs; loc = args_loc}) -> (
+    let l = String_literal.string_semantic name in
     check_polyvar_name env loc l;
     let sarg =
       match sargs with
@@ -3076,7 +3186,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     in
     let labels_missing =
       (* Records whose labels are all optional, like the hundreds of host
-         element props in JsxDOM.domProps, can't miss a label: check that
+         element props in ReactDOM.domProps, can't miss a label: check that
          first, without allocating for each label. Records with a required
          label, like most component props, take the general path. *)
       if Array.for_all label_is_optional label_descriptions then []
@@ -3256,7 +3366,9 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       List.map
         (function
           | Pdict_entry (key, svalue) ->
-            Tdict_entry (key, type_expect ~context:None env svalue ty)
+            Tdict_entry
+              ( {key with txt = String_literal.string_semantic key.txt},
+                type_expect ~context:None env svalue ty )
           | Pdict_spread sspread ->
             Tdict_spread (type_expect ~context:None env sspread (dict_type ty)))
         entries
@@ -3646,7 +3758,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
     let seen : (string, type_expr) Hashtbl.t = Hashtbl.create 8 in
     let fields =
       List.map
-        (fun ((s : string loc), sfield) ->
+        (fun ((s : String_literal.string_literal loc), sfield) ->
+          let s = {s with txt = String_literal.string_semantic s.txt} in
           match Hashtbl.find_opt seen s.txt with
           | Some ty -> (s, type_expect ~context:None env sfield ty)
           | None ->
@@ -3681,7 +3794,12 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         exp_attributes = sexp.pexp_attributes;
         exp_env = env;
       }
-  | Pexp_object_get (e, ({txt = met} as met_loc)) -> (
+  | Pexp_array_get _ | Pexp_array_set _ ->
+    type_expect_ ?deprecated_context ~context ~recarg ?match_context env
+      (Ast_array_access.to_call sexp)
+      ty_expected
+  | Pexp_object_get (e, met_loc) -> (
+    let met = String_literal.string_semantic met_loc.txt in
     let obj = type_exp ~context:None env e in
     try
       (* Lookup constrains an open object row to contain the field, without
@@ -3690,7 +3808,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       let typ = object_field_use_type env typ in
       rue
         {
-          exp_desc = Texp_object_get (obj, met_loc);
+          exp_desc = Texp_object_get (obj, {met_loc with txt = met});
           exp_loc = loc;
           exp_extra = [];
           exp_type = typ;
@@ -3704,7 +3822,8 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
              env,
              Undefined_method
                (obj.exp_type, met, object_valid_fields env obj.exp_type) )))
-  | Pexp_object_set (e, ({txt = name} as name_loc), svalue) -> (
+  | Pexp_object_set (e, name_loc, svalue) -> (
+    let name = String_literal.string_semantic name_loc.txt in
     let obj = type_exp ~context:None env e in
     (* Assignment can add or promote a field only while its object row is
        open. The result distinguishes a missing field from a closed immutable
@@ -3727,7 +3846,7 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
       let value = type_object_field_value env svalue typ in
       rue
         {
-          exp_desc = Texp_object_set (obj, name_loc, value);
+          exp_desc = Texp_object_set (obj, {name_loc with txt = name}, value);
           exp_loc = loc;
           exp_extra = [];
           exp_type = instance_def (Predef.type_unit ());
@@ -3823,20 +3942,42 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
         (Texp_open (ovf, path, lid, newenv), loc, sexp.pexp_attributes)
         :: exp.exp_extra;
     }
+  | Pexp_raw {kind = Raw_expression; source} ->
+    raw_expression (Raw_js.of_raw_source source)
+  | Pexp_raw {kind = Raw_function; name_loc; source} ->
+    ffi ~name_loc (Some (Raw_js.of_raw_source source))
+  | Pexp_todo {name_loc; message} ->
+    todo ~name_loc
+      (Option.bind message Ast_payload.semantic_string_of_expression)
+  (* Payloads that the parser did not turn into the nodes above, and those of
+     a v0 PPX *)
+  | Pexp_extension ({txt = "raw"; loc = name_loc}, payload) -> (
+    match Raw_js.of_payload payload with
+    | Some source -> raw_expression source
+    | None ->
+      Loc_report.raise_errorf ~loc:name_loc
+        "%%raw extension can only be applied to a string")
+  | Pexp_extension ({txt = "ffi"; loc = name_loc}, payload) ->
+    ffi ~name_loc (Raw_js.of_payload payload)
+  | Pexp_extension ({txt = "todo"; loc = name_loc}, payload) ->
+    (* A payload other than a string gives no message. *)
+    todo ~name_loc (Ast_payload.semantic_string_of_payload payload)
   | Pexp_extension ext ->
     raise (Error_forward (Builtin_attributes.error_of_extension ext))
-  | Pexp_raw {kind; name_loc} ->
-    (* The built-in PPX lowers raw JavaScript before type checking. *)
-    raise
-      (Error_forward
-         (Builtin_attributes.uninterpreted_extension ~loc:name_loc
-            (Ast_raw.extension_name kind)))
-  | Pexp_todo {name_loc} ->
-    (* The built-in PPX lowers %todo before type checking. *)
-    raise
-      (Error_forward
-         (Builtin_attributes.uninterpreted_extension ~loc:name_loc Ast_todo.name))
-  | Pexp_await _ -> (* should be handled earlier *) assert false
+  | Pexp_await spromise ->
+    let ty_res = newvar () in
+    let promise =
+      type_expect ~context:(Some Await) env spromise (type_promise ty_res)
+    in
+    rue
+      {
+        exp_desc = Texp_await promise;
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = ty_res;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
   | Pexp_jsx_element _ ->
     raise (Error (sexp.pexp_loc, Env.empty, Jsx_not_enabled))
 
@@ -3990,7 +4131,7 @@ and type_function ~async loc attrs env ty_expected_
       newty
         (Tarrow
            ( List.map (fun l -> {Types.lbl = l; typ = newvar ()}) labels,
-             newvar () ))
+             if async then type_promise (newvar ()) else newvar () ))
     in
     unify_exp_types ~context:None loc env fun_t ty_expected_;
     fun_t
@@ -4035,6 +4176,15 @@ and type_function ~async loc attrs env ty_expected_
     if has_gadts then
       (correct_levels ty_res, duplicate_ident_types (synth_cases sbody) env)
     else (ty_res, env)
+  in
+  (* The body of an async function has the type its promise resolves to. *)
+  let ty_body =
+    if async then
+      (* [ty_expected] was committed to return a promise. *)
+      match (expand_head env ty_res).desc with
+      | Tconstr (path, [ty], _) when Path.same path Predef.path_promise -> ty
+      | _ -> assert false
+    else ty_res
   in
   let rec is_var spat =
     match spat.Parsetree.ppat_desc with
@@ -4175,13 +4325,13 @@ and type_function ~async loc attrs env ty_expected_
   let body_exp =
     with_reset_control_flow (fun () ->
         let sbody = wrap_unpacks sbody unpacks in
-        let ty_res' = if has_gadts then correct_levels ty_res else ty_res in
-        let exp = type_expect ~context:None body_env sbody ty_res' in
-        {exp with exp_type = instance env ty_res'})
+        let ty_body' = if has_gadts then correct_levels ty_body else ty_body in
+        let exp = type_expect ~context:None body_env sbody ty_body' in
+        {exp with exp_type = instance env ty_body'})
   in
   (if has_gadts then
-     let ty_res' = instance env ty_res in
-     unify_exp ~context:None env body_exp ty_res');
+     let ty_body' = instance env ty_body in
+     unify_exp ~context:None env body_exp ty_body');
   (* Stack the typed default bindings back onto the body, leftmost parameter
      outermost — the same let shape [type_expect] would have produced had the
      lets been part of the body's syntax. *)
@@ -4354,10 +4504,14 @@ and type_label_exp ~call_context create env loc ty_expected
       arg
     with exn when not (is_nonexpansive arg) -> (
       try
-        (* Try to retype without propagating ty_arg, cf PR#4862 *)
+        (* Try to retype without propagating ty_arg, cf PR#4862. The first
+           attempt reported the warnings. *)
         Option.iter Btype.backtrack snap;
         begin_def ();
-        let arg = type_exp ~context:field_context env sarg in
+        let arg =
+          Warnings.without_warnings (fun () ->
+              type_exp ~context:field_context env sarg)
+        in
         end_def ();
         generalize_expansive env arg.exp_type;
         unify_exp ~context:field_context env arg ty_arg;
@@ -4431,7 +4585,8 @@ and translate_unified_ops (env : Env.t) (funct : Typedtree.expression)
           typed
         with Ctype.Unify _ ->
           Btype.backtrack snapshot;
-          type_expect ~context:None env sexp ty
+          Warnings.without_warnings (fun () ->
+              type_expect ~context:None env sexp ty)
       in
       let lhs, rhs, result_type =
         (* Rule 1. Try unifying to lhs *)
@@ -4988,7 +5143,12 @@ and type_let ~context ?(check = fun s -> Warnings.Unused_var s)
             }
           | _ -> pat
         in
-        unify_pat env pat (type_approx env binding.pvb_expr))
+        let local_names =
+          match binding.pvb_constraint with
+          | None -> []
+          | Some {pvc_newtypes} -> List.map (fun {txt} -> txt) pvc_newtypes
+        in
+        unify_pat env pat (type_approx ~local_names env binding.pvb_expr))
       pat_list spat_sexp_list;
   (* Polymorphic variant processing *)
   List.iter
@@ -5202,7 +5362,8 @@ let type_expression ~context env sexp =
       Loc_report.prerr_warning sexp.pexp_loc
         (Bs_toplevel_expression_unit
            (match sexp.pexp_desc with
-           | Pexp_apply _ -> Some (return_type, FunctionCall)
+           | Pexp_apply _ | Pexp_array_get _ | Pexp_array_set _ ->
+             Some (return_type, FunctionCall)
            | _ -> Some (return_type, Other))));
   end_def ();
   if not (is_nonexpansive exp) then generalize_expansive env exp.exp_type;
@@ -5435,6 +5596,7 @@ let report_error env loc ppf error =
         | ppf ->
         fprintf ppf "but a %s was expected belonging to the %s type" name kind)
   | Object_field_not_mutable (ty, name) ->
+    let name = String_literal.encode_js_string name in
     fprintf ppf
       "@[<v>@[This expression has type@;\
        <1 2>%a@]@,\
@@ -5442,12 +5604,15 @@ let report_error env loc ppf error =
        {@set \"%s\": int}, can be assigned.@]"
       type_expr ty name name
   | Undefined_method (ty, me, valid_methods) -> (
+    let me = String_literal.encode_js_string me in
     fprintf ppf
       "@[<v>@[This expression has type@;<1 2>%a@]@,It has no field %s@]"
       type_expr ty me;
     match valid_methods with
     | None -> ()
-    | Some valid_methods -> spellcheck ppf me valid_methods)
+    | Some valid_methods ->
+      spellcheck ppf me (List.map String_literal.encode_js_string valid_methods)
+    )
   | Not_subtype (tr1, tr2, ctx) ->
     report_subtyping_error ppf env tr1 "is not a subtype of" tr2 ctx
   | Abstract_wrong_label (l, ty) ->

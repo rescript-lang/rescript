@@ -1,8 +1,8 @@
 module React = {
-  type element = Jsx.element
+  @notUndefined type element
   @val external null: element = "null"
-  type componentLike<'props, 'return> = Jsx.componentLike<'props, 'return>
-  type component<'props> = Jsx.component<'props>
+  type componentLike<'props, 'return> = 'props => 'return
+  @notUndefined type component<-'props>
 
   external component: componentLike<'props, element> => component<'props> = "%component_identity"
 

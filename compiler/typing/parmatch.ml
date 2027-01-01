@@ -456,8 +456,12 @@ let rec pretty_val ppf v =
       match (name, vs) with
       | "::", [v1; v2] -> fprintf ppf "@[%a::@,%a@]" pretty_car v1 pretty_cdr v2
       | _ -> fprintf ppf "@[<2>%s@ @[(%a)@]@]" name (pretty_vals ",") vs)
-    | Tpat_variant (l, None, _) -> fprintf ppf "#%s" l
-    | Tpat_variant (l, Some w, _) -> fprintf ppf "@[<2>#%s(%a)@]" l pretty_arg w
+    | Tpat_variant (l, None, _) ->
+      fprintf ppf "%s" (Res_printer.polyvar_ident_to_string l)
+    | Tpat_variant (l, Some w, _) ->
+      fprintf ppf "@[<2>%s(%a)@]"
+        (Res_printer.polyvar_ident_to_string l)
+        pretty_arg w
     | Tpat_record (lvs, _, _rest) -> (
       let filtered_lvs =
         List.filter
@@ -1998,7 +2002,9 @@ module Conv = struct
           | None -> []
           | Some p -> [loop p]
         in
-        mkpat (Ppat_variant (label, Location.mknoloc args))
+        mkpat
+          (Ppat_variant
+             (String_literal.string_from_semantic label, Location.mknoloc args))
       | Tpat_record (subpatterns, _, _) when is_dict_pattern pat ->
         (* Its labels are the keys, in order of appearance in the match *)
         let subpatterns =
@@ -2012,7 +2018,8 @@ module Conv = struct
              (List.map
                 (fun (_, lbl, p, optional) ->
                   {
-                    pdp_key = mknoloc lbl.lbl_name;
+                    pdp_key =
+                      mknoloc (String_literal.string_from_semantic lbl.lbl_name);
                     pdp_pattern = loop p;
                     pdp_optional = optional;
                   })
@@ -2023,7 +2030,11 @@ module Conv = struct
              (List.map
                 (fun {tdp_key; tdp_pattern; tdp_optional} ->
                   {
-                    pdp_key = tdp_key;
+                    pdp_key =
+                      {
+                        tdp_key with
+                        txt = String_literal.string_from_semantic tdp_key.txt;
+                      };
                     pdp_pattern = loop tdp_pattern;
                     pdp_optional = tdp_optional;
                   })

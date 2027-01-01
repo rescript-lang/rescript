@@ -700,6 +700,36 @@ if ! grep -F 'invalid JSON' "$work/rescript.err" >/dev/null; then
   dump_output
   exit 1
 fi
+# The suffix and package-specs of a dependency have no effect.
+mkdir -p "$work/dependency-suffix/src" \
+  "$work/dependency-suffix/node_modules/typescript-suffix/src" \
+  "$work/dependency-suffix/node_modules/no-outputs/src"
+printf '{"name":"dependency-suffix","sources":["src"],"dependencies":["typescript-suffix","no-outputs"]}\n' \
+  >"$work/dependency-suffix/rescript.json"
+printf 'let value = 1\n' >"$work/dependency-suffix/src/A.res"
+printf '{"name":"typescript-suffix","sources":["src"],"suffix":".ts"}\n' \
+  >"$work/dependency-suffix/node_modules/typescript-suffix/rescript.json"
+printf 'let value = 1\n' \
+  >"$work/dependency-suffix/node_modules/typescript-suffix/src/B.res"
+printf '{"name":"no-outputs","sources":["src"],"package-specs":[]}\n' \
+  >"$work/dependency-suffix/node_modules/no-outputs/rescript.json"
+printf 'let value = 1\n' \
+  >"$work/dependency-suffix/node_modules/no-outputs/src/C.res"
+run_case dependency-suffix accept build "$work/dependency-suffix"
+# A project with an unusable suffix can still be cleaned and formatted.
+mkdir -p "$work/unknown-suffix/src"
+printf '{"name":"unknown-suffix","sources":["src"],"suffix":".ts"}\n' \
+  >"$work/unknown-suffix/rescript.json"
+printf 'let value = 1\n' >"$work/unknown-suffix/src/A.res"
+printf 'export {}\n' >"$work/unknown-suffix/src/A.ts"
+run_case unknown-suffix-build reject build "$work/unknown-suffix"
+run_case --cwd "$work/unknown-suffix" \
+  unknown-suffix-format accept format --check
+run_case unknown-suffix-clean accept clean "$work/unknown-suffix"
+if [ -e "$work/unknown-suffix/src/A.ts" ]; then
+  echo "unknown-suffix-clean: the generated file was left" >&2
+  exit 1
+fi
 run_case --cwd "$work/config-directory" \
   format-config-directory reject format
 require_error_contains format-config-directory \
@@ -720,6 +750,11 @@ fi
 require_error_contains format-invalid-stdin 'Error formatting <stdin>:'
 require_error_contains format-invalid-stdin \
   'This let-binding misses an expression'
+if grep -F $'\033' "$work/rescript.err" >/dev/null; then
+  echo "format-invalid-stdin: a redirected error has terminal colors" >&2
+  dump_output
+  exit 1
+fi
 checked=$((checked + 1))
 mkdir -p "$work/format-write"
 printf 'let value=1\n' >"$work/format-write/A.res"
@@ -891,6 +926,59 @@ if grep -F 'No such file' "$owner_dir/watch.out" "$owner_dir/watch.err" >/dev/nu
 fi
 kill -TERM "$watch_lock_owner_pid"
 wait "$watch_lock_owner_pid" 2>/dev/null || true
+checked=$((checked + 1))
+# Clean refuses too while a watcher of the workspace reads the package, or
+# while a package the workspace cleans is watched.
+workspace_dir="$work/clean-watched-workspace"
+mkdir -p "$workspace_dir/src" "$workspace_dir/packages/dep/src" \
+  "$workspace_dir/node_modules"
+printf '{"name":"clean-watched-workspace","sources":["src"],"dependencies":["dep"]}\n' \
+  >"$workspace_dir/rescript.json"
+printf 'let value = Dep.value\n' >"$workspace_dir/src/App.res"
+printf '{"name":"dep","sources":["src"]}\n' \
+  >"$workspace_dir/packages/dep/rescript.json"
+printf 'let value = 1\n' >"$workspace_dir/packages/dep/src/Dep.res"
+directory_link "$workspace_dir/packages/dep" "$workspace_dir/node_modules/dep"
+check_clean_refused() {
+  local watched=$1 cleaned=$2 watcher_pid
+  rm -f "$workspace_dir/watch.out"
+  "$rescript" watch "$watched" \
+    >"$workspace_dir/watch.out" 2>"$workspace_dir/watch.err" &
+  watcher_pid=$!
+  background_pids="$background_pids $watcher_pid"
+  wait_for_text "$workspace_dir/watch.out" "Finished initial compilation"
+  run_rescript clean "$cleaned"
+  if [ "$(classify "$rescript_status")" != reject ] || \
+    ! grep -F 'Could not clean while rescript watch' "$work/rescript.err" \
+      >/dev/null || \
+    [ ! -f "$workspace_dir/packages/dep/lib/rescript/Dep.cmt" ]; then
+    echo "clean-during-watch: cleaned $cleaned while $watched is watched" >&2
+    dump_output
+    exit 1
+  fi
+  kill -TERM "$watcher_pid"
+  wait "$watcher_pid" 2>/dev/null || true
+  checked=$((checked + 1))
+}
+check_clean_refused "$workspace_dir" "$workspace_dir/packages/dep"
+check_clean_refused "$workspace_dir/packages/dep" "$workspace_dir"
+run_case clean-after-watch accept clean "$workspace_dir/packages/dep"
+# Cleans that run at the same time wait for each other.
+for _ in 1 2 3; do
+  clean_pids=""
+  for cleaned in "$workspace_dir" "$workspace_dir/packages/dep" \
+    "$workspace_dir"; do
+    "$rescript" clean "$cleaned" >/dev/null 2>>"$workspace_dir/clean.err" &
+    clean_pids="$clean_pids $!"
+  done
+  for clean_pid in $clean_pids; do
+    if ! wait "$clean_pid"; then
+      echo "concurrent-cleans: a clean failed" >&2
+      cat "$workspace_dir/clean.err" >&2
+      exit 1
+    fi
+  done
+done
 checked=$((checked + 1))
 run_case build-interface-path-mismatch reject build \
   "$work/interface-mismatch"

@@ -115,7 +115,6 @@ Path kind
     "sortText": "A First",
     "tags": []
   },
-  { "detail": "module File", "kind": 9, "label": "File", "tags": [] },
   {
     "data": {
       "modulePath": "Firebase",
@@ -273,7 +272,6 @@ Path kind
     "sortText": "A First",
     "tags": []
   },
-  { "detail": "module File", "kind": 9, "label": "File", "tags": [] },
   {
     "data": {
       "modulePath": "Firebase",
@@ -292,6 +290,405 @@ Path kind
     "detail": "module FirstClassModules",
     "kind": 9,
     "label": "FirstClassModules",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 33:35
+pos_cursor:[33:35] pos_no_white:[33:34] Found expr:[33:24->33:35]
+Pexp_construct :::[33:29->33:35] [33:29->33:34], __ghost__[33:24->33:35]
+pos_cursor:[33:35] pos_no_white:[33:34] Found expr:__ghost__[33:24->33:35]
+Pexp_construct []:__ghost__[33:24->33:35] None
+[]
+
+Complete src/CompletionListLiteral.res 36:30
+pos_cursor:[36:30] pos_no_white:[36:29] Found expr:[36:24->36:30]
+Pexp_construct []:__ghost__[36:24->36:30] None
+[]
+
+Complete src/CompletionListLiteral.res 42:31
+pos_cursor:[42:31] pos_no_white:[42:30] Found pattern:[42:24->42:32]
+pos_cursor:[42:31] pos_no_white:[42:30] Found pattern:[42:29->42:31]
+Ppat_construct Se:[42:29->42:31]
+pos_cursor:[42:31] pos_no_white:[42:30] Found pattern:__ghost__[42:24->42:32]
+Completable: Cpattern Value[someKinds]=Se->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[someKinds]
+Path someKinds
+[
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 45:38
+pos_cursor:[45:38] pos_no_white:[45:37] Found pattern:[45:24->45:39]
+pos_cursor:[45:38] pos_no_white:[45:37] Found pattern:[45:36->45:39]
+pos_cursor:[45:38] pos_no_white:[45:37] Found pattern:[45:36->45:38]
+Ppat_construct Se:[45:36->45:38]
+pos_cursor:[45:38] pos_no_white:[45:37] Found pattern:__ghost__[45:24->45:39]
+Completable: Cpattern Value[someKinds]=Se->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[someKinds]
+Path someKinds
+[
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 48:35
+pos_cursor:[48:35] pos_no_white:[48:34] Found pattern:[48:24->48:37]
+pos_cursor:[48:35] pos_no_white:[48:34] Found pattern:__ghost__[48:24->48:37]
+Completable: Cpattern Value[someKinds]->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[someKinds]
+Path someKinds
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  },
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 51:29
+pos_cursor:[51:29] pos_no_white:[51:28] Found pattern:[51:24->51:30]
+Completable: Cpattern Value[someKinds]->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[someKinds]
+Path someKinds
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  },
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 54:35
+pos_cursor:[54:35] pos_no_white:[54:34] Found pattern:[54:24->54:35]
+pos_cursor:[54:35] pos_no_white:[54:34] Found pattern:__ghost__[54:24->54:35]
+[]
+
+Complete src/CompletionListLiteral.res 57:31
+pos_cursor:[57:31] pos_no_white:[57:30] Found pattern:[57:24->57:41]
+pos_cursor:[57:31] pos_no_white:[57:30] Found pattern:[57:29->57:31]
+Ppat_construct Fi:[57:29->57:31]
+Completable: Cpattern Value[someKinds]=Fi->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[someKinds]
+Path someKinds
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 60:38
+pos_cursor:[60:38] pos_no_white:[60:37] Found pattern:[60:26->60:40]
+pos_cursor:[60:38] pos_no_white:[60:37] Found pattern:[60:31->60:39]
+Ppat_construct Some:[60:31->60:35]
+pos_cursor:[60:38] pos_no_white:[60:37] Found pattern:[60:36->60:38]
+Ppat_construct Se:[60:36->60:38]
+pos_cursor:[60:38] pos_no_white:[60:37] Found pattern:__ghost__[60:26->60:40]
+Completable: Cpattern Value[someOptions]=Se->list, variantPayload::Some($0)
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[someOptions]
+Path someOptions
+[
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 66:54
+pos_cursor:[66:54] pos_no_white:[66:53] Found expr:[66:48->66:54]
+Pexp_field [66:48->66:53] _:[66:55->66:54]
+Completable: Cpath Value[first].""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[first].""
+ContextPath Value[first]
+Path first
+ContextPath CPatternPath(Value[someItems])->list
+ContextPath Value[someItems]
+Path someItems
+ContextPath Value[first]->
+ContextPath Value[first]
+Path first
+ContextPath CPatternPath(Value[someItems])->list
+ContextPath Value[someItems]
+Path someItems
+CPPipe path_from_env: found:true
+Path CompletionListLiteral.
+Path 
+[
+  {
+    "detail": "string",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nname: string\n```\n\n```rescript\ntype item = {name: string}\n```"
+    },
+    "kind": 5,
+    "label": "name",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 69:57
+pos_cursor:[69:57] pos_no_white:[69:56] Found expr:[69:48->69:57]
+Completable: Cpath Value[rest]->tak
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[rest]->tak
+ContextPath Value[rest]
+Path rest
+ContextPath Value[someItems]
+Path someItems
+Path Stdlib.List.tak
+Path tak
+[
+  {
+    "detail": "(list<'a>, int) => option<list<'a>>",
+    "documentation": {
+      "kind": "markdown",
+      "value": "\n`take(list, value)` returns a list with the first `value` elements from `list`,\nor `None` if `list` has fewer than `value` elements.\n\n## Examples\n\n```rescript\nlist{1, 2, 3}->List.take(1) == Some(list{1})\n\nlist{1, 2, 3}->List.take(2) == Some(list{1, 2})\n\nlist{1, 2, 3}->List.take(4) == None\n```\n"
+    },
+    "kind": 12,
+    "label": "List.take",
+    "tags": []
+  },
+  {
+    "detail": "list<list<kind>> => unit",
+    "kind": 12,
+    "label": "takesNested",
+    "tags": []
+  },
+  {
+    "detail": "list<kind> => unit",
+    "kind": 12,
+    "label": "takesList",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 72:44
+pos_cursor:[72:44] pos_no_white:[72:43] Found pattern:[72:32->72:46]
+pos_cursor:[72:44] pos_no_white:[72:43] Found pattern:[72:37->72:45]
+pos_cursor:[72:44] pos_no_white:[72:43] Found pattern:[72:42->72:44]
+Ppat_construct Se:[72:42->72:44]
+pos_cursor:[72:44] pos_no_white:[72:43] Found pattern:__ghost__[72:37->72:45]
+pos_cursor:[72:44] pos_no_white:[72:43] Found pattern:__ghost__[72:32->72:46]
+Completable: Cpath Value[Se]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Se]
+Path Se
+[
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  },
+  { "detail": "module Set", "kind": 9, "label": "Set", "tags": [] }
+]
+
+Complete src/CompletionListLiteral.res 78:37
+pos_cursor:[78:37] pos_no_white:[78:36] Found pattern:[78:25->78:40]
+pos_cursor:[78:37] pos_no_white:[78:36] Found pattern:[78:30->78:39]
+pos_cursor:[78:37] pos_no_white:[78:36] Found pattern:__ghost__[78:25->78:40]
+[]
+
+Complete src/CompletionListLiteral.res 81:41
+pos_cursor:[81:41] pos_no_white:[81:40] Found expr:[81:24->81:44]
+Pexp_construct :::[81:29->81:44] [81:29->81:43], __ghost__[81:24->81:44]
+pos_cursor:[81:41] pos_no_white:[81:40] Found expr:[81:29->81:43]
+pos_cursor:[81:41] pos_no_white:[81:40] Found expr:__ghost__[81:24->81:44]
+Pexp_construct []:__ghost__[81:24->81:44] None
+Completable: Cexpression CTypeAtPos()->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CTypeAtPos()
+[]
+
+Complete src/CompletionListLiteral.res 85:19
+pos_cursor:[85:19] pos_no_white:[85:18] Found expr:[85:11->85:39]
+pos_cursor:[85:19] pos_no_white:[85:18] Found pattern:[85:12->85:32]
+pos_cursor:[85:19] pos_no_white:[85:18] Found pattern:[85:12->85:20]
+pos_cursor:[85:19] pos_no_white:[85:18] Found pattern:[85:17->85:19]
+Ppat_construct Se:[85:17->85:19]
+pos_cursor:[85:19] pos_no_white:[85:18] Found pattern:__ghost__[85:12->85:20]
+Completable: Cpath Value[Se]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Se]
+Path Se
+[
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  },
+  { "detail": "module Set", "kind": 9, "label": "Set", "tags": [] }
+]
+
+Complete src/CompletionListLiteral.res 89:41
+XXX Not found!
+Completable: Cexpression list<Type[kind]>->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath list<Type[kind]>
+ContextPath Type[kind]
+Path kind
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  },
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
+    "tags": []
+  }
+]
+
+Complete src/CompletionListLiteral.res 92:49
+XXX Not found!
+Completable: Cexpression list<Type[kind]>->list
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath list<Type[kind]>
+ContextPath Type[kind]
+Path kind
+[
+  {
+    "detail": "First",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nFirst\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "First",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "First",
+    "tags": []
+  },
+  {
+    "detail": "Second",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSecond\n```\n\n```rescript\ntype kind = First | Second\n```"
+    },
+    "insertText": "Second",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Second",
     "tags": []
   }
 ]

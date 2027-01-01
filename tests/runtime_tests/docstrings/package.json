@@ -5,7 +5,7 @@
   "scripts": {
     "build": "rescript build",
     "clean": "rescript clean",
-    "dev": "rescript -w"
+    "dev": "rescript watch"
   },
   "dependencies": {
     "@rescript/belt": "workspace:^",

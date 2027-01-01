@@ -35,6 +35,11 @@ type error =
   | Conflict_ffi_attribute of string
   | Illegal_attribute
   | Invalid_scope of Ast_payload.scope_error
+  | External_global_keyword of {
+      global: string;
+      scopes: string list;
+      name: string;
+    }
   (* we still rqeuire users to have explicit annotation to avoid
      {[ (((int -> int) -> int) -> int )]}
   *)

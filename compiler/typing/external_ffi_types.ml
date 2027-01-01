@@ -159,6 +159,24 @@ let is_relative (decl : external_decl) ~prim_name =
     | Decl_send _ | Decl_set _ | Decl_get _ | Decl_get_index | Decl_set_index ->
       false)
 
+(* The JavaScript global a declaration reads its value from: the start of the
+   first scope, or of the name without scopes, either of which can be a path
+   such as "window.location". *)
+let global_root (decl : external_decl) =
+  match (decl.module_, decl.kind) with
+  | None, (Decl_val {name} | Decl_new {name}) ->
+    let path =
+      match decl.scopes with
+      | scope :: _ -> scope
+      | [] -> name
+    in
+    Some (List.hd (String.split_on_char '.' path))
+  | ( None,
+      (Decl_send _ | Decl_set _ | Decl_get _ | Decl_get_index | Decl_set_index)
+    )
+  | Some _, _ ->
+    None
+
 (* Can an implementation's spec satisfy an interface's spec during signature
    inclusion? Equal specs always can. Object-creation specs compare their
    optional fields by name only: [for_sure_no_nested_option] is per-module

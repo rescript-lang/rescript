@@ -47,7 +47,8 @@ let get_module_system () =
   | [module_system] -> module_system
   | _ -> Commonjs
 
-let call_info = Js_call_info.na_full_call
+(* [import] and [then] are JavaScript functions *)
+let call_info = Js_call_info.js_call
 
 let import_of_path path =
   E.call ~info:call_info (E.js_global "import") [E.str path]
@@ -74,6 +75,8 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
   match prim with
   | Pis_not_none -> Js_of_lam_option.is_not_none (Ext_list.singleton_exn args)
   | Pcreate_extension s -> E.make_exception s
+  | Pcaught_to_exn ->
+    E.runtime_call Primitive_modules.exceptions "internalToException" args
   | Praw_js_code raw -> E.raw_js_code raw
   (* FIXME: save one allocation
      trim can not be done before syntax checking
@@ -374,10 +377,6 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
     | [e1; e2] -> E.or_ e1 e2
     | _ -> assert false)
   | Pstringlength -> E.string_length (Ext_list.singleton_exn args)
-  | Pstringrefs | Pstringrefu -> (
-    match args with
-    | [_; _] -> E.runtime_call Primitive_modules.string "getChar" args
-    | _ -> assert false)
   (* polymorphic operations *)
   | Pobjcomp cmp -> (
     match args with
@@ -425,17 +424,12 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
   | Pboolmin -> (
     match args with
     | [({expression_desc = Bool _} as a); ({expression_desc = Bool _} as b)] ->
-      if
-        Js_analyzer.is_okay_to_duplicate a && Js_analyzer.is_okay_to_duplicate b
-      then E.econd (E.js_comp Clt a b) a b
-      else E.runtime_call Primitive_modules.bool "min" args
+      E.econd (E.js_comp Clt a b) a b
     | [_; _] -> E.runtime_call Primitive_modules.bool "min" args
     | _ -> assert false)
   | Pboolmax -> (
     match args with
-    | [({expression_desc = Bool _} as a); ({expression_desc = Bool _} as b)]
-      when Js_analyzer.is_okay_to_duplicate a
-           && Js_analyzer.is_okay_to_duplicate b ->
+    | [({expression_desc = Bool _} as a); ({expression_desc = Bool _} as b)] ->
       E.econd (E.js_comp Cgt a b) a b
     | [_; _] -> E.runtime_call Primitive_modules.bool "max" args
     | _ -> assert false)
@@ -572,16 +566,24 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
          })
       args
   | Pmakedict -> (
+    (* Dict literals always have this shape, a call of [Primitive_dict.make] may
+       not *)
+    let invalid_rows () =
+      Loc_report.raise_errorf ~loc
+        "Primitive_dict.make expects an array literal of pairs whose keys are \
+         string literals. Use Dict.fromArray instead."
+    in
     match args with
     | [{expression_desc = Array items}] ->
       E.obj
-        (items
-        |> List.filter_map (fun (exp : J.expression) ->
-            match exp.expression_desc with
-            | Caml_block ([{expression_desc = Str txt}; expr], _, _) ->
-              Some (Js_op.Lit txt, expr)
-            | _ -> None))
-    | _ -> assert false)
+        (List.map
+           (fun (exp : J.expression) ->
+             match exp.expression_desc with
+             | Caml_block ([{expression_desc = Str txt}; expr], _, _) ->
+               (Js_op.Lit txt, expr)
+             | _ -> invalid_rows ())
+           items)
+    | _ -> invalid_rows ())
   | Parray_spread -> E.runtime_call Primitive_modules.array "spread" args
   | Plist_spread -> E.runtime_call Primitive_modules.list "spread" args
   | Pdict_spread ->
@@ -683,10 +685,6 @@ let translate output_prefix loc (cxt : Lam_compile_context.t)
              {J.record_rest_label; record_rest_ident = None})
            excluded)
         e1
-    | _ -> assert false)
-  | Phash -> (
-    match args with
-    | [_; _; _; _] -> E.runtime_call Primitive_modules.hash "hash" args
     | _ -> assert false)
   | Phash_mixint -> (
     match args with

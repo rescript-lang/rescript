@@ -41,11 +41,8 @@ module Error_message_utils_support = struct
           ~width:80
 
   let setup () =
-    Error_message_utils.configured_jsx_module ()
-    := Some
-         (match !((Js_config.current ()).jsx_module) with
-         | React -> "React"
-         | Generic {module_name} -> module_name)
+    Error_message_utils.set_configured_jsx_module
+      (Js_config.string_of_jsx_module !((Js_config.current ()).jsx_module))
 end
 
 let set_abs_input_name sourcefile =
@@ -185,7 +182,10 @@ let format_file input =
 let set_color_option option =
   match Clflags.parse_color_setting option with
   | None -> ()
-  | Some setting -> (Clflags.current ()).color := Some setting
+  | Some setting ->
+    (Clflags.current ()).color := Some setting;
+    (* Messages are formatted, with their colors, before they are reported. *)
+    Loc_report.setup_colors ()
 
 (* The temporary file is made absolute: a relative temporary directory names a
    directory under the process's working directory, while a request resolves
@@ -232,6 +232,10 @@ let parse_source_map value =
       Bsc_args.bad_arg
         ("Unsupported sourceMap value: " ^ value
        ^ ". Expected linked, inline, hidden, false, or none")
+
+let check_module_path flag value =
+  if not (Js_config.is_module_path value) then
+    Bsc_args.bad_arg (flag ^ " " ^ Js_config.invalid_module_path value)
 
 let parse_bool_ref target value =
   target :=
@@ -281,6 +285,7 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
       "*internal* Set jsx version" );
     ( "-bs-jsx-module",
       string_call (fun i ->
+          check_module_path "-bs-jsx-module" i;
           let is_generic =
             match i |> String.lowercase_ascii with
             | "react" -> false
@@ -289,6 +294,11 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
           (Js_config.current ()).jsx_module := Js_config.jsx_module_of_string i;
           if is_generic then (Js_config.current ()).jsx_version := Some Jsx_v4),
       "*internal* Set jsx module" );
+    ( "-bs-jsx-elements",
+      string_call (fun i ->
+          check_module_path "-bs-jsx-elements" i;
+          (Js_config.current ()).jsx_elements := Some i),
+      "*internal* Set the module of the jsx host elements" );
     ( "-bs-jsx-mode",
       string_call ignore,
       "*internal* Set jsx mode, this is no longer used and is a no-op." );

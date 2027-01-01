@@ -4,10 +4,11 @@
   "scripts": {
     "build": "rescript build",
     "clean": "rescript clean",
-    "dev": "rescript --watch"
+    "dev": "rescript watch"
   },
   "dependencies": {
     "@rescript/react": "workspace:^",
+    "@rescript/react-dom": "workspace:^",
     "rescript": "workspace:^"
   }
 }

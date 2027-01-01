@@ -33,9 +33,6 @@ function create(str) {
   return str;
 }
 
-let $$Error = "JsExn";
-
-exports.$$Error = $$Error;
 exports.create = create;
 exports.internalToException = internalToException;
 /* No side effect */

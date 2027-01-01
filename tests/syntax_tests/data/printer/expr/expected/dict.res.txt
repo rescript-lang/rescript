@@ -115,3 +115,8 @@ let x = (@attr dict{"a": 1})->f
 // A dict spread into a dict stays a spread
 let x = dict{...dict{"a": 1}}
 let x = dict{"a": 1, ...dict{"b": 2}}
+
+// Keys keep the spelling of their escapes
+let x = dict{"a\nb": 1, "\"q\"": 2, "\u0041": 3, "\\": 4, "é": 5}
+let x = dict{...foo, "a\tb": 1}
+let x = dict{"a\nb": \"a\nb"}

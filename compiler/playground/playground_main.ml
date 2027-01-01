@@ -634,6 +634,8 @@ module Compile = struct
       (* let finalenv = ref Env.empty in *)
       let types_signature = ref [] in
       (Js_config.current ()).jsx_version := Some Js_config.Jsx_v4;
+      Error_message_utils.set_configured_jsx_module
+        (Js_config.string_of_jsx_module !((Js_config.current ()).jsx_module));
       (Clflags.current ()).jsx_preserve := jsx_preserve_mode;
       (Js_config.current ()).source_map := source_map_mode;
       (Js_config.current ()).source_map_sources_content :=

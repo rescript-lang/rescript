@@ -1,1 +1,2 @@
-let hash: 'a => int
+let hashInt: int => int
+let hashString: string => int

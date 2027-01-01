@@ -249,6 +249,25 @@ let validation_tests =
         with Config.Error message -> contains message "jsx.version"
       in
       check rejected "unsupported JSX versions are rejected without panicking";
+      List.iter
+        (fun field ->
+          write_file path
+            (Printf.sprintf
+               {|{"name":"jsx-file-path","jsx":{"version":4,"%s":"./OwnDom"}}|}
+               field);
+          let rejected =
+            try
+              ignore (Config.load path);
+              false
+            with Config.Error message ->
+              message
+              = Printf.sprintf
+                  {|%s: field "jsx.%s" must be a module or the path of one, such as "MyLib" or "MyLib.Jsx", but it is "./OwnDom"|}
+                  path field
+          in
+          check rejected
+            ("jsx." ^ field ^ " rejects a value that is not a module path"))
+        ["module"; "elements"];
       write_file path {|{"name":"_","namespace":true}|};
       let rejected =
         try
@@ -325,7 +344,7 @@ let compiler_argument_tests =
       let config = Config.load path in
       check
         (List.exists
-           (fun diagnostic -> contains diagnostic "Unknown field 'path'")
+           (fun diagnostic -> contains diagnostic "unknown field 'path'")
            config.diagnostics)
         "the internal path field is ignored as unknown configuration";
       check
@@ -495,7 +514,7 @@ let decoder_semantics_tests =
       let config = Config.load path in
       check
         (List.exists
-           (fun message -> contains message "Unknown field 'future'")
+           (fun message -> contains message "unknown field 'future'")
            config.diagnostics)
         "opaque unknown values remain outside duplicate validation";
       write_file path
@@ -538,17 +557,20 @@ let decoder_semantics_tests =
           "package-specs": {"module": "esmodule", "suffix": null},
           "warnings": {"number": null, "error": null},
           "dependencies": [{"name": "dep", "features": null}],
-          "jsx": {"version": null, "module": null, "mode": null, "v3-dependencies": null, "preserve": null},
+          "jsx": {"version": null, "module": null, "elements": null, "mode": null, "v3-dependencies": null, "preserve": null},
           "sourceMap": {"enabled": "always", "mode": "linked", "sourcesContent": null, "sourceRoot": null},
           "gentypeconfig": {"module": null, "moduleResolution": null, "exportInterfaces": null, "generatedFileExtension": null}
         }|};
       ignore (Config.load path);
       write_file path
-        {|{"name":"jsx","jsx":{"module":"Voby.JSX","preserve":true}}|};
+        {|{"name":"jsx","jsx":{"module":"Voby.JSX","elements":"VobyDom.Elements","preserve":true}}|};
       let config = Config.load path in
       check
         (contains_adjacent "-bs-jsx-module" "Voby.JSX" config.jsx_args)
         "custom JSX modules are accepted";
+      check
+        (contains_adjacent "-bs-jsx-elements" "VobyDom.Elements" config.jsx_args)
+        "the module of the host elements is accepted";
       check
         (List.mem "-bs-jsx-preserve" config.jsx_args)
         "JSX preserve is projected to compiler arguments";
@@ -870,12 +892,12 @@ let build_schema () =
   in
   find (Sys.getcwd ())
 
-(* The schema documents every field that takes effect, except the deprecated
-   aliases. *)
+(* The schema documents the fields that take effect, except the deprecated
+   aliases, and no others. *)
 let build_schema_tests _context =
   let open Yojson.Safe.Util in
   let schema = build_schema () in
-  let assert_has_keys properties keys what =
+  let assert_keys properties keys what =
     List.iter
       (fun key ->
         check
@@ -883,10 +905,18 @@ let build_schema_tests _context =
           (Printf.sprintf
              "%s key `%s` is missing from docs/docson/build-schema.json" what
              key))
-      keys
+      keys;
+    List.iter
+      (fun key ->
+        check (List.mem key keys)
+          (Printf.sprintf
+             "%s key `%s` in docs/docson/build-schema.json has no effect or is \
+              deprecated"
+             what key))
+      (Yojson.Safe.Util.keys properties)
   in
   let deprecated = List.map fst Config_decode.deprecated_field_aliases in
-  assert_has_keys
+  assert_keys
     (member "properties" schema)
     (Config_decode.supported_fields Config_decode.configuration_fields
     |> List.filter (fun key -> not (List.mem key deprecated)))
@@ -896,13 +926,29 @@ let build_schema_tests _context =
     List.nth (definition name |> member "oneOf" |> to_list) index
     |> member "properties"
   in
-  assert_has_keys (one_of "sourceItem" 0)
+  assert_keys (one_of "sourceItem" 0)
     (Config_decode.supported_fields Config_decode.source_fields)
     "Source";
-  assert_has_keys (one_of "bs-dependency" 1)
+  assert_keys (one_of "bs-dependency" 1)
     (Config_decode.supported_fields Config_decode.dependency_fields)
     "Dependency";
+  List.iter
+    (fun (name, fields) ->
+      assert_keys
+        (definition name |> member "properties")
+        (Config_decode.supported_fields fields)
+        name)
+    [
+      ("gentype-specs", Config_decode.gentype_fields);
+      ("jsx-specs", Config_decode.jsx_fields);
+      ("module-format-object", Config_decode.package_spec_fields);
+      ("js-post-build", Config_decode.js_post_build_fields);
+    ];
   let properties = member "properties" schema in
+  assert_keys
+    (member "warnings" properties |> member "properties")
+    (Config_decode.supported_fields Config_decode.warning_fields)
+    "warnings";
   let type_of value = value |> member "type" |> to_string in
   assert_equal ~printer:Fun.id "string"
     (type_of (member "namespace-entry" properties));

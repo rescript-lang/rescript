@@ -29,3 +29,6 @@ let x = {
   let bar = 2
   foo + bar
 }
+
+// a punned name is the source of a quoted identifier
+let x = {"\u0041": o["\"q\""], "a\nb"}

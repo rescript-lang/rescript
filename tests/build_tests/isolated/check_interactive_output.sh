@@ -452,7 +452,7 @@ capture_warning_watch() {
     cat "$transcript" >&2
     exit 1
   fi
-  if ! grep -F $'\033[33mPackage' "$transcript" >/dev/null; then
+  if ! grep -F $'\033[33mwarning: package' "$transcript" >/dev/null; then
     echo "Interactive configuration warnings were not rendered in yellow" >&2
     cat "$transcript" >&2
     exit 1

@@ -1,6 +1,6 @@
 // Props that are a dict, spread as one object whatever its keys
-let baseProps: JsxDOM.domProps = {title: "foo", className: "foo"}
-let otherProps: JsxDOM.domProps = {id: "bar"}
+let baseProps: ReactDOM.domProps = {title: "foo", className: "foo"}
+let otherProps: ReactDOM.domProps = {id: "bar"}
 
 let twoSpreads = <input {...dict{...baseProps->Obj.magic, ...otherProps->Obj.magic}->Obj.magic} />
 let spacedKey = <input {...dict{...baseProps->Obj.magic, "foo bar": "x"}->Obj.magic} />

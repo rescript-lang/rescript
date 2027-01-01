@@ -1,6 +1,6 @@
-let base: JsxDOM.domProps = {title: "base", className: "base"}
-let getProps = (): JsxDOM.domProps => {title: "fn"}
-type wrapper = {inner: JsxDOM.domProps}
+let base: ReactDOM.domProps = {title: "base", className: "base"}
+let getProps = (): ReactDOM.domProps => {title: "fn"}
+type wrapper = {inner: ReactDOM.domProps}
 let w = {inner: {title: "inner"}}
 
 let spreadVar = <div {...base} />
@@ -22,14 +22,14 @@ let spreadCallKeyed = <div {...getProps()} key="k" />
 
 // Spread of a locally built constant record (inlinable)
 let localConst = () => {
-  let p: JsxDOM.domProps = {title: "local"}
+  let p: ReactDOM.domProps = {title: "local"}
   <div {...p} className="c" />
 }
 
 let localConstResult = localConst()
 
 let localConstOnly = () => {
-  let p: JsxDOM.domProps = {title: "local"}
+  let p: ReactDOM.domProps = {title: "local"}
   <div {...p} />
 }
 
@@ -37,7 +37,7 @@ let localConstOnlyResult = localConstOnly()
 
 // Spread record built with record spread syntax
 let localSpread = () => {
-  let p: JsxDOM.domProps = {...base, title: "x"}
+  let p: ReactDOM.domProps = {...base, title: "x"}
   <div {...p} />
 }
 
@@ -59,7 +59,7 @@ module Wrap = {
 let wrap = <Wrap title="t" />
 
 // Spread of a record value coming from an optional
-let fromOpt = (o: option<JsxDOM.domProps>) =>
+let fromOpt = (o: option<ReactDOM.domProps>) =>
   switch o {
   | Some(p) => <div {...p} />
   | None => React.null
@@ -73,6 +73,6 @@ let optNone: option<string> = None
 let spreadOptNone = <div {...base} title=?optNone />
 
 // Spread with children prop in spread and explicit children
-let childrenBase: JsxDOM.domProps = {children: React.string("from spread")}
+let childrenBase: ReactDOM.domProps = {children: React.string("from spread")}
 let spreadWithChildren = <div {...childrenBase}>{React.string("explicit")}</div>
 let spreadChildrenNone = <div {...childrenBase} children=?None />

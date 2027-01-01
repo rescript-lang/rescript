@@ -8,7 +8,7 @@ let x = (await (wait 1)) + (await (wait 2))
 let () =
   {let response = await (fetch {js|/users.json|js}) in
    let users = await (response.json ()) in
-   let comments = (await ((await (fetch {js|comment.json|js})).json ())).(0) in
+   let comments = (await ((await (fetch {js|comment.json|js})).json ()))[0] in
    Console.log2 users comments}
 let () = {await (delay 10)}
 let () = {await (delay 10); await (delay 20)}

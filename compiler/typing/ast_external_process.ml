@@ -414,6 +414,10 @@ let arg_parts (arg : Parsetree.arg) =
       Ast_helper.Typ.any ~loc:(Ast_fixed_arg.underscore_loc loc) (),
       Some (value, loc) )
 
+(* The name of a field in the type of an object that an external makes *)
+let object_name ~loc name =
+  {Asttypes.txt = String_literal.string_from_semantic name; loc}
+
 let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
     (arg_types_ty : Parsetree.arg list) (result_type : Ast_core_type.t) :
     int * Parsetree.core_type * External_ffi_types.t =
@@ -460,7 +464,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
               let field_name =
                 match Ast_attributes.as_string param_attrs with
                 | Some alias -> alias
-                | None -> label
+                | None -> Ext_ident.unwrap_uppercase_exotic label
               in
               let obj_arg_type =
                 match fixed with
@@ -486,7 +490,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                     obj_arg_type;
                   },
                   param_type :: arg_types,
-                  Parsetree.Otag ({Asttypes.txt = field_name; loc}, [], ty)
+                  Parsetree.Otag (object_name ~loc field_name, [], ty)
                   :: result_types )
               | Int _ ->
                 ( {
@@ -495,7 +499,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_literal.type_int ~loc () )
                   :: result_types )
@@ -506,7 +510,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_literal.type_string ~loc () )
                   :: result_types )
@@ -521,7 +525,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
               let field_name =
                 match Ast_attributes.as_string param_attrs with
                 | Some alias -> alias
-                | None -> label
+                | None -> Ext_ident.unwrap_uppercase_exotic label
               in
               let obj_arg_type = get_opt_arg_type ~nolabel:false ty in
               match obj_arg_type with
@@ -543,7 +547,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Parsetree.Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_comb.to_undefined_type loc ty )
                   :: result_types )
@@ -554,7 +558,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_comb.to_undefined_type loc
                       @@ Ast_literal.type_int ~loc () )
@@ -566,7 +570,7 @@ let process_obj (loc : Location.t) (st : external_desc) (prim_name : string)
                   },
                   param_type :: arg_types,
                   Otag
-                    ( {Asttypes.txt = field_name; loc},
+                    ( object_name ~loc field_name,
                       [],
                       Ast_comb.to_undefined_type loc
                       @@ Ast_literal.type_string ~loc () )
@@ -615,12 +619,51 @@ let reject_unit_arg ~loc attr (arg_type_specs : External_arg_spec.params) =
     Loc_report.raise_errorf ~loc
       "Ill defined attribute %@%s (unit argument is not allowed)" attr
 
+(* The name of an external read without [@module] and [@scope] is a global, or a
+   path starting at one, which follows the same rule as the start of a [@scope].
+   A name with a part that isn't an identifier is left to
+   [External_ffi_types.check_decl]. *)
+let reject_global_keyword ~loc name =
+  match Ast_payload.global_scope_error [name] with
+  | Some (Scope_global_keyword {global; fix})
+    when List.for_all Js_reserved_map.is_js_identifier fix ->
+    let scopes, name = Ext_list.split_at_last fix in
+    Bs_syntaxerr.err loc (External_global_keyword {global; scopes; name})
+  | Some
+      ( Scope_not_strings | Scope_global_not_identifier _
+      | Scope_global_keyword _ | Scope_path_not_identifiers _ )
+  | None ->
+    ()
+
+(* Whether a [@val] can be named like the keyword [name], because the JavaScript
+   that uses it can be valid. An operator needs an argument that is always
+   printed: [typeof(x)], but not [typeof()]. Without [params], the type may
+   still be the alias of a function type, which isn't expanded here, and
+   [import] and [new] are also read as values, for [import.meta] and
+   [new.target]. So some uses still print invalid JavaScript, such as
+   [let x = import]. *)
+let is_usable_keyword ~variadic (params : External_arg_spec.params) name =
+  Js_reserved_map.is_js_keyword_operator name
+  && (not variadic)
+  && (params = []
+     || List.exists
+          (fun ({arg_type; arg_label} : External_arg_spec.param) ->
+            arg_label <> Arg_optional && arg_type <> Extern_unit
+            && arg_type <> Ignore)
+          params)
+
 let external_decl_of_non_obj (loc : Location.t) (st : external_desc)
     (prim_name_or_pval_prim : bundle_source) (arg_type_specs_length : int)
     (arg_type_specs : External_arg_spec.params) :
     External_ffi_types.external_decl =
   let mk ?module_ ?(scopes = []) ?(variadic = false) kind :
       External_ffi_types.external_decl =
+    (match (module_, scopes, kind) with
+    | None, [], External_ffi_types.Decl_val {name} ->
+      if not (is_usable_keyword ~variadic arg_type_specs name) then
+        reject_global_keyword ~loc name
+    | None, [], Decl_new {name} -> reject_global_keyword ~loc name
+    | _ -> ());
     {kind; module_; scopes; variadic; effective_arity = arg_type_specs_length}
   in
   (* The properties of a [@scope]. The first one is a global when the external

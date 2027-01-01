@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/object_name_escape_two_spellings.res[0m:[2m2:36-41[0m
+
+  1 [2m│[0m // Two spellings of one name
+  [1;31m2[0m [2m│[0m type t = {"a\nb": int, "a\u000ab": [1;31mstring[0m}
+  3 [2m│[0m 
+
+  Method 'a\nb' has type string, which should be int

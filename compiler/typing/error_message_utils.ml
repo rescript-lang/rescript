@@ -5,6 +5,10 @@ type extract_concrete_typedecl =
 let configured_jsx_module_key = Request_local.new_key (fun () -> ref None)
 let configured_jsx_module () = Domain.DLS.get configured_jsx_module_key
 
+(* The JSX transform capitalizes the module name it is given, so do the same. *)
+let set_configured_jsx_module module_name =
+  configured_jsx_module () := Some (String.capitalize_ascii module_name)
+
 let with_configured_jsx_module s =
   match !(configured_jsx_module ()) with
   | None -> s
@@ -26,6 +30,9 @@ module Parser : sig
     ?mapper:(Parsetree.expression -> Parsetree.expression option) ->
     Warnings.loc ->
     string option
+
+  val print_expr : Parsetree.expression -> string
+  (** The source of an expression, without its comments *)
 end = struct
   type comment
 
@@ -60,6 +67,8 @@ end = struct
 
   let wrap_in_structure exp =
     [{Parsetree.pstr_desc = Pstr_eval (exp, []); pstr_loc = Location.none}]
+
+  let print_expr exp = !reprint_source (wrap_in_structure exp) [] |> String.trim
 
   let reprint_expr_at_loc ?(mapper = fun _ -> None) loc =
     match parse_expr_at_loc loc with
@@ -208,11 +217,125 @@ let is_variant_type ~(extract_concrete_typedecl : extract_concrete_typedecl)
     | _ -> false
   with _ -> false
 
-let is_jsx_component_type ~env ty =
+(* The type [name], such as [element], of the configured JSX module, if that
+   module is in scope and declares it. A builtin type, such as [string] in a
+   library that renders to strings, is not specific to JSX and is left out:
+   only a [Pdot] is a type of some module. *)
+let configured_jsx_type ~env name =
+  match !(configured_jsx_module ()) with
+  | None -> None
+  | Some module_name -> (
+    try
+      let path =
+        Env.lookup_type (Ldot (Longident.parse module_name, name)) env
+      in
+      let {Types.type_params} = Env.find_type path env in
+      (* Expanding a type changes the levels of its arguments, so don't use the
+         declaration's own parameters. *)
+      let args = List.map (fun _ -> Ctype.newvar ()) type_params in
+      let ty = Ctype.newconstr path args in
+      match Ctype.expand_head env ty with
+      | {desc = Tconstr (Pdot _, _, _)} -> Some ty
+      | _ -> None
+    with _ -> None)
+
+(* Whether [ty] is the type [name] of the configured JSX module, which may
+   define it or alias that of another module. *)
+let is_jsx_type ~env name ty =
   match Ctype.expand_head env ty with
-  | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "component", _), _, _)} ->
-    true
+  | {desc = Tconstr _} as ty -> (
+    match configured_jsx_type ~env name with
+    | Some jsx_type -> Ctype.moregeneral env true jsx_type ty
+    | None -> false)
   | _ -> false
+
+let is_jsx_element_type ~env ty = is_jsx_type ~env "element" ty
+
+(* The path of the value [name] of the configured JSX module, if that module is
+   in scope and declares it as a JSX element, such as [null], or, given
+   [argument], as a function that makes one from a value of the type
+   [argument], such as [string]. *)
+let configured_jsx_value ?argument ~env name =
+  match !(configured_jsx_module ()) with
+  | None -> None
+  | Some module_name -> (
+    try
+      let _, {Types.val_type} =
+        Env.lookup_value (Ldot (Longident.parse module_name, name)) env
+      in
+      let gives_element =
+        match (argument, Ctype.expand_head env val_type) with
+        | Some argument, {desc = Tarrow ([{lbl = Nolabel; typ}], result)} ->
+          Ctype.moregeneral env true typ argument
+          && is_jsx_element_type ~env result
+        | Some _, _ -> false
+        | None, ty -> is_jsx_element_type ~env ty
+      in
+      if gives_element then Some (module_name ^ "." ^ name) else None
+    with _ -> None)
+
+let is_jsx_component_type ~env ty = is_jsx_type ~env "component" ty
+
+(* Whether the clash in [trace] is that of an option of a JSX element, passed as
+   it is to an optional prop or argument: that takes the option with [?]. The
+   [context] is about the whole value, so an option inside it, such as the
+   return type of a render prop, doesn't count. Neither does a [children] prop,
+   since children between tags can't be written with [?]. *)
+let is_jsx_element_option_for_optional ~env context trace =
+  match (context, trace) with
+  | Some (RecordField {field_name = "children"}), _ -> false
+  | ( Some
+        ( RecordField {optional = true; jsx = Some _}
+        | FunctionArgument {optional = true} ),
+      (_, {Types.desc = Tconstr (path, [ty], _)}) :: _ ) ->
+    Path.same path Predef.path_option && is_jsx_element_type ~env ty
+  | _ -> false
+
+(* The code that passes the option at [loc] to the optional prop or labelled
+   argument [name], or [None] if the source at [loc] is not a whole expression,
+   as when parentheses in it are left out of its location *)
+let optional_value_code ~kind ~name loc =
+  let name =
+    Res_printer.print_ident_like name |> Res_doc.to_string ~width:max_int
+  in
+  match Parser.parse_expr_at_loc loc with
+  | Some (expression, _) ->
+    let value = Parser.print_expr expression in
+    let is_punned = value = name in
+    let code =
+      match (kind, expression) with
+      | `Prop, _ when is_punned -> "?" ^ value
+      | ( `Prop,
+          {
+            pexp_desc = Pexp_ident _ | Pexp_field _ | Pexp_construct _;
+            pexp_attributes = [];
+          } ) ->
+        name ^ "=?" ^ value
+      | `Prop, _ -> name ^ "=?{" ^ value ^ "}"
+      | `Argument, _ when is_punned -> "~" ^ name ^ "?"
+      | `Argument, _ -> "~" ^ name ^ "=?" ^ value
+    in
+    Some (code, is_punned)
+  | None -> None
+
+let print_code_example ppf = function
+  | Some (code, _is_punned) -> fprintf ppf ", like: @{<info>%s@}" code
+  | None -> ()
+
+(* Whether the hints about converting a value to a JSX element have something
+   to say about a value of type [path]. For others, a later hint may fit, such
+   as the one for a coercion. *)
+let is_convertible_to_jsx_element path =
+  List.exists (Path.same path)
+    Predef.[path_int; path_string; path_float; path_option; path_array]
+
+(* Whether the constructors or fields of [ty] are known *)
+let is_concrete_type ~(extract_concrete_typedecl : extract_concrete_typedecl)
+    ~env ty =
+  try
+    ignore (extract_concrete_typedecl env ty);
+    true
+  with _ -> false
 
 let get_variant_constructors
     ~(extract_concrete_typedecl : extract_concrete_typedecl) ~env ty =
@@ -247,10 +370,15 @@ let print_object_vs_record_hint ppf ~loc =
           Some
             (Ast_helper.Exp.record ~loc:exp.pexp_loc
                (List.map
-                  (fun ((s : string Asttypes.loc), e) ->
+                  (fun ((s : String_literal.string_literal Asttypes.loc), e) ->
                     {
                       Parsetree.lid =
-                        {Asttypes.txt = Longident.Lident s.txt; loc = s.loc};
+                        {
+                          s with
+                          txt =
+                            Longident.Lident
+                              (String_literal.string_source s.txt);
+                        };
                       x = e;
                       opt = false;
                     })
@@ -431,7 +559,8 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       \  - If this function takes a single props record, annotate it with \
        @{<info>@react.componentWithProps@}\n\
       \  - If this is already a valid component-like value, wrap it with \
-       @{<info>React.component(...)@}"
+       @{<info>%s(...)@}"
+      (with_configured_jsx_module "component")
   | Some IfReturn, _ ->
     fprintf ppf
       "\n\n\
@@ -468,7 +597,8 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       \  - Extract it to a component annotated with @{<info>@react.component@} \
        or @{<info>@react.componentWithProps@}\n\
       \  - If this is already a valid component-like value, wrap it with \
-       @{<info>React.component(...)@}"
+       @{<info>%s(...)@}"
+      (with_configured_jsx_module "component")
   | _, Some (_, {desc = Tconstr (p2, _, _)}) when Path.same Predef.path_dict p2
     ->
     fprintf ppf
@@ -479,13 +609,7 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
     )
     when Path.same Predef.path_unit p2 ->
     fprintf ppf "\n\n";
-    let is_jsx_element =
-      match Ctype.expand_head env ty with
-      | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} ->
-        true
-      | _ -> false
-    in
-    if is_jsx_element then
+    if is_jsx_element_type ~env ty then
       fprintf ppf
         "  - Did you forget to wrap this + adjacent JSX in a JSX fragment \
          (@{<info><></>@})?\n\
@@ -519,60 +643,54 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       (match suggested_rewrite with
       | Some rewrite -> rewrite
       | None -> "")
-  | ( _,
-      Some
-        ( {desc = Tconstr (p, type_params, _)},
-          {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} )
-    ) -> (
-    (* Looking for a JSX element but got something else *)
-    let is_jsx_element ty =
-      match Ctype.expand_head env ty with
-      | {desc = Tconstr (Pdot (Pident {name = "Jsx"}, "element", _), _, _)} ->
-        true
-      | _ -> false
-    in
-
-    let print_jsx_msg ?(extra = "") name target_fn =
-      fprintf ppf
-        "@,\
-         @,\
-         In JSX, all content must be JSX elements. You can convert %s to a JSX \
-         element with @{<info>%s@}%s.@,"
-        name target_fn extra
+  | _, Some (({desc = Tconstr (p, type_params, _)} as ty), expected)
+    when is_convertible_to_jsx_element p
+         && is_jsx_element_type ~env expected
+         && (not
+               (is_jsx_element_option_for_optional ~env type_clash_context trace))
+         && not (is_concrete_type ~extract_concrete_typedecl ~env expected) -> (
+    (* Looking for a JSX element but got something else. A JSX module may also
+       declare [element] as a variant; the hints for variants fit it better. *)
+    (* A JSX module needs none of the functions the hints name, so a hint
+       without its function is left out. *)
+    let print_jsx_msg ?(extra = fun _ -> "") name =
+      configured_jsx_value ~argument:ty ~env name
+      |> Option.iter (fun target_fn ->
+          fprintf ppf
+            "@,\
+             @,\
+             In JSX, all content must be JSX elements. You can convert %s to a \
+             JSX element with @{<info>%s@}%s.@,"
+            name target_fn (extra target_fn))
     in
 
     match type_params with
-    | _ when Path.same p Predef.path_int ->
-      print_jsx_msg "int" (with_configured_jsx_module "int")
-    | _ when Path.same p Predef.path_string ->
-      print_jsx_msg "string" (with_configured_jsx_module "string")
-    | _ when Path.same p Predef.path_float ->
-      print_jsx_msg "float" (with_configured_jsx_module "float")
+    | _ when Path.same p Predef.path_int -> print_jsx_msg "int"
+    | _ when Path.same p Predef.path_string -> print_jsx_msg "string"
+    | _ when Path.same p Predef.path_float -> print_jsx_msg "float"
     | [_] when Path.same p Predef.path_option ->
       fprintf ppf
         "@,\
          @,\
          You need to unwrap this option to its underlying value first, then \
-         turn that value into a JSX element.@,\
-         For @{<info>None@}, you can use @{<info>%s@} to output nothing into \
-         JSX.@,"
-        (with_configured_jsx_module "null")
-    | [tp] when Path.same p Predef.path_array && is_jsx_element tp ->
-      print_jsx_msg
-        ~extra:
-          (" (for example by using a pipe: ->"
-          ^ with_configured_jsx_module "array"
-          ^ ".")
-        "array"
-        (with_configured_jsx_module "array")
+         turn that value into a JSX element.@,";
+      configured_jsx_value ~env "null"
+      |> Option.iter
+           (fprintf ppf
+              "For @{<info>None@}, you can use @{<info>%s@} to output nothing \
+               into JSX.@,")
+    | [tp] when Path.same p Predef.path_array && is_jsx_element_type ~env tp ->
+      print_jsx_msg "array" ~extra:(fun target_fn ->
+          " (for example by using a pipe: ->" ^ target_fn ^ ")")
     | [_] when Path.same p Predef.path_array ->
-      fprintf ppf
-        "@,\
-         @,\
-         You need to convert each item in this array to a JSX element first, \
-         then use @{<info>%s@} to convert the array of JSX elements into a \
-         single JSX element.@,"
-        (with_configured_jsx_module "array")
+      configured_jsx_value ~argument:(Predef.type_array expected) ~env "array"
+      |> Option.iter
+           (fprintf ppf
+              "@,\
+               @,\
+               You need to convert each item in this array to a JSX element \
+               first, then use @{<info>%s@} to convert the array of JSX \
+               elements into a single JSX element.@,")
     | _ -> ())
   | ( Some (RecordField {optional = true; field_name; jsx = None}),
       Some ({desc = Tconstr (p, _, _)}, _) )
@@ -606,13 +724,12 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
        Possible solutions: @,\
        - Unwrap the option from the value you're passing in@,\
        - If you really do want to pass the optional value, prepend the value \
-       with @{<info>?@} to show you want to pass the option, like: \
-       @{<info>%s=?%s@}"
-      field_name field_name
-      (Parser.extract_text_at_loc loc)
-  | ( Some (FunctionArgument {optional = true}),
+       with @{<info>?@} to show you want to pass the option%a"
+      field_name print_code_example
+      (optional_value_code ~kind:`Prop ~name:field_name loc)
+  | ( Some (FunctionArgument {optional = true; name}),
       Some ({desc = Tconstr (p, _, _)}, _) )
-    when Path.same Predef.path_option p ->
+    when Path.same Predef.path_option p -> (
     fprintf ppf
       "@,\
        @,\
@@ -622,10 +739,22 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
       \       @,\
        Possible solutions: @,\
        - Unwrap the option from the value you're passing in@,\
-       - If you really do want to pass the optional value, prepend the value \
-       with @{<info>?@} to show you want to pass the option, like: \
-       @{<info>?%s@}"
-      (Parser.extract_text_at_loc loc)
+       - If you really do want to pass the optional value, ";
+    let code =
+      Option.bind name (fun name ->
+          optional_value_code ~kind:`Argument ~name loc)
+    in
+    match code with
+    | Some (_, true) ->
+      fprintf ppf
+        "add @{<info>?@} after the argument's name to show you want to pass \
+         the option%a"
+        print_code_example code
+    | Some (_, false) | None ->
+      fprintf ppf
+        "prepend the value with @{<info>?@} to show you want to pass the \
+         option%a"
+        print_code_example code)
   | Some BracedIdent, Some (_, ({desc = Tconstr (_, _, _)} as t))
     when is_record_type ~extract_concrete_typedecl ~env t ->
     fprintf ppf
@@ -670,9 +799,7 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
                 {
                   exp with
                   Parsetree.pexp_desc =
-                    Pexp_variant
-                      ( String_literal.string_semantic payload,
-                        {txt = []; loc = exp.pexp_loc} );
+                    Pexp_variant (payload, {txt = []; loc = exp.pexp_loc});
                 }
             | _ -> None)
       in
@@ -684,7 +811,8 @@ let print_extra_type_clash_help ~extract_concrete_typedecl ~env loc ppf
           \  - The constant passed matches one of the expected polymorphic \
            variant constructors. Did you mean to pass this as a polymorphic \
            variant? If so, rewrite @{<info>\"%s\"@} to @{<info>%s@}"
-          string_value reprinted
+          (String_literal.encode_js_string string_value)
+          reprinted
       | _ -> ())
     | None -> ())
   | _, Some ({Types.desc = Tconstr (p1, _, _)}, ({desc = Tconstr _} as t2))
@@ -854,7 +982,7 @@ let type_clash_context_from_function sexp sfunct =
     Some (MathOperator {for_float = true; operator; is_constant})
   | Pexp_ident {txt = Lident (("/" | "*" | "+" | "-") as operator)} ->
     Some (MathOperator {for_float = false; operator; is_constant})
-  | _ -> if Ast_await.is_await_expr sexp then Some Await else None
+  | _ -> None
 
 let type_clash_context_for_function_argument ~label type_clash_context sarg0 =
   match type_clash_context with
@@ -885,7 +1013,9 @@ let type_clash_context_for_function_argument ~label type_clash_context sarg0 =
 
 let type_clash_context_in_statement sexp =
   match sexp.Parsetree.pexp_desc with
-  | Pexp_apply {transformed_jsx = false} -> Some (Statement FunctionCall)
+  | Pexp_apply {transformed_jsx = false} | Pexp_array_get _ | Pexp_array_set _
+    ->
+    Some (Statement FunctionCall)
   | _ -> None
 
 let print_contextual_unification_error ppf t1 t2 =
@@ -924,24 +1054,27 @@ let path_to_jsx_component_name p =
 
 let get_jsx_component_props
     ~(extract_concrete_typedecl : extract_concrete_typedecl) env ty p =
-  match p with
-  | Path.Pdot (Path.Pident {Ident.name = jsx_module_name}, "fragmentProps", _)
-    when Some jsx_module_name = !(configured_jsx_module ()) ->
+  (* TODO: handle lowercase components using ReactDOM.domProps *)
+  match Path.last p with
+  (* Compare the types, not the names of the modules: the path of a module in
+     a namespace differs from the name it is configured with. This also runs
+     for records that aren't JSX and when there is no error, so it must not
+     load the JSX module: that would make it a dependency of this file, which
+     the build system doesn't know of. A fragment has loaded it already. *)
+  | "fragmentProps" when Env.without_cmis (is_jsx_type ~env "fragmentProps") ty
+    ->
     Some {props_record_path = p; fields = []; jsx_type = `Fragment}
-  | _ -> (
-    (* TODO: handle lowercase components using JSXDOM.domProps *)
-    match Path.last p with
-    | "props" -> (
-      try
-        match extract_concrete_typedecl env ty with
-        | ( _p0,
-            _p,
-            {Types.type_kind = Type_record (fields, _repr); type_attributes} )
-          when attributes_include_jsx_component_props type_attributes ->
-          Some {props_record_path = p; fields; jsx_type = `CustomComponent}
-        | _ -> None
-      with _ -> None)
-    | _ -> None)
+  | "props" -> (
+    try
+      match extract_concrete_typedecl env ty with
+      | ( _p0,
+          _p,
+          {Types.type_kind = Type_record (fields, _repr); type_attributes} )
+        when attributes_include_jsx_component_props type_attributes ->
+        Some {props_record_path = p; fields; jsx_type = `CustomComponent}
+      | _ -> None
+    with _ -> None)
+  | _ -> None
 
 let print_component_name ppf (p : Path.t) =
   match path_to_jsx_component_name p with

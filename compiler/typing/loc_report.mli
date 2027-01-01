@@ -17,6 +17,9 @@
 
 open Format
 
+val setup_colors : unit -> unit
+(** Applies the [-color] setting to the messages formatted from now on *)
+
 val get_input_name : unit -> string
 (** The source filename for the current compiler request on this domain. *)
 

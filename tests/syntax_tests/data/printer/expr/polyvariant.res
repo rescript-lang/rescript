@@ -138,3 +138,16 @@ let x = #a()
 
 let oneString = #1("payload")
 let twoIntString = #2(3, "payload")
+
+
+// The spelling of a name is kept
+let x = #"a\nb"
+let x = #"\"q\""(1)
+let x = #"\u0041"
+let x = #"easeIn"
+
+// The text of a quoted identifier is taken literally
+let x = #\"Foo"
+let x = #\"a\nb"
+let x = #\"x\u12"
+let x = #\"a\"

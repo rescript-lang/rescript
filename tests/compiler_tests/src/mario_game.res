@@ -153,35 +153,41 @@ module Actors: {
 }
 
 module Dom_html = {
+  type document
+  type window
+  type element
+  type event_like<'a>
+  type _keyboardEvent
+  type keyboardEvent = event_like<_keyboardEvent>
   type imageElement
   type canvasRenderingContext2D
   type canvasElement
 
-  @val external document: Dom.document = "document"
-  @val external window: Dom.window = "window"
+  @val external document: document = "document"
+  @val external window: window = "window"
 
   /* external createImg: (_ [@as "img"]) -> document -> imageElement = "createElement" [@@send] */
-  @send external createImg: (Dom.document, @as("img") _) => imageElement = "createElement"
+  @send external createImg: (document, @as("img") _) => imageElement = "createElement"
   @val external requestAnimationFrame: (float => unit) => unit = "requestAnimationFrame"
 
   @return(null_to_opt) @send
-  external getElementById: (Dom.document, string) => option<Dom.element> = "getElementById"
+  external getElementById: (document, string) => option<element> = "getElementById"
 
   @send
-  external addEventListener: (Dom.document, string, Dom.event_like<'a> => bool, bool) => unit =
+  external addEventListener: (document, string, event_like<'a> => bool, bool) => unit =
     "addEventListener"
 
   @send
-  external addEventListenerImg: (imageElement, string, Dom.event_like<'a> => bool, bool) => unit =
+  external addEventListenerImg: (imageElement, string, event_like<'a> => bool, bool) => unit =
     "addEventListener"
 
   /* unsafe casts */
   external imageElementToJsObj: imageElement => {..} = "%identity"
   external canvasRenderingContext2DToJsObj: canvasRenderingContext2D => {..} = "%identity"
   external canvasElementToJsObj: canvasElement => {..} = "%identity"
-  external keyboardEventToJsObj: Dom.keyboardEvent => {..} = "%identity"
-  external elementToCanvasElement: Dom.element => canvasElement = "%identity"
-  external windowToJsObj: Dom.window => {..} = "%identity"
+  external keyboardEventToJsObj: keyboardEvent => {..} = "%identity"
+  external elementToCanvasElement: element => canvasElement = "%identity"
+  external windowToJsObj: window => {..} = "%identity"
 }
 
 module Sprite: {
@@ -1603,9 +1609,9 @@ module Director: {
     (float, float),
   ) => unit
 
-  let keydown: Dom.keyboardEvent => bool
+  let keydown: Dom_html.keyboardEvent => bool
 
-  let keyup: Dom.keyboardEvent => bool
+  let keyup: Dom_html.keyboardEvent => bool
 } = /* Initiates the main game loop */
 
 /* Keydown event handler function */

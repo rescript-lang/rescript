@@ -252,7 +252,7 @@ Path React.e
     "detail": "type element",
     "documentation": {
       "kind": "markdown",
-      "value": "```rescript\ntype element = Jsx.element\n```"
+      "value": " A value that React can render. \n\n```rescript\n@notUndefined type element\n```"
     },
     "kind": 22,
     "label": "element",
@@ -359,7 +359,6 @@ Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
 ContextPath CJsxPropValue [div] x
 Path ReactDOM.domProps
-Path JsxDOM.domProps
 [
   {
     "detail": "string",

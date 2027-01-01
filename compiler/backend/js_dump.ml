@@ -149,9 +149,7 @@ let rec is_dotted_path (e : J.expression) =
   match e.expression_desc with
   | Var _ -> true
   | Static_index (obj, name, _) ->
-    Js_dump_property.obj_property_no_need_quot
-      (Ext_ident.unwrap_uppercase_exotic name)
-    && is_dotted_path obj
+    Js_dump_property.obj_property_no_need_quot name && is_dotted_path obj
   | _ -> false
 
 let is_jsx_tag (tag : J.expression) =
@@ -169,8 +167,7 @@ let is_jsx_tag (tag : J.expression) =
     is_jsx_value_name (printed_ident_name id)
   | Var (Qualified ({kind = Ml | Runtime}, Some _)) -> true
   | Var (Qualified ({kind = External _}, Some name)) ->
-    Js_dump_property.obj_property_no_need_quot
-      (Ext_ident.unwrap_uppercase_exotic name)
+    Js_dump_property.obj_property_no_need_quot name
   | Static_index _ -> is_dotted_path tag
   | _ -> false
 
@@ -183,10 +180,7 @@ let jsx_printable ~tag ~spread ~props ~(children : J.expression list option)
      into one compiled without preserve mode *)
   !((Clflags.current ()).jsx_preserve)
   && (is_empty_fragment ~fragment ~spread ~props ~key || is_jsx_tag tag)
-  && List.for_all
-       (fun (name, _) ->
-         is_jsx_attribute_name (Ext_ident.unwrap_uppercase_exotic name))
-       props
+  && List.for_all (fun (name, _) -> is_jsx_attribute_name name) props
   &&
   (* JSX makes [children] an array exactly when there are several children *)
   match children with
@@ -717,14 +711,18 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
   ]
     when (* Eta reduce a wrapper around a saturated call:
             {[ function(x,y){ return u(x,y) } ]} prints as [u].
-            Only for a ReScript callee of exactly this arity: [Call_na] is an
-            FFI name, where the wrapper truncates extra arguments the JS callee
-            would otherwise see, defers the name's resolution to call time, and
-            keeps it from capturing a local of the same name. Never for an
-            async function or one with a directive, which must stay a
-            function, see [Lambda.lfunction_can_be_inlined]. *)
+            Only for a ReScript callee of exactly this arity. Not for
+            [Call_ml_unknown_arity], whose callee's arity is not known, nor
+            for [Call_js], a JavaScript name, where the wrapper truncates
+            extra arguments the JS callee would otherwise see, defers the
+            name's resolution to call time, and keeps it from capturing a
+            local of the same name. Never for an async function or one
+            with a directive, which must stay a function, see
+            [Lambda.lfunction_can_be_inlined], or when [u] is not
+            initialized yet, as in a recursive group: reading it throws. *)
          (not is_method) && (not async) && directive = None
-         && params_match_call l ls v -> (
+         && params_match_call l ls v
+         && not (Js_fun_env.forwards_to_uninitialized env) -> (
     match fn_state with
     | Name_top i | Name_non_top i ->
       let cxt = pp_var_assign cxt f i in
@@ -997,8 +995,8 @@ and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
       (* An explicit undefined key is still passed, as by the call *)
       let key = Option.to_list key in
       expression_desc cxt ~level f
-        (Call (callee, tag :: props :: key, Js_call_info.na_full_call))
-  | Call (e, el, _info) ->
+        (Call (callee, tag :: props :: key, Js_call_info.js_call))
+  | Call (e, el, info) ->
     P.cond_paren_group f (level > 15) (fun _ ->
         P.group f 0 (fun _ ->
             let cxt = expression ~level:15 cxt f e in
@@ -1030,8 +1028,12 @@ and expression_desc ?source_loc cxt ~(level : int) f x : cxt =
                 | _ ->
                   let el =
                     match el with
-                    | [e] when e.expression_desc = Undefined {is_unit = true} ->
-                      (* omit passing undefined when the call is f() *)
+                    (* A ReScript function ignores a single unit argument,
+                       so [f(())] prints as [f()]. A JavaScript function
+                       gets it as [undefined], so [dst->Array.push(())]
+                       prints [dst.push(undefined)] and pushes an element. *)
+                    | [{expression_desc = Undefined {is_unit = true}}]
+                      when Js_call_info.omits_unit_arg info.call_info ->
                       []
                     | _ -> el
                   in
@@ -1489,10 +1491,7 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
             P.string f "}";
             cxt);
         ])
-    @ List.map
-        (fun (name, value) ->
-          print_attribute (Ext_ident.unwrap_uppercase_exotic name) value)
-        props
+    @ List.map (fun (name, value) -> print_attribute name value) props
   in
   let print_child _level cxt f (child : J.expression) =
     let bare = is_printable_jsx child in

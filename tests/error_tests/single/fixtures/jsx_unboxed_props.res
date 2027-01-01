@@ -1,6 +1,6 @@
 module React = {
-  type element = Jsx.element
-  type component<'props> = Jsx.component<'props>
+  @notUndefined type element
+  @notUndefined type component<-'props>
   external string: string => element = "%identity"
 
   @module("react/jsx-runtime")

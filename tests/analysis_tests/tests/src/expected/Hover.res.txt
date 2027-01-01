@@ -385,7 +385,7 @@ Hover src/Hover.res 197:4
 {
   "contents": {
     "kind": "markdown",
-    "value": "```rescript\nCompV4.props<int, string> => React.element\n```\n\n---\n\n```\n \n```\n```rescript\ntype CompV4.props<'n, 's> = {n?: 'n, s: 's}\n```\nGo to: [Type definition](Hover.res#L191,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype React.element = Jsx.element\n```\nGo to: [Type definition](React.res#L1,1)\n"
+    "value": "```rescript\nCompV4.props<int, string> => React.element\n```\n\n---\n\n```\n \n```\n```rescript\ntype CompV4.props<'n, 's> = {n?: 'n, s: 's}\n```\nGo to: [Type definition](Hover.res#L191,3)\n\n\n---\n\n```\n \n```\n```rescript\n@notUndefined type React.element\n```\nGo to: [Type definition](React.res#L3,1)\n"
   }
 }
 

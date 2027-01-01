@@ -20,6 +20,20 @@ let env =
         };
     }
 
+let package ?jsx_module ?jsx_elements () =
+  {
+    Shared_types.generic_jsx_module = jsx_module;
+    jsx_elements_module = jsx_elements;
+    suffix = ".js";
+    root_path = "/";
+    project_files = Shared_types.File_set.empty;
+    dependencies_files = Shared_types.File_set.empty;
+    paths_for_module = Hashtbl.create 0;
+    namespace = None;
+    opens = [];
+    autocomplete = Misc.String_map.empty;
+  }
+
 let is_int (t : Types.type_expr) =
   match (Btype.repr t).desc with
   | Tconstr (path, [], _) -> Path.same path Predef.path_int
@@ -81,4 +95,26 @@ let suites =
            (* the compiler doesn't warn for a record without a reason *)
            assert_equal ~printer:show None
              (deprecated (record [("migrate", string_exp "b")])) );
+         ( "the type of a host element's props follows the JSX settings"
+         >:: fun _ ->
+           let check expected package =
+             assert_equal ~printer:(String.concat " ") expected
+               (Type_utils.paths_to_element_props package
+               |> List.map (String.concat "."))
+           in
+           (* React's bindings name the type domProps, other libraries props *)
+           check ["ReactDOM.domProps"; "ReactDOM.props"] (package ());
+           check
+             ["MyLib.Jsx.Elements.props"; "MyLib.Jsx.Elements.domProps"]
+             (package ~jsx_module:"MyLib.Jsx" ());
+           check
+             ["MyLib.Jsx.Elements.props"; "MyLib.Jsx.Elements.domProps"]
+             (package ~jsx_module:"MyLib.Jsx" ~jsx_elements:"MyLib.Jsx.Elements"
+                ());
+           check
+             ["MyDom.Elements.domProps"; "MyDom.Elements.props"]
+             (package ~jsx_elements:"MyDom.Elements" ());
+           check
+             ["MyLibDom.props"; "MyLibDom.domProps"]
+             (package ~jsx_module:"MyLib.Jsx" ~jsx_elements:"MyLibDom" ()) );
        ]

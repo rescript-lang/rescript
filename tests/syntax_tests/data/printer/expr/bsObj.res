@@ -94,3 +94,6 @@ let x = {
 	"bar": "baz" /* bar */,
 	"baz": baz /* bar */
 }
+
+// The spelling of a name is kept
+let x = {"a\nb": 1, "\"q\"": 2, "\u0041": 3, "a\tb"}

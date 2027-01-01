@@ -83,10 +83,42 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
     some_if_has_cursor
       ("", pattern_path @ [Completable.NTupleItem {item_num = 0}])
       "Ppat_construct()"
+  | Ppat_construct ({txt = Lident "::"}, {txt = [head; tail]})
+    when loc_has_cursor pat.ppat_loc -> (
+    (* A list pattern is a chain of [::], like a list literal in
+       [Completion_expressions.traverse_expr]: complete its head as an element,
+       and its tail as the rest of the list. *)
+    match
+      head
+      |> traverse_pattern
+           ~pattern_path:([Completable.NList] @ pattern_path)
+           ~loc_has_cursor ~first_char_before_cursor_no_white ~pos_before_cursor
+    with
+    | Some _ as item_with_cursor -> item_with_cursor
+    | None when loc_has_cursor head.ppat_loc ->
+      (* Inside the element, not at a new one: `list{[a, <com>]}` *)
+      None
+    | None ->
+      tail
+      |> traverse_pattern ~pattern_path ~loc_has_cursor
+           ~first_char_before_cursor_no_white ~pos_before_cursor)
+  | Ppat_construct ({txt = Lident "[]"}, {txt = []}) ->
+    (* The end of a list pattern, whose location is that of the whole pattern.
+       The cursor is at a new element after the opening brace or a comma. *)
+    if
+      first_char_before_cursor_no_white = Some '{'
+      || first_char_before_cursor_no_white = Some ','
+    then
+      some_if_has_cursor
+        ("", [Completable.NList] @ pattern_path)
+        "Ppat_construct[]"
+    else None
   | Ppat_construct ({txt = Lident prefix}, {txt = []}) ->
     some_if_has_cursor (prefix, pattern_path) "Ppat_construct(Lident)"
   | Ppat_variant (prefix, {txt = []}) ->
-    some_if_has_cursor ("#" ^ prefix, pattern_path) "Ppat_variant"
+    some_if_has_cursor
+      ("#" ^ String_literal.string_source prefix, pattern_path)
+      "Ppat_variant"
   | Ppat_array array_patterns ->
     let next_pattern_path = [Completable.NArray] @ pattern_path in
     if List.length array_patterns = 0 && loc_has_cursor pat.ppat_loc then
@@ -256,7 +288,11 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
       ( "",
         [
           Completable.NPolyvariantPayload
-            {constructor_name = txt; item_num = 0; source_arity = 1};
+            {
+              constructor_name = String_literal.string_semantic txt;
+              item_num = 0;
+              source_arity = 1;
+            };
         ]
         @ pattern_path )
   | Ppat_variant (txt, {txt = patterns}) when loc_has_cursor pat.ppat_loc ->
@@ -267,7 +303,7 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num;
                  source_arity = List.length patterns;
                };
@@ -277,7 +313,7 @@ and traverse_pattern (pat : Parsetree.pattern) ~pattern_path ~loc_has_cursor
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num = item_num + 1;
                  source_arity = List.length patterns;
                };

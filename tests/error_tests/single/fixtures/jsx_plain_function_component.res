@@ -1,7 +1,7 @@
 module React = {
-  type element = Jsx.element
-  type componentLike<'props, 'return> = Jsx.componentLike<'props, 'return>
-  type component<'props> = Jsx.component<'props>
+  @notUndefined type element
+  type componentLike<'props, 'return> = 'props => 'return
+  @notUndefined type component<-'props>
 
   external component: componentLike<'props, element> => component<'props> = "%component_identity"
   external string: string => element = "%identity"
@@ -14,10 +14,11 @@ module React = {
 }
 
 module ReactDOM = {
+  type domProps = {children?: React.element}
   external someElement: React.element => option<React.element> = "%identity"
 
   @module("react/jsx-runtime")
-  external jsx: (string, JsxDOM.domProps) => Jsx.element = "jsx"
+  external jsx: (string, domProps) => React.element = "jsx"
 }
 
 module Wrapper = {

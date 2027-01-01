@@ -26,3 +26,4 @@ let decodeUser [arity:1](json : json) =
     | _ -> (Console.log {js|Not an object.|js}; None)} :
   user option)
 ;;Console.log (decodeUser (jsonParse (`{"name": "John", "age": 30}`)))
+let dict{"a\nb": ?x, "\"q\"": ?y, "\u0041": ?z} = someDict

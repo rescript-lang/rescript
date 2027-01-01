@@ -87,12 +87,13 @@ let find_function_type ~debug ~source ~kind_file ~pos ~full ~state =
           with
           | None -> None
           | Some (completable, scope) ->
+            let full = Scope.apply_jsx_config scope full in
             Some
               ( completable
                 |> Completion_back_end.process_completable ~debug ~full ~pos
                      ~scope ~state ~env ~for_hover:true,
                 env,
-                package,
+                full.package,
                 file ))
       in
       match completables with
@@ -387,6 +388,7 @@ let signature_help ~debug ~source ~kind_file ~pos
       in
       let expr (iterator : Ast_iterator.iterator) (expr : Parsetree.expression)
           =
+        let expr = Ast_array_access.to_call expr in
         (match expr with
         (* Handle pipes, like someVar->someFunc(... *)
         | {

@@ -29,4 +29,4 @@
                           Video.chapter) in
                         { a; b } -> onChange
                     | _ -> ()}}) />
-;;if inclusions.(index) <- (uid, url) then onChange inclusions
+;;if inclusions[index] = (uid, url) then onChange inclusions

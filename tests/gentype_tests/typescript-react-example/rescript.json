@@ -2,7 +2,7 @@
   "gentypeconfig": {
     "module": "esmodule",
     "shims": {
-      "JsxEvent": "JsxEvent",
+      "ReactEvent": "ReactEvent",
       "Belt": "Belt",
       "RescriptPervasives": "RescriptPervasives"
     },
@@ -14,7 +14,7 @@
   "name": "@tests/gentype-react-example",
   "compiler-flags": [],
   "jsx": { "version": 4 },
-  "dependencies": ["@rescript/belt", "@rescript/react"],
+  "dependencies": ["@rescript/belt", "@rescript/react", "@rescript/react-dom"],
   "sources": [
     {
       "dir": "src",

@@ -60,6 +60,16 @@ for file in src/docstrings-format/*.{res,resi,md}; do
   fi
 done
 
+# Test extract-embedded command. It reads code that is being edited, so a
+# payload with an invalid escape is left out.
+for file in extract-embedded/*.res; do
+  output="src/expected/$(basename $file).json"
+  ../../_build/install/default/bin/rescript-tools extract-embedded sql "$file" > "$output"
+  if [ "${RUNNER_OS:-}" == "Windows" ]; then
+    perl -pi -e 's/\r\n/\n/g' -- $output
+  fi
+done
+
 # Test migrate command
 for file in src/migrate/*.{res,resi}; do
   output="src/expected/$(basename $file).expected"

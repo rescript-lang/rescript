@@ -9,6 +9,6 @@
   "jsx": {
     "version": 4
   },
-  "dependencies": ["@rescript/react"],
+  "dependencies": ["@rescript/react", "@rescript/react-dom"],
   "compiler-flags": ["-check-lam"]
 }

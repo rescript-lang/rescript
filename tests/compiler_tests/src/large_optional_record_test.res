@@ -61,13 +61,13 @@ type plain = {p: int, q: string}
 
 let plainSpread = (r: plain) => {...r, p: 2}
 
-// JSX props of host elements are JsxDOM.domProps, all optional
+// JSX props of host elements are ReactDOM.domProps, all optional
 let host = <div className="c" id="i" dataTestId="t">{React.string("x")}</div>
 let hostNoProps = <div />
 let hostOptional = (value: option<string>) => <input ?value type_="text" />
-let hostSpread = (props: JsxDOM.domProps) => <div {...props} />
+let hostSpread = (props: ReactDOM.domProps) => <div {...props} />
 
-let hostSpreadProps = (props: JsxDOM.domProps) =>
+let hostSpreadProps = (props: ReactDOM.domProps) =>
   <div {...props} className="c" key="k">{React.string("x")}</div>
 
 let nested =

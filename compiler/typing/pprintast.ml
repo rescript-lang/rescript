@@ -299,7 +299,7 @@ let private_flag f = function
 let constant_string = print_quoted_string_with_byte_width
 let tyvar f str = pp f "'%s" str
 let tyvar_loc f str = pp f "'%s" str.txt
-let string_quot f x = pp f "`%s" x
+let string_quot f x = pp f "`%s" (String_literal.string_source x)
 
 let rec type_with_label ctxt f arg =
   let attrs, lbl, typ =
@@ -409,10 +409,13 @@ and core_type1 ctxt f x =
     | Ptyp_object (l, o) ->
       let core_field_type f = function
         | Otag (l, [], ct) ->
-          pp f "@[<hov2>%s: %a@;<2 0>@]" l.txt (core_type ctxt) ct
+          pp f "@[<hov2>%s: %a@;<2 0>@]"
+            (String_literal.string_source l.txt)
+            (core_type ctxt) ct
         | Otag (l, attrs, ct) ->
-          pp f "@[<hov2>%s: %a@ %a@ @]" l.txt (core_type ctxt) ct
-            (attributes ctxt) attrs (* Cf #7200 *)
+          pp f "@[<hov2>%s: %a@ %a@ @]"
+            (String_literal.string_source l.txt)
+            (core_type ctxt) ct (attributes ctxt) attrs (* Cf #7200 *)
         | Oinherit ct -> pp f "@[<hov2>%a@ @]" (core_type ctxt) ct
       in
       let field_var f = function
@@ -479,7 +482,7 @@ and pattern1 ctxt (f : Format.formatter) (x : pattern) : unit =
         | [arg] -> arg
         | args -> Ast_helper.Pat.tuple ~loc:x.ppat_loc args
       in
-      pp f "@[<2>`%s@;%a@]" l (simple_pattern ctxt) payload
+      pp f "@[<2>%a@;%a@]" string_quot l (simple_pattern ctxt) payload
     | Ppat_construct ({txt = Lident ("()" | "[]"); _}, _) ->
       simple_pattern ctxt f x
     | Ppat_construct (({txt; _} as li), {txt = po}) -> (
@@ -507,7 +510,8 @@ and simple_pattern ctxt (f : Format.formatter) (x : pattern) : unit =
     | Ppat_variant_spread li -> pp f "...%a" longident_loc li
     | Ppat_dict entries ->
       let entry f {pdp_key; pdp_pattern; pdp_optional} =
-        pp f "@[<2>%S:@;%s%a@]" pdp_key.txt
+        pp f "@[<2>\"%a\":@;%s%a@]" print_string_with_byte_width
+          (String_literal.string_source pdp_key.txt)
           (if pdp_optional then "?" else "")
           (pattern1 ctxt) pdp_pattern
       in
@@ -541,7 +545,7 @@ and simple_pattern ctxt (f : Format.formatter) (x : pattern) : unit =
       pp f "@[<1>(%a)@]" (list ~sep:",@;" (pattern1 ctxt)) l (* level1*)
     | Ppat_constant c -> pp f "%a" constant c
     | Ppat_interval (c1, c2) -> pp f "%a..%a" constant c1 constant c2
-    | Ppat_variant (l, {txt = []}) -> pp f "`%s" l
+    | Ppat_variant (l, {txt = []}) -> string_quot f l
     | Ppat_constraint (p, ct) ->
       pp f "@[<2>(%a@;:@;%a)@]" (pattern1 ctxt) p (core_type ctxt) ct
     | Ppat_exception p -> pp f "@[<2>exception@;%a@]" (pattern1 ctxt) p
@@ -806,7 +810,7 @@ and expression ctxt f x =
         | [arg] -> arg
         | args -> Ast_helper.Exp.tuple ~loc:x.pexp_loc args
       in
-      pp f "@[<2>`%s@;%a@]" l (simple_expr ctxt) payload
+      pp f "@[<2>%a@;%a@]" string_quot l (simple_expr ctxt) payload
     | Pexp_extension e -> extension ctxt f e
     | Pexp_raw {kind; name_loc; source} ->
       extension ctxt f
@@ -849,15 +853,25 @@ and expression2 ctxt f x =
     match x.pexp_desc with
     | Pexp_field (e, li) ->
       pp f "@[<hov2>%a.%a@]" (simple_expr ctxt) e longident_loc li
+    | Pexp_array_get {array; index} ->
+      pp f "@[<hov2>%a[%a]@]" (simple_expr ctxt) array (expression ctxt) index
+    | Pexp_array_set {array; index; value} ->
+      pp f "@[<hov2>%a[%a] =@ %a@]" (simple_expr ctxt) array (expression ctxt)
+        index (expression ctxt) value
     | Pexp_object_get (e, s) ->
-      pp f "@[<hov2>%a[\"%s\"]@]" (simple_expr ctxt) e s.txt
+      pp f "@[<hov2>%a[\"%s\"]@]" (simple_expr ctxt) e
+        (String_literal.string_source s.txt)
     | Pexp_object_set (e, s, v) ->
-      pp f "@[<hov2>%a[\"%s\"] =@ %a@]" (simple_expr ctxt) e s.txt
+      pp f "@[<hov2>%a[\"%s\"] =@ %a@]" (simple_expr ctxt) e
+        (String_literal.string_source s.txt)
         (expression ctxt) v
     | Pexp_object_literal fields ->
       pp f "@[<hov2>{%a}@]"
-        (list ~sep:",@ " (fun f ((s : string Asttypes.loc), e) ->
-             pp f "@[<hov2>\"%s\":@ %a@]" s.txt (expression ctxt) e))
+        (list ~sep:",@ "
+           (fun f ((s : String_literal.string_literal Asttypes.loc), e) ->
+             pp f "@[<hov2>\"%s\":@ %a@]"
+               (String_literal.string_source s.txt)
+               (expression ctxt) e))
         fields
     | _ -> simple_expr ctxt f x
 
@@ -885,7 +899,7 @@ and simple_expr ctxt f x =
       pp f "(%a :@ %a)" (expression ctxt) e (core_type ctxt) ct
     | Pexp_coerce (e, ct) ->
       pp f "(%a :> %a)" (expression ctxt) e (core_type ctxt) ct
-    | Pexp_variant (l, {txt = []}) -> pp f "`%s" l
+    | Pexp_variant (l, {txt = []}) -> string_quot f l
     | Pexp_record (l, eo) ->
       let longident_x_expression f {lid = li; x = e; opt} =
         let opt_str = if opt then "?" else "" in
@@ -909,7 +923,9 @@ and simple_expr ctxt f x =
     | Pexp_dict entries ->
       let dict_entry f = function
         | Pdict_entry (key, e) ->
-          pp f "@[<hov2>%S:@;%a@]" key.txt (simple_expr ctxt) e
+          pp f "@[<hov2>\"%a\":@;%a@]" print_string_with_byte_width
+            (String_literal.string_source key.txt)
+            (simple_expr ctxt) e
         | Pdict_spread e -> pp f "...%a" (simple_expr ctxt) e
       in
       pp f "@[<hv2>dict{%a}@]" (list dict_entry ~sep:",@;") entries

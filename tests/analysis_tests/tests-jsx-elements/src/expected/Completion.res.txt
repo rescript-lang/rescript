@@ -1,0 +1,63 @@
+Complete src/Completion.res 3:9
+pos_cursor:[3:9] pos_no_white:[3:8] Found expr:[3:3->3:9]
+JSX <div:[3:4->3:7] t[3:8->3:9]=...[3:8->3:9]> _children:None
+Completable: Cjsx([div], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path OwnDom.HostElements.props
+Path OwnDom.HostElements.domProps
+[
+  { "detail": "bool", "kind": 4, "label": "testing", "tags": [] },
+  { "detail": "string", "kind": 4, "label": "test2", "tags": [] }
+]
+
+Complete src/Completion.res 6:17
+pos_cursor:[6:17] pos_no_white:[6:16] Found expr:[6:3->6:18]
+JSX <div:[6:4->6:7] testing[6:8->6:15]=...[6:16->6:18]> _children:None
+Completable: Cexpression CJsxPropValue [div] testing->recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CJsxPropValue [div] testing
+Path OwnDom.HostElements.props
+Path OwnDom.HostElements.domProps
+[
+  { "detail": "bool", "kind": 4, "label": "true", "tags": [] },
+  { "detail": "bool", "kind": 4, "label": "false", "tags": [] }
+]
+
+Complete src/Completion.res 9:14
+pos_cursor:[9:14] pos_no_white:[9:13] Found expr:[9:3->9:15]
+JSX <div:[9:4->9:7] size[9:8->9:12]=...[9:13->9:15]> _children:None
+Completable: Cexpression CJsxPropValue [div] size->recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CJsxPropValue [div] size
+Path OwnDom.HostElements.props
+Path OwnDom.HostElements.domProps
+[
+  {
+    "detail": "Small",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nSmall\n```\n\n```rescript\ntype size = Small | Large\n```"
+    },
+    "insertText": "Small",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Small",
+    "tags": []
+  },
+  {
+    "detail": "Large",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nLarge\n```\n\n```rescript\ntype size = Small | Large\n```"
+    },
+    "insertText": "Large",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Large",
+    "tags": []
+  }
+]
+

@@ -8,9 +8,6 @@ module Obj = Primitive_object_extern
 
 type t = {@as("RE_EXN_ID") id: string}
 
-exception Error = JsExn
-type js_error = {cause: exn}
-
 /**
    This function should never throw
    It could be either customized exception or built in exception 
@@ -53,10 +50,8 @@ let isExtension = (type a, e: a): bool =>
     Primitive_js_extern.typeof((Obj.magic(e): t).id) == "string"
   }
 
-/**   
-   This function has to be in this module Since 
-   [Error] is defined here 
-*/
+/** The compiler calls this on a caught value before matching it against
+    exceptions. Values that are not ReScript exceptions become [JsExn]. */
 let internalToException = (e: unknown) =>
   if isExtension(e) {
     (Obj.magic(e): exn)

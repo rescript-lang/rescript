@@ -221,27 +221,6 @@ let comparisons_table =
           bigintcomp = Pbigintcomp Ceq;
           simplify_constant_constructor = false;
         } );
-      (* FIXME: Core compatibility *)
-      ( "%bs_min",
-        {
-          objcomp = Pobjmin;
-          intcomp = Pintmin;
-          boolcomp = Pboolmin;
-          floatcomp = Pfloatmin;
-          stringcomp = Pstringmin;
-          bigintcomp = Pbigintmin;
-          simplify_constant_constructor = false;
-        } );
-      ( "%bs_max",
-        {
-          objcomp = Pobjmax;
-          intcomp = Pintmax;
-          boolcomp = Pboolmax;
-          floatcomp = Pfloatmax;
-          stringcomp = Pstringmax;
-          bigintcomp = Pbigintmax;
-          simplify_constant_constructor = false;
-        } );
     |]
 
 (* Builtins with no primitive form: [Lambda.mk_builtin] erases them at
@@ -277,9 +256,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%sequand", Psequand);
       ("%sequor", Psequor);
       ("%boolnot", Pnot);
-      ("%boolorder", Pboolorder);
-      ("%boolmin", Pboolmin);
-      ("%boolmax", Pboolmax);
       (* int primitives *)
       ("%negint", Pnegint);
       ("%addint", Paddint);
@@ -300,9 +276,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%leint", Pintcomp Cle);
       ("%gtint", Pintcomp Cgt);
       ("%geint", Pintcomp Cge);
-      ("%intorder", Pintorder);
-      ("%intmin", Pintmin);
-      ("%intmax", Pintmax);
       (* float primitives *)
       ("%negfloat", Pnegfloat);
       ("%addfloat", Paddfloat);
@@ -316,9 +289,6 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%lefloat", Pfloatcomp Cle);
       ("%gtfloat", Pfloatcomp Cgt);
       ("%gefloat", Pfloatcomp Cge);
-      ("%floatorder", Pfloatorder);
-      ("%floatmin", Pfloatmin);
-      ("%floatmax", Pfloatmax);
       (* bigint primitives *)
       ("%negbigint", Pnegbigint);
       ("%addbigint", Paddbigint);
@@ -339,16 +309,8 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%xorbigint", Pxorbigint);
       ("%lslbigint", Plslbigint);
       ("%asrbigint", Pasrbigint);
-      ("%bigintorder", Pbigintorder);
-      ("%bigintmin", Pbigintmin);
-      ("%bigintmax", Pbigintmax);
       (* string primitives *)
       ("%string_length", Pstringlength);
-      ("%string_safe_get", Pstringrefs);
-      ("%string_unsafe_get", Pstringrefu);
-      ("%stringorder", Pstringorder);
-      ("%stringmin", Pstringmin);
-      ("%stringmax", Pstringmax);
       ("%string_concat", Pstringadd);
       (* array primitives *)
       ("%array_length", Parraylength);
@@ -359,10 +321,8 @@ let primitive_builtins : (string * Lambda.builtin) array =
       ("%makedict", Pmakedict);
       ("%dict_has", Pdict_has);
       (* promise *)
-      ("%await", Pawait);
       (* module *)
       (* hash *)
-      ("%hash", Phash);
       ("%hash_mix_int", Phash_mixint);
       ("%hash_mix_string", Phash_mixstring);
       ("%hash_final_mix", Phash_finalmix);
@@ -700,6 +660,12 @@ let transl_dynamic_import loc (arg : Typedtree.expression) : Lambda.t =
       ~arg_types ~return_wrapper p val_type
   | _ -> prim ~primitive:(Pimport (import_source_of_arg arg)) ~args:[] loc
 
+let record_inline_const_unit loc env path =
+  (* normalized like [Transl_path.transl_value_path], so a module alias or an
+     open names the unit itself *)
+  let unit = Path.head (Env.normalize_path_prefix (Some loc) env path) in
+  if Ident.persistent unit then Inline_const_units.add [unit]
+
 let transl_external_application loc env (p : Primitive.description)
     ~(val_type : type_expr) argl : Lambda.t =
   match p.prim_kind with
@@ -781,7 +747,12 @@ let transl_primitive loc p env ty ~val_type =
     | None ->
       (* an external: expand its FFI spec, eta-expanded to its arity *)
       if p.prim_from_constructor || p.prim_arity = 0 then
-        transl_external_application loc env p ~val_type []
+        (* The external's value itself, not the result of calling it: with
+           arity 0, [external_returns_unit] looks at the external's own type,
+           not at the return type of the function type it names. *)
+        transl_external_application loc env
+          (Primitive.with_arity p ~arity:0 ~from_constructor:false)
+          ~val_type []
       else
         let params =
           if p.prim_arity = 1 then [Ident.create "prim"]
@@ -912,17 +883,9 @@ let rec cut n l =
 (* Translation of expressions *)
 
 (* JS catch can receive a ReScript exception or a raw throw. If the handler
-   inspects [fv], bind [fv] to [Primitive_exceptions.internalToException raw]
-   so matching sees a ReScript value. Pure [throw v] is not an inspect:
-   rethrow the raw JS value. *)
-let wrap_exn loc arg =
-  apply
-    (prim
-       ~primitive:(Pfield (0, Fld_module {name = "internalToException"}))
-       ~args:
-         [global_module (Ident.create_persistent Primitive_modules.exceptions)]
-       loc)
-    [arg] loc
+   inspects [fv], convert the raw value first ([Pcaught_to_exn]), so matching
+   sees a ReScript value. Pure [throw v] is not an inspect: rethrow the raw JS
+   value. *)
 let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
   let rec hit_list_snd : 'a. ('a * _) list -> bool =
    fun x -> Ext_list.exists_snd x hit
@@ -966,7 +929,10 @@ let exception_id_destructed (l : Lambda.t) (fv : Ident.t) : bool =
 let pack_trywith_exn id handler =
   if exception_id_destructed handler id then
     let raw_id = Ident.create ("raw_" ^ id.name) in
-    (raw_id, let_ StrictOpt id (wrap_exn Location.none (var raw_id)) handler)
+    ( raw_id,
+      let_ StrictOpt id
+        (prim ~primitive:Pcaught_to_exn ~args:[var raw_id] Location.none)
+        handler )
   else (id, handler)
 
 let extract_directive_for_fn exp =
@@ -1308,7 +1274,10 @@ let rec transl_exp e =
 
 and transl_exp0 (e : Typedtree.expression) : Lambda.t =
   match e.exp_desc with
-  | Texp_ident (_, _, ({val_kind = Val_prim p} as vd)) ->
+  | Texp_ident (path, _, ({val_kind = Val_prim p} as vd)) ->
+    (match p.prim_kind with
+    | Kind_inline_const _ -> record_inline_const_unit e.exp_loc e.exp_env path
+    | Kind_external _ | Kind_intrinsic -> ());
     transl_primitive e.exp_loc p e.exp_env e.exp_type ~val_type:vd.val_type
   | Texp_ident (path, _, {val_kind = Val_reg}) ->
     Transl_path.transl_value_path ~loc:e.exp_loc e.exp_env path
@@ -1332,7 +1301,9 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         default_function_attribute with
         inline = Translattribute.get_inline_attribute e.exp_attributes;
         async;
-        return_unit;
+        (* The promise of an async function resolves to what the body returns,
+           so [async () => await f()] keeps its [return]. *)
+        return_unit = return_unit && not async;
         directive;
         one_unit_arg;
       }
@@ -1401,32 +1372,11 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
         match
           transl_primitive_application e.exp_loc p e.exp_env prim_type args
         with
-        | None -> (
-          (* an external: expand its FFI spec here; %raw parses and classifies
-         its snippet *)
-          match (p.prim_name, argl) with
-          | "#raw_expr", [Lconst (Const_string code)] ->
-            wrap
-              (prim
-                 ~primitive:(Praw_js_code (Classify_function.classify_raw code))
-                 ~args:[] e.exp_loc)
-          | "#raw_stmt", [Lconst (Const_string code)] ->
-            let kind = Classify_function.classify_stmt code in
-            wrap
-              (prim
-                 ~primitive:
-                   (Praw_js_code
-                      {
-                        code;
-                        code_info = Stmt kind;
-                        ends_in_line_comment = false;
-                      })
-                 ~args:[] e.exp_loc)
-          | ("#raw_expr" | "#raw_stmt"), _ -> assert false
-          | _ ->
-            wrap
-              (transl_external_application e.exp_loc e.exp_env p
-                 ~val_type:prim_vd.val_type argl))
+        | None ->
+          (* an external: expand its FFI spec here *)
+          wrap
+            (transl_external_application e.exp_loc e.exp_env p
+               ~val_type:prim_vd.val_type argl)
         | Some builtin ->
           warn_polymorphic_comparison e.exp_loc builtin argl;
           wrap (mk_builtin builtin argl e.exp_loc))))
@@ -1634,12 +1584,16 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
                sources)
         e.exp_loc)
   | Texp_ifthenelse (cond, ifso, Some ifnot) ->
+    let cond = transl_exp cond in
+    let then_ = transl_branch ~cond ~taken_if:true ifso in
+    let else_ = transl_branch ~cond ~taken_if:false ifnot in
     if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc)
-      ~else_loc:(branch_loc ifnot.exp_loc) (transl_exp cond) (transl_exp ifso)
-      (transl_exp ifnot)
+      ~else_loc:(branch_loc ifnot.exp_loc) cond then_ else_
   | Texp_ifthenelse (cond, ifso, None) ->
-    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) (transl_exp cond)
-      (transl_exp ifso) lambda_unit
+    let cond = transl_exp cond in
+    let then_ = transl_branch ~cond ~taken_if:true ifso in
+    if_ ~loc:e.exp_loc ~then_loc:(branch_loc ifso.exp_loc) cond then_
+      lambda_unit
   | Texp_sequence (expr1, expr2) -> seq (transl_exp expr1) (transl_exp expr2)
   | Texp_break -> break
   | Texp_continue -> continue
@@ -1650,6 +1604,11 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
     for_of param (transl_exp iterable) (transl_exp body)
   | Texp_for_await_of (param, _, iterable, body) ->
     for_await_of param (transl_exp iterable) (transl_exp body)
+  | Texp_await promise ->
+    prim ~primitive:Pawait ~args:[transl_exp promise] e.exp_loc
+  | Texp_raw {js} -> prim ~primitive:(Praw_js_code js) ~args:[] e.exp_loc
+  | Texp_todo {throw; message} ->
+    apply (transl_exp throw) [Lambda.const (Const_string message)] e.exp_loc
   | Texp_object_literal fields ->
     let labels =
       List.map
@@ -1689,13 +1648,36 @@ and transl_exp0 (e : Typedtree.expression) : Lambda.t =
 
 and transl_list expr_list = List.map transl_exp expr_list
 
+(* Translates a branch that runs when [cond] is [taken_if]. When [cond] is a
+   constant, [Lambda.if_] drops the branch not taken, so the units of the
+   [@inline] constants used there don't count. *)
+and transl_branch ~cond ~taken_if branch =
+  match cond with
+  | Lconst c when eval_const_as_bool c = Some (not taken_if) ->
+    let lam, _dropped_units =
+      Inline_const_units.collect (fun () -> transl_exp branch)
+    in
+    lam
+  | _ -> transl_exp branch
+
+(* The match compiler may drop a case, so it adds the units of the [@inline]
+   constants used in the cases it keeps. *)
 and transl_guard ~pat_loc guard rhs =
   let loc = branch_loc ~pat_loc rhs.exp_loc in
-  let body = transl_exp rhs in
   match guard with
-  | None -> Matching.unguarded ~loc body
-  | Some cond ->
-    Matching.guarded ~loc ~guard:(transl_exp cond) ~guard_loc:cond.exp_loc body
+  | None ->
+    let body, inline_const_units =
+      Inline_const_units.collect (fun () -> transl_exp rhs)
+    in
+    Matching.unguarded ~loc ~inline_const_units body
+  | Some guard ->
+    let (cond, body), inline_const_units =
+      Inline_const_units.collect (fun () ->
+          let cond = transl_exp guard in
+          (cond, transl_branch ~cond ~taken_if:true rhs))
+    in
+    Matching.guarded ~loc ~inline_const_units ~guard:cond
+      ~guard_loc:guard.exp_loc body
 
 and transl_case {c_lhs; c_guard; c_rhs} =
   (c_lhs, transl_guard ~pat_loc:c_lhs.pat_loc c_guard c_rhs)

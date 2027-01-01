@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_async_component_module_without_promise.res[0m:[2m11:5-8[0m
+
+   9 [2m│[0m 
+  10 [2m│[0m @jsx.component
+  [1;31m11[0m [2m│[0m let [1;31mmake[0m = async (~name) => Mini.string(name)
+  12 [2m│[0m 
+
+  The value promise can't be found in Mini

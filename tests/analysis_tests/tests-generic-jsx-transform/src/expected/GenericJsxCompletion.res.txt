@@ -131,3 +131,65 @@ Path st
   }
 ]
 
+Complete src/GenericJsxCompletion.res 27:19
+pos_cursor:[27:19] pos_no_white:[27:18] Found expr:[27:3->27:19]
+JSX <SomeComponent:[27:4->27:17] s[27:18->27:19]=...[27:18->27:19]> _children:None
+Completable: Cjsx([SomeComponent], s, [s])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path SomeComponent.make
+[ { "detail": "string", "kind": 4, "label": "someProp", "tags": [] } ]
+
+Complete src/GenericJsxCompletion.res 35:23
+pos_cursor:[35:23] pos_no_white:[35:22] Found expr:[35:3->35:23]
+JSX <ExternalComponent:[35:4->35:21] t[35:22->35:23]=...[35:22->35:23]> _children:None
+Completable: Cjsx([ExternalComponent], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path ExternalComponent.make
+[ { "detail": "string", "kind": 4, "label": "title", "tags": [] } ]
+
+Complete src/GenericJsxCompletion.res 38:28
+pos_cursor:[38:28] pos_no_white:[38:27] Found expr:[38:3->38:29]
+JSX <ExternalComponent:[38:4->38:21] size[38:22->38:26]=...[38:27->38:29]> _children:None
+Completable: Cexpression CJsxPropValue [ExternalComponent] size->recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CJsxPropValue [ExternalComponent] size
+Path ExternalComponent.make
+[
+  {
+    "detail": "#large",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\n#large\n```\n\n```rescript\n[#large | #small]\n```"
+    },
+    "insertText": "#large",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "#large",
+    "tags": []
+  },
+  {
+    "detail": "#small",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\n#small\n```\n\n```rescript\n[#large | #small]\n```"
+    },
+    "insertText": "#small",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "#small",
+    "tags": []
+  }
+]
+
+Complete src/GenericJsxCompletion.res 51:19
+pos_cursor:[51:19] pos_no_white:[51:18] Found expr:[51:3->51:19]
+JSX <WithInterface:[51:4->51:17] l[51:18->51:19]=...[51:18->51:19]> _children:None
+Completable: Cjsx([WithInterface], l, [l])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path WithInterface.make
+[ { "detail": "string", "kind": 4, "label": "label", "tags": [] } ]
+

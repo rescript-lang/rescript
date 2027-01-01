@@ -278,10 +278,13 @@ let rec expr_to_context_path_inner ~(in_jsx_context : bool)
            expr_loc = e1.pexp_loc;
            in_jsx = in_jsx_context;
          })
+  | Pexp_array_get _ | Pexp_array_set _ ->
+    expr_to_context_path_inner ~in_jsx_context (Ast_array_access.to_call e)
   | Pexp_object_get (e1, {txt}) -> (
     match expr_to_context_path ~in_jsx_context e1 with
     | None -> None
-    | Some contex_path -> Some (CPObj (contex_path, txt)))
+    | Some contex_path ->
+      Some (CPObj (contex_path, String_literal.string_source txt)))
   | Pexp_apply
       {
         funct =
@@ -498,6 +501,10 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
             ~pattern_path:(NTupleItem {item_num = index} :: pattern_path)
             ?context_path)
     | Ppat_construct (_, {txt = []}) -> ()
+    | Ppat_construct ({txt = Lident "::"}, {txt = [head; tail]}) ->
+      (* A list pattern: the tail has the type of the list *)
+      scope_pattern head ~pattern_path:(NList :: pattern_path) ?context_path;
+      scope_pattern tail ~pattern_path ?context_path
     | Ppat_construct ({txt}, {txt = patterns}) ->
       patterns
       |> List.iteri (fun index p ->
@@ -520,7 +527,7 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
               (NPolyvariantPayload
                  {
                    item_num = index;
-                   constructor_name = txt;
+                   constructor_name = String_literal.string_semantic txt;
                    source_arity = List.length patterns;
                  }
               :: pattern_path)
@@ -751,6 +758,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
     (match item.pstr_desc with
     | Pstr_open {popen_lid} ->
       scope := !scope |> Scope.add_open ~lid:popen_lid.txt
+    | Pstr_attribute ({txt = "jsxConfig"}, payload) ->
+      let module_, elements = Process_attributes.jsx_config_modules payload in
+      scope := !scope |> Scope.add_jsx_config ~module_ ~elements
     | Pstr_primitive vd -> scope_value_description vd
     | Pstr_value (rec_flag, bindings) ->
       if rec_flag = Recursive then bindings |> List.iter scope_value_binding;
@@ -1133,6 +1143,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
         expr iterator prop.exp;
         reset_current_ctx_path previous_ctx_path)
   and expr (iterator : Ast_iterator.iterator) (expr : Parsetree.expression) =
+    (* The index and the assigned value are completed like the arguments of the
+       call. *)
+    let expr = Ast_array_access.to_call expr in
     let old_in_jsx_context = !in_jsx_context in
     let processed = ref false in
     let set_found () =
@@ -1660,7 +1673,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
           (* e["txt"]
              If the string for txt is not closed, it could go over several lines.
              Only take the first like to represent the label *)
-          let txt_lines = txt |> String.split_on_char '\n' in
+          let txt_lines =
+            String_literal.string_source txt |> String.split_on_char '\n'
+          in
           let label = List.hd txt_lines in
           let label =
             if label <> "" && label.[String.length label - 1] = '\r' then
@@ -1810,6 +1825,9 @@ let completion_with_parser1 ~debug ~offset ~pos_cursor ~kind_file
           (Pos.to_string pos_no_white)
           (Loc.to_string pat.ppat_loc);
       (match pat.ppat_desc with
+      | Ppat_construct ({txt = Lident ("::" | "[]")}, _) ->
+        (* A list pattern, which has no constructor name to complete *)
+        ()
       | Ppat_construct (lid, _) -> (
         let lid_path = flatten_lid_check_dot lid in
         if debug then

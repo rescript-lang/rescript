@@ -40,22 +40,22 @@ let test_strings_hash_results = [
 ]
 
 let normalize = x => Stdlib.Int.bitwiseAnd(x, 0x3FFFFFFF)
-let caml_hash = x => normalize(Hash_utils.hash(x))
+let hashString = x => normalize(Hash_utils.hashString(x))
 
 describe(__MODULE__, () => {
   test("test strings hash results", () => {
-    eq(__LOC__, test_strings->Array.map(caml_hash), test_strings_hash_results)
+    eq(__LOC__, test_strings->Array.map(hashString), test_strings_hash_results)
   })
 
   test("hash 0", () => {
-    eq(__LOC__, normalize(Hash_utils.hash(0)), 129913994)
+    eq(__LOC__, normalize(Hash_utils.hashInt(0)), 129913994)
   })
 
   test("hash x", () => {
-    eq(__LOC__, normalize(Hash_utils.hash("x")), 780510073)
+    eq(__LOC__, hashString("x"), 780510073)
   })
 
   test("hash xy", () => {
-    eq(__LOC__, normalize(Hash_utils.hash("xy")), 194127723)
+    eq(__LOC__, hashString("xy"), 194127723)
   })
 })

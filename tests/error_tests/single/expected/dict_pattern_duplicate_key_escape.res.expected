@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/dict_pattern_duplicate_key_escape.res[0m:[2m3:18-25[0m
+
+  1 [2m│[0m let f = (d: dict<int>) =>
+  2 [2m│[0m   switch d {
+  [1;31m3[0m [2m│[0m   | dict{"A": 1, [1;31m"\u0041"[0m: 2} => true
+  4 [2m│[0m   | _ => false
+  5 [2m│[0m   }
+
+  The key "\u0041" is matched several times in this dict pattern

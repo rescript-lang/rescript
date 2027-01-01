@@ -391,3 +391,38 @@ let e = dict{
   "b": 2, // trailing
   // after the last row
 }
+
+let fallback = async (small, a, b) => {
+  // A comment stays inside the parentheses of an awaited value, or after them
+  let x = await (small ? a : b /* inside */)
+  let y = await (small ? a : b) /* after */
+  (x, y)
+}
+
+let trailing = async (small, a, b) => {
+  // A comment before the closing parenthesis stays out of the awaited value
+  await (
+    foo(a)
+    // after a call
+  )
+  await (
+    switch small {
+    | true => a
+    | false => b
+    }
+    // after a switch
+  )
+  await (
+    small ? a : b
+    // after a ternary
+  )
+  await (
+    x => x
+    // after a function
+  )
+  await {
+    let x = 1
+    foo(x)
+    // at the end of a block
+  }
+}

@@ -42,9 +42,9 @@ let lowerSpread = <LowerSpread {...lowerProps()} />
 let lowerSpreadKeyed = <LowerSpread {...lowerProps()} key="k" />
 
 // Spreads that aren't variables, with and without a key
-let base: JsxDOM.domProps = {title: "base"}
-let getProps = (): JsxDOM.domProps => {title: "fn"}
-type wrapper = {inner: JsxDOM.domProps}
+let base: ReactDOM.domProps = {title: "base"}
+let getProps = (): ReactDOM.domProps => {title: "fn"}
+type wrapper = {inner: ReactDOM.domProps}
 let w = {inner: {title: "inner"}}
 let spreadCall = <div {...getProps()} />
 let spreadField = <div {...w.inner} />

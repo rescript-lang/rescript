@@ -403,6 +403,15 @@ module E = struct
     | Pexp_constraint (e, t) ->
       sub.expr sub e;
       sub.typ sub t
+    | Pexp_array_get {array; index; brackets_loc} ->
+      sub.expr sub array;
+      sub.location sub brackets_loc;
+      sub.expr sub index
+    | Pexp_array_set {array; index; value; brackets_loc} ->
+      sub.expr sub array;
+      sub.location sub brackets_loc;
+      sub.expr sub index;
+      sub.expr sub value
     | Pexp_object_get (e, _s) -> sub.expr sub e
     | Pexp_object_set (e, _s, v) ->
       sub.expr sub e;

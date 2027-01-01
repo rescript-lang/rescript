@@ -8,7 +8,7 @@ module A = Belt.Array
 module So = Belt.SortArray
 
 let intEq = (x: int, y) => x == y
-let intHash = (x: int) => Hash_utils.hash(x)
+let intHash = (x: int) => Hash_utils.hashInt(x)
 let cmp = (x: int, y) => compare(x, y)
 module Y = unpack(Belt.Id.hashable(~eq=intEq, ~hash=intHash))
 let empty: N.t<int, int, _> = N.make(~id=module(Y), ~hintSize=30)

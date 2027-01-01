@@ -326,17 +326,7 @@ let flattenable_operators parent_operator child_operator =
 
 let is_array_access expr =
   match expr.pexp_desc with
-  | Pexp_apply
-      {
-        funct =
-          {
-            pexp_desc =
-              Pexp_ident
-                {txt = Longident.Ldot (Longident.Lident "Array", "get")};
-          };
-        args = [(Nolabel, _parentExpr); (Nolabel, _memberExpr)];
-      } ->
-    true
+  | Pexp_array_get _ -> true
   | _ -> false
 
 let collect_if_expressions expr =
@@ -599,11 +589,6 @@ let is_underscore_apply_sugar expr =
         body = {pexp_desc = Pexp_apply _};
       } ->
     true
-  | _ -> false
-
-let is_rewritten_underscore_apply_sugar expr =
-  match expr.pexp_desc with
-  | Pexp_ident {txt = Longident.Lident "_"} -> true
   | _ -> false
 
 let get_jsx_prop_loc = function

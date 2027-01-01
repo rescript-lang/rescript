@@ -1,0 +1,46 @@
+Dump AST src/AstPolyVariant.res 1:4
+
+Source:
+// let x = #"a\nb"(#\"Foo", #"\u0041")
+//  ^ast
+
+<*>Pstr_value(
+  value:
+    <*>Ppat_var(<*>x)
+  expr:
+    Pexp_variant(a\nb,Pexp_variant(Foo),Pexp_variant(\u0041))
+)
+
+Dump AST src/AstPolyVariant.res 6:6
+
+Source:
+// let f = value =>
+  switch value {
+  | #"a\nb"(_) => 1
+  //  ^ast
+  | _ => 2
+  }
+
+
+<*>Pstr_value(
+  value:
+    Ppat_var(f)
+  expr:
+    <*>Pexp_fun(
+      arg: Nolabel,
+        pattern: Ppat_var(value),
+      next expr:
+        <*>Pexp_match(Pexp_ident:value)
+          case 1:
+            pattern<*>:
+              <*>Ppat_variant(a\nb,Ppat_any)
+            expr:
+              Pexp_constant(Pconst_integer(1))
+          case 2:
+            pattern:
+              Ppat_any
+            expr:
+              Pexp_constant(Pconst_integer(2))
+    )
+)
+

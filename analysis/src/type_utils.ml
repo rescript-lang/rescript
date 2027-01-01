@@ -441,7 +441,8 @@ let rec extract_type ?(print_opening_debug = true)
           {
             name = label;
             display_name =
-              Res_printer.print_poly_var_ident label
+              Res_printer.print_poly_var_ident
+                (String_literal.string_from_semantic label)
               |> Res_doc.to_string ~width:80;
             args =
               (* Multiple arguments are represented as a Ttuple, while a single argument is just the type expression itself. *)
@@ -924,7 +925,7 @@ let rec resolve_nested_pattern_path (typ : inner_type) ~env ~full ~state ~nested
         in
         TypeExpr error_type
         |> resolve_nested_pattern_path ~env ~state ~full ~nested
-      | NArray, Tarray (env, typ) ->
+      | NArray, Tarray (env, typ) | NList, Tlist (env, typ) ->
         typ |> resolve_nested_pattern_path ~env ~state ~full ~nested
       | NDictValue {optional = true}, Tdict (env, TypeExpr typ) ->
         (* [?P] matches the value as an option *)
@@ -1017,7 +1018,8 @@ module Codegen = struct
          | Some payload -> [payload]))
 
   let mk_tag_pat ?payload name =
-    Ast_helper.Pat.variant name
+    Ast_helper.Pat.variant
+      (String_literal.string_from_semantic name)
       (Location.mknoloc
          (match payload with
          | None -> []
@@ -1047,7 +1049,7 @@ module Codegen = struct
                 (match c.args with
                 | [] -> None
                 | _ -> Some (any ()))
-              c.display_name))
+              c.name))
     | Toption (_, inner_type) ->
       let extracted_type =
         match inner_type with
@@ -1177,10 +1179,23 @@ let remove_opens_from_completion_path ~raw_opens ~package completion_path =
   in
   completion_path_minus_opens
 
-let path_to_element_props package =
-  match package.generic_jsx_module with
-  | None -> ["ReactDOM"; "domProps"]
-  | Some g -> (g |> String.split_on_char '.') @ ["Elements"; "props"]
+(* The paths that the type of the host elements' props can have, in the module
+   that the project's settings select for its host elements. The bindings for
+   React name the type [domProps], a generic JSX library [props]. A library like
+   React can be configured as a generic one, so try both names. *)
+let paths_to_element_props package =
+  let default_elements, names =
+    match package.generic_jsx_module with
+    | None -> (["ReactDOM"], ["domProps"; "props"])
+    | Some generic ->
+      (String.split_on_char '.' generic @ ["Elements"], ["props"; "domProps"])
+  in
+  let elements =
+    match package.jsx_elements_module with
+    | None -> default_elements
+    | Some elements -> String.split_on_char '.' elements
+  in
+  List.map (fun name -> elements @ [name]) names
 
 module String_set = Set.Make (String)
 
@@ -1333,11 +1348,12 @@ let remove_current_module_if_needed ~env_completion_is_made_from completion_path
   then List.tl completion_path
   else completion_path
 
+(* The fields of an object type, each name as it is written between quotes *)
 let rec get_obj_fields (texp : Types.type_expr) =
   match texp.desc with
   | Tfield {name; typ = t1; rest = t2} ->
     let fields = t2 |> get_obj_fields in
-    (name, t1) :: fields
+    (String_literal.encode_js_string name, t1) :: fields
   | Tlink te | Tsubst te | Tpoly (te, []) -> te |> get_obj_fields
   | Tvar None -> []
   | _ -> []

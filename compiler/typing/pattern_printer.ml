@@ -79,7 +79,8 @@ let untype typed =
         | None -> []
         | Some p -> [loop p]
       in
-      mkpat (Ppat_variant (label, mknoloc args))
+      mkpat
+        (Ppat_variant (String_literal.string_from_semantic label, mknoloc args))
     | Tpat_record (subpatterns, closed_flag, rest) ->
       let fields, saw_optional_rewrite =
         List.fold_right
@@ -106,20 +107,17 @@ let untype typed =
     | Tpat_dict entries ->
       (* An entry's pattern matches the key's value as an option *)
       let entry {tdp_key; tdp_pattern} =
+        let pdp_key =
+          {tdp_key with txt = String_literal.string_from_semantic tdp_key.txt}
+        in
         match tdp_pattern.pat_desc with
         | Tpat_any -> None
         | Tpat_construct (_, cstr, [value]) when cstr.cstr_name = "Some" ->
-          Some
-            {pdp_key = tdp_key; pdp_pattern = loop value; pdp_optional = false}
+          Some {pdp_key; pdp_pattern = loop value; pdp_optional = false}
         | Tpat_var _ | Tpat_alias _ | Tpat_constant _ | Tpat_interval _
         | Tpat_tuple _ | Tpat_construct _ | Tpat_variant _ | Tpat_record _
         | Tpat_dict _ | Tpat_array _ | Tpat_or _ ->
-          Some
-            {
-              pdp_key = tdp_key;
-              pdp_pattern = loop tdp_pattern;
-              pdp_optional = true;
-            }
+          Some {pdp_key; pdp_pattern = loop tdp_pattern; pdp_optional = true}
       in
       mkpat (Ppat_dict (List.filter_map entry entries))
     | Tpat_array lst -> mkpat (Ppat_array (List.map loop lst))

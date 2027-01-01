@@ -1,0 +1,18 @@
+[
+  {
+    "extensionName": "sql",
+    "contents": "select 1",
+    "loc": {
+      "end": { "character": 28, "line": 1 },
+      "start": { "character": 18, "line": 1 }
+    }
+  },
+  {
+    "extensionName": "sql",
+    "contents": "select 2",
+    "loc": {
+      "end": { "character": 30, "line": 2 },
+      "start": { "character": 20, "line": 2 }
+    }
+  }
+]

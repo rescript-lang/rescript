@@ -567,7 +567,7 @@ if ! (cd "$format_name_mismatch" && "$port" format \
   cat "$work/format-name-mismatch.out" "$work/format-name-mismatch.err" >&2
   exit 1
 fi
-mismatch_warnings=$(grep -c 'Package name mismatch' "$work/format-name-mismatch.err" || true)
+mismatch_warnings=$(grep -c 'package name mismatch' "$work/format-name-mismatch.err" || true)
 if [ "$mismatch_warnings" != 1 ]; then
   echo "format reported a package name mismatch $mismatch_warnings times" >&2
   cat "$work/format-name-mismatch.err" >&2
@@ -952,37 +952,37 @@ if "$port" build "$package_name_mismatch" \
 fi
 grep -F 'string' "$package_name_mismatch/mismatch.log" >/dev/null
 
-sed 's/"suffix": "\.mjs"/"suffix": ".custom"/' \
+sed 's/"suffix": "\.mjs"/"suffix": ".custom.js"/' \
   "$suffix_removal/rescript.json" >"$suffix_removal/rescript.next"
 mv "$suffix_removal/rescript.next" "$suffix_removal/rescript.json"
 "$port" build "$suffix_removal" >/dev/null
-test -f "$suffix_removal/src/A.custom"
+test -f "$suffix_removal/src/A.custom.js"
 rm "$suffix_removal/src/A.res"
-sed 's/"suffix": "\.custom"/"suffix": ".js"/' \
+sed 's/"suffix": "\.custom.js"/"suffix": ".js"/' \
   "$suffix_removal/rescript.json" >"$suffix_removal/rescript.next"
 mv "$suffix_removal/rescript.next" "$suffix_removal/rescript.json"
 if "$port" build "$suffix_removal" >/dev/null 2>&1; then
   echo "suffix change with a removed dependency unexpectedly succeeded" >&2
   exit 1
 fi
-test ! -e "$suffix_removal/src/A.custom"
+test ! -e "$suffix_removal/src/A.custom.js"
 
-sed 's/"suffix": "\.mjs"/"suffix": ".custom"/' \
+sed 's/"suffix": "\.mjs"/"suffix": ".custom.js"/' \
   "$suffix_failure/rescript.json" >"$suffix_failure/rescript.next"
 mv "$suffix_failure/rescript.next" "$suffix_failure/rescript.json"
 "$port" build "$suffix_failure" >/dev/null
-test -f "$suffix_failure/src/A.custom"
+test -f "$suffix_failure/src/A.custom.js"
 printf 'let value: int = "broken"\n' >"$suffix_failure/src/A.res"
 if "$port" build "$suffix_failure" >/dev/null 2>&1; then
   echo "invalid source unexpectedly compiled before suffix change" >&2
   exit 1
 fi
 printf 'let value = 41\n' >"$suffix_failure/src/A.res"
-sed 's/"suffix": "\.custom"/"suffix": ".js"/' \
+sed 's/"suffix": "\.custom.js"/"suffix": ".js"/' \
   "$suffix_failure/rescript.json" >"$suffix_failure/rescript.next"
 mv "$suffix_failure/rescript.next" "$suffix_failure/rescript.json"
 "$port" build "$suffix_failure" >/dev/null
-test ! -e "$suffix_failure/src/A.custom"
+test ! -e "$suffix_failure/src/A.custom.js"
 test -f "$suffix_failure/src/A.js"
 
 # A successful parse must remain compile-dirty when another file aborts the

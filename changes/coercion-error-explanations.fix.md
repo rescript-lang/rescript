@@ -1,2 +1,0 @@
-- Fix wrong or missing explanations in coercion errors involving variants and `unknown`.
-- Allow coercing an unboxed variant with an `int` payload to `int`.

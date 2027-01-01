@@ -57,6 +57,24 @@ val size_upto : limit:int -> Lambda.t -> int
 (** The size of a lambda for inlining decisions if it is below [limit],
     [limit] otherwise. [limit] must be at most 1000. *)
 
+val raw_declared : Lambda.t -> Set_string.t
+(** The names that the [%%raw] programs in the term declare *)
+
+val find_raw_declared : Set_string.t -> Lambda.t -> string option
+(** [find_raw_declared declared lam] is a name in [declared], the names that the
+    [%%raw] programs of a module declare, that an external called in [lam]
+    reads. An external without [@module] reads a JavaScript global, or what the
+    [%%raw] code of the module it is printed in declares under that name. So
+    [lam] means something else in that module than in others. *)
+
+val has_raw_code_reading_variables : Lambda.t -> bool
+(** Whether the term contains raw JavaScript code that may read variables by
+    name (see {!Js_raw_info.may_read_variables}). *)
+
+val can_inline_body : Lambda.lfunction -> bool
+(** Whether a call of the function can be replaced by its body, which raw code
+    reading its variables by name rules out, as do [async] and directives. *)
+
 val ok_to_inline_fun_when_app : Lambda.lfunction -> Lambda.t list -> bool
 
 val small_inline_size : int

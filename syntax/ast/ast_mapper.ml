@@ -418,6 +418,14 @@ module E = struct
       coerce ~loc ~attrs (sub.expr sub e) (sub.typ sub t2)
     | Pexp_constraint (e, t) ->
       constraint_ ~loc ~attrs (sub.expr sub e) (sub.typ sub t)
+    | Pexp_array_get {array; index; brackets_loc} ->
+      array_get ~loc ~attrs
+        ~brackets_loc:(sub.location sub brackets_loc)
+        (sub.expr sub array) (sub.expr sub index)
+    | Pexp_array_set {array; index; value; brackets_loc} ->
+      array_set ~loc ~attrs
+        ~brackets_loc:(sub.location sub brackets_loc)
+        (sub.expr sub array) (sub.expr sub index) (sub.expr sub value)
     | Pexp_object_get (e, s) ->
       object_get ~loc ~attrs (sub.expr sub e) (map_loc sub s)
     | Pexp_object_set (e, s, v) ->

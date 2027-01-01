@@ -47,6 +47,9 @@ type t = {
   force_cmj: bool ref;
   jsx_version: jsx_version option ref;
   jsx_module: jsx_module ref;
+  jsx_elements: string option ref;
+      (** The module of the host elements, such as [<div>]. [None] for the
+          JSX module's default. *)
   source_map: source_map ref;
   source_map_sources_content: bool ref;
   source_map_root: string ref;
@@ -69,3 +72,10 @@ val string_of_jsx_module : jsx_module -> string
 val jsx_version_of_int : int -> jsx_version option
 
 val jsx_module_of_string : string -> jsx_module
+
+val is_module_path : string -> bool
+(** Whether the value of a setting such as [jsx.module] can be the path of a
+    module, such as [MyLib.Jsx] *)
+
+val invalid_module_path : string -> string
+(** What is wrong with a value that is not one, to follow the setting's name *)

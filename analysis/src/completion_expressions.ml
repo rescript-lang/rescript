@@ -31,16 +31,21 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
            ~first_char_before_cursor_no_white ~pos
     with
     | Some _ as item_with_cursor -> item_with_cursor
+    | None when loc_has_cursor head.pexp_loc ->
+      (* Inside the element, not at a new one: `list{f(a, <com>)}` *)
+      None
     | None ->
       tail |> traverse_expr ~expr_path ~first_char_before_cursor_no_white ~pos)
   | Pexp_construct ({txt = Lident "[]"}, {txt = []}) ->
-    (* The end of a list literal, which holds the cursor at a new element:
-       `list{<com>}` or `list{a, <com>}` *)
-    some_if_has_cursor ("", [Completable.NList] @ expr_path)
+    (* The end of a list literal, whose location is that of the whole literal.
+       The cursor is at a new element, as in `list{a, <com>}`, unless it is
+       after the closing brace: `list{a}<com>` *)
+    if first_char_before_cursor_no_white = Some '}' then None
+    else some_if_has_cursor ("", [Completable.NList] @ expr_path)
   | Pexp_construct ({txt = Lident txt}, {txt = []}) ->
     some_if_has_cursor (txt, expr_path)
   | Pexp_variant (label, {txt = []}) ->
-    some_if_has_cursor ("#" ^ label, expr_path)
+    some_if_has_cursor ("#" ^ String_literal.string_source label, expr_path)
   | Pexp_array array_patterns -> (
     let next_expr_path = [Completable.NArray] @ expr_path in
     (* No fields but still has cursor = empty completion *)
@@ -250,7 +255,11 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
       ( "",
         [
           Completable.NPolyvariantPayload
-            {constructor_name = txt; item_num = 0; source_arity = 1};
+            {
+              constructor_name = String_literal.string_semantic txt;
+              item_num = 0;
+              source_arity = 1;
+            };
         ]
         @ expr_path )
   | Pexp_variant (txt, {txt = args}) when loc_has_cursor exp.pexp_loc ->
@@ -260,7 +269,7 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num;
                  source_arity = List.length args;
                };
@@ -270,7 +279,7 @@ let rec traverse_expr (exp : Parsetree.expression) ~expr_path ~pos
            [
              Completable.NPolyvariantPayload
                {
-                 constructor_name = txt;
+                 constructor_name = String_literal.string_semantic txt;
                  item_num = item_num + 1;
                  source_arity = List.length args;
                };
@@ -322,19 +331,15 @@ let pretty_print_fn_template_arg_name ?current_index ~env ~state ~full
     match trailing_elements_of_path with
     | [] | ["t"] -> default_var_name
     | ["unit"] -> "()"
-    (* Special treatment for JsxEvent, since that's a common enough thing
-       used in event handlers. *)
-    | ["JsxEvent"; "synthetic"] -> "event"
-    | ["synthetic"] -> "event"
+    (* Special treatment for the synthetic events of JSX libraries, since
+       they're a common enough thing used in event handlers. *)
+    | ["synthetic"] | [_; "synthetic"] -> "event"
     (* Ignore `t` types, and go for its module name instead. *)
     | [some_name; "t"] | [_; some_name] | [some_name] -> (
       match some_name with
       | "string" | "int" | "float" | "array" | "option" | "bool" ->
         default_var_name
       | some_name when String.length some_name < 30 ->
-        if some_name = "synthetic" then
-          Printf.printf "synthetic! %s\n"
-            (trailing_elements_of_path |> Shared_types.ident);
         (* We cap how long the name can be, so we don't end up with super
            long type names. *)
         (some_name |> Utils.lowercase_first_char) ^ suffix

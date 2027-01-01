@@ -44,3 +44,12 @@ switch numericPolyVar {
 }
 
 let e = #""
+
+// The spelling of a name is kept
+switch x {
+| #"a\nb" => ()
+| #"\"q\""(_) => ()
+| #"\u0041" => ()
+| #Foo => ()
+| #easeIn => ()
+}

@@ -46,6 +46,7 @@ type t = {
   force_cmj: bool ref;
   jsx_version: jsx_version option ref;
   jsx_module: jsx_module ref;
+  jsx_elements: string option ref;
   source_map: source_map ref;
   source_map_sources_content: bool ref;
   source_map_root: string ref;
@@ -75,6 +76,7 @@ let create () =
     force_cmj = ref false;
     jsx_version = ref None;
     jsx_module = ref React;
+    jsx_elements = ref None;
     source_map = ref No_source_map;
     source_map_sources_content = ref false;
     source_map_root = ref "";
@@ -104,3 +106,32 @@ let jsx_version_of_int = function
 let jsx_module_of_string = function
   | "react" -> React
   | module_name -> Generic {module_name}
+
+(* A module name as the scanner reads an upper-case identifier *)
+let is_module_name value =
+  value <> ""
+  && (match value.[0] with
+    | 'A' .. 'Z' -> true
+    | _ -> false)
+  && String.for_all
+       (function
+         | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '\'' | '$' -> true
+         | _ -> false)
+       value
+
+(* The same check as [Config_decode.module_path] in the build system, which
+   doesn't depend on the compiler. The first name is that of a file, which can
+   be any file name: the compiler capitalizes it. *)
+let is_module_path value =
+  match String.split_on_char '.' value with
+  | file_module :: submodules ->
+    file_module <> ""
+    && (not (String.contains file_module '/'))
+    && List.for_all is_module_name submodules
+  | [] -> false
+
+let invalid_module_path value =
+  Printf.sprintf
+    "must be a module or the path of one, such as \"MyLib\" or \"MyLib.Jsx\", \
+     but it is \"%s\"."
+    value

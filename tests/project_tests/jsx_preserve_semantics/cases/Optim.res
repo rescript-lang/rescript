@@ -39,7 +39,7 @@ let localFnResult = localFn()
 
 // Props record bound once and inlined
 let inlinedProps = () => {
-  let p: JsxDOM.domProps = {title: "a", className: "b"}
+  let p: ReactDOM.domProps = {title: "a", className: "b"}
   <div {...p} />
 }
 
@@ -49,7 +49,7 @@ let inlinedPropsResult = inlinedProps()
 let dyn = ref("d")
 
 let inlinedDynProps = () => {
-  let p: JsxDOM.domProps = {title: dyn.contents}
+  let p: ReactDOM.domProps = {title: dyn.contents}
   <div {...p} />
 }
 

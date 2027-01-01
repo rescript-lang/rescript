@@ -8,3 +8,6 @@ longEqualityExpression["someRecordField"] ==
   wowThisDoesHaveToBePrettyLong["someRecordField"]
 
 let component = props["Component"]
+
+// The spelling of a name is kept
+let x = o["a\nb"]["\"q\""]["\u0041"]

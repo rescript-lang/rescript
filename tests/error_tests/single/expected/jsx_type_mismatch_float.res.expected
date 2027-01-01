@@ -1,14 +1,13 @@
 
   [1;31mWe've found a bug for you![0m
-  [36m/.../fixtures/jsx_type_mismatch_float.res[0m:[2m18:12-13[0m
+  [36m/.../fixtures/jsx_type_mismatch_float.res[0m:[2m19:12-13[0m
 
-  16 [2m│[0m }
-  17 [2m│[0m 
-  [1;31m18[0m [2m│[0m let x = <>{[1;31m1.[0m}</>
-  19 [2m│[0m 
+  17 [2m│[0m }
+  18 [2m│[0m 
+  [1;31m19[0m [2m│[0m let x = <>{[1;31m1.[0m}</>
+  20 [2m│[0m 
 
   This has type: [1;31mfloat[0m
-  But children of JSX fragments must be of type:
-    [1;33mReact.element[0m [2m(defined as[0m [1;33mJsx.element[0m[2m)[0m
+  But children of JSX fragments must be of type: [1;33mReact.element[0m
   
   In JSX, all content must be JSX elements. You can convert float to a JSX element with [1;33mReact.float[0m.

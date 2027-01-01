@@ -54,6 +54,7 @@ let run ~verbosity path =
     | None -> error "could not find a rescript.json parent"
   in
   let root_config = Project_context.workspace_config_for package_config in
+  Config.check_outputs root_config;
   Output.debug ~channel:stderr ~verbosity
     (Project_context.describe package_config ~workspace:root_config);
   let resolution =
