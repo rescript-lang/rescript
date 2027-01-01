@@ -979,7 +979,7 @@ and vident cxt f (v : J.vident) =
     P.string f (Js_dump_import_export.js_export_name name);
     cxt
   | Qualified ({id; kind = External _}, Some name) -> (
-    match Js_ts_annot.view_import id name with
+    match Js_ts_annot.named_import id name with
     | Some alias ->
       P.string f alias;
       cxt
@@ -1570,28 +1570,41 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
     | Str text
       when String.for_all
              (function
-               | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | ' ' | '_' | '-' -> true
+               | '"' | '&' | '<' | '>' | '\\' -> false
+               | ' ' .. '~' -> true
                | _ -> false)
              text ->
       Some text
     | Optional_block (value, true) -> literal_string value
     | _ -> None
   in
+  let rec literal_true (value : J.expression) =
+    match value.expression_desc with
+    | Bool true -> true
+    | Optional_block (value, true) -> literal_true value
+    | _ -> false
+  in
   let print_attribute name (value : J.expression) cxt =
     P.string f name;
-    match
-      if Js_ts_annot.is_view () && name = "class" then literal_string value
-      else None
-    with
-    | Some text ->
-      P.string f "=";
-      Js_dump_string.pp_string f text;
-      cxt
-    | _ ->
+    let print_expression () =
       P.string f "={";
       let cxt = expression ~level:1 cxt f value in
       P.string f "}";
       cxt
+    in
+    if Js_ts_annot.is_view () then
+      if literal_true value then cxt
+      else
+        match (if name = "class" then literal_string value else None) with
+        | Some text ->
+          (* JSX attribute strings do not use JavaScript escapes. Only print
+             literal text when it can be represented verbatim. *)
+          P.string f "=\"";
+          P.string f text;
+          P.string f "\"";
+          cxt
+        | None -> print_expression ()
+    else print_expression ()
   in
   let attributes =
     (* The key goes before the spread so that tools like esbuild keep using

@@ -85,10 +85,10 @@ let initial_scope (x : J.program) =
      program declares either *)
   let reserved = Set_string.union !raw !names in
   let reserved =
-    if Js_ts_annot.is_view () then
+    if Js_ts_annot.uses_named_imports () then
       Hashtbl.fold
         (fun _ alias names -> Set_string.add alias names)
-        (Js_ts_annot.current ()).view_imports reserved
+        (Js_ts_annot.current ()).named_imports reserved
     else reserved
   in
   Ext_pp_scope.reserve Ext_pp_scope.empty
@@ -128,36 +128,38 @@ let commonjs_program ~output_dir f (x : J.deps_program) =
   in
   program f cxt x.program
 
-(* The separate view profile emits a single declarative TSX component.
-   A named import is allocated for each qualified reference that will actually
-   be printed. Reserve aliases against every source identifier, including
-   nested scopes, rather than doing textual substitution after printing. *)
-let view_imports ~output_dir fmt f (x : J.deps_program) =
+(* A named import is allocated for each qualified external reference that
+   will actually be printed. Reserve aliases against every source identifier,
+   including nested scopes, rather than rewriting the emitted text. A view
+   admits only this restricted subset; a MicroTS model keeps ordinary imports
+   for modules that cannot be represented by named bindings. *)
+let named_imports ~view ~output_dir fmt f (x : J.deps_program) =
   let fail message = Misc.fatal_error ("TSX view: " ^ message) in
-  if not !((Clflags.current ()).jsx_preserve) then fail "requires jsx.preserve";
-  (match (x.program.exports, x.program.block) with
-  | ( [id],
-      [
-        {
-          statement_desc =
-            Variable
-              {
-                ident;
-                value =
-                  Some
-                    {
-                      expression_desc = Fun {async = false; is_method = false; _};
-                      _;
-                    };
-                _;
-              };
-          _;
-        };
-      ] )
-    when id.name = "default" && Ident.same id ident ->
-    if Js_ts_annot.overloads id <> [] then
-      fail "overloaded components are unsupported"
-  | _ -> fail "expected exactly one default-exported synchronous function");
+  if view then (
+    if not !((Clflags.current ()).jsx_preserve) then fail "requires jsx.preserve";
+    match (x.program.exports, x.program.block) with
+    | ( [id],
+        [
+          {
+            statement_desc =
+              Variable
+                {
+                  ident;
+                  value =
+                    Some
+                      {
+                        expression_desc = Fun {async = false; is_method = false; _};
+                        _;
+                      };
+                  _;
+                };
+            _;
+          };
+        ] )
+      when id.name = "default" && Ident.same id ident ->
+      if Js_ts_annot.overloads id <> [] then
+        fail "overloaded components are unsupported"
+    | _ -> fail "expected exactly one default-exported synchronous function");
   let super = Js_record_iter.super in
   let used = ref Set_string.empty in
   let ids =
@@ -169,15 +171,15 @@ let view_imports ~output_dir fmt f (x : J.deps_program) =
     }
   in
   ids.program ids x.program;
-  let aliases = (Js_ts_annot.current ()).view_imports in
+  let aliases = (Js_ts_annot.current ()).named_imports in
   Hashtbl.reset aliases;
   let members = ref [] in
+  let blocked = ref Set_ident.empty in
+  let raw = ref false in
   let add id name =
-    if not (Js_dump_property.obj_property_no_need_quot name) then
-      fail "named imports require identifier export names";
     let key = (Js_ts_annot.key_of id, name) in
     if not (Hashtbl.mem aliases key) then (
-      let base = "ViewImport_" ^ name in
+      let base = (if view then "ViewImport_" else "ModelImport_") ^ name in
       let rec fresh n =
         let alias = if n = 0 then base else base ^ string_of_int n in
         if Set_string.mem alias !used then fresh (n + 1) else alias
@@ -200,14 +202,17 @@ let view_imports ~output_dir fmt f (x : J.deps_program) =
                   dynamic_import = false;
                 },
                 Some name ) ->
-            add id name
-          | Qualified _ ->
-            fail "only named external imports are supported in views"
-          | Id _ -> ());
+            if Js_dump_property.obj_property_no_need_quot name then add id name
+            else if view then fail "named imports require identifier export names"
+            else blocked := Set_ident.add id !blocked
+          | Qualified ({id; _}, _) ->
+            if view then fail "only named external imports are supported in views"
+            else blocked := Set_ident.add id !blocked
+          | Id id -> if not view then blocked := Set_ident.add id !blocked);
       expression =
         (fun self e ->
           match e.expression_desc with
-          | Jsx {tag; spread; props; children; key; _} ->
+          | Jsx {tag; spread; props; children; key; _} when view ->
             if not (Js_dump.is_printable_jsx e) then
               fail "JSX could not be preserved";
             saw_jsx := true;
@@ -216,47 +221,73 @@ let view_imports ~output_dir fmt f (x : J.deps_program) =
             List.iter (fun (_, value) -> self.expression self value) props;
             Option.iter (List.iter (self.expression self)) children;
             Option.iter (self.expression self) key
-          | Raw_js_code _ -> fail "raw JavaScript in views is unsupported"
+          | Raw_js_code _ ->
+            if view then fail "raw JavaScript in views is unsupported"
+            else raw := true
           | _ -> super.expression self e);
     }
   in
   self.program self x.program;
-  if not !saw_jsx then fail "expected preserved JSX";
-  let members = List.rev !members in
-  List.iter
-    (fun (module_id : J.module_id) ->
-      let file =
-        Js_name_of_module_id.string_of_module_id module_id ~output_dir fmt
-      in
-      let names =
-        List.filter_map
-          (fun (id, name, alias) ->
-            if Ident.same module_id.id id then Some (name, alias) else None)
-          members
-      in
-      match names with
-      | [] ->
-        if file <> "solid-js/jsx-runtime" then
-          fail ("unused or side-effect-only module: " ^ file)
-      | _ ->
-        P.string f "import {";
-        List.iteri
-          (fun i (name, alias) ->
-            if i > 0 then P.string f ", ";
-            P.string f name;
-            P.string f " as ";
-            P.string f alias)
-          names;
-        P.string f "} from ";
-        Js_dump_string.pp_string f file;
-        P.string f L.semi;
-        P.newline f)
-    x.modules;
-  initial_scope x.program
+  if view && not !saw_jsx then fail "expected preserved JSX";
+  let members =
+    List.rev !members
+    |> List.filter (fun (id, name, _) ->
+           if !raw || Set_ident.mem id !blocked then (
+             Hashtbl.remove aliases (Js_ts_annot.key_of id, name);
+             false)
+           else true)
+  in
+  List.fold_left
+    (fun cxt (module_id : J.module_id) ->
+      if module_id.dynamic_import then (
+        if view then fail "dynamic imports are unsupported";
+        cxt)
+      else
+        let file =
+          Js_name_of_module_id.string_of_module_id module_id ~output_dir fmt
+        in
+        let names =
+          List.filter_map
+            (fun (id, name, alias) ->
+              if Ident.same module_id.id id then Some (name, alias) else None)
+            members
+        in
+        match names with
+        | [] ->
+          if view then (
+            if file <> "solid-js/jsx-runtime" then
+              fail ("unused or side-effect-only module: " ^ file);
+            cxt)
+          else
+            Js_dump_import_export.imports cxt f
+              [
+                ( module_id.id,
+                  file,
+                  is_default module_id.kind,
+                  (match module_id.kind with
+                  | External {import_attributes; _} -> import_attributes
+                  | _ -> None) );
+              ]
+        | _ ->
+          P.string f "import {";
+          List.iteri
+            (fun i (name, alias) ->
+              if i > 0 then P.string f ", ";
+              P.string f name;
+              P.string f " as ";
+              P.string f alias)
+            names;
+          P.string f "} from ";
+          Js_dump_string.pp_string f file;
+          P.string f L.semi;
+          P.newline f;
+          cxt)
+    (initial_scope x.program) x.modules
 
 let esmodule_program ~output_dir fmt f (x : J.deps_program) =
   let cxt =
-    if Js_ts_annot.is_view () then view_imports ~output_dir fmt f x
+    if Js_ts_annot.uses_named_imports () then
+      named_imports ~view:(Js_ts_annot.is_view ()) ~output_dir fmt f x
     else
       Js_dump_import_export.imports (initial_scope x.program) f
         (* Not be emitted in import statements *)

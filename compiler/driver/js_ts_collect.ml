@@ -569,6 +569,7 @@ let collect ~module_name (str : Typedtree.structure) =
   Hashtbl.reset st.overloads;
   Hashtbl.reset st.param_origin;
   Hashtbl.reset st.names;
+  Hashtbl.reset st.named_imports;
   let type_env = Type_env.root () in
   let deps = ref [] in
   (* Functions and values of nested modules are printed at the top level too. *)
@@ -580,7 +581,9 @@ let collect ~module_name (str : Typedtree.structure) =
           List.iter
             (fun (vb : Typedtree.value_binding) ->
               match vb.vb_pat.pat_desc with
-              | Tpat_var (id, _) ->
+              (* Explicit annotations bind an alias of a wildcard. *)
+              | Tpat_var (id, _)
+              | Tpat_alias ({pat_desc = Tpat_any}, id, _) ->
                 collect_function st ~deps type_env id vb.vb_expr
               | _ -> ())
             vbs

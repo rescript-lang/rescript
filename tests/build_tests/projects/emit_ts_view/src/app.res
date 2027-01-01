@@ -6,7 +6,11 @@ module Text = {
 }
 
 module View = {
-  type props = {@as("class") className?: string, children?: Pocket.element}
+  type props = {
+    @as("class") className?: string,
+    focusable?: bool,
+    children?: Pocket.element,
+  }
 
   @module("@pocketjs/framework/solid/components")
   external make: Pocket.component<props> = "View"
@@ -31,7 +35,7 @@ external count: unit => int = "count"
 external click: unit => unit = "click"
 
 let default = () =>
-  <View className="w-full h-full flex-col">
+  <View className="w-full h-full flex-col bg-[#123456] gap-[4]" focusable={true}>
     <ActionHandler button=btn.cross onPress={() => click()} />
     <Text>{Pocket.int(count())}</Text>
   </View>

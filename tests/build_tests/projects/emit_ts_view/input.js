@@ -21,7 +21,18 @@ try {
   await execBuildOrThrow();
   const model = await read("Counter.res.ts");
   const ordinaryView = await read("app.res.ts");
-  assert.match(ordinaryView, /import \* as /);
+  assert.match(ordinaryView, /import \{.*View as ModelImport_View/);
+  assert.match(
+    model,
+    /import \{len as ModelImport_len\} from "@pocketjs\/framework\/solid\/std"/,
+  );
+  assert.match(model, /return ModelImport_len\(values\)/);
+  assert.match(model, /export const start: state =/);
+  assert.match(model, /export const inferredStart: state =/);
+  assert.match(
+    model,
+    /export const scalar: import\("@pocketjs\/framework\/solid\/std"\).i32 = 42/,
+  );
   assert.match(ordinaryView, /as default/);
   await setConfig({ "compiler-flags": [...flags, "-bs-emit-ts-view", "App"] });
   await execBuildOrThrow();
@@ -32,7 +43,9 @@ try {
   assert.match(view, /export default function/);
   assert.match(view, /<ViewImport_View/);
   assert.match(view, /<ViewImport_Text/);
-  assert.match(view, /class="w-full h-full flex-col"/);
+  assert(view.includes('class="w-full h-full flex-col bg-[#123456] gap-[4]"'));
+  assert.match(view, /\bfocusable\s+>/);
+  assert(!view.includes("focusable={true}"));
   assert.match(view, /ViewImport_click\(\)/);
   assert.match(view, /ViewImport_count\(\)/);
   assert(!view.includes("import * as"));
@@ -43,6 +56,13 @@ try {
   await execBuildOrThrow();
   assert.equal(await read("app.res.ts"), ordinaryView);
   assert.equal(await read("Counter.res.ts"), model);
+  // The standard TS dialect retains namespace imports and uses ordinary numbers.
+  await setConfig({ "compiler-flags": ["-bs-emit-ts"] });
+  await execBuildOrThrow();
+  const standardModel = await read("Counter.res.ts");
+  assert.match(standardModel, /import \* as Std from/);
+  assert.match(standardModel, /export const start: state =/);
+  assert.match(standardModel, /export const scalar: number = 42/);
   await setConfig({
     "compiler-flags": [...flags, "-bs-emit-ts-view", "Counter"],
   });

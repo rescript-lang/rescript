@@ -39,7 +39,7 @@ type state = {
   names: (string, int) Hashtbl.t;
       (** top-level function name -> its stamp, to report lost stamps *)
   mutable view: bool;
-  view_imports: (key * string, string) Hashtbl.t;
+  named_imports: (key * string, string) Hashtbl.t;
   mutable header: string;  (** the module's type declarations *)
   mutable exports: Ident.t list;  (** the program's exports *)
   inline_exports: (key, unit) Hashtbl.t;
@@ -58,7 +58,7 @@ let fresh () =
     param_origin = Hashtbl.create 16;
     names = Hashtbl.create 16;
     view = false;
-    view_imports = Hashtbl.create 16;
+    named_imports = Hashtbl.create 16;
     header = "";
     exports = [];
     inline_exports = Hashtbl.create 16;
@@ -73,8 +73,14 @@ let enabled () = !((Js_config.current ()).emit_ts)
 let key_of (id : Ident.t) : key = (id.name, id.stamp)
 
 let is_view () = enabled () && (current ()).view
-let view_import id name =
-  if is_view () then Hashtbl.find_opt (current ()).view_imports (key_of id, name)
+
+let uses_named_imports () =
+  enabled ()
+  && (is_view () || !((Js_config.current ()).emit_ts_flavor) = Microts)
+
+let named_import id name =
+  if uses_named_imports () then
+    Hashtbl.find_opt (current ()).named_imports (key_of id, name)
   else None
 
 (* [.res.js] -> [.res.ts], [.mjs] -> [.mts], [.cjs] -> [.cts] *)
