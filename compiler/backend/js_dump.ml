@@ -1595,7 +1595,7 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
     if Js_ts_annot.is_view () then
       if literal_true value then cxt
       else
-        match (if name = "class" then literal_string value else None) with
+        match if name = "class" then literal_string value else None with
         | Some text ->
           (* JSX attribute strings do not use JavaScript escapes. Only print
              literal text when it can be represented verbatim. *)

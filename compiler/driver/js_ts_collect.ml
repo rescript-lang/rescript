@@ -582,8 +582,7 @@ let collect ~module_name (str : Typedtree.structure) =
             (fun (vb : Typedtree.value_binding) ->
               match vb.vb_pat.pat_desc with
               (* Explicit annotations bind an alias of a wildcard. *)
-              | Tpat_var (id, _)
-              | Tpat_alias ({pat_desc = Tpat_any}, id, _) ->
+              | Tpat_var (id, _) | Tpat_alias ({pat_desc = Tpat_any}, id, _) ->
                 collect_function st ~deps type_env id vb.vb_expr
               | _ -> ())
             vbs

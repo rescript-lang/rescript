@@ -136,7 +136,8 @@ let commonjs_program ~output_dir f (x : J.deps_program) =
 let named_imports ~view ~output_dir fmt f (x : J.deps_program) =
   let fail message = Misc.fatal_error ("TSX view: " ^ message) in
   if view then (
-    if not !((Clflags.current ()).jsx_preserve) then fail "requires jsx.preserve";
+    if not !((Clflags.current ()).jsx_preserve) then
+      fail "requires jsx.preserve";
     match (x.program.exports, x.program.block) with
     | ( [id],
         [
@@ -148,7 +149,8 @@ let named_imports ~view ~output_dir fmt f (x : J.deps_program) =
                   value =
                     Some
                       {
-                        expression_desc = Fun {async = false; is_method = false; _};
+                        expression_desc =
+                          Fun {async = false; is_method = false; _};
                         _;
                       };
                   _;
@@ -203,10 +205,12 @@ let named_imports ~view ~output_dir fmt f (x : J.deps_program) =
                 },
                 Some name ) ->
             if Js_dump_property.obj_property_no_need_quot name then add id name
-            else if view then fail "named imports require identifier export names"
+            else if view then
+              fail "named imports require identifier export names"
             else blocked := Set_ident.add id !blocked
           | Qualified ({id; _}, _) ->
-            if view then fail "only named external imports are supported in views"
+            if view then
+              fail "only named external imports are supported in views"
             else blocked := Set_ident.add id !blocked
           | Id id -> if not view then blocked := Set_ident.add id !blocked);
       expression =
@@ -232,10 +236,10 @@ let named_imports ~view ~output_dir fmt f (x : J.deps_program) =
   let members =
     List.rev !members
     |> List.filter (fun (id, name, _) ->
-           if !raw || Set_ident.mem id !blocked then (
-             Hashtbl.remove aliases (Js_ts_annot.key_of id, name);
-             false)
-           else true)
+        if !raw || Set_ident.mem id !blocked then (
+          Hashtbl.remove aliases (Js_ts_annot.key_of id, name);
+          false)
+        else true)
   in
   List.fold_left
     (fun cxt (module_id : J.module_id) ->
@@ -264,9 +268,9 @@ let named_imports ~view ~output_dir fmt f (x : J.deps_program) =
                 ( module_id.id,
                   file,
                   is_default module_id.kind,
-                  (match module_id.kind with
+                  match module_id.kind with
                   | External {import_attributes; _} -> import_attributes
-                  | _ -> None) );
+                  | _ -> None );
               ]
         | _ ->
           P.string f "import {";
