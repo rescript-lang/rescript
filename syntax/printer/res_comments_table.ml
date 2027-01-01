@@ -1072,8 +1072,9 @@ and walk_expression expr t comments =
   | Pexp_object_literal fields ->
     walk_list
       (List.map
-         (fun ((s : string Asttypes.loc), e) ->
-           ExprRecordRow (Location.mkloc (Longident.Lident s.txt) s.loc, e))
+         (fun ((s : String_literal.string_literal Asttypes.loc), e) ->
+           let name = Longident.Lident (String_literal.string_source s.txt) in
+           ExprRecordRow (Location.mkloc name s.loc, e))
          fields)
       t comments
   | Pexp_extension extension -> walk_extension extension t comments
@@ -1437,31 +1438,10 @@ and walk_expression expr t comments =
     walk_expression operand2 t inside;
     (* (List.concat [inside; after]); *)
     attach t.trailing operand2.pexp_loc after
-  | Pexp_apply
-      {
-        funct =
-          {
-            pexp_desc = Pexp_ident {txt = Longident.Ldot (Lident "Array", "get")};
-          };
-        args = [(Nolabel, parent_expr); (Nolabel, member_expr)];
-      } ->
-    walk_list [Expression parent_expr; Expression member_expr] t comments
-  | Pexp_apply
-      {
-        funct =
-          {
-            pexp_desc = Pexp_ident {txt = Longident.Ldot (Lident "Array", "set")};
-          };
-        args =
-          [
-            (Nolabel, parent_expr);
-            (Nolabel, member_expr);
-            (Nolabel, target_expr);
-          ];
-      } ->
-    walk_list
-      [Expression parent_expr; Expression member_expr; Expression target_expr]
-      t comments
+  | Pexp_array_get {array; index} ->
+    walk_list [Expression array; Expression index] t comments
+  | Pexp_array_set {array; index; value} ->
+    walk_list [Expression array; Expression index; Expression value] t comments
   | Pexp_tagged_template {tag; values} ->
     walk_list (List.map (fun e -> Expression e) (tag :: values)) t comments
   | Pexp_template {values} ->
@@ -1626,7 +1606,9 @@ and walk_expression expr t comments =
        if you ever need this, feel free to update process _rest. 
        Comments after the closing tag will already be taking into account by the parent node. *)
     )
-  | Pexp_await expr -> walk_expression expr t comments
+  | Pexp_await expr ->
+    if is_block_expr expr then walk_expression expr t comments
+    else walk_around ~loc:expr.pexp_loc walk_expression expr t comments
   | Pexp_for_of (pattern, expr1, expr2)
   | Pexp_for_await_of (pattern, expr1, expr2) ->
     let leading, inside, trailing =

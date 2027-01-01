@@ -12,6 +12,8 @@ val supported_fields : field_policy -> string list
 val configuration_fields : field_policy
 val source_fields : field_policy
 val dependency_fields : field_policy
+val gentype_fields : field_policy
+val package_spec_fields : field_policy
 val warning_fields : field_policy
 val jsx_fields : field_policy
 val js_post_build_fields : field_policy
@@ -27,6 +29,7 @@ val strings : string -> string -> Yojson.Safe.t -> string list
 val pascal_case : string -> string
 val is_upper_flat_case : string -> bool
 val is_module_name : string -> bool
+val module_path : string -> string -> Yojson.Safe.t -> string
 val compiler_flags : string -> string -> Yojson.Safe.t -> string list
 
 val dependency_alias :

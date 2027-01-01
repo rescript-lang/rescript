@@ -25,6 +25,7 @@ module Res_clflags : sig
   val interface : bool ref
   val jsx_version : int ref
   val jsx_module : string ref
+  val jsx_elements : string option ref
   val test_ast_conversion : bool ref
 
   val parse : unit -> unit
@@ -36,6 +37,7 @@ end = struct
   let interface = ref false
   let jsx_version = ref (-1)
   let jsx_module = ref "react"
+  let jsx_elements = ref None
   let file = ref ""
   let test_ast_conversion = ref false
 
@@ -65,6 +67,10 @@ end = struct
       ( "-jsx-module",
         Arg.String (fun txt -> jsx_module := txt),
         "Specify the jsx module. Default: react" );
+      ( "-jsx-elements",
+        Arg.String (fun txt -> jsx_elements := Some txt),
+        "Specify the module of the jsx host elements. Default: ReactDOM for \
+         react, the Elements submodule of the jsx module otherwise" );
       ( "-test-ast-conversion",
         Arg.Unit (fun () -> test_ast_conversion := true),
         "Test the ast conversion" );
@@ -75,7 +81,7 @@ end
 
 module Cli_arg_processor = struct
   let process_file ~is_interface ~width ~recover ~target ~jsx_version
-      ~jsx_module ~test_ast_conversion filename =
+      ~jsx_module ~jsx_elements ~test_ast_conversion filename =
     let process_interface =
       is_interface || String.ends_with ~suffix:Literals.suffix_resi filename
     in
@@ -129,7 +135,8 @@ module Cli_arg_processor = struct
               Ast_mapper_from0.default_mapper tree0
         in
         let parsetree =
-          Jsx_ppx.rewrite_signature ~jsx_version ~jsx_module parsetree
+          Jsx_ppx.rewrite_signature ~jsx_version ~jsx_module ~jsx_elements
+            parsetree
         in
         (print_engine parse_result.newline).print_interface ~width ~filename
           ~comments:parse_result.comments parsetree)
@@ -157,7 +164,8 @@ module Cli_arg_processor = struct
               Ast_mapper_from0.default_mapper tree0
         in
         let parsetree =
-          Jsx_ppx.rewrite_implementation ~jsx_version ~jsx_module parsetree
+          Jsx_ppx.rewrite_implementation ~jsx_version ~jsx_module ~jsx_elements
+            parsetree
         in
         (print_engine parse_result.newline).print_implementation ~width
           ~filename ~comments:parse_result.comments parsetree
@@ -170,6 +178,7 @@ let () =
     Cli_arg_processor.process_file ~is_interface:!Res_clflags.interface
       ~width:!Res_clflags.width ~recover:!Res_clflags.recover
       ~target:!Res_clflags.print ~jsx_version:!Res_clflags.jsx_version
-      ~jsx_module:!Res_clflags.jsx_module !Res_clflags.file
+      ~jsx_module:!Res_clflags.jsx_module
+      ~jsx_elements:!Res_clflags.jsx_elements !Res_clflags.file
       ~test_ast_conversion:!Res_clflags.test_ast_conversion)
 [@@throws exit]

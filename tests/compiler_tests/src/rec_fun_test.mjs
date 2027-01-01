@@ -2,7 +2,6 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
-import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
 
 let called = {
   contents: 0
@@ -17,7 +16,7 @@ function g() {
     }
     return i + 1 | 0;
   };
-  Primitive_object.updateDummy(v, {
+  Object.assign(v, {
     contents: next
   });
   console.log(next(0, true).toString());
@@ -29,9 +28,9 @@ let x = {};
 
 let y = {};
 
-Primitive_object.updateDummy(x, {hd: 1, tl: y});
+Object.assign(x, {hd: 1, tl: y});
 
-Primitive_object.updateDummy(y, {hd: 2, tl: x});
+Object.assign(y, {hd: 2, tl: x});
 
 Mocha.describe("Rec_fun_test", () => {
   Mocha.test("called contents", () => Test_utils.eq("File \"rec_fun_test.res\", line 26, characters 35-42", 2, called.contents));

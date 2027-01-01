@@ -8,6 +8,15 @@ let module_access_name config value =
   String.capitalize_ascii config.Jsx_common.module_ ^ "." ^ value
   |> Longident.parse
 
+(* The module of the host elements, such as [<div>] *)
+let elements_module config =
+  match config.Jsx_common.elements with
+  | Some elements -> Longident.parse (String.capitalize_ascii elements)
+  | None -> (
+    match String.lowercase_ascii config.module_ with
+    | "react" -> Lident "ReactDOM"
+    | _generic -> module_access_name config "Elements")
+
 let nolabel = Nolabel
 
 let is_optional str =
@@ -55,14 +64,41 @@ let jsx_component_expr config ~loc expr =
     (Exp.ident ~loc {loc; txt = module_access_name config "component"})
     [(Nolabel, expr)]
 
+(* An async component returns a promise of an element. The JSX module's
+   [promise] turns it into an element. The source doesn't have this call, so
+   the compiler reports a missing or mistyped [promise] at the component's
+   name, [name_loc]. The name of the function has a ghost location, so that
+   the editor doesn't show [promise] there. The identifier expression doesn't:
+   reanalyze takes the use of [promise] from it. *)
+let jsx_component_result config ~is_async ~name_loc expr =
+  if is_async then
+    let loc = {name_loc with Location.loc_ghost = true} in
+    Exp.apply ~loc
+      (Exp.ident ~loc:name_loc {loc; txt = module_access_name config "promise"})
+      [(Nolabel, {expr with pexp_loc = loc})]
+  else expr
+
 (* Finds the name of the variable the binding is assigned to, otherwise raises Invalid_argument *)
-let rec get_fn_name binding =
+let rec get_fn_name_with_loc binding =
   match binding with
-  | {ppat_desc = Ppat_var {txt}} -> txt
-  | {ppat_desc = Ppat_constraint (pat, _)} -> get_fn_name pat
+  | {ppat_desc = Ppat_var name} -> name
+  | {ppat_desc = Ppat_constraint (pat, _)} -> get_fn_name_with_loc pat
   | {ppat_loc} ->
     Jsx_common.raise_error ~loc:ppat_loc
       "JSX component calls cannot be destructured."
+
+let get_fn_name binding = (get_fn_name_with_loc binding).txt
+
+(* Ends the location of the variable's pattern, but not of its name, at
+   [loc_end] *)
+let rec extend_fn_pattern ~loc_end pat =
+  match pat.ppat_desc with
+  | Ppat_constraint (inner, typ) ->
+    {
+      pat with
+      ppat_desc = Ppat_constraint (extend_fn_pattern ~loc_end inner, typ);
+    }
+  | _ -> {pat with ppat_loc = {pat.ppat_loc with loc_end}}
 
 (* Lookup the filename from the location information on the AST node and turn it into a valid module identifier *)
 let filename_from_loc (pstr_loc : Location.t) =
@@ -541,7 +577,7 @@ let vb_match_expr named_arg_list expr =
 
 let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
   (* Traverse the component body and force every reachable return expression to
-   be annotated as `Jsx.element`. This walks through the wrapper constructs the
+   be annotated as `React.element`. This walks through the wrapper constructs the
    PPX introduces (fun/newtype/let/sequence) so that the constraint ends up on
    the real return position even after we rewrite the function. *)
   let rec constrain_jsx_return expr =
@@ -642,7 +678,8 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
           (Typ.constr (Location.mknoloc @@ Lident "props") [Typ.any ()])
     in
     let inner_expression =
-      Jsx_common.async_component ~async:is_async inner_expression
+      jsx_component_result config ~is_async ~name_loc:binding_pat_loc
+        inner_expression
     in
     let full_expression =
       (* React component name should start with uppercase letter *)
@@ -895,7 +932,8 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
           [(Nolabel, Exp.ident {txt = Lident "props"; loc})]
       in
       let applied_expression =
-        Jsx_common.async_component ~async:is_async applied_expression
+        jsx_component_result config ~is_async ~name_loc:binding.pvb_pat.ppat_loc
+          applied_expression
       in
       let applied_expression = constrain_jsx_return applied_expression in
       let wrapper_expr =
@@ -912,8 +950,11 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
         jsx_component_expr config ~loc internal_expression
       in
 
-      Vb.mk ~attrs:modified_binding.pvb_attributes
-        (Pat.var {txt = fn_name; loc})
+      (* The component has the location of the function it wraps, so that
+         reanalyze and the editor find it in the source. *)
+      let name = get_fn_name_with_loc binding.pvb_pat in
+      Vb.mk ~loc:binding.pvb_loc ~attrs:binding.pvb_attributes
+        (Pat.var ~loc:name.loc name)
         internal_expression
     in
 
@@ -931,6 +972,11 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
       {
         binding with
         pvb_jsx_component = None;
+        (* The type checker tells values apart by name and location of the
+           pattern when it looks for unused ones. With the location of the
+           component, the call in the wrapper would count as a use of it. *)
+        pvb_pat =
+          extend_fn_pattern ~loc_end:binding.pvb_loc.loc_end binding.pvb_pat;
         pvb_expr = binding_expr |> constrain_jsx_return;
       },
       new_binding )
@@ -1220,8 +1266,8 @@ let try_find_key_prop (props : jsx_props) : (arg_label * expression) option =
     | _ -> None)
 
 let append_children_prop (config : Jsx_common.jsx_config) mapper
-    (component_description : component_description) (props : jsx_props)
-    (children : jsx_children) : jsx_props =
+    (component_description : component_description) ~runtime_loc
+    (props : jsx_props) (children : jsx_children) : jsx_props =
   match children with
   | [] -> props
   | [child] ->
@@ -1230,14 +1276,12 @@ let append_children_prop (config : Jsx_common.jsx_config) mapper
       match component_description with
       | FragmentComponent | UppercasedComponent -> mapper.expr mapper child
       | LowercasedComponent ->
-        let element_binding =
-          match config.module_ |> String.lowercase_ascii with
-          | "react" -> Lident "ReactDOM"
-          | _generic -> module_access_name config "Elements"
-        in
         Exp.apply
           (Exp.ident
-             {txt = Ldot (element_binding, "someElement"); loc = Location.none})
+             {
+               txt = Ldot (elements_module config, "someElement");
+               loc = runtime_loc;
+             })
           [(Nolabel, mapper.expr mapper child)]
     in
     let is_optional =
@@ -1272,8 +1316,13 @@ let mk_react_jsx (config : Jsx_common.jsx_config) mapper loc attrs
     (component_description : component_description) (element_tag : expression)
     (props : jsx_props) (children : jsx_children) : expression =
   let more_than_one_children = List.length children > 1 in
+  (* The source doesn't name the functions of the JSX runtime. An error about
+     them, such as a missing module, is reported at the tag. The location is a
+     ghost, so that the editor doesn't show them there. *)
+  let runtime_loc = {element_tag.pexp_loc with loc_ghost = true} in
   let props_with_children =
-    append_children_prop config mapper component_description props children
+    append_children_prop config mapper component_description ~runtime_loc props
+      children
   in
   let props_record = mk_record_from_props mapper loc props_with_children in
   let jsx_expr, key_and_unit =
@@ -1281,19 +1330,13 @@ let mk_react_jsx (config : Jsx_common.jsx_config) mapper loc attrs
       match component_description with
       | FragmentComponent | UppercasedComponent ->
         module_access_name config jsx_part
-      | LowercasedComponent ->
-        let element_binding =
-          match config.module_ |> String.lowercase_ascii with
-          | "react" -> Lident "ReactDOM"
-          | _generic -> module_access_name config "Elements"
-        in
-        Ldot (element_binding, jsx_part)
+      | LowercasedComponent -> Ldot (elements_module config, jsx_part)
     in
     match try_find_key_prop props with
     | None ->
       ( Exp.ident
           {
-            loc = Location.none;
+            loc = runtime_loc;
             txt =
               mk_element_bind (if more_than_one_children then "jsxs" else "jsx");
           },
@@ -1301,7 +1344,7 @@ let mk_react_jsx (config : Jsx_common.jsx_config) mapper loc attrs
     | Some key_prop ->
       ( Exp.ident
           {
-            loc = Location.none;
+            loc = runtime_loc;
             txt =
               mk_element_bind
                 (if more_than_one_children then "jsxsKeyed" else "jsxKeyed");

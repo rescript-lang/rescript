@@ -216,6 +216,14 @@ let assemble_args_has_splice (arg_types : specs) (args : exprs) : exprs * bool =
   let args = aux arg_types args in
   (args, !dynamic)
 
+(* Only the global (the first scope, or the external's own name without
+   scopes) can be a path. Expose its root to Js_pass_external_shadow and
+   the printer's name reservation. Later properties are literal names. *)
+let global_path path =
+  match String.split_on_char '.' path with
+  | root :: fields -> List.fold_left E.dot (E.js_global root) fields
+  | [] -> assert false
+
 let translate_scoped_module_val ?file
     (module_name : External_ffi_types.external_module_name option) (fn : string)
     (scopes : string list) =
@@ -244,12 +252,9 @@ let translate_scoped_module_val ?file
       in
       List.fold_left E.dot start (List.append rest [fn]))
   | None -> (
-    (*  no [@@module], assume it's global *)
     match scopes with
-    | [] -> E.js_global fn
-    | x :: rest ->
-      let start = E.js_global x in
-      List.fold_left E.dot start (rest @ [fn]))
+    | [] -> global_path fn
+    | x :: rest -> List.fold_left E.dot (global_path x) (rest @ [fn]))
 
 (* The constructor of a class, read like the value of an external: a global
    path, such as "Intl.Locale", is a global with properties, so that a binding
@@ -260,8 +265,8 @@ let translate_scoped_module_val ?file
    each output, known when the output is written. *)
 let class_constructor ~loc
     ({module_; path} as class_name : Variant_runtime.Instance.class_name) =
-  let scopes, name = Ext_list.split_at_last (String.split_on_char '.' path) in
   let export ?file bundle =
+    let scopes, name = Ext_list.split_at_last (String.split_on_char '.' path) in
     translate_scoped_module_val ?file
       (Some {bundle; module_bind_name = Phint_nothing; import_attributes = None})
       name scopes
@@ -273,7 +278,7 @@ let class_constructor ~loc
       reason
   in
   match module_ with
-  | Global -> translate_scoped_module_val None name scopes
+  | Global -> global_path path
   | Module bundle -> export bundle
   | File file -> (
     match
@@ -360,12 +365,17 @@ let translate_ffi (cxt : Lam_compile_context.t) arg_types ~(prim_name : string)
        they are not passed, and their effects are statements of their own. *)
     let e = external_var (module_itself_name ()) in
     match (arg_types, args) with
-    | [], _ :: _ -> E.call ~info:Js_call_info.na_full_call e args
+    | [], _ :: _ ->
+      (* The external's type does not spell out its parameters, as for a
+         type [fn] defined as [unit => int]. The module is called as the
+         ReScript function value it is typed as, so [m(())] gives [m()], as
+         [let g = m; g(())] does. *)
+      E.call ~info:Js_call_info.ml_unknown_arity_call e args
     | _ -> e)
   | Decl_val _, Some Module_itself ->
     (* the module itself, called as a function *)
     let fn = external_var (module_itself_name ()) in
-    E.call ~info:Js_call_info.na_full_call fn (assemble_args arg_types args)
+    E.call ~info:Js_call_info.js_call fn (assemble_args arg_types args)
   | Decl_new _, Some Module_itself ->
     (* the module itself, as a class *)
     let fn = external_var (module_itself_name ()) in
@@ -383,14 +393,19 @@ let translate_ffi (cxt : Lam_compile_context.t) arg_types ~(prim_name : string)
     let e = translate_scoped_module_val named_module name scopes in
     match (arg_types, args) with
     | _, [] -> e
-    | [], _ -> E.call ~info:Js_call_info.na_full_call e args
+    | [], _ ->
+      (* The external's type does not spell out its parameters, as for
+         [@val external cb: cb = "cb"] with [type cb = unit => unit]. It is
+         called as the ReScript function value it is typed as, so [cb(())]
+         gives [cb()], as for the module itself above. *)
+      E.call ~info:Js_call_info.ml_unknown_arity_call e args
     | _ :: _, _ ->
-      E.call ~info:Js_call_info.na_full_call e
+      E.call ~info:Js_call_info.js_call e
         (assemble_args_no_splice arg_types args))
   | Decl_val {name = fn}, _ ->
     (* a global (possibly module-scoped) function call *)
     let fn = translate_scoped_module_val named_module fn scopes in
-    E.call ~info:Js_call_info.na_full_call fn (assemble_args arg_types args)
+    E.call ~info:Js_call_info.js_call fn (assemble_args arg_types args)
   | Decl_new {name = fn}, _ ->
     let args = assemble_args arg_types args in
     let fn = translate_scoped_module_val named_module fn scopes in
@@ -408,7 +423,7 @@ let translate_ffi (cxt : Lam_compile_context.t) arg_types ~(prim_name : string)
       in
       let args = assemble_args arg_types args in
       let self = translate_scoped_access scopes self in
-      E.call ~info:Js_call_info.na_full_call (E.dot self name) args
+      E.call ~info:Js_call_info.js_call (E.dot self name) args
     | _ -> assert false)
   | Decl_get {name}, _ -> (
     match assemble_args_no_splice arg_types args with

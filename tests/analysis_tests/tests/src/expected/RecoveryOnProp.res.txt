@@ -29,16 +29,6 @@ Path Res
   },
   {
     "data": {
-      "modulePath": "RescriptReactRouter",
-      "filePath": "src/RecoveryOnProp.res"
-    },
-    "detail": "module RescriptReactRouter",
-    "kind": 9,
-    "label": "RescriptReactRouter",
-    "tags": []
-  },
-  {
-    "data": {
       "modulePath": "RescriptTools",
       "filePath": "src/RecoveryOnProp.res"
     },

@@ -23,7 +23,7 @@ function resolveTest() {
       ],
       "Should resolve test"
     ], str, equal, "test");
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -47,7 +47,7 @@ function testThen() {
       ],
       "Should be 2"
     ], value, equal, 2);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -63,7 +63,7 @@ function testInvalidThen() {
       ],
       "Should not be a promise"
     ], isPromise, equal, false);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -91,7 +91,7 @@ function testInvalidThenResolve() {
       ],
       "Should not be a promise"
     ], isPromise, equal, false);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -129,7 +129,7 @@ function testExnRejection() {
       RE_EXN_ID: TestError,
       _1: "oops"
     });
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -150,7 +150,7 @@ let asyncParseFail = (function() {
   });
 
 function testExternalPromiseThrow() {
-  let promise = asyncParseFail().then(param => Promise.resolve());
+  let promise = asyncParseFail().then(param => Promise.resolve(undefined));
   return promise.catch(err => {
     let e = Primitive_exceptions.internalToException(err);
     let success = e.RE_EXN_ID === "JsExn" ? Primitive_object.equal(Stdlib_JsExn.name(e._1), "SyntaxError") : false;
@@ -163,12 +163,12 @@ function testExternalPromiseThrow() {
       ],
       "Should be a parser error with Unexpected token ."
     ], success, equal, true);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
 function testExnThrow() {
-  let promise = Promise.resolve().then(() => {
+  let promise = Promise.resolve(undefined).then(() => {
     throw {
       RE_EXN_ID: TestError,
       _1: "Thrown exn",
@@ -187,12 +187,12 @@ function testExnThrow() {
       ],
       "Should be a TestError"
     ], isTestErr, equal, true);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
 function testRaiseErrorThrow() {
-  let promise = Promise.resolve().then(() => Stdlib_JsError.throwWithMessage("Some JS error"));
+  let promise = Promise.resolve(undefined).then(() => Stdlib_JsError.throwWithMessage("Some JS error"));
   return promise.catch(err => {
     let e = Primitive_exceptions.internalToException(err);
     let isTestErr = e.RE_EXN_ID === "JsExn" ? Primitive_object.equal(Stdlib_JsExn.message(e._1), "Some JS error") : false;
@@ -205,12 +205,12 @@ function testRaiseErrorThrow() {
       ],
       "Should be some JS error"
     ], isTestErr, equal, true);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
 function thenAfterCatch() {
-  let promise = Promise.resolve().then(() => Promise.reject({
+  let promise = Promise.resolve(undefined).then(() => Promise.reject({
     RE_EXN_ID: TestError,
     _1: "some rejected value"
   }));
@@ -228,7 +228,7 @@ function thenAfterCatch() {
       ],
       "Should be success"
     ], msg, equal, "success");
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -240,7 +240,7 @@ function testCatchFinally() {
   })).then(v => Promise.resolve(v));
   promise.catch(err => {
     Primitive_exceptions.internalToException(err);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   }).finally(() => {
     wasCalled = true;
   }).then(v => {
@@ -262,7 +262,7 @@ function testCatchFinally() {
       ],
       "finally should have been called"
     ], wasCalled, equal, true);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -289,7 +289,7 @@ function testResolveFinally() {
       ],
       "finally should have been called"
     ], wasCalled, equal, true);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -355,7 +355,7 @@ function testParallel() {
       ],
       "Should have correct placing"
     ], arr, equal, exp);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -378,7 +378,7 @@ function testRace() {
       ],
       "Eagle should win"
     ], winner, equal, "Eagle");
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -417,7 +417,7 @@ function testParallel2() {
         "myName"
       ]
     ]);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -462,7 +462,7 @@ function testParallel3() {
         "Hi"
       ]
     ]);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -513,7 +513,7 @@ function testParallel4() {
         "Hi"
       ]
     ]);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -570,7 +570,7 @@ function testParallel5() {
         "Hi"
       ]
     ]);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 
@@ -633,7 +633,7 @@ function testParallel6() {
         "Hi"
       ]
     ]);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
 }
 

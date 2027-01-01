@@ -220,7 +220,8 @@ let call_info_of_apply (meta : Lam_stats.t) (appinfo : Lambda.lambda_apply) :
     | x :: _ -> x = List.length appinfo.ap_args
     | [] -> false
   in
-  if saturated then Js_call_info.ml_full_call else Js_call_info.na_full_call
+  if saturated then Js_call_info.ml_full_call
+  else Js_call_info.ml_unknown_arity_call
 
 let change_tail_type_in_try (x : Lam_compile_context.tail_type) :
     Lam_compile_context.tail_type =
@@ -340,7 +341,8 @@ type initialization = J.block
 *)
 
 (* Semantic SCC already ran in [Lambda_scc.bind_rec]. JS still wants
-   functions before values so dummy / updateDummy init is well-ordered. *)
+   functions before values so that a dummy is filled in after the functions it
+   refers to are declared. *)
 let functions_before_values (group : (Ident.t * Lambda.t) list) =
   if
     List.for_all
@@ -890,7 +892,8 @@ let compile output_prefix =
             (List.append b
                [
                  S.exp
-                   (E.runtime_call Primitive_modules.object_ "updateDummy"
+                   (E.call ~info:Js_call_info.ml_full_call
+                      (E.dot (E.js_global "Object") "assign")
                       [E.var id; v]);
                ]),
           [S.define_variable ~kind:Variable id (E.dummy_obj tag_info)] )

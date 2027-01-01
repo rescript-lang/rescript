@@ -467,6 +467,18 @@ let loadRuntimeLibraries = async version => {
     | _ => libraries
     }
 
+    // Only compiler versions from 13 on have it; before, it was part of
+    // @rescript/react
+    let libraries = try {
+      let _ = await loadScript(
+        versionAssetUrl(selectedVersion, "@rescript/react-dom/cmij.js"),
+        ~cache=false,
+      )
+      libraries->Array.concat(["@rescript/react-dom"])
+    } catch {
+    | _ => libraries
+    }
+
     loadedLibrariesByVersion->Map.set(selectedVersion, libraries)
     activeLibraryVersion := Some(selectedVersion)
   }

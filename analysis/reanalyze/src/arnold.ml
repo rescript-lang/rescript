@@ -924,7 +924,7 @@ module Compile = struct
       let c3 = e_opt |> expression_opt ~ctx in
       let open Command in
       c1 +++ nondet [c2; c3]
-    | Texp_constant _ -> Command.nothing
+    | Texp_constant _ | Texp_raw _ | Texp_todo _ -> Command.nothing
     | Texp_construct ({loc = {loc_ghost}}, {cstr_name}, expressions) -> (
       let c =
         expressions
@@ -1015,6 +1015,7 @@ module Compile = struct
       |> List.map (fun (_name, e) -> e |> expression ~ctx)
       |> Command.sequence
     | Texp_object_get (e, _) -> e |> expression ~ctx
+    | Texp_await e -> e |> expression ~ctx
     | Texp_object_set (e1, _, e2) ->
       (* Receiver first, then the assigned value *)
       let open Command in

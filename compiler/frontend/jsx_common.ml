@@ -4,6 +4,8 @@ open Parsetree
 type jsx_config = {
   mutable version: int;
   mutable module_: string;
+  mutable elements: string option;
+      (* The module of the host elements, if it isn't [module_]'s default *)
   mutable nested_modules: string list;
   mutable has_component: bool;
 }
@@ -80,11 +82,3 @@ let raise_error_multiple_component ~loc =
   raise_error ~loc
     "Only one component definition is allowed for each module. Move to a \
      submodule or other file if necessary."
-
-let async_component ~async expr =
-  if async then
-    let open Ast_helper in
-    Exp.apply
-      (Exp.ident {loc = Location.none; txt = Ldot (Lident "Jsx", "promise")})
-      [(Nolabel, expr)]
-  else expr

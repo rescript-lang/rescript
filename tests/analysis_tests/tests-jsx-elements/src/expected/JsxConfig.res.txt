@@ -1,0 +1,177 @@
+Complete src/JsxConfig.res 1:9
+pos_cursor:[1:9] pos_no_white:[1:8] Found expr:[1:3->1:9]
+JSX <div:[1:4->1:7] t[1:8->1:9]=...[1:8->1:9]> _children:None
+Completable: Cjsx([div], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path OwnDom.HostElements.props
+Path OwnDom.HostElements.domProps
+[
+  { "detail": "bool", "kind": 4, "label": "testing", "tags": [] },
+  { "detail": "string", "kind": 4, "label": "test2", "tags": [] }
+]
+
+Complete src/JsxConfig.res 8:11
+pos_cursor:[8:11] pos_no_white:[8:10] Found expr:[8:5->8:11]
+JSX <div:[8:6->8:9] t[8:10->8:11]=...[8:10->8:11]> _children:None
+Completable: Cjsx([div], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path OtherJsx.Elements.props
+[ { "detail": "bool", "kind": 4, "label": "testDefault", "tags": [] } ]
+
+Complete src/JsxConfig.res 11:23
+pos_cursor:[11:23] pos_no_white:[11:22] Found expr:[11:5->11:31]
+JSX <div:[11:6->11:9] > _children:11:12
+pos_cursor:[11:23] pos_no_white:[11:22] Found expr:[11:12->11:23]
+Completable: Cpath string->string <<jsx>>
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath string->string <<jsx>>
+ContextPath string
+Path Stdlib.String.string
+Path string
+[
+  {
+    "detail": "string",
+    "documentation": {
+      "kind": "markdown",
+      "value": "Turns `string` into a JSX element so it can be used inside of JSX."
+    },
+    "insertTextFormat": 2,
+    "kind": 12,
+    "label": "OtherJsx.string",
+    "sortText": "A",
+    "tags": []
+  }
+]
+
+Complete src/JsxConfig.res 16:11
+pos_cursor:[16:11] pos_no_white:[16:10] Found expr:[16:5->16:11]
+JSX <div:[16:6->16:9] t[16:10->16:11]=...[16:10->16:11]> _children:None
+Completable: Cjsx([div], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path OtherDom.props
+[ { "detail": "bool", "kind": 4, "label": "testOther", "tags": [] } ]
+
+Complete src/JsxConfig.res 19:21
+pos_cursor:[19:21] pos_no_white:[19:20] Found expr:[19:5->19:25]
+JSX <div:[19:6->19:9] testOther[19:10->19:19]=...[19:20->19:22]> _children:None
+Completable: Cexpression CJsxPropValue [div] testOther->recordBody
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CJsxPropValue [div] testOther
+Path OtherDom.props
+[
+  { "detail": "bool", "kind": 4, "label": "true", "tags": [] },
+  { "detail": "bool", "kind": 4, "label": "false", "tags": [] }
+]
+
+Complete src/JsxConfig.res 26:9
+pos_cursor:[26:9] pos_no_white:[26:8] Found expr:[26:3->26:9]
+JSX <div:[26:4->26:7] t[26:8->26:9]=...[26:8->26:9]> _children:None
+Completable: Cjsx([div], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path OwnDom.HostElements.props
+Path OwnDom.HostElements.domProps
+[
+  { "detail": "bool", "kind": 4, "label": "testing", "tags": [] },
+  { "detail": "string", "kind": 4, "label": "test2", "tags": [] }
+]
+
+Complete src/JsxConfig.res 31:9
+pos_cursor:[31:9] pos_no_white:[31:8] Found expr:[31:3->31:9]
+JSX <div:[31:4->31:7] t[31:8->31:9]=...[31:8->31:9]> _children:None
+Completable: Cjsx([div], t, [t])
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+Path OtherDom.props
+[ { "detail": "bool", "kind": 4, "label": "testOther", "tags": [] } ]
+
+Hover src/JsxConfig.res 35:28
+Nothing at that position. Now trying to use completion.
+pos_cursor:[35:28] pos_no_white:[35:27] Found expr:[35:3->35:35]
+JSX <div:[35:4->35:7] onPress[35:8->35:15]=...[35:23->35:31]> _children:None
+pos_cursor:[35:28] pos_no_white:[35:27] Found expr:[35:23->35:31]
+pos_cursor:[35:28] pos_no_white:[35:27] Found expr:[35:26->35:31]
+Pexp_ident press:[35:26->35:31]
+Completable: Cpath Value[press]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[press]
+Path press
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CArgument CJsxPropValue [div] onPress($0)
+ContextPath CJsxPropValue [div] onPress
+Path OtherDom.props
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nOtherJsx.press\n```\n\n---\n\n```\n \n```\n```rescript\ntype OtherJsx.press = Short | Long\n```\nGo to: [Type definition](OtherJsx.res#L5,1)\n"
+  }
+}
+
+Xform src/JsxConfig.res 38:57
+pos_cursor:[38:33] pos_no_white:[38:31] Found expr:[38:3->38:70]
+JSX <div:[38:4->38:7] onPress[38:8->38:15]=...[38:23->38:66]> _children:None
+pos_cursor:[38:33] pos_no_white:[38:31] Found expr:[38:23->38:66]
+pos_cursor:[38:33] pos_no_white:[38:31] Found expr:[38:26->38:66]
+Completable: Cpath Value[press]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[press]
+Path press
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CArgument CJsxPropValue [div] onPress($0)
+ContextPath CJsxPropValue [div] onPress
+Path OtherDom.props
+Hit: Expand catch-all
+
+TextDocumentEdit: JsxConfig.res
+{
+  "end": { "character": 58, "line": 38 },
+  "start": { "character": 57, "line": 38 }
+}
+newText:
+                                                         <--here
+                                                         Long
+Hit: Add braces to function
+
+TextDocumentEdit: JsxConfig.res
+{
+  "end": { "character": 70, "line": 38 },
+  "start": { "character": 3, "line": 38 }
+}
+newText:
+   <--here
+   <div
+     onPress={press => {
+       switch press {
+       | Short => ()
+       | _ => ()
+       }
+     }}
+   />
+
+Complete src/JsxConfig.res 42:32
+XXX Not found!
+Completable: JsxConfig
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+[
+  {
+    "detail": "string",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nelements?: string\n```\n\n```rescript\ntype jsxConfig = {version: int, module_: string, elements: string, mode: string}\n```"
+    },
+    "kind": 5,
+    "label": "elements",
+    "tags": []
+  }
+]
+

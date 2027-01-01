@@ -53,6 +53,9 @@ let fmt_jsx_tag_name f (x : jsx_tag_name loc) =
 let fmt_string_loc f (x : string loc) =
   fprintf f "\"%s\" %a" x.txt fmt_location x.loc
 
+let fmt_string_literal_loc f (x : String_literal.string_literal loc) =
+  fprintf f "\"%s\" %a" (String_literal.string_source x.txt) fmt_location x.loc
+
 let fmt_char_option f = function
   | None -> fprintf f "None"
   | Some c -> fprintf f "Some %c" c
@@ -179,14 +182,18 @@ let rec core_type i ppf x =
   | Ptyp_variant (l, closed, low) ->
     line i ppf "Ptyp_variant closed=%a\n" fmt_closed_flag closed;
     list i label_x_bool_x_core_type_list ppf l;
-    option i (fun i -> list i string) ppf low
+    option i
+      (fun i ->
+        list i (fun i ppf name ->
+            string i ppf (String_literal.string_source name)))
+      ppf low
   | Ptyp_object (l, c) ->
     line i ppf "Ptyp_object %a\n" fmt_closed_flag c;
     let i = i + 1 in
     List.iter
       (function
         | Otag (l, attrs, t) ->
-          line i ppf "method %s\n" l.txt;
+          line i ppf "method %s\n" (String_literal.string_source l.txt);
           attributes i ppf attrs;
           core_type (i + 1) ppf t
         | Oinherit ct ->
@@ -232,7 +239,7 @@ and pattern i ppf x =
     line i ppf "Ppat_construct %a\n" fmt_longident_loc li;
     list i pattern ppf po
   | Ppat_variant (l, {txt = args}) ->
-    line i ppf "Ppat_variant \"%s\"\n" l;
+    line i ppf "Ppat_variant \"%s\"\n" (String_literal.string_source l);
     list i pattern ppf args
   | Ppat_record (l, c, rest) -> (
     line i ppf "Ppat_record %a\n" fmt_closed_flag c;
@@ -283,8 +290,8 @@ and expression i ppf x =
   | Pexp_object_literal fields ->
     line i ppf "Pexp_object_literal\n";
     List.iter
-      (fun ((s : string Asttypes.loc), e) ->
-        line i ppf "field \"%s\"\n" s.txt;
+      (fun ((s : String_literal.string_literal Asttypes.loc), e) ->
+        line i ppf "field \"%s\"\n" (String_literal.string_source s.txt);
         expression i ppf e)
       fields
   | Pexp_constant c -> line i ppf "Pexp_constant %a\n" fmt_constant c
@@ -331,7 +338,7 @@ and expression i ppf x =
     line i ppf "Pexp_construct %a\n" fmt_longident_loc li;
     list i expression ppf args
   | Pexp_variant (l, {txt = args}) ->
-    line i ppf "Pexp_variant \"%s\"\n" l;
+    line i ppf "Pexp_variant \"%s\"\n" (String_literal.string_source l);
     list i expression ppf args
   | Pexp_record (l, eo) ->
     line i ppf "Pexp_record\n";
@@ -402,12 +409,21 @@ and expression i ppf x =
     line i ppf "Pexp_coerce\n";
     expression i ppf e;
     core_type i ppf cto2
+  | Pexp_array_get {array; index} ->
+    line i ppf "Pexp_array_get\n";
+    expression i ppf array;
+    expression i ppf index
+  | Pexp_array_set {array; index; value} ->
+    line i ppf "Pexp_array_set\n";
+    expression i ppf array;
+    expression i ppf index;
+    expression i ppf value
   | Pexp_object_set (e, s, v) ->
-    line i ppf "Pexp_object_set \"%s\"\n" s.txt;
+    line i ppf "Pexp_object_set \"%s\"\n" (String_literal.string_source s.txt);
     expression i ppf e;
     expression i ppf v
   | Pexp_object_get (e, s) ->
-    line i ppf "Pexp_object_get \"%s\"\n" s.txt;
+    line i ppf "Pexp_object_get \"%s\"\n" (String_literal.string_source s.txt);
     expression i ppf e
   | Pexp_letmodule (s, me, e) ->
     line i ppf "Pexp_letmodule %a\n" fmt_string_loc s;
@@ -486,7 +502,7 @@ and expression i ppf x =
 
 and dict_entry i ppf = function
   | Pdict_entry (key, e) ->
-    line i ppf "Pdict_entry %a\n" fmt_string_loc key;
+    line i ppf "Pdict_entry %a\n" fmt_string_literal_loc key;
     expression (i + 1) ppf e
   | Pdict_spread e ->
     line i ppf "Pdict_spread\n";
@@ -817,7 +833,8 @@ and label_decl i ppf ({pld_name; pld_mutable; pld_type; pld_loc} as ld) =
   core_type (i + 1) ppf pld_type
 
 and dict_pattern_entry i ppf {pdp_key; pdp_pattern; pdp_optional} =
-  line i ppf "%a%s\n" fmt_string_loc pdp_key (if pdp_optional then "?" else "");
+  line i ppf "%a%s\n" fmt_string_literal_loc pdp_key
+    (if pdp_optional then "?" else "");
   pattern (i + 1) ppf pdp_pattern
 
 and longident_x_pattern i ppf {lid = li; x = p; opt} =
@@ -862,7 +879,9 @@ and label_x_expression i ppf (l, e) =
 and label_x_bool_x_core_type_list i ppf x =
   match x with
   | Rtag (l, attrs, b, groups) ->
-    line i ppf "Rtag \"%s\" %s\n" l.txt (string_of_bool b);
+    line i ppf "Rtag \"%s\" %s\n"
+      (String_literal.string_source l.txt)
+      (string_of_bool b);
     attributes (i + 1) ppf attrs;
     list (i + 1)
       (fun i ppf {txt = types} -> list i core_type ppf types)

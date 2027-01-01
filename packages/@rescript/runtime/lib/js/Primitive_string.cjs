@@ -27,19 +27,7 @@ function max(x, y) {
   }
 }
 
-function getChar(s, i) {
-  if (i >= s.length || i < 0) {
-    throw {
-      RE_EXN_ID: "Invalid_argument",
-      _1: "index out of bounds",
-      Error: new Error()
-    };
-  }
-  return s.codePointAt(i);
-}
-
 exports.compare = compare;
 exports.min = min;
 exports.max = max;
-exports.getChar = getChar;
 /* No side effect */

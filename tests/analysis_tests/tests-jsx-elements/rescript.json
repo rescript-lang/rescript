@@ -1,0 +1,12 @@
+{
+  "name": "@tests/jsx-elements",
+  "sources": [
+    {
+      "dir": "src",
+      "subdirs": true
+    }
+  ],
+  "compiler-flags": ["-w -33-44-8-26-27-110"],
+  "package-specs": [{ "module": "commonjs", "in-source": false }],
+  "jsx": { "module": "OwnJsx", "elements": "OwnDom.HostElements" }
+}

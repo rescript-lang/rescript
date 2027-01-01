@@ -181,8 +181,7 @@ and translateCoreType_ ~config ~type_vars_gen
                 match attributes |> Annotation.get_as_string with
                 | Some label_renamed ->
                   StringLabel (Emit_text.escape_string_contents label_renamed)
-                | None ->
-                  if is_number label then IntLabel label else StringLabel label
+                | None -> label_js_of_polyvar label
               else if as_int then (
                 match attributes |> Annotation.get_as_int with
                 | Some n ->
@@ -191,8 +190,7 @@ and translateCoreType_ ~config ~type_vars_gen
                 | None ->
                   last_bs_int := !last_bs_int + 1;
                   IntLabel (string_of_int !last_bs_int))
-              else if is_number label then IntLabel label
-              else StringLabel label
+              else label_js_of_polyvar label
             in
             {label_js})
       in
@@ -207,12 +205,7 @@ and translateCoreType_ ~config ~type_vars_gen
         payloads_translations
         |> List.map (fun (label, _attributes, translation) ->
             {
-              case =
-                {
-                  label_js =
-                    (if is_number label then IntLabel label
-                     else StringLabel label);
-                };
+              case = {label_js = label_js_of_polyvar label};
               t = translation.type_;
             })
       in

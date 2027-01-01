@@ -8,3 +8,6 @@ let qux = dict{"c": 3}
 let x = dict{...foo, "bar": 2, ...qux}
 let x = dict{"before": 1, ...foo, "after": 2}
 let x = dict{...foo}
+let x = dict{"a\nb": 1, "\"q\"": 2, "\u0041": 3, "é": 4}
+let x = dict{...foo, "a\tb": {js|a\tb|js}}
+let x = dict{"a\nb": a\nb}

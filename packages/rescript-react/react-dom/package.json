@@ -1,0 +1,10 @@
+{
+  "name": "@rescript/react-dom",
+  "version": "0.16.0-beta.2",
+  "private": true,
+  "description": "React DOM bindings for ReScript",
+  "dependencies": {
+    "@rescript/react": "workspace:^",
+    "rescript": "workspace:^"
+  }
+}

@@ -121,7 +121,3 @@ val utf16_length_between : string -> int -> int -> int
 (** Return the number of UTF-16 code units from one byte offset to another in
     a UTF-8 string, counted as by [utf8_offset_of_utf16_index], such as from
     the start of a line to a column of a source position. *)
-
-val code_point_at_utf16_index : string -> int -> int option
-(** Return the result of JavaScript's [String.codePointAt] for a UTF-16 code
-    unit index into a semantic UTF-8 string. *)

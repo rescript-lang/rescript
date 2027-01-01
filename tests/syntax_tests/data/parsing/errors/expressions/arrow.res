@@ -19,3 +19,25 @@ let missingArrowUnit = (): int {
 let missingArrowExpr = (x): int x + 1
 
 let missingArrowThin = (x): int -> x + 1
+
+let missingArrowNextLine = (x): int
+  x + 1
+
+let missingArrowNextLineParams = (
+  x,
+  y,
+): result<
+  int,
+  string,
+>
+  Ok(x + y)
+
+let missingArrowNextLineUnit = async (): int
+
+  // the body
+  await foo()
+
+module Nested = {
+  let missingArrowNextLine = (x): int
+    x + 1
+}

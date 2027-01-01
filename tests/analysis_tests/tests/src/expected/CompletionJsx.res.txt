@@ -394,7 +394,7 @@ Path
     "detail": "(int, int) => int",
     "documentation": {
       "kind": "markdown",
-      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
+      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\nThrows `Division_by_zero` if `n2` is `0`.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
     },
     "kind": 12,
     "label": "Int.mod",
@@ -607,7 +607,7 @@ Path
     "detail": "(int, int) => int",
     "documentation": {
       "kind": "markdown",
-      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
+      "value": "\n`mod(n1, n2)` calculates the modulo (remainder after division) of two integers.\nThrows `Division_by_zero` if `n2` is `0`.\n\n## Examples\n\n```rescript\nInt.mod(7, 4) == 3\n```\n"
     },
     "kind": 12,
     "label": "Int.mod",
@@ -804,7 +804,6 @@ Completable: Cjsx([h1], hidd, [hidd])
 Package opens Stdlib.place holder Pervasives.JsxModules.place holder
 Resolved opens 1 Stdlib
 Path ReactDOM.domProps
-Path JsxDOM.domProps
 [ { "detail": "bool", "kind": 4, "label": "hidden", "tags": [] } ]
 
 Complete src/CompletionJsx.res 61:30

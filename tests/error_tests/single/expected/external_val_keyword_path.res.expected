@@ -1,0 +1,8 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/external_val_keyword_path.res[0m:[2m1:1-43[0m
+
+  [1;31m1[0m [2m│[0m [1;31m@val external foo: int => int = "class.foo"[0m
+  2 [2m│[0m 
+
+  Without @module and @scope, the name of this external is a global, which cannot be named like the keyword "class". To read a property of the global object of that name, write @scope(("globalThis", "class")) external ... = "foo".

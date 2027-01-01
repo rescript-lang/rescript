@@ -1,0 +1,20 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/react_componentWithProps_signature_mismatch.res[0m:[2m11:5-16:1[0m
+
+   9 [2m│[0m   type props = {name: string}
+  10 [2m│[0m   let make: string
+  [1;31m11[0m [2m│[0m } = [1;31m{[0m
+  [1;31m12[0m [2m│[0m [1;31m  type props = {name: string}[0m
+   [2m.[0m [2m│[0m [2m...[0m
+  [1;31m15[0m [2m│[0m [1;31m  let make = (_props: props) => React.null[0m
+  [1;31m16[0m [2m│[0m [1;31m}[0m
+  17 [2m│[0m 
+
+  Signature mismatch:
+  
+  Actual declaration ([36m/.../fixtures/react_componentWithProps_signature_mismatch.res[0m:[2m15:7-10[0m):
+    let make: React.component<props>
+  
+  Expected declaration ([36m/.../fixtures/react_componentWithProps_signature_mismatch.res[0m:[2m10:3-18[0m):
+    let make: string

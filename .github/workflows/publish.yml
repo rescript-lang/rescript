@@ -171,7 +171,7 @@ jobs:
         id: api-docs-diff
         run: |
           git status
-          if [[ -z "$(git status --porcelain)" ]]; then
+          if [[ -z "$(git status --porcelain -- data/api)" ]]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -202,22 +202,10 @@ jobs:
           yarn build
         working-directory: rescript-lang.org
 
-      - name: Publish API docs
-        if: steps.api-docs-diff.outputs.changed == 'true'
+      - name: Publish API docs and trigger website deployment
         env:
           WEBSITE_BRANCH: ${{ needs.release-plan.outputs.website-branch }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions@rescript-lang.org"
-          git add data/api
-          git commit -m "Update API docs for v${{ needs.release-plan.outputs.version }}"
-          # The deploy key lets this push trigger the website branch's
-          # deployment workflow.
-          git push origin "HEAD:$WEBSITE_BRANCH"
-        working-directory: rescript-lang.org
-
-      - name: Update Website Playground
-        run: >-
-          curl --fail-with-body -X POST
-          "${{ secrets.CLOUDFLARE_PAGES_DEPLOYMENT_HOOK }}"
+          RELEASE_VERSION: ${{ needs.release-plan.outputs.version }}
+        run: bash ../scripts/publishWebsiteRelease.sh "$RELEASE_VERSION" "$WEBSITE_BRANCH"
         shell: bash
+        working-directory: rescript-lang.org

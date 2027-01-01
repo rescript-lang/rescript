@@ -86,6 +86,10 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
             let not_stored =
               if async then Some "it is async"
               else if Option.is_some directive then Some "it has a directive"
+              else if Lam_analysis.has_raw_code_reading_variables lambda then
+                (* The code may name a variable or a [%%raw] declaration of
+                   this module, or a parameter that inlining removes *)
+                Some "it contains raw JavaScript code"
               else if calls_relative_external lambda then
                 Some "it calls an external with a path relative to this file"
               else if
@@ -97,7 +101,11 @@ let values_of_export (meta : Lam_stats.t) (export_map : Lambda.t Map_ident.t) :
                   (Set_ident.is_empty
                      (Lambda_traverse.assigned_variables lambda))
               then Some "it updates a local ref or mutable record"
-              else if Lam_closure.is_closed lambda then None
+              else if Lam_closure.is_closed lambda then
+                Option.map
+                  (fun name ->
+                    "it uses " ^ name ^ " from this module's %%raw code")
+                  (Lam_analysis.find_raw_declared meta.raw_declared lambda)
               else
                 (* The first variable that [Lam_closure.is_closed] objects
                    to: other modules are global and fine to name. *)

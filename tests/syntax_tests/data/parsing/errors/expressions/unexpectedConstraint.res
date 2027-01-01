@@ -7,3 +7,11 @@ let x = {
 let x = "hi": string 
 
 let tuple = (1, 2): (int, int)
+
+let nextStatement = (1, 2): (int, int)
+foo()
+
+let block = {
+  let nextStatement = (a): int
+  foo()
+}

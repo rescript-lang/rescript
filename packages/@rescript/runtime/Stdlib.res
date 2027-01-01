@@ -2,13 +2,11 @@ include Stdlib_Global
 
 module Array = Stdlib_Array
 module BigInt = Stdlib_BigInt
-module Blob = Stdlib_Blob
 module Bool = Stdlib_Bool
 module Console = Stdlib_Console
 module DataView = Stdlib_DataView
 module Date = Stdlib_Date
 module Dict = Stdlib_Dict
-module File = Stdlib_File
 module Float = Stdlib_Float
 module Int = Stdlib_Int
 module Intl = Stdlib_Intl
@@ -146,12 +144,12 @@ caught == "Panic! Invariant violated"
 let panic = JsError.panic
 
 /**
-`assertEqual(a, b)` check if `a` is equal `b`. If not throw a panic exception
+`assertEqual(a, b)` throws `Assert_failure` if `a` is not equal to `b`.
 
 ## Examples
 
 ```rescript
-list{1, 2}->List.tailOrThrow == list{2}
+list{1, 2}->List.tailOrThrow->assertEqual(list{2})
 ```
 */
 @throws(Assert_failure)

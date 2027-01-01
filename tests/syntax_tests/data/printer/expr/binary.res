@@ -115,7 +115,7 @@ let () = {
       (sibling.left->castNotOption).color === Red)
   ) {
     sibling.color = Red
-    sibling.left->castNotOption.color = Black
+    (sibling.left->castNotOption).color = Black
     rotateRight(rbt, sibling)
   }
   if (
@@ -130,7 +130,7 @@ let () = {
       (sibling.left->castNotOption).color === Red
     ) {
       sibling.color = Red
-      sibling.left->castNotOption.color = Black
+      (sibling.left->castNotOption).color = Black
       rotateRight(rbt, sibling)
     } else if (
       !isLeft(successor) &&
@@ -140,7 +140,7 @@ let () = {
       (sibling.right->castNotOption).color === Red
     ) {
       sibling.color = Red
-      sibling.right->castNotOption.color = Black
+      (sibling.right->castNotOption).color = Black
       rotateLeft(rbt, sibling)
     }
     break_.contents = true
@@ -149,10 +149,10 @@ let () = {
     let sibling = sibling->castNotOption
     sibling.color = successorParent.color
     if isLeft(successor) {
-      sibling.right->castNotOption.color = Black
+      (sibling.right->castNotOption).color = Black
       rotateRight(rbt, successorParent)
     } else {
-      sibling.left->castNotOption.color = Black
+      (sibling.left->castNotOption).color = Black
       rotateLeft(rbt, successorParent)
     }
   }

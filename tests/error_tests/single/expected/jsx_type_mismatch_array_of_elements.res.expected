@@ -1,0 +1,13 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/jsx_type_mismatch_array_of_elements.res[0m:[2m23:12-16[0m
+
+  21 [2m│[0m let items: array<React.element> = []
+  22 [2m│[0m 
+  [1;31m23[0m [2m│[0m let x = <>{[1;31mitems[0m}</>
+  24 [2m│[0m 
+
+  This has type: [1;31marray<React.element>[0m
+  But it's expected to have type: [1;33mReact.element[0m
+  
+  In JSX, all content must be JSX elements. You can convert array to a JSX element with [1;33mReact.array[0m (for example by using a pipe: ->React.array).

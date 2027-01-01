@@ -1,12 +1,15 @@
 open Mocha
 open Test_utils
 
-@new external makeBlob: array<string> => Blob.t = "Blob"
-@new external makeFile: (array<string>, string) => File.t = "File"
+@instanceOf("Blob") type blob
+@instanceOf("File") type file = private blob
+
+@new external makeBlob: array<string> => blob = "Blob"
+@new external makeFile: (array<string>, string) => file = "File"
 
 // Blob is declared before its subclass File (#8938)
 @unboxed
-type upload = Blob(Blob.t) | File(File.t)
+type upload = Blob(blob) | File(file)
 
 let kind = upload =>
   switch upload {
@@ -32,7 +35,7 @@ describe(__MODULE__, () => {
   })
 
   test("a file upcasts to a blob", () => {
-    let blob: Blob.t = (makeFile(["x"], "a.txt") :> Blob.t)
+    let blob: blob = (makeFile(["x"], "a.txt") :> blob)
     eq(__LOC__, "file", kind(Obj.magic(blob)))
   })
 })

@@ -1,1 +1,0 @@
-- Fix a runtime `ReferenceError` when a local function is inlined twice.

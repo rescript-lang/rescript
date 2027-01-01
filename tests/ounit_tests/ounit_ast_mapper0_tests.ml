@@ -678,41 +678,34 @@ let test_dynamic_import_keeps_await_attributes _ =
   | Pmod_unpack
       {
         pexp_desc =
-          Pexp_apply
+          Pexp_await
             {
-              args =
-                [
-                  ( _,
-                    {
-                      pexp_desc =
-                        Pexp_apply
+              pexp_desc =
+                Pexp_apply
+                  {
+                    args =
+                      [
+                        ( _,
                           {
-                            args =
-                              [
-                                ( _,
-                                  {
+                            pexp_desc =
+                              Pexp_constraint
+                                ( {
                                     pexp_desc =
-                                      Pexp_constraint
-                                        ( {
-                                            pexp_desc =
-                                              Pexp_pack
-                                                {
-                                                  pmod_desc =
-                                                    Pmod_constraint
-                                                      ( {
-                                                          pmod_desc =
-                                                            Pmod_ident _;
-                                                          pmod_attributes;
-                                                        },
-                                                        _ );
-                                                };
-                                          },
-                                          _ );
-                                  } );
-                              ];
-                          };
-                    } );
-                ];
+                                      Pexp_pack
+                                        {
+                                          pmod_desc =
+                                            Pmod_constraint
+                                              ( {
+                                                  pmod_desc = Pmod_ident _;
+                                                  pmod_attributes;
+                                                },
+                                                _ );
+                                        };
+                                  },
+                                  _ );
+                          } );
+                      ];
+                  };
             };
       } ->
     OUnit.assert_equal ["warning"] (attr_names pmod_attributes)
@@ -1590,6 +1583,7 @@ let test_fresh_ast0_constructor_tuple_defers_arity_to_typechecker _ =
     ["int, int"; "(int, int)"]
 
 let test_polyvariant_args_roundtrip_through_ast0 _ =
+  let pair = String_literal.string_from_semantic "Pair" in
   let int_expr value =
     Ast_helper.Exp.constant ~loc (Parsetree.Pconst_integer (value, None))
   in
@@ -1597,7 +1591,7 @@ let test_polyvariant_args_roundtrip_through_ast0 _ =
     Ast_helper.Pat.constant ~loc (Parsetree.Pconst_integer (value, None))
   in
   let expr =
-    Ast_helper.Exp.variant ~loc "Pair"
+    Ast_helper.Exp.variant ~loc pair
       (Location.mkloc [int_expr "1"; int_expr "2"] loc)
   in
   let expr0 = map_expr_to0 expr in
@@ -1607,10 +1601,10 @@ let test_polyvariant_args_roundtrip_through_ast0 _ =
       (has_attr "_res.constructor_args" expr0.pexp_attributes)
   | _ -> assert_failure "Expected tuple-encoded v0 polymorphic variant payload");
   (match (map_expr0 expr0).pexp_desc with
-  | Parsetree.Pexp_variant ("Pair", {txt = [_; _]}) -> ()
+  | Parsetree.Pexp_variant (name, {txt = [_; _]}) when name = pair -> ()
   | _ -> assert_failure "Expected two polymorphic variant arguments");
   let pat =
-    Ast_helper.Pat.variant ~loc "Pair"
+    Ast_helper.Pat.variant ~loc pair
       (Location.mkloc [int_pat "1"; int_pat "2"] loc)
   in
   let pat0 = map_pat_to0 pat in
@@ -1620,7 +1614,7 @@ let test_polyvariant_args_roundtrip_through_ast0 _ =
       (has_attr "_res.constructor_args" pat0.ppat_attributes)
   | _ -> assert_failure "Expected tuple-encoded v0 polymorphic variant pattern");
   (match (map_pat0 pat0).ppat_desc with
-  | Parsetree.Ppat_variant ("Pair", {txt = [_; _]}) -> ()
+  | Parsetree.Ppat_variant (name, {txt = [_; _]}) when name = pair -> ()
   | _ -> assert_failure "Expected two polymorphic variant pattern arguments");
   let int_type =
     Ast_helper.Typ.constr ~loc (Location.mknoloc (Longident.Lident "int")) []
@@ -1629,7 +1623,7 @@ let test_polyvariant_args_roundtrip_through_ast0 _ =
     Ast_helper.Typ.variant ~loc
       [
         Parsetree.Rtag
-          ( Location.mknoloc "Pair",
+          ( Location.mknoloc pair,
             [],
             false,
             [Location.mkloc [int_type; int_type] loc] );
@@ -1651,9 +1645,56 @@ let test_polyvariant_args_roundtrip_through_ast0 _ =
   in
   match typ.ptyp_desc with
   | Parsetree.Ptyp_variant
-      ([Rtag ({txt = "Pair"}, _, false, [{txt = [_; _]}])], _, _) ->
+      ([Rtag ({txt = name}, _, false, [{txt = [_; _]}])], _, _)
+    when name = pair ->
     ()
   | _ -> assert_failure "Expected two polymorphic variant type arguments"
+
+(* On the v0 wire, the name of a polymorphic variant is its source between the
+   quotes *)
+let test_polyvariant_names_through_ast0 _ =
+  let source = {|\u0041\n\"|} in
+  let name = Option.get (String_literal.string_from_source source) in
+  let no_args = Location.mkloc [] loc in
+  let expr = Ast_helper.Exp.variant ~loc name no_args in
+  let expr0 = map_expr_to0 expr in
+  (match expr0.pexp_desc with
+  | Parsetree0.Pexp_variant (wire, None) ->
+    OUnit.assert_equal ~printer:(Printf.sprintf "%S") source wire
+  | _ -> assert_failure "Expected a v0 polymorphic variant");
+  (* The spelling comes back *)
+  OUnit.assert_bool "expression roundtrips" (map_expr0 expr0 = expr);
+  let pat = Ast_helper.Pat.variant ~loc name no_args in
+  OUnit.assert_bool "pattern roundtrips" (map_pat0 (map_pat_to0 pat) = pat);
+  let typ =
+    Ast_helper.Typ.variant ~loc
+      [Parsetree.Rtag ({txt = name; loc = source_loc 3 12}, [], true, [])]
+      Closed (Some [name])
+  in
+  let typed = Ast_helper.Exp.constraint_ ~loc expr typ in
+  OUnit.assert_bool "type roundtrips" (map_expr0 (map_expr_to0 typed) = typed);
+  (* A PPX can pass a quoted identifier, whose text is taken literally *)
+  List.iter
+    (fun (wire_name, expected) ->
+      match
+        (map_expr0 (Ast_helper0.Exp.variant ~loc ~attrs:[] wire_name None))
+          .pexp_desc
+      with
+      | Pexp_variant (name, _) ->
+        OUnit.assert_equal ~msg:wire_name ~printer:(Printf.sprintf "%S")
+          expected
+          (String_literal.string_semantic name)
+      | _ -> assert_failure ("Expected a polymorphic variant: " ^ wire_name))
+    [
+      ("Name", "Name");
+      ({|\"quoted\"|}, {|"quoted"|});
+      ({|\"Quoted-identifier"|}, "Quoted-identifier");
+      ({|\"C:\x"|}, {|C:\x|});
+    ];
+  (* As in a string or a dict key, an invalid escape is an error *)
+  match map_expr0 (Ast_helper0.Exp.variant ~loc ~attrs:[] {|C:\x|} None) with
+  | _ -> assert_failure "Expected an invalid escape to be rejected"
+  | exception Loc_report.Error _ -> ()
 
 let test_polyvariant_type_payload_attributes_through_ast0 _ =
   let payload_loc = source_loc 10 30 in
@@ -2149,7 +2190,11 @@ let test_dict_pattern_through_ast0 _ =
   let key_loc = source_loc 5 8 in
   let entry ~key_loc key pattern optional =
     {
-      Parsetree.pdp_key = located_string ~loc:key_loc key;
+      Parsetree.pdp_key =
+        {
+          txt = Option.get (String_literal.string_from_source key);
+          loc = key_loc;
+        };
       pdp_pattern = pattern;
       pdp_optional = optional;
     }
@@ -2165,6 +2210,9 @@ let test_dict_pattern_through_ast0 _ =
         entry ~key_loc:(source_loc 13 18) "b-c"
           (Ast_helper.Pat.any ~loc:(source_loc 21 22) ())
           true;
+        entry ~key_loc:(source_loc 23 27) {|\u0041\n|}
+          (Ast_helper.Pat.any ~loc:(source_loc 28 29) ())
+          false;
       ]
   in
   let wire = map_pat_to0 dict in
@@ -2173,6 +2221,8 @@ let test_dict_pattern_through_ast0 _ =
       ( [
           ({txt = Longident.Lident "a"; loc = a_loc}, _);
           ({txt = Longident.Lident "b-c"}, _);
+          (* The source of the key, so that its spelling comes back *)
+          ({txt = Longident.Lident {|\u0041\n|}}, _);
         ],
         Open ) ->
     OUnit.assert_equal ~msg:"key location" key_loc a_loc
@@ -2182,6 +2232,68 @@ let test_dict_pattern_through_ast0 _ =
     (attr_names wire.ppat_attributes);
   (* Locations included *)
   OUnit.assert_bool "dict pattern roundtrips through ast0" (map_pat0 wire = dict)
+
+(* On the v0 wire, the name of an object field is its source between the
+   quotes *)
+let test_object_names_through_ast0 _ =
+  let source = {|\u0041\n\"|} in
+  let name_loc = source_loc 5 14 in
+  let name =
+    {
+      Location.txt = Option.get (String_literal.string_from_source source);
+      loc = name_loc;
+    }
+  in
+  let o = Ast_helper.Exp.ident ~loc (located_string (Longident.Lident "o")) in
+  let roundtrip msg expr =
+    let wire = map_expr_to0 expr in
+    (* Locations and spelling included *)
+    OUnit.assert_bool (msg ^ " roundtrips through ast0") (map_expr0 wire = expr);
+    wire
+  in
+  (match roundtrip "read" (Ast_helper.Exp.object_get ~loc o name) with
+  | {pexp_desc = Parsetree0.Pexp_send (_, {txt; loc})} ->
+    OUnit.assert_equal ~printer:(Printf.sprintf "%S") source txt;
+    OUnit.assert_equal ~msg:"name location" name_loc loc
+  | _ -> assert_failure "Expected a v0 send");
+  roundtrip "write" (Ast_helper.Exp.object_set ~loc o name o) |> ignore;
+  roundtrip "literal" (Ast_helper.Exp.object_literal ~loc [(name, o)]) |> ignore;
+  let field_type = Ast_helper.Typ.any ~loc () in
+  roundtrip "type"
+    (Ast_helper.Exp.constraint_ ~loc o
+       (Ast_helper.Typ.object_ ~loc [Otag (name, [], field_type)] Closed))
+  |> ignore;
+  (* A PPX can pass a quoted identifier, whose text is taken literally *)
+  List.iter
+    (fun (wire_name, expected) ->
+      match
+        (map_expr0
+           (Ast_helper0.Exp.send ~loc
+              (Ast_helper0.Exp.ident ~loc
+                 (located_string (Longident.Lident "o")))
+              (located_string wire_name)))
+          .pexp_desc
+      with
+      | Pexp_object_get (_, {txt}) ->
+        OUnit.assert_equal ~msg:wire_name ~printer:(Printf.sprintf "%S")
+          expected
+          (String_literal.string_semantic txt)
+      | _ -> assert_failure ("Expected an object access: " ^ wire_name))
+    [
+      ("name", "name");
+      ({|\"quoted\"|}, {|"quoted"|});
+      ({|\"Quoted-identifier"|}, "Quoted-identifier");
+      ({|\"C:\x"|}, {|C:\x|});
+    ];
+  (* As in a string or a dict key, an invalid escape is an error *)
+  match
+    map_expr0
+      (Ast_helper0.Exp.send ~loc
+         (Ast_helper0.Exp.ident ~loc (located_string (Longident.Lident "o")))
+         (located_string {|C:\x|}))
+  with
+  | _ -> assert_failure "Expected an invalid escape to be rejected"
+  | exception Loc_report.Error _ -> ()
 
 let test_dict_literal_through_ast0 _ =
   List.iter
@@ -2218,11 +2330,52 @@ let test_dict_literal_through_ast0 _ =
       ("dict{}", "make");
       ({|dict{"a": 1, "b": "x"}|}, "make");
       ({|dict{"a\"b": 1}|}, "make");
+      ({|dict{"\u0041\n": 1}|}, "make");
       ("dict{...a}", "spread");
+      ({|dict{"\u0041\n": 1, ...a, "\"q\"": 2}|}, "spread");
       ({|dict{"a": 1, ...b, "c": 3, ...d}|}, "spread");
       ({|dict{"a": 1, ...dict{"b": 2}}|}, "spread");
       ({|dict{...dict{"b": 2, ...dict{}}, "c": 3}|}, "spread");
     ];
+  (* The keys are the string constants of the source *)
+  (match
+     (map_expr_to0
+        (Ast_helper.Exp.dict ~loc
+           [
+             Pdict_entry
+               ( {
+                   txt =
+                     Option.get (String_literal.string_from_source {|\u0041|});
+                   loc;
+                 },
+                 Ast_helper.Exp.constant ~loc (Ast_helper.Const.int 1) );
+           ]))
+       .pexp_desc
+   with
+  | Parsetree0.Pexp_apply
+      ( _,
+        [
+          ( _,
+            {
+              pexp_desc =
+                Pexp_array
+                  [
+                    {
+                      pexp_desc =
+                        Pexp_tuple
+                          [
+                            {
+                              pexp_desc =
+                                Pexp_constant (Pconst_string (key, Some "js"));
+                            };
+                            _;
+                          ];
+                    };
+                  ];
+            } );
+        ] ) ->
+    OUnit.assert_equal ~printer:Fun.id {|\u0041|} key
+  | _ -> assert_failure "Expected a row with a string constant key");
   (* A call without the marker, as written in the source or by a PPX, stays a
      call *)
   let make =
@@ -2348,6 +2501,49 @@ let test_spread_literal_through_ast0 _ =
   with
   | Pexp_apply _ -> ()
   | _ -> assert_failure "Expected a call of Primitive_array.spread"
+
+let test_array_access_through_ast0 _ =
+  let parse source =
+    let parsed =
+      Res_driver.parse_implementation_from_source ~display_filename:"Array.res"
+        ~source:("let x = " ^ source)
+    in
+    match parsed.parsetree with
+    | [{pstr_desc = Pstr_value (_, [{pvb_expr = e}])}] when not parsed.invalid
+      ->
+      e
+    | _ -> assert_failure ("Expected a let binding: " ^ source)
+  in
+  let marker_of (wire : Parsetree0.expression) =
+    match wire.pexp_desc with
+    | Pexp_apply
+        ( {
+            pexp_desc = Pexp_ident {txt = Longident.Ldot (Lident "Array", name)};
+            pexp_attributes;
+          },
+          _ ) ->
+      (name, attr_names pexp_attributes)
+    | _ -> assert_failure "Expected a call of an Array function"
+  in
+  let marker (name, attrs) = name ^ ": " ^ String.concat ", " attrs in
+  List.iter
+    (fun (source, expected) ->
+      let e = parse source in
+      let wire = map_expr_to0 e in
+      OUnit.assert_equal ~msg:source ~printer:marker expected (marker_of wire);
+      (* Locations included: the brackets' location is the function's *)
+      OUnit.assert_bool
+        (source ^ " roundtrips through ast0")
+        (map_expr0 wire = e))
+    [
+      ("xs[0]", ("get", ["res.arrayAccess"]));
+      ("@attr xs[i][0]", ("get", ["res.arrayAccess"]));
+      ("(xs[0] = ys[1])", ("set", ["res.arrayAccess"]));
+      ("@attr (xs[0] = 1)", ("set", ["res.arrayAccess"]));
+      (* Calls written by hand stay calls *)
+      ("Array.get(xs, 0)", ("get", []));
+      ("Array.set(xs, 0, 1)", ("set", []));
+    ]
 
 let test_removed_regexp_extension _ =
   List.iter
@@ -2922,7 +3118,11 @@ let suites =
          >:: test_variant_spread_pattern_through_ast0;
          "dict_literal_through_ast0" >:: test_dict_literal_through_ast0;
          "spread_literal_through_ast0" >:: test_spread_literal_through_ast0;
+         "array_access_through_ast0" >:: test_array_access_through_ast0;
          "dict_pattern_through_ast0" >:: test_dict_pattern_through_ast0;
+         "object_names_through_ast0" >:: test_object_names_through_ast0;
+         "polyvariant_names_through_ast0"
+         >:: test_polyvariant_names_through_ast0;
          "inline_record_definition_roundtrips_through_ast0"
          >:: test_inline_record_definition_roundtrips_through_ast0;
          "this_on_braced_function_reaches_builtin_ppx"

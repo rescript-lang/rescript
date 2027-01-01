@@ -46,7 +46,7 @@ module Async = {
     ReactDOM.jsx("div", {children: ?ReactDOM.someElement({React.string("async")})})
 
   let make = React.component({
-    let \"ReturnConstraint$Async" = props => Jsx.promise(make(props))
+    let \"ReturnConstraint$Async" = props => React.promise(make(props))
 
     \"ReturnConstraint$Async"
   })

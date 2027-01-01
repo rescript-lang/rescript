@@ -60,7 +60,9 @@ external \"*": ('a, 'a) => 'a = "%mul"
 @throws(Division_by_zero)
 external \"/": ('a, 'a) => 'a = "%div"
 
+@throws(Division_by_zero)
 external \"%": ('a, 'a) => 'a = "%mod"
+
 external \"<<": ('a, 'a) => 'a = "%lsl"
 
 @throws(Division_by_zero)

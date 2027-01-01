@@ -2,11 +2,16 @@
 
 import * as Primitive_hash from "@rescript/runtime/lib/es6/Primitive_hash.mjs";
 
-function hash(x) {
-  return Primitive_hash.hash(10, 100, 0, x);
+function hashInt(x) {
+  return Primitive_hash.hash_final_mix(Primitive_hash.hash_mix_int(0, (x + x | 0) + 1 | 0));
+}
+
+function hashString(x) {
+  return Primitive_hash.hash_final_mix(Primitive_hash.hash_mix_string(0, x));
 }
 
 export {
-  hash,
+  hashInt,
+  hashString,
 }
 /* No side effect */

@@ -267,7 +267,7 @@ let label_descrs ty_res lbls repres priv =
       let lbl =
         {
           lbl_name = Ident.name l.ld_id;
-          lbl_runtime_name = Record_runtime.declaration_name l;
+          lbl_runtime_name = Record_runtime.property_name l;
           lbl_res = ty_res;
           lbl_arg = l.ld_type;
           lbl_mut = l.ld_mutable;

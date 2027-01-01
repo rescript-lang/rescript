@@ -1,1 +1,0 @@
-- Inline functions of other modules in one phase, the alias pass, and no longer again while compiling to JavaScript. A call through an alias, such as `add` from `let {add} = module(List)`, is now compiled as a call.

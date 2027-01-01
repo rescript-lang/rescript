@@ -1,0 +1,12 @@
+{
+  "name": "react-event-renderers-rejected",
+  "sources": ["src"],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": false
+  },
+  "jsx": {
+    "version": 4
+  },
+  "dependencies": ["@rescript/react", "@rescript/react-dom"]
+}

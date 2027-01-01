@@ -32,3 +32,98 @@ ContextPath Value[settable]
 Path settable
 [ { "detail": "int", "kind": 4, "label": "one", "tags": [] } ]
 
+Complete src/CompletionObjects.res 18:13
+pos_cursor:[18:13] pos_no_white:[18:12] Found expr:[18:3->21:12]
+Pexp_object_get a[18:12->18:13] e:[18:3->18:10]
+Completable: Cpath Value[escaped]["a"]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[escaped]["a"]
+ContextPath Value[escaped]
+Path escaped
+[
+  {
+    "detail": "{\"\\\"q\\\"\": int}",
+    "kind": 4,
+    "label": "a\\nb",
+    "tags": []
+  }
+]
+
+Complete src/CompletionObjects.res 21:14
+pos_cursor:[21:14] pos_no_white:[21:13] Found expr:[21:3->24:12]
+Pexp_object_get a\[21:12->21:14] e:[21:3->21:10]
+Completable: Cpath Value[escaped]["a\"]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[escaped]["a\"]
+ContextPath Value[escaped]
+Path escaped
+[
+  {
+    "detail": "{\"\\\"q\\\"\": int}",
+    "kind": 4,
+    "label": "a\\nb",
+    "tags": []
+  }
+]
+
+Complete src/CompletionObjects.res 24:24
+pos_cursor:[24:24] pos_no_white:[24:23] Found expr:[24:3->30:0]
+Pexp_object_get [24:24->24:24] e:[24:3->24:22]
+Completable: Cpath Value[escaped]["a\u000ab"][""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[escaped]["a\u000ab"][""]
+ContextPath Value[escaped]["a\u000ab"]
+ContextPath Value[escaped]
+Path escaped
+[ { "detail": "int", "kind": 4, "label": "\\\"q\\\"", "tags": [] } ]
+
+Complete src/CompletionObjects.res 27:11
+pos_cursor:[27:11] pos_no_white:[27:10] Found expr:[27:3->27:11]
+Pexp_field [27:3->27:10] _:[30:0->27:11]
+Completable: Cpath Value[escaped].""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[escaped].""
+ContextPath Value[escaped]
+Path escaped
+ContextPath Value[escaped]->
+ContextPath Value[escaped]
+Path escaped
+[
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 11, "line": 27 },
+          "start": { "character": 10, "line": 27 }
+        }
+      }
+    ],
+    "detail": "{\"\\\\\": int, \"a\\nb\": {\"\\\"q\\\"\": int}}",
+    "insertText": "[\"\\\\\"]",
+    "kind": 4,
+    "label": "[\"\\\\\"]",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 11, "line": 27 },
+          "start": { "character": 10, "line": 27 }
+        }
+      }
+    ],
+    "detail": "{\"\\\\\": int, \"a\\nb\": {\"\\\"q\\\"\": int}}",
+    "insertText": "[\"a\\nb\"]",
+    "kind": 4,
+    "label": "[\"a\\nb\"]",
+    "tags": []
+  }
+]
+

@@ -197,7 +197,7 @@ let expr sub x =
   let exp_env = sub.env sub x.exp_env in
   let exp_desc =
     match x.exp_desc with
-    | (Texp_ident _ | Texp_constant _) as d -> d
+    | (Texp_ident _ | Texp_constant _ | Texp_raw _) as d -> d
     | Texp_let (rec_flag, list, exp) ->
       let rec_flag, list = sub.value_bindings sub (rec_flag, list) in
       Texp_let (rec_flag, list, sub.expr sub exp)
@@ -270,6 +270,9 @@ let expr sub x =
       Texp_for_await_of (id, p, sub.expr sub exp1, sub.expr sub exp2)
     | Texp_template {segments; values} ->
       Texp_template {segments; values = List.map (sub.expr sub) values}
+    | Texp_await exp -> Texp_await (sub.expr sub exp)
+    | Texp_todo {throw; message} ->
+      Texp_todo {throw = sub.expr sub throw; message}
     | Texp_tagged_template {tag; raw_sources; values} ->
       Texp_tagged_template
         {

@@ -1,0 +1,15 @@
+{
+  "name": "jsx-elements-module",
+  "sources": ["src"],
+  "dependencies": ["my-lib", "my-lib-dom"],
+  "jsx": {
+    "version": 4,
+    "module": "MyLib.Jsx",
+    "elements": "MyLibDom.HostElements"
+  },
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true,
+    "suffix": ".mjs"
+  }
+}

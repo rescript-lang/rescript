@@ -237,8 +237,6 @@ type primitive =
   | Pbigintmax
   (* String operations *)
   | Pstringlength
-  | Pstringrefu
-  | Pstringrefs
   | Pstringcomp of comparison
   | Pstringorder
   | Pstringmin
@@ -262,7 +260,6 @@ type primitive =
   | Pinit_mod
   | Pupdate_mod
   (* hash *)
-  | Phash
   | Phash_mixint
   | Phash_mixstring
   | Phash_finalmix
@@ -271,6 +268,8 @@ type primitive =
   | Pis_null_undefined
   (* exn *)
   | Pcreate_extension of string
+  | Pcaught_to_exn
+      (** The exception for a value caught by JavaScript, which may be anything *)
   (* js *)
   | Pjscomp of comparison
   | Pnull_to_opt
@@ -554,6 +553,10 @@ val staticcatch : ?loc:branch_loc -> t -> int * Ident.t list -> t -> t
 val try_ : t -> Ident.t -> t -> t
 
 val try_finally : t -> t -> t
+
+val eval_const_as_bool : structured_constant -> bool option
+(** Which branch [if_] keeps for a constant condition: [None] when it keeps
+    the test. *)
 
 val if_ :
   ?loc:Location.t ->

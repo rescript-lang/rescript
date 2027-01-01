@@ -68,11 +68,11 @@ let rec delay_safe ?(var = fun _ -> true) (lam : Lambda.t) =
     | Pfield (_, (Fld_record _ | Fld_record_inline _ | Fld_record_extension _))
     | Pdebugger | Psetfield _ | Pduprecord | Precord_rest _ | Pjs_call _
     | Pjsx _ | Pjs_object_get _ | Pjs_object_set _ | Praise | Pobjcomp _
-    | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Pstringrefu
-    | Pstringrefs | Parraylength | Parrayrefu | Parraysetu | Parrayrefs
-    | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod | Phash
-    | Pcreate_extension _ | Praw_js_code _ | Pjs_fn_method | Ptagged_template _
-    | Pdict_spread | Parray_spread | Plist_spread ->
+    | Pobjorder | Pobjmin | Pobjmax | Pobjtag | Pobjsize | Parraylength
+    | Parrayrefu | Parraysetu | Parrayrefs | Pdict_has | Pawait | Pimport _
+    | Pinit_mod | Pupdate_mod | Pcreate_extension _ | Pcaught_to_exn
+    | Praw_js_code _ | Pjs_fn_method | Ptagged_template _ | Pdict_spread
+    | Parray_spread | Plist_spread ->
       false)
   | Llet _ | Lletrec _ | Lapply _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
   | Lstaticcatch _ | Ltrywith _ | Ltryfinally _ | Lsequence _ | Lwhile _
@@ -252,10 +252,57 @@ let destruct_pattern (body : Lambda.t) params args =
     | Some _ | None -> false)
   | _ -> false
 
+let raw_declared (lam : Lambda.t) =
+  let names = ref Set_string.empty in
+  let rec collect (lam : Lambda.t) =
+    match lam with
+    | Lprim
+        {
+          primitive =
+            Praw_js_code {code_info = Stmt (Js_stmt_unknown {declared})};
+        } ->
+      names :=
+        List.fold_left (fun names n -> Set_string.add n names) !names declared
+    | _ -> Lambda_traverse.iter collect lam
+  in
+  collect lam;
+  !names
+
+(* The JavaScript globals that the externals called in [lam] read *)
+let external_globals lam =
+  let names = ref Set_string.empty in
+  let rec collect (lam : Lambda.t) =
+    (match lam with
+    | Lprim {primitive = Pjs_call {ffi} | Pjsx {jsx_ffi = ffi}} ->
+      Option.iter
+        (fun name -> names := Set_string.add name !names)
+        (External_ffi_types.global_root ffi)
+    | _ -> ());
+    Lambda_traverse.iter collect lam
+  in
+  collect lam;
+  !names
+
+let find_raw_declared declared lam =
+  if Set_string.is_empty declared then None
+  else Set_string.choose_opt (Set_string.inter declared (external_globals lam))
+
+let rec has_raw_code_reading_variables (lam : Lambda.t) =
+  match lam with
+  | Lprim {primitive = Praw_js_code raw} -> Js_raw_info.may_read_variables raw
+  | _ -> Lambda_traverse.shallow_exists has_raw_code_reading_variables lam
+
+(* Whether a call of the function can be replaced by its body. This renames or
+   removes the parameters and variables of the function, which raw code in the
+   body reads by name, so such a function stays a function. *)
+let can_inline_body (lfunction : Lambda.lfunction) =
+  Lambda.lfunction_can_be_inlined lfunction
+  && not (has_raw_code_reading_variables lfunction.body)
+
 (** Hints to inlining *)
 let ok_to_inline_fun_when_app (m : Lambda.lfunction) (args : Lambda.t list) =
   match m.attr.inline with
-  | Always_inline -> true
+  | Always_inline -> not (has_raw_code_reading_variables m.body)
   | Never_inline -> false
   | Default_inline -> (
     match m with

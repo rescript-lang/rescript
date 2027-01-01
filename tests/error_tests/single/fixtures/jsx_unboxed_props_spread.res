@@ -1,9 +1,8 @@
 module React = {
-  type element = Jsx.element
-  type component<'props> = Jsx.component<'props>
+  @notUndefined type element
+  @notUndefined type component<-'props>
 
-  external component: Jsx.componentLike<'props, element> => component<'props> =
-    "%component_identity"
+  external component: ('props => element) => component<'props> = "%component_identity"
 
   external string: string => element = "%identity"
 

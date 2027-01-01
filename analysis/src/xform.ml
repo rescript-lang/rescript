@@ -10,7 +10,8 @@ let extract_type_from_expr ~state expr ~debug ~source ~kind_file ~full ~pos =
          ~pos_cursor:(Pos.of_lexing expr.Parsetree.pexp_loc.loc_start)
   with
   | Some (completable, scope) -> (
-    let env = Shared_types.Query_env.from_file full.Shared_types.file in
+    let full = Scope.apply_jsx_config scope full in
+    let env = Shared_types.Query_env.from_file full.file in
     let completions =
       completable
       |> Completion_back_end.process_completable ~state ~debug ~full ~pos ~scope
@@ -425,7 +426,8 @@ module Expand_catch_all_for_variants = struct
           when mode = `option ->
           find_all_constructor_names ~mode ~constructor_names payload
         | Ppat_construct ({txt}, _) -> Longident.last txt :: constructor_names
-        | Ppat_variant (name, _) -> name :: constructor_names
+        | Ppat_variant (name, _) ->
+          String_literal.string_semantic name :: constructor_names
         | Ppat_or (a, b) ->
           find_all_constructor_names ~mode ~constructor_names a
           @ find_all_constructor_names ~mode ~constructor_names b

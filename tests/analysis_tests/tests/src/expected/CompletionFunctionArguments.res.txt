@@ -397,14 +397,14 @@ Resolved opens 1 Stdlib
 ContextPath Value[thisGetsBrokenLoc]->a <<jsx>>
 ContextPath Value[thisGetsBrokenLoc]
 Path thisGetsBrokenLoc
-CPPipe path_from_env:JsxEvent.Mouse found:false
-Path JsxEvent.Mouse.a
+CPPipe path_from_env:ReactEvent.Mouse found:false
+Path ReactEvent.Mouse.a
 Path a
 [
   {
     "detail": "t => bool",
     "kind": 12,
-    "label": "JsxEvent.Mouse.altKey",
+    "label": "ReactEvent.Mouse.altKey",
     "tags": []
   }
 ]
@@ -422,14 +422,14 @@ Resolved opens 1 Stdlib
 ContextPath Value[reassignedWorks]->a <<jsx>>
 ContextPath Value[reassignedWorks]
 Path reassignedWorks
-CPPipe path_from_env:JsxEvent.Mouse found:false
-Path JsxEvent.Mouse.a
+CPPipe path_from_env:ReactEvent.Mouse found:false
+Path ReactEvent.Mouse.a
 Path a
 [
   {
     "detail": "t => bool",
     "kind": 12,
-    "label": "JsxEvent.Mouse.altKey",
+    "label": "ReactEvent.Mouse.altKey",
     "tags": []
   }
 ]
@@ -453,6 +453,27 @@ Path
     "detail": "t => t",
     "kind": 12,
     "label": "FineModule.setToFalse",
+    "tags": []
+  }
+]
+
+Complete src/CompletionFunctionArguments.res 137:17
+pos_cursor:[137:17] pos_no_white:[137:16] Found expr:[137:3->137:18]
+Pexp_apply ...[137:3->137:16] (...[137:17->137:18])
+Completable: Cexpression CArgument Value[takesOwnEvent]($0)
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath CArgument Value[takesOwnEvent]($0)
+ContextPath Value[takesOwnEvent]
+Path takesOwnEvent
+[
+  {
+    "detail": "OwnEvent.Mouse.t => unit",
+    "insertText": "${1:event} => ${0:event}",
+    "insertTextFormat": 2,
+    "kind": 12,
+    "label": "event => event",
+    "sortText": "A",
     "tags": []
   }
 ]

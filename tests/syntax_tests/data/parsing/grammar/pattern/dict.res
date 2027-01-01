@@ -45,3 +45,6 @@ let decodeUser = (json: json): option<user> => {
 }
 
 Console.log(decodeUser(jsonParse(`{"name": "John", "age": 30}`)))
+
+// a key is decoded like a string constant and keeps its spelling
+let dict{"a\nb": ?x, "\"q\"": ?y, "\u0041": ?z} = someDict

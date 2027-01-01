@@ -237,8 +237,6 @@ type primitive =
   | Pbigintmax
   (* String operations *)
   | Pstringlength
-  | Pstringrefu
-  | Pstringrefs
   | Pstringcomp of comparison
   | Pstringorder
   | Pstringmin
@@ -262,7 +260,6 @@ type primitive =
   | Pinit_mod
   | Pupdate_mod
   (* hash *)
-  | Phash
   | Phash_mixint
   | Phash_mixstring
   | Phash_finalmix
@@ -270,6 +267,8 @@ type primitive =
   | Pis_null_undefined
   (* exn *)
   | Pcreate_extension of string
+  | Pcaught_to_exn
+      (** The exception for a value caught by JavaScript, which may be anything *)
   (* js *)
   | Pjscomp of comparison
   | Pnull_to_opt
@@ -524,8 +523,8 @@ let eq_primitive_approx (lhs : primitive) (rhs : primitive) =
   | Ppowbigint | Pnotbigint | Pandbigint | Porbigint | Pxorbigint | Plslbigint
   | Pasrbigint | Pbigintorder | Pbigintmin | Pbigintmax
   (* string primitives *)
-  | Pstringlength | Pstringrefu | Pstringrefs | Pstringadd | Pstringcomp _
-  | Pstringorder | Pstringmin | Pstringmax
+  | Pstringlength | Pstringadd | Pstringcomp _ | Pstringorder | Pstringmin
+  | Pstringmax
   (* List primitives *)
   | Pmakelist
   (* dict primitives *)
@@ -538,9 +537,10 @@ let eq_primitive_approx (lhs : primitive) (rhs : primitive) =
   | Pval_from_option | Pval_from_option_not_nest | Pnull_to_opt
   | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Psome | Psome_not_nest
   | Pnot_nested_option | Pis_null_undefined | Ptypeof | Pis_poly_var_block
-  | Pdebugger | Pinit_mod | Pupdate_mod | Pduprecord | Pmakearray | Parraylength
-  | Parrayrefu | Parraysetu | Parrayrefs | Pjs_fn_method | Phash
-  | Phash_mixstring | Phash_mixint | Phash_finalmix | Precord_rest _ ->
+  | Pdebugger | Pcaught_to_exn | Pinit_mod | Pupdate_mod | Pduprecord
+  | Pmakearray | Parraylength | Parrayrefu | Parraysetu | Parrayrefs
+  | Pjs_fn_method | Phash_mixstring | Phash_mixint | Phash_finalmix
+  | Precord_rest _ ->
     rhs = lhs
   (* Reachable only via the optimizer's term-equality comparison, which the
      test suite doesn't exercise for template primitives. *)
@@ -789,15 +789,15 @@ let may_skip_operands (primitive : primitive) =
   | Paddbigint | Psubbigint | Ppowbigint | Pmulbigint | Pdivbigint | Pmodbigint
   | Pandbigint | Porbigint | Pxorbigint | Pnotbigint | Plslbigint | Pasrbigint
   | Pbigintcomp _ | Pbigintorder | Pbigintmin | Pbigintmax | Pstringlength
-  | Pstringrefu | Pstringrefs | Pstringcomp _ | Pstringorder | Pstringmin
-  | Pstringmax | Pstringadd | Pmakearray | Parraylength | Parrayrefu
-  | Parraysetu | Parrayrefs | Pmakelist | Pmakedict | Pdict_has | Pawait
-  | Pimport _ | Pinit_mod | Pupdate_mod | Phash | Phash_mixint | Phash_mixstring
-  | Phash_finalmix | Pis_null_undefined | Pcreate_extension _ | Pjscomp _
-  | Pnull_to_opt | Pnull_undefined_to_opt | Pis_null | Pis_not_none
-  | Pval_from_option | Pval_from_option_not_nest | Pis_poly_var_block
-  | Praw_js_code _ | Pjs_fn_method | Ptagged_template _ | Ptemplate _
-  | Pdict_spread | Parray_spread | Plist_spread ->
+  | Pstringcomp _ | Pstringorder | Pstringmin | Pstringmax | Pstringadd
+  | Pmakearray | Parraylength | Parrayrefu | Parraysetu | Parrayrefs | Pmakelist
+  | Pmakedict | Pdict_has | Pawait | Pimport _ | Pinit_mod | Pupdate_mod
+  | Phash_mixint | Phash_mixstring | Phash_finalmix | Pis_null_undefined
+  | Pcreate_extension _ | Pcaught_to_exn | Pjscomp _ | Pnull_to_opt
+  | Pnull_undefined_to_opt | Pis_null | Pis_not_none | Pval_from_option
+  | Pval_from_option_not_nest | Pis_poly_var_block | Praw_js_code _
+  | Pjs_fn_method | Ptagged_template _ | Ptemplate _ | Pdict_spread
+  | Parray_spread | Plist_spread ->
     false
 
 (* Whether [primitive] on [args], the arguments of a call, evaluates them as
@@ -1069,8 +1069,6 @@ module Lift = struct
   let bool b = if b then lambda_true else lambda_false
 
   let string s : t = Lconst (Const_string s)
-
-  let char b : t = Lconst (Const_char b)
 end
 
 let prim ~primitive:(prim : primitive) ~args loc : t =
@@ -1142,10 +1140,6 @@ let prim ~primitive:(prim : primitive) ~args loc : t =
     | Psequor, Const_js_false, Const_js_true -> lambda_true
     | Psequor, Const_js_false, Const_js_false -> lambda_false
     | Pstringadd, Const_string a, Const_string b -> Lift.string (a ^ b)
-    | (Pstringrefs | Pstringrefu), Const_string a, Const_int b -> (
-      match String_literal.code_point_at_utf16_index a (Int32.to_int b) with
-      | Some codepoint -> Lift.char codepoint
-      | None -> default ())
     | _ -> default ())
   | _ -> (
     match prim with
@@ -1294,6 +1288,8 @@ let if_ ?(loc = Location.none) ?(then_loc = no_branch_loc)
     ?(else_loc = no_branch_loc) (a : t) (b : t) (c : t) : t =
   match a with
   | Lconst v -> (
+    (* [Translcore.transl_branch] and [Matching.compile_match] rely on this
+       choice of branch *)
     match eval_const_as_bool v with
     | Some v -> if v then b else c
     | None -> make_if ~loc ~then_loc ~else_loc a b c)

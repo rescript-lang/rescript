@@ -5,11 +5,13 @@
 val rewrite_implementation :
   jsx_version:int ->
   jsx_module:string ->
+  jsx_elements:string option ->
   Parsetree.structure ->
   Parsetree.structure
 
 val rewrite_signature :
   jsx_version:int ->
   jsx_module:string ->
+  jsx_elements:string option ->
   Parsetree.signature ->
   Parsetree.signature

@@ -1,0 +1,66 @@
+// The module of the host elements: the default of the JSX module, or `elements`
+let default = ReactDOM.jsxs(
+  "div",
+  {title: "a", children: React.array([ReactDOM.jsx("br", {}), {React.null}])},
+)
+
+module ReactWithElements = {
+  @@jsxConfig({elements: "MyDom.Elements"})
+
+  let one = MyDom.Elements.jsxKeyed(
+    "div",
+    {
+      children: ?MyDom.Elements.someElement(MyDom.Elements.jsx("br", {})),
+    },
+    ~key="k",
+    (),
+  )
+
+  // Other tags and fragments come from the JSX module
+  let other = React.jsx(React.jsxFragment, {children: React.jsx(Component.make, {})})
+
+  module SetsModule = {
+    // Another JSX module has its own default
+    @@jsxConfig({module_: "Preact"})
+
+    let default = Preact.Elements.jsx(
+      "div",
+      {children: ?Preact.Elements.someElement(Preact.Elements.jsx("br", {}))},
+    )
+
+    @@jsxConfig({elements: "preactDom"})
+
+    let configured = PreactDom.jsx(
+      "div",
+      {children: ?PreactDom.someElement(PreactDom.jsx("br", {}))},
+    )
+  }
+
+  let restored = MyDom.Elements.jsx("br", {})
+}
+
+module Both = {
+  @@jsxConfig({elements: "MyLibDom.Elements", module_: "MyLib.Jsx"})
+
+  @res.jsxComponentProps
+  type props<'children> = {
+    children: 'children,
+  }
+
+  let make = ({children, _}: props<_>): MyLib.Jsx.element =>
+    MyLibDom.Elements.jsx("p", {children: ?MyLibDom.Elements.someElement({children})})
+
+  let make = MyLib.Jsx.component({
+    let \"HostElements$Both" = (props: props<_>) => make(props)
+
+    \"HostElements$Both"
+  })
+}
+
+module Reset = {
+  @@jsxConfig({elements: "MyDom"})
+  @@jsxConfig({module_: "react"})
+  let default = ReactDOM.jsx("br", {})
+}
+
+let restored = ReactDOM.jsx("br", {})

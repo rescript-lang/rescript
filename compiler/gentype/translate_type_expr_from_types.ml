@@ -37,7 +37,7 @@ let translate_obj_type closed_flag fields_translations =
         in
         {
           mutable_;
-          name_js = name;
+          name_js = Emit_text.escape_string_contents name;
           optional;
           type_;
           doc_string = Doc_string.empty;
@@ -393,10 +393,7 @@ let translate_constr ~config ~params_translation ~(path : Path.t) ~type_env =
     {dependencies = []; type_ = Emit_type.type_any}
   | ["ReactEvent"; "Mouse"; "t"], [] ->
     {dependencies = []; type_ = Emit_type.type_react_event_mouse_t}
-  | ( ( ["React"; "element"]
-      | ["Pervasives"; "Jsx"; "element"]
-      | ["Jsx"; "element"] ),
-      [] ) ->
+  | ["React"; "element"], [] ->
     {dependencies = []; type_ = Emit_type.type_react_element}
   | ["option"], [param_translation] ->
     {param_translation with type_ = Option param_translation.type_}
@@ -615,11 +612,7 @@ and translateTypeExprFromTypes_ ~config ~type_vars_gen ~type_env
     | {no_payloads; payloads = []; unknowns = []} ->
       let no_payloads =
         no_payloads
-        |> List.map (fun label ->
-            {
-              label_js =
-                (if is_number label then IntLabel label else StringLabel label);
-            })
+        |> List.map (fun label -> {label_js = label_js_of_polyvar label})
       in
       let type_ =
         create_variant ~inherits:[] ~no_payloads ~payloads:[] ~polymorphic:true
@@ -631,7 +624,8 @@ and translateTypeExprFromTypes_ ~config ~type_vars_gen ~type_env
       t |> translateTypeExprFromTypes_ ~config ~type_vars_gen ~type_env
     | {no_payloads; payloads; unknowns = []} ->
       let no_payloads =
-        no_payloads |> List.map (fun label -> {label_js = StringLabel label})
+        no_payloads
+        |> List.map (fun label -> {label_js = label_js_of_polyvar label})
       in
       let payload_translations =
         payloads
@@ -643,7 +637,10 @@ and translateTypeExprFromTypes_ ~config ~type_vars_gen ~type_env
       let payloads =
         payload_translations
         |> List.map (fun (label, translation) ->
-            {case = {label_js = StringLabel label}; t = translation.type_})
+            {
+              case = {label_js = label_js_of_polyvar label};
+              t = translation.type_;
+            })
       in
       let type_ =
         create_variant ~inherits:[] ~no_payloads ~payloads ~polymorphic:true

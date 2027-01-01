@@ -25,28 +25,6 @@
 (* When we design a ppx, we should keep it simple, and also think about
    how it would work with other tools like merlin and ocamldep *)
 
-(**
-   1. extension point
-   {[
-     [%raw{| blabla |}]
-   ]}
-   will be desugared into
-   {[
-     let module J =
-     struct external unsafe_expr : _ -> _ = "#raw_expr" end
-     in J.unsafe_expr {| blabla |}
-   ]}
-   The major benefit is to better error reporting (with locations).
-   Otherwise
-
-   {[
-
-     let f u = J.unsafe_expr u
-     let _ = f (1 + 2)
-   ]}
-   And if it is inlined some where
-*)
-
 type mapper = Ast_mapper.mapper
 
 let default_mapper = Ast_mapper.default_mapper
@@ -110,33 +88,8 @@ let local_module_type_decl ~seen ({txt; loc} : Longident.t Asttypes.loc)
 
 let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
   match e.pexp_desc with
-  (* Its output should not be rewritten anymore *)
-  | Pexp_regexp {pattern; flags} ->
-    let loc = e.pexp_loc in
-    let source = "/" ^ pattern ^ "/" ^ flags in
-    Ast_raw_validate.validate_raw_source ~kind:Raw_re ~loc ~offset:0 source;
-    let raw =
-      Ast_external_mk.local_external_apply loc ~pval_prim:"#raw_expr"
-        ~pval_type:
-          (Ast_helper.Typ.arrow
-             [
-               Parg_type {attrs = []; lbl = Nolabel; typ = Ast_helper.Typ.any ()};
-             ]
-             (Ast_helper.Typ.any ()))
-        [Ast_helper.Exp.constant ~loc (Ast_helper.Const.string source)]
-    in
-    Ast_helper.Exp.constraint_ ~loc
-      ~attrs:(self.attributes self e.pexp_attributes)
-      {e with pexp_desc = raw; pexp_attributes = []}
-      (Ast_comb.to_regexp_type loc)
-  | Pexp_extension extension ->
-    Ast_exp_extension.handle_extension e self extension
-  | Pexp_raw {kind; name_loc; source} ->
-    Ast_exp_handle_external.handle_raw_node ~loc:name_loc kind source
-  | Pexp_todo {name_loc; message} ->
-    Ast_exp_extension.todo ~loc:name_loc ~expr_loc:e.pexp_loc
-      (Option.bind message Ast_payload.semantic_string_of_expression)
-  (* End rewriting *)
+  (* The type checker reads the payload as written. *)
+  | Pexp_extension _ -> e
   | Pexp_braces {expr; braces_loc} -> (
     (* The method callback rewrite runs on Pexp_fun, so forward @this through
        braces before mapping the function. Keep unrelated attributes here. *)
@@ -178,10 +131,7 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
           (fun (name, nt_attrs) -> (name, self.attributes self nt_attrs))
           newtypes
       in
-      let mapped =
-        Ast_helper.Exp.fun_ ~loc:e.pexp_loc ~attrs ~async ~newtypes params body
-      in
-      Ast_async.make_function_async ~async mapped
+      Ast_helper.Exp.fun_ ~loc:e.pexp_loc ~attrs ~async ~newtypes params body
     | Meth_callback _, pexp_attributes ->
       (* FIXME: does it make sense to have a label for [this] ? *)
       async_context := async;
@@ -464,10 +414,7 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
     result
   | _ -> (
     match result.pexp_desc with
-    | Pexp_await e ->
-      check_await ~async_context ~loc;
-      Ast_await.create_await_expression e
-    | Pexp_for_await_of _ ->
+    | Pexp_await _ | Pexp_for_await_of _ ->
       check_await ~async_context ~loc;
       result
     | _ -> result)
@@ -563,12 +510,8 @@ let rec structure_mapper ~seen (self : mapper) (stru : Ast_structure.t) =
   | [] -> []
   | item :: rest -> (
     match item.pstr_desc with
-    | Pstr_extension (({txt = "raw"; loc}, payload), _attrs) ->
-      Ast_exp_handle_external.handle_raw_structure loc payload
-      :: structure_mapper ~seen self rest
-    | Pstr_raw {name_loc; source} ->
-      Ast_exp_handle_external.handle_raw_structure_node ~loc:name_loc source
-      :: structure_mapper ~seen self rest
+    | Pstr_extension (({txt = "raw"}, _), _) ->
+      item :: structure_mapper ~seen self rest
     (* | Pstr_extension (({txt = "i"}, _),_)
        ->
        structure_mapper self rest *)

@@ -428,6 +428,9 @@ and transl_type_aux env policy styp =
     in
     ctyp (Ttyp_alias (cty, alias)) cty.ctyp_type
   | Ptyp_variant (fields, closed, present) ->
+    let present =
+      Option.map (List.map String_literal.string_semantic) present
+    in
     let name = ref None in
     let mkfield l f =
       newty
@@ -454,6 +457,7 @@ and transl_type_aux env policy styp =
     in
     let add_field = function
       | Rtag (l, attrs, c, groups) ->
+        let l = {l with txt = String_literal.string_semantic l.txt} in
         name := None;
         let stl =
           List.map
@@ -617,6 +621,7 @@ and transl_fields env policy o fields =
   in
   let add_field = function
     | Otag (s, a, ty1) ->
+      let s = {s with txt = String_literal.string_semantic s.txt} in
       Runtime_attributes.check_runtime_field_name ~loc:s.loc s.txt;
       let ty1 =
         Builtin_attributes.warning_scope a (fun () ->
@@ -777,10 +782,12 @@ let did_you_mean ppf choices : bool =
       last;
     true
 
-let super_spellcheck ppf fold env lid =
+let super_spellcheck ?(except = []) ppf fold env lid =
   let choices path name : string list =
     let env : string list = fold (fun x _ _ xs -> x :: xs) path env [] in
-    Misc.spellcheck env name
+    List.filter
+      (fun choice -> not (List.mem choice except))
+      (Misc.spellcheck env name)
   in
   match lid with
   | Longident.Lident s -> did_you_mean ppf (fun _ -> choices None s)
@@ -847,9 +854,11 @@ let report_error env ppf = function
         | ppf -> fprintf ppf "This alias is bound to type")
       (function ppf -> fprintf ppf "but is used as an instance of type")
   | Present_has_conjunction l ->
-    fprintf ppf "The present constructor %s has a conjunctive type" l
+    fprintf ppf "The present constructor %s has a conjunctive type"
+      (Res_printer.polyvar_ident_to_string l)
   | Present_has_no_type l ->
-    fprintf ppf "The present constructor %s has no type" l
+    fprintf ppf "The present constructor %s has no type"
+      (Res_printer.polyvar_ident_to_string l)
   | Constructor_mismatch (ty, ty') ->
     wrap_printing_env env (fun () ->
         Printtyp.reset_and_mark_loops_list [ty; ty'];
@@ -882,7 +891,8 @@ let report_error env ppf = function
   | Method_mismatch (l, ty, ty') ->
     wrap_printing_env env (fun () ->
         Printtyp.reset_and_mark_loops_list [ty; ty'];
-        fprintf ppf "@[<hov>Method '%s' has type %a,@ which should be %a@]" l
+        fprintf ppf "@[<hov>Method '%s' has type %a,@ which should be %a@]"
+          (String_literal.encode_js_string l)
           Printtyp.type_expr ty Printtyp.type_expr ty')
   | Unbound_value lid -> (
     (* modified *)
@@ -916,9 +926,20 @@ let report_error env ppf = function
       Format.fprintf ppf "@,@[<v 2>@,@[%s to use the module @{<info>%a@}?@]@]"
         (if did_spellcheck then "Or did you mean" else "Maybe you meant")
         Printtyp.path module_path)
-  | Unbound_module lid ->
+  | Unbound_module lid -> (
     (* modified *)
-    (match lid with
+    let spellcheck ?except () =
+      super_spellcheck ?except ppf Env.fold_modules env lid |> ignore
+    in
+    (* For a module that moved out of the standard library or @rescript/react *)
+    let print_other_causes () =
+      Format.fprintf ppf
+        "- If the error is in a dependency, update it to a version for \
+         ReScript 13.@,\
+         - If it's a module of your project, did you include the file's \
+         directory to the \"sources\" in rescript.json?@,"
+    in
+    match lid with
     | Lident "Str" ->
       Format.fprintf ppf
         "@[@{<info>The module or file %a can't be found.@}@,\
@@ -926,7 +947,73 @@ let report_error env ppf = function
          Are you trying to use the standard library's Str?@ If you're \
          compiling to JavaScript,@ use @{<info>RegExp@} instead.@ Otherwise, \
          add str.cma to your ocamlc/ocamlopt command.@]"
-        Printtyp.longident lid
+        Printtyp.longident lid;
+      spellcheck ()
+    | Lident (("Jsx" | "JsxDOM" | "JsxDOMStyle" | "JsxEvent") as name) ->
+      let replacement, package =
+        match name with
+        | "JsxDOM" -> ("ReactDOM", "@rescript/react-dom")
+        | "JsxDOMStyle" -> ("ReactDOM.Style", "@rescript/react-dom")
+        | "JsxEvent" -> ("ReactEvent", "@rescript/react-dom")
+        | _ -> ("React", "@rescript/react")
+      in
+      Format.fprintf ppf
+        "@[<v>@{<info>The module or file %s can't be found.@}@,\
+         The standard library's %s was removed in ReScript 13. JSX libraries \
+         now declare these types themselves.@,\
+         - With React, use @{<info>%s@} from %s instead.@,"
+        name name replacement package;
+      print_other_causes ();
+      spellcheck ()
+    | Lident
+        (("Dom" | "Dom_storage" | "Dom_storage2" | "Blob" | "File") as name)
+    | Ldot (Lident "Stdlib", (("Blob" | "File") as name)) ->
+      (* [Blob] and [File] were reached through the opened [Stdlib] *)
+      let advice =
+        match name with
+        | "Dom" ->
+          (* A class type coerces to another declaration of its class only
+             when it states all of that declaration's superclasses, so the
+             example states Element's *)
+          "Use a DOM binding library (with React, ReactDOM.element), or \
+           declare the classes with all their superclasses: \
+           @instanceOf(\"EventTarget\") type eventTarget, then \
+           @instanceOf(\"Node\") type node = private eventTarget, then \
+           @instanceOf(\"Element\") type element = private node. For \
+           Dom.Storage, bind localStorage and sessionStorage yourself."
+        | "Blob" ->
+          "Use the types of a DOM binding library, or declare the class, such \
+           as @instanceOf(\"Blob\") type blob."
+        | "File" ->
+          "Use the types of a DOM binding library, or declare the class as a \
+           subclass of Blob: @instanceOf(\"Blob\") type blob, then \
+           @instanceOf(\"File\") type file = private blob."
+        | _ ->
+          "Use a DOM binding library, or bind localStorage and sessionStorage \
+           yourself."
+      in
+      Format.fprintf ppf
+        "@[<v>@{<info>The module or file %a can't be found.@}@,\
+         The standard library's %s was removed in ReScript 13.@,\
+         - %s@,"
+        Printtyp.longident lid name advice;
+      print_other_causes ();
+      spellcheck ()
+    | Lident (("ReactDOM" | "ReactEvent" | "RescriptReactRouter") as name) ->
+      let package =
+        match name with
+        | "RescriptReactRouter" -> "@rescript/browser-router"
+        | _ -> "@rescript/react-dom"
+      in
+      Format.fprintf ppf
+        "@[<v>@{<info>The module or file %s can't be found.@}@,\
+         - If you mean the React bindings, it moved from @@rescript/react to \
+         the package @{<info>%s@}. Did you add that package to the \
+         \"dependencies\" in rescript.json?@,"
+        name package;
+      print_other_causes ();
+      (* [React] is near [ReactDOM], but never what is meant by it *)
+      spellcheck ~except:["React"] ()
     | lid ->
       Format.fprintf ppf
         "@[<v>@{<info>The module or file %a can't be found.@}@,\
@@ -935,8 +1022,8 @@ let report_error env ppf = function
          rescript.json?@]@,\
          - Did you include the file's directory to the \"sources\" in \
          rescript.json?@,"
-        Printtyp.longident lid);
-    super_spellcheck ppf Env.fold_modules env lid |> ignore
+        Printtyp.longident lid;
+      spellcheck ())
   | Unbound_constructor lid ->
     (* modified *)
     Format.fprintf ppf

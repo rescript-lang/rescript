@@ -37,7 +37,7 @@ Mocha.describe("Untagged_module_class_test", () => {
   });
   Mocha.test("a class check reads the class through its scope", () => {
     Test_utils.eq("File \"untagged_module_class_test.res\", line 51, characters 7-14", "square", kind(Untagged_module_class_types.makeSquare()));
-    Test_utils.eq("File \"untagged_module_class_test.res\", line 52, characters 7-14", "triangle", kind(new (UntaggedScope.Shapes.Triangle)()));
+    Test_utils.eq("File \"untagged_module_class_test.res\", line 52, characters 7-14", "triangle", kind(new UntaggedScope.Shapes.Triangle()));
   });
   Mocha.test("a class check imports the default export of a module", () => Test_utils.eq("File \"untagged_module_class_test.res\", line 56, characters 7-14", "polygon", kind(Untagged_module_class_types.makePolygon())));
   Mocha.test("an export and a global of the same name are different classes", () => {

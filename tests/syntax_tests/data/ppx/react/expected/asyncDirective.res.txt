@@ -9,7 +9,7 @@ module Async = {
       ReactDOM.jsx("div", {children: ?ReactDOM.someElement({React.string(id)})})
 
   let make = React.component({
-    let \"AsyncDirective$Async" = (props: props<_>) => Jsx.promise(make(props))
+    let \"AsyncDirective$Async" = (props: props<_>) => React.promise(make(props))
     \"AsyncDirective$Async"
   })
 }
@@ -22,7 +22,8 @@ module AsyncWithProps = {
       ReactDOM.jsx("div", {children: ?ReactDOM.someElement({React.string(props.id)})})
 
   let make = React.component({
-    let \"AsyncDirective$AsyncWithProps" = (props: props): React.element => Jsx.promise(make(props))
+    let \"AsyncDirective$AsyncWithProps" = (props: props): React.element =>
+      React.promise(make(props))
     \"AsyncDirective$AsyncWithProps"
   })
 }

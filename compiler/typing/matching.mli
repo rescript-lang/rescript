@@ -22,10 +22,18 @@ open Typedtree
    to be recognized by shape later. *)
 type action
 
-val unguarded : ?loc:Lambda.branch_loc -> Lambda.t -> action
+val unguarded :
+  ?loc:Lambda.branch_loc ->
+  ?inline_const_units:Ident.t list ->
+  Lambda.t ->
+  action
+(** [inline_const_units] is what {!Inline_const_units.collect} returned for
+    the right-hand side, and for the guard of a {!guarded} one. The match
+    compiler adds them if it keeps the case. *)
 
 val guarded :
   ?loc:Lambda.branch_loc ->
+  ?inline_const_units:Ident.t list ->
   guard:Lambda.t ->
   ?guard_loc:Location.t ->
   Lambda.t ->

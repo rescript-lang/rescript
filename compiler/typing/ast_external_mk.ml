@@ -22,29 +22,6 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
-let local_external_apply loc ~(pval_prim : string)
-    ~(pval_type : Parsetree.core_type) (args : Parsetree.expression list) :
-    Parsetree.expression_desc =
-  let local_module_name = "J" and local_fun_name = "unsafe_expr" in
-  Pexp_letmodule
-    ( {txt = local_module_name; loc},
-      Ast_helper.Mod.structure ~loc
-        [
-          Ast_helper.Str.primitive ~loc
-            {
-              pval_name = {txt = local_fun_name; loc};
-              pval_type;
-              pval_loc = loc;
-              pval_prim = Some pval_prim;
-              pval_jsx_component = None;
-              pval_attributes = [];
-            };
-        ],
-      Ast_helper.Exp.apply ~loc
-        (Ast_helper.Exp.ident ~loc
-           {txt = Ldot (Lident local_module_name, local_fun_name); loc})
-        (List.map (fun x -> (Asttypes.Nolabel, x)) args) )
-
 (* An inlined int constant is emitted as a 32-bit JS integer, so a literal
    outside that range cannot be inlined. *)
 let inline_int_of_literal ~loc s =

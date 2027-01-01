@@ -193,8 +193,6 @@ let primitive ppf = function
   | Pbigintmin -> fprintf ppf "min"
   | Pbigintmax -> fprintf ppf "max"
   | Pstringlength -> fprintf ppf "string.length"
-  | Pstringrefu -> fprintf ppf "string.unsafe_get"
-  | Pstringrefs -> fprintf ppf "string.get"
   | Pstringcomp cmp -> comparison ppf "string" cmp
   | Pstringorder -> fprintf ppf "compare"
   | Pstringmin -> fprintf ppf "min"
@@ -213,6 +211,7 @@ let primitive ppf = function
   | Pdict_has -> fprintf ppf "dict.has"
   | Pis_null -> fprintf ppf "is_null"
   | Pis_null_undefined -> fprintf ppf "isnullable"
+  | Pcaught_to_exn -> fprintf ppf "caught_to_exn"
   | Pcreate_extension s -> fprintf ppf "extension[%s]" s
   | Pawait -> fprintf ppf "await"
   | Pimport (Import_module {module_; path}) ->
@@ -221,7 +220,6 @@ let primitive ppf = function
     fprintf ppf "import[%s]" (String.concat "." (bundle :: path))
   | Pinit_mod -> fprintf ppf "#init_mod"
   | Pupdate_mod -> fprintf ppf "#update_mod"
-  | Phash -> fprintf ppf "hash"
   | Phash_mixint -> fprintf ppf "hash_mix_int"
   | Phash_mixstring -> fprintf ppf "hash_mix_string"
   | Phash_finalmix -> fprintf ppf "hash_final_mix"

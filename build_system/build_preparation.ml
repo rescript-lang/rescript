@@ -18,6 +18,7 @@ let runtime_path root =
 let run ~(root_config : Config.t) ~prod ~features ~warn_error ~filter ~watch
     ~(attempt : Build_attempt.t) ~parse_step ~on_cleanup =
   let workspace_config = Project_context.workspace_config_for root_config in
+  Config.check_outputs workspace_config;
   let package_plans =
     Package_graph.discover ~root_config ~workspace_config ~prod ~features
       ~warn_error ~filter ~attempt

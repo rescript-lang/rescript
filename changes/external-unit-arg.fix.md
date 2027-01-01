@@ -1,0 +1,1 @@
+- Fix a unit argument of an external call being left out of the JavaScript, so that `dst->Array.push(())` pushed nothing and `Console.log(())` printed an empty line. `Console.log()` now prints `undefined`, like any unit value it is given; use `Console.log("")` for an empty line.

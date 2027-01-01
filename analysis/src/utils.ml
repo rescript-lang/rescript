@@ -67,6 +67,8 @@ let identify_pexp pexp =
   | Pexp_for_await_of _ -> "Pexp_for_await_of"
   | Pexp_constraint _ -> "Pexp_constraint"
   | Pexp_coerce _ -> "Pexp_coerce"
+  | Pexp_array_get _ -> "Pexp_array_get"
+  | Pexp_array_set _ -> "Pexp_array_set"
   | Pexp_object_get _ -> "Pexp_object_get"
   | Pexp_object_set _ -> "Pexp_object_set"
   | Pexp_object_literal _ -> "Pexp_object_literal"

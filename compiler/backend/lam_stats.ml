@@ -51,6 +51,8 @@ type t = {
       (** The variables some [Lassign] assigns. [Lam_compile] never delays
           reading one of them past other code, and neither do
           [Js_pass_tailcall_inline] and [Js_pass_flatten_and_mark_dead]. *)
+  raw_declared: Set_string.t;
+      (** The names that the [%%raw] programs of the module declare *)
 }
 
 let pp = Format.fprintf
@@ -73,4 +75,5 @@ let make ~export_idents ~export_ident_sets : t =
     export_idents = export_ident_sets;
     awaited_units = Set_ident.empty;
     assignable = Set_ident.empty;
+    raw_declared = Set_string.empty;
   }

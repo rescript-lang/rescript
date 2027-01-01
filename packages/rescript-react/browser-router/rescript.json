@@ -1,0 +1,8 @@
+{
+  "name": "@rescript/browser-router",
+  "jsx": { "version": 4 },
+  "sources": { "dir": "src", "subdirs": true },
+  "dependencies": ["@rescript/react"],
+  "package-specs": { "module": "commonjs", "in-source": true },
+  "suffix": ".res.js"
+}

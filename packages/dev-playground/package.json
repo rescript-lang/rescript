@@ -8,7 +8,7 @@
     "stage-master-bundle": "node scripts/stage-local-bundle.mjs master --clear-other-bundles",
     "prepare-pages-site": "node scripts/prepare-pages-site.mjs",
     "res:build": "rescript",
-    "res:watch": "rescript -w",
+    "res:watch": "rescript watch",
     "test": "rescript && node --test scripts/source-map-navigation.test.mjs scripts/pane-layout.test.mjs scripts/lambda-diff.test.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "rescript && vite build",

@@ -114,7 +114,7 @@ and pattern_desc =
          *)
 
 and dict_pattern_entry = {
-  tdp_key: string loc;
+  tdp_key: string loc;  (** The decoded value, not the source spelling *)
   tdp_pattern: pattern;
       (** Matches the key's value as an option, [None] when the key is absent:
           [Some(P)] for ["k": P], and [P] itself for ["k": ?P] *)
@@ -285,6 +285,15 @@ and expression_desc =
      [{source = "\\n"; semantic = "\n"}]. There is always one more segment
      than value. *)
   | Texp_template of {segments: template_segment list; values: expression list}
+  | Texp_await of expression
+  (* The JavaScript of [%raw], [%ffi], a regular expression literal or, as a
+     [Tstr_eval], [%%raw]. [is_function] also holds for a function with syntax
+     errors, which [js] does not classify: the parser may not know newer
+     syntax. *)
+  | Texp_raw of {js: Js_raw_info.t; is_function: bool}
+  (* [%todo]: a call of [throw], the runtime function that throws an error with
+     [message] *)
+  | Texp_todo of {throw: expression; message: string}
 
 and case = {c_lhs: pattern; c_guard: expression option; c_rhs: expression}
 

@@ -207,9 +207,6 @@ let as_const (attrs : t) =
 
 let locg = Location.none
 
-let internal_expansive : attr =
-  ({txt = "internal.expansive"; loc = locg}, Ast_payload.empty)
-
 let is_gentype (attr : attr) =
   match attr with
   | {Location.txt = "genType" | "gentype"; _}, _ -> true

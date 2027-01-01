@@ -519,6 +519,7 @@ type state = {
 
 and package = {
   generic_jsx_module: string option;
+  jsx_elements_module: string option;
   suffix: string;
   root_path: file_path;
   project_files: File_set.t;
@@ -528,6 +529,28 @@ and package = {
   opens: path list;
   autocomplete: file list Misc.String_map.t;
 }
+
+(* Sets the modules of the JSX library, named as in the [jsx] settings of
+   rescript.json or in a [@@jsxConfig]. As in the JSX transform, their first
+   name is capitalized, and naming the module alone goes back to its default
+   host elements. *)
+let configure_jsx ~module_ ~elements package =
+  let package =
+    match module_ with
+    | None -> package
+    | Some name ->
+      {
+        package with
+        generic_jsx_module =
+          (if String.lowercase_ascii name = "react" then None
+           else Some (String.capitalize_ascii name));
+        jsx_elements_module = None;
+      }
+  in
+  match elements with
+  | None -> package
+  | Some name ->
+    {package with jsx_elements_module = Some (String.capitalize_ascii name)}
 
 let all_files_in_package package =
   File_set.union package.project_files package.dependencies_files
@@ -823,6 +846,8 @@ module Scope_types = struct
     | Type of string * Location.t
     | Value of string * Location.t * Completable.context_path option * item list
     | Include of string * Location.t
+    | Jsx_config of {module_: string option; elements: string option}
+        (** A [@@jsxConfig], which applies to the items after it *)
 
   let item_to_string = function
     | Constructor (name, loc) ->
@@ -835,6 +860,10 @@ module Scope_types = struct
       "Value " ^ name ^ " " ^ Warnings.loc_to_string loc
     | Include (name, loc) ->
       "Include " ^ name ^ " " ^ Warnings.loc_to_string loc
+    | Jsx_config {module_; elements} ->
+      Printf.sprintf "Jsx_config module_:%s elements:%s"
+        (Option.value module_ ~default:"-")
+        (Option.value elements ~default:"-")
 end
 
 module Completion = struct

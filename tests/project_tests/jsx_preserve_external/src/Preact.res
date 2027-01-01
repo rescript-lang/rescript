@@ -1,8 +1,8 @@
-type element = Jsx.element
+@notUndefined type element
 // Custom JSX bindings must use the abstract component type, as React does.
 // A function alias here lets function-style externals through and can produce
 // invalid preserved JSX, as in the original bindings from issue #8047.
-type component<'props> = Jsx.component<'props>
+@notUndefined type component<-'props>
 
 @module("preact/jsx-runtime")
 external jsx: (component<'props>, 'props) => element = "jsx"

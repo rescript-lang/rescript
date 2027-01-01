@@ -3,9 +3,9 @@
 })
 
 module React = {
-  type element = Jsx.element
+  @notUndefined type element
   type componentLike<'props, 'return> = 'props => 'return
-  type component<'props> = Jsx.component<'props>
+  @notUndefined type component<-'props>
   external component: componentLike<'props, element> => component<'props> = "%component_identity"
 
   @module("react/jsx-runtime")

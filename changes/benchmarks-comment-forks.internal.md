@@ -1,1 +1,0 @@
-- Post the compiler benchmarks comment on pull requests from forks too.

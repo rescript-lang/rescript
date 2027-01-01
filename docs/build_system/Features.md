@@ -73,7 +73,7 @@ When the same dependency is referenced by multiple consumers with different feat
 ## Interaction with other flags
 
 - **`type: "dev"` and `--prod`** are orthogonal to features. A source directory may declare both `type: "dev"` and a `feature`; it will only build when both filters pass (not in `--prod`, and the feature is active).
-- **`rescript clean`** ignores `--features` and always cleans the full set of build artifacts across every feature-gated directory. This keeps `clean` predictable regardless of which features happen to be active.
+- **`rescript clean`** has no `--features` option and cleans the build artifacts of all features. This keeps `clean` predictable regardless of which features happen to be active. With `--prod`, it leaves the artifacts of `type: "dev"` directories.
 
 ## How incremental builds handle feature changes
 

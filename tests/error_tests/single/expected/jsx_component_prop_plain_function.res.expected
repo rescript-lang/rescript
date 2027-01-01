@@ -8,9 +8,7 @@
   21 [2m│[0m 
 
   This has type: [1;31m'a => 'b[0m
-  But it's expected to have type:
-    [1;33mReact.component<List.separatorProps>[0m [2m(defined as[0m
-      [1;33mJsx.component<List.separatorProps>[0m[2m)[0m
+  But it's expected to have type: [1;33mReact.component<List.separatorProps>[0m
 
   A React component is expected here, but this expression is a plain function.
 
