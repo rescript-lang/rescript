@@ -438,6 +438,14 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
           config.emit_ts := true),
       "*internal* (experimental) TypeScript emission flavor: standard or \
        microts (PocketJS AOT)" );
+    ( "-bs-emit-ts-view",
+      string_call (fun module_name ->
+          if not (Js_config.is_module_name module_name) then
+            raise (Bsc_args.Bad "Expected a view module name");
+          let config = Js_config.current () in
+          config.emit_ts_view := Some module_name;
+          config.emit_ts := true),
+      "*internal* (experimental) Emit the selected module as a default-exported TSX view" );
     ( "-bs-cmi-only",
       set (Js_config.current ()).cmi_only,
       "*internal* Stop after generating cmi file" );

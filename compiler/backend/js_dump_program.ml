@@ -83,9 +83,15 @@ let initial_scope (x : J.program) =
   self.program self x;
   (* A generated [$N] suffix or temporary must not take any name a [%%raw]
      program declares either *)
+  let reserved = Set_string.union !raw !names in
+  let reserved =
+    if Js_ts_annot.is_view () then
+      Hashtbl.fold (fun _ alias names -> Set_string.add alias names)
+        (Js_ts_annot.current ()).view_imports reserved
+    else reserved
+  in
   Ext_pp_scope.reserve Ext_pp_scope.empty
-    ~declared:(Set_string.inter toplevel_raw !names)
-    (Set_string.union !raw !names)
+    ~declared:(Set_string.inter toplevel_raw !names) reserved
 
 let program f cxt (x : J.program) =
   P.at_least_two_lines f;
@@ -101,6 +107,7 @@ let[@inline] is_default (x : Js_op.kind) =
   | _ -> false
 
 let commonjs_program ~output_dir f (x : J.deps_program) =
+  if Js_ts_annot.is_view () then Misc.fatal_error "TSX view requires ESM";
   P.string f L.strict_directive;
   P.newline f;
   let cxt =
@@ -119,9 +126,98 @@ let commonjs_program ~output_dir f (x : J.deps_program) =
   in
   program f cxt x.program
 
+(* The separate view profile emits a single declarative TSX component.
+   A named import is allocated for each qualified reference that will actually
+   be printed. Reserve aliases against every source identifier, including
+   nested scopes, rather than doing textual substitution after printing. *)
+let view_imports ~output_dir fmt f (x : J.deps_program) =
+  let fail message = Misc.fatal_error ("TSX view: " ^ message) in
+  if not !((Clflags.current ()).jsx_preserve) then
+    fail "requires jsx.preserve";
+  (match (x.program.exports, x.program.block) with
+  | [id],
+    [{statement_desc = Variable
+        {ident; value = Some {expression_desc = Fun {async = false; is_method = false; _}; _}; _}; _}]
+    when id.name = "default" && Ident.same id ident ->
+    if Js_ts_annot.overloads id <> [] then fail "overloaded components are unsupported"
+  | _ -> fail "expected exactly one default-exported synchronous function");
+  let super = Js_record_iter.super in
+  let used = ref Set_string.empty in
+  let ids =
+    {super with ident = (fun _ id ->
+      used := Set_string.add (Ext_ident.convert id.Ident.name) !used)}
+  in
+  ids.program ids x.program;
+  let aliases = (Js_ts_annot.current ()).view_imports in
+  Hashtbl.reset aliases;
+  let members = ref [] in
+  let add id name =
+    if not (Js_dump_property.obj_property_no_need_quot name) then
+      fail "named imports require identifier export names";
+    let key = (Js_ts_annot.key_of id, name) in
+    if not (Hashtbl.mem aliases key) then (
+      let base = "ViewImport_" ^ name in
+      let rec fresh n =
+        let alias = if n = 0 then base else base ^ string_of_int n in
+        if Set_string.mem alias !used then fresh (n + 1) else alias
+      in
+      let alias = fresh 0 in
+      used := Set_string.add alias !used;
+      Hashtbl.add aliases key alias;
+      members := (id, name, alias) :: !members)
+  in
+  let saw_jsx = ref false in
+  let self =
+    {super with
+      vident = (fun _ -> function
+        | J.Qualified ({id; kind = External {default = false; import_attributes = None}; dynamic_import = false}, Some name) -> add id name
+        | Qualified _ -> fail "only named external imports are supported in views"
+        | Id _ -> ());
+      expression = (fun self e ->
+        match e.expression_desc with
+        | Jsx {tag; spread; props; children; key; _} ->
+          if not (Js_dump.is_printable_jsx e) then fail "JSX could not be preserved";
+          saw_jsx := true;
+          self.expression self tag;
+          Option.iter (self.expression self) spread;
+          List.iter (fun (_, value) -> self.expression self value) props;
+          Option.iter (List.iter (self.expression self)) children;
+          Option.iter (self.expression self) key
+        | Raw_js_code _ -> fail "raw JavaScript in views is unsupported"
+        | _ -> super.expression self e)}
+  in
+  self.program self x.program;
+  if not !saw_jsx then fail "expected preserved JSX";
+  let members = List.rev !members in
+  List.iter
+    (fun (module_id : J.module_id) ->
+      let file = Js_name_of_module_id.string_of_module_id module_id ~output_dir fmt in
+      let names = List.filter_map
+        (fun (id, name, alias) ->
+          if Ident.same module_id.id id then Some (name, alias) else None)
+        members in
+      match names with
+      | [] ->
+        if file <> "solid-js/jsx-runtime" then
+          fail ("unused or side-effect-only module: " ^ file)
+      | _ ->
+        P.string f "import {";
+        List.iteri (fun i (name, alias) ->
+          if i > 0 then P.string f ", ";
+          P.string f name;
+          P.string f " as ";
+          P.string f alias) names;
+        P.string f "} from ";
+        Js_dump_string.pp_string f file;
+        P.string f L.semi;
+        P.newline f)
+    x.modules;
+  initial_scope x.program
+
 let esmodule_program ~output_dir fmt f (x : J.deps_program) =
   let cxt =
-    Js_dump_import_export.imports (initial_scope x.program) f
+    if Js_ts_annot.is_view () then view_imports ~output_dir fmt f x
+    else Js_dump_import_export.imports (initial_scope x.program) f
       (* Not be emitted in import statements *)
       (List.filter_map
          (fun (x : J.module_id) ->
@@ -163,7 +259,9 @@ let pp_deps_program ~(output_prefix : string)
     P.string f Config.header;
     P.newline f);
 
-  if deps_program_is_empty program then P.string f empty_explanation
+  if deps_program_is_empty program then (
+    if Js_ts_annot.is_view () then Misc.fatal_error "TSX view cannot be empty";
+    P.string f empty_explanation)
     (* This is empty module, it won't be referred anywhere *)
   else
     let comments, program = extract_file_comments program in

@@ -827,14 +827,14 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
             P.paren_group f 1 (fun _ -> formal_parameter_list inner_cxt f l)
         in
         (match ts_top with
-        | Some x -> (
+        | Some x when not (Js_ts_annot.is_view () && x.name = "default") -> (
           match Js_ts_annot.result_type x with
           | Some ty ->
             P.string f ":";
             P.space f;
             P.string f ty
           | None -> ())
-        | None -> ());
+        | Some _ | None -> ());
         P.space f;
         if arrow then (
           P.string f L.arrow;
@@ -906,7 +906,10 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
               (Js_ts_annot.overloads x);
           if export then (
             P.string f L.export;
-            P.space f);
+            P.space f;
+            if Js_ts_annot.is_view () && x.name = "default" then (
+              P.string f "default";
+              P.space f));
           P.string f (L.function_ ~async ~arrow);
           ignore (Ext_pp_scope.ident inner_cxt f x : cxt);
           param_body ()
@@ -975,10 +978,15 @@ and vident cxt f (v : J.vident) =
     P.string f L.dot;
     P.string f (Js_dump_import_export.js_export_name name);
     cxt
-  | Qualified ({id; kind = External _}, Some name) ->
-    let cxt = Ext_pp_scope.ident cxt f id in
-    Js_dump_property.property_access f name;
-    cxt
+  | Qualified ({id; kind = External _}, Some name) -> (
+    match Js_ts_annot.view_import id name with
+    | Some alias ->
+      P.string f alias;
+      cxt
+    | None ->
+      let cxt = Ext_pp_scope.ident cxt f id in
+      Js_dump_property.property_access f name;
+      cxt)
 
 (* The higher the level, the more likely that inner has to add parens *)
 and expression ~level:l cxt f (exp : J.expression) : cxt =
@@ -1559,10 +1567,19 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
   in
   let print_attribute name value cxt =
     P.string f name;
-    P.string f "={";
-    let cxt = expression ~level:1 cxt f value in
-    P.string f "}";
-    cxt
+    match value.expression_desc with
+    | Str text when Js_ts_annot.is_view () && name = "class"
+        && String.for_all (function
+            | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | ' ' | '_' | '-' -> true
+            | _ -> false) text ->
+      P.string f "=";
+      Js_dump_string.pp_string f text;
+      cxt
+    | _ ->
+      P.string f "={";
+      let cxt = expression ~level:1 cxt f value in
+      P.string f "}";
+      cxt
   in
   let attributes =
     (* The key goes before the spread so that tools like esbuild keep using

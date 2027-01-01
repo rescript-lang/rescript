@@ -520,6 +520,7 @@ let header_of_structure ~module_name ~deps (str : Typedtree.structure) =
   let config =
     {
       (config ()) with
+      export_type_declarations = not (Js_ts_annot.is_view ());
       option_payload_markers =
         payload_markers ~env:str.str_final_env ~var:declaration_var;
     }
@@ -558,6 +559,7 @@ let header_of_structure ~module_name ~deps (str : Typedtree.structure) =
 
 let collect ~module_name (str : Typedtree.structure) =
   let st = Js_ts_annot.current () in
+  st.view <- !((Js_config.current ()).emit_ts_view) = Some module_name;
   Hashtbl.reset st.params;
   Hashtbl.reset st.results;
   Hashtbl.reset st.values;

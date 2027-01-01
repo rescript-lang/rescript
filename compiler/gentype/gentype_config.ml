@@ -38,6 +38,7 @@ type t = {
   mutable emit_type_prop_done: bool;
   mutable everything: bool;
   export_interfaces: bool;
+  export_type_declarations: bool;
   generated_file_extension: string option;
   module_: module_;
   module_resolution: module_resolution;
@@ -60,6 +61,7 @@ let default =
     emit_type_prop_done = false;
     everything = false;
     export_interfaces = false;
+    export_type_declarations = true;
     generated_file_extension = None;
     module_ = ESModule;
     module_resolution = Node;
@@ -209,6 +211,7 @@ let build_config ~namespace =
     emit_type_prop_done = false;
     everything = false;
     export_interfaces = !(export_interfaces_flag ());
+    export_type_declarations = true;
     generated_file_extension = !(generated_file_extension_flag ());
     module_;
     module_resolution;

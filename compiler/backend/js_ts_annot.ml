@@ -38,6 +38,8 @@ type state = {
       (** renamed parameter ident -> original typedtree parameter ident *)
   names: (string, int) Hashtbl.t;
       (** top-level function name -> its stamp, to report lost stamps *)
+  mutable view: bool;
+  view_imports: (key * string, string) Hashtbl.t;
   mutable header: string;  (** the module's type declarations *)
   mutable exports: Ident.t list;  (** the program's exports *)
   inline_exports: (key, unit) Hashtbl.t;
@@ -55,6 +57,8 @@ let fresh () =
     overloads = Hashtbl.create 16;
     param_origin = Hashtbl.create 16;
     names = Hashtbl.create 16;
+    view = false;
+    view_imports = Hashtbl.create 16;
     header = "";
     exports = [];
     inline_exports = Hashtbl.create 16;
@@ -67,6 +71,11 @@ let key = Request_local.new_key (fun () -> lazy (fresh ()))
 let current () = Lazy.force (Domain.DLS.get key)
 let enabled () = !((Js_config.current ()).emit_ts)
 let key_of (id : Ident.t) : key = (id.name, id.stamp)
+
+let is_view () = enabled () && (current ()).view
+let view_import id name =
+  if is_view () then Hashtbl.find_opt (current ()).view_imports (key_of id, name)
+  else None
 
 (* [.res.js] -> [.res.ts], [.mjs] -> [.mts], [.cjs] -> [.cts] *)
 let ts_suffix suffix =
@@ -180,7 +189,7 @@ let export_inline (id : Ident.t) ~(printed : string) =
   &&
   let st = current () in
   List.exists (fun e -> Ident.same e id) st.exports
-  && id.name <> "default"
+  && (id.name <> "default" || is_view ())
   && String.equal printed (Ext_ident.convert id.name)
   &&
   (Hashtbl.replace st.inline_exports (key_of id) ();

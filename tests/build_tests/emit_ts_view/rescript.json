@@ -1,0 +1,8 @@
+{
+  "name": "emit_ts_view",
+  "sources": ["src"],
+  "package-specs": { "module": "esmodule", "in-source": true },
+  "suffix": ".res.js",
+  "jsx": { "version": 4, "module": "Pocket", "preserve": true },
+  "compiler-flags": ["-bs-emit-ts-flavor", "microts"]
+}

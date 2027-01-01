@@ -55,6 +55,7 @@ type t = {
   no_export: bool ref;
   as_pp: bool ref;
   emit_ts_flavor: ts_flavor ref;
+  emit_ts_view: string option ref;
   emit_ts: bool ref;
   self_stack: string Stack.t;
 }
@@ -86,6 +87,7 @@ let create () =
     no_export = ref false;
     as_pp = ref false;
     emit_ts_flavor = ref Standard;
+    emit_ts_view = ref None;
     emit_ts = ref false;
     self_stack = Stack.create ();
   }
