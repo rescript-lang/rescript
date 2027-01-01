@@ -12,11 +12,24 @@ let current_package_layout () =
       (rel_path, Js_ts_annot.ts_suffix suffix)
     | _ -> ("", ".res.ts"))
 
+(* Keep the downstream-specific spelling at the profile boundary. The
+   translator and printer deal only in generic numeric types and imports. *)
+let numeric_types () : Gentype_config.numeric_types =
+  match !((Js_config.current ()).emit_ts_flavor) with
+  | Standard -> Gentype_config.standard_numeric_types
+  | Microts ->
+    let module_name = "@pocketjs/framework/solid/std" in
+    {
+      int = Imported_type {module_name; name = "i32"};
+      float = Imported_type {module_name; name = "f64"};
+    }
+
 let config () =
   let _, ts_suffix = current_package_layout () in
   {
     Gentype_config.default with
     everything = true;
+    numeric_types = numeric_types ();
     module_resolution = Bundler;
     generated_file_extension = Some ts_suffix;
     project_root = Ext_path.package_dir ();

@@ -1,0 +1,111 @@
+name: Experimental MicroTS flavor verification
+on:
+  push:
+    branches: [resi/emit-ts-microts-experiment]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      DUNE_PROFILE: static
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-linux-dependencies
+      - uses: ./.github/actions/setup-ocaml
+        with:
+          compiler: ocaml-variants.5.5.2+options,ocaml-option-static
+          os: ubuntu-26.04
+          cache-prefix: opam-env-v9
+      - name: Compile exact experimental compiler and runtime
+        run: |
+          set -euxo pipefail
+          git rev-parse HEAD
+          opam exec -- dune build --display quiet
+          yarn workspace @rescript/runtime build
+          sha256sum packages/@rescript/linux-x64/bin/{rescript,bsc}.exe
+          node scripts/checkCompilerExes.js
+      - name: Existing generic TS emission regression and new flavor controls
+        run: |
+          set -euxo pipefail
+          node tests/build_tests/emit_ts/input.js
+          git diff --exit-code -- tests/build_tests/emit_ts
+          node tests/build_tests/emit_ts_flavor/input.js
+      - name: Produce real MicroTS-flavored source
+        run: |
+          set -euxo pipefail
+          cd tests/build_tests/emit_ts_flavor
+          node --input-type=module -e 'import fs from "node:fs";const p="rescript.json",c=JSON.parse(fs.readFileSync(p));c["compiler-flags"]=["-bs-emit-ts-flavor","microts"];fs.writeFileSync(p,JSON.stringify(c))'
+          "$GITHUB_WORKSPACE/packages/@rescript/linux-x64/bin/rescript.exe" build
+          cat src/Counter.res.ts
+      - uses: actions/checkout@v7
+        with:
+          repository: pocket-nexus/pocketjs
+          ref: 397d95774faf4f3f15d8ae65ea4e86e2984c6b91
+          path: pocketjs
+          persist-credentials: false
+          sparse-checkout: |
+            microts
+            framework
+            apps/solid-aot-lab
+            contracts
+            tools
+            hosts
+            programs
+            platforms
+            assets/fonts
+            assets/brand
+            engine/spec
+            engine/guest-web
+      - name: MicroTS strict build and reference interpreter against real emitted source
+        run: |
+          set -euxo pipefail
+          npm install --prefix "$RUNNER_TEMP/bun" @oven/bun-linux-x64@1.5.0 --ignore-scripts --no-audit --no-fund
+          BUN="$RUNNER_TEMP/bun/node_modules/@oven/bun-linux-x64/bin/bun"
+          cd pocketjs
+          test "$(git rev-parse HEAD)" = 397d95774faf4f3f15d8ae65ea4e86e2984c6b91
+          "$BUN" install --frozen-lockfile --ignore-scripts --production
+          APP=apps/resi-microts-numeric-proof
+          mkdir -p "$APP"
+          cp ../tests/build_tests/emit_ts_flavor/src/Counter.res.ts "$APP/Counter.res.ts"
+          cp apps/solid-aot-lab/main.tsx "$APP/main.tsx"
+          sed 's/dev.pocket-nexus.solid.aot.lab/dev.resi.microts.numeric.proof/;s/PocketJS: Solid AOT Feature Lab/ReScript numeric model proof/;s/solid-aot-lab-main/resi-microts-numeric-proof-main/' apps/solid-aot-lab/pocket.host.config.ts > "$APP/pocket.host.config.ts"
+          cat > "$APP/app.ts" <<'TS'
+          import { createSignal } from "solid-js";
+          import {step, read, type state} from "./Counter.res.ts";
+          import type { i32 } from "@pocketjs/framework/solid/std";
+          export const [mode, setMode] = createSignal<state>({count: 2147483647, scale: 1.0, enabled: false});
+          export function click(): void { setMode(step(mode())); }
+          export function count(): i32 { return read(mode().count); }
+          TS
+          cat > "$APP/app.tsx" <<'TS'
+          import {ActionHandler,Text,View} from "@pocketjs/framework/solid/components";
+          import {BTN} from "@pocketjs/framework/input";
+          import {count,click} from "./app";
+          export default function App() {return <View class="w-full h-full flex-col"><ActionHandler button={BTN.CROSS} onPress={() => click()} /><Text>{count()}</Text></View>}
+          TS
+          printf '%s\n' '{"frames":[{"buttons":0},{"buttons":16384},{"buttons":0},{"buttons":16384},{"buttons":0}]}' > "$APP/tape.json"
+          "$BUN" microts/compiler/cli.ts build "$APP" --strict --no-format
+          "$BUN" microts/compiler/cli.ts run "$APP" --tape "$APP/tape.json" | tee "$APP/tape-result.jsonl"
+          node --input-type=module - "$APP/tape-result.jsonl" <<'JS'
+          import fs from "node:fs"; import assert from "node:assert/strict";
+          const states=fs.readFileSync(process.argv[2],"utf8").trim().split("\n").map(line=>JSON.parse(line).state.mode);
+          assert.deepEqual(states.map(s=>s.count),[2147483647,-2147483648,-2147483648,-2147483647,-2147483647]);
+          assert.deepEqual(states.map(s=>s.scale),[1,0.5,0.5,0.25,0.25]);
+          assert.deepEqual(states.map(s=>s.enabled),[false,true,true,false,false]);
+          console.log("MicroTS reference replay matches expected wrapping, f64, and boolean behavior");
+          JS
+          grep -nE 'count: i32|scale: f64|Option<i32>' "$APP/gen/app_model.rs"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: microts-experiment-evidence
+          path: |
+            tests/build_tests/emit_ts_flavor/src/*.res.ts
+            pocketjs/apps/resi-microts-numeric-proof/gen
+            pocketjs/apps/resi-microts-numeric-proof/tape-result.jsonl
+          if-no-files-found: warn

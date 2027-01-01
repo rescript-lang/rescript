@@ -20,6 +20,13 @@ type option_markers =
   | Depths of int list  (** a marker of one of these depths, or [v] *)
   | Any_depth  (** a marker of a depth not known here, or [v] *)
 
+(* Describe the type spelling separately from the runtime lowering. Profiles
+   may choose imported numeric types, but this never changes JS semantics. *)
+type numeric_type = Number | Imported_type of {module_name: string; name: string}
+type numeric_types = {int: numeric_type; float: numeric_type}
+
+let standard_numeric_types = {int = Number; float = Number}
+
 type t = {
   bs_dependencies: string list;
   dep_paths: (string, string) Hashtbl.t;
@@ -37,6 +44,7 @@ type t = {
   shims_map: Module_name.t Module_name_map.t;
   sources: string list;
   suffix: string;
+  numeric_types: numeric_types;
   option_payload_markers: Types.type_expr -> option_markers;
       (** The markers [option<t>] can hold for this payload [t], which the
           option then prints beside [t] *)
@@ -58,6 +66,7 @@ let default =
     shims_map = Module_name_map.empty;
     sources = [];
     suffix = ".bs.js";
+    numeric_types = standard_numeric_types;
     option_payload_markers = (fun _ -> No_markers);
   }
 
@@ -206,5 +215,6 @@ let build_config ~namespace =
     shims_map;
     sources = !(source_dirs_flag ());
     suffix;
+    numeric_types = default.numeric_types;
     option_payload_markers = default.option_payload_markers;
   }

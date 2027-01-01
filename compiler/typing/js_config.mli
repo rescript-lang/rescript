@@ -25,6 +25,7 @@
 type jsx_version = Jsx_v4
 type jsx_module = React | Generic of {module_name: string}
 type source_map = No_source_map | Linked | Inline | Hidden
+type ts_flavor = Standard | Microts
 
 type t = {
   no_version_header: bool ref;  (** Suppress the version header. *)
@@ -53,6 +54,7 @@ type t = {
   no_stdlib: bool ref;
   no_export: bool ref;
   as_pp: bool ref;
+  emit_ts_flavor: ts_flavor ref;
   emit_ts: bool ref;
       (** Print TypeScript: annotate top-level functions from the typed tree
           and emit the module's type declarations. *)

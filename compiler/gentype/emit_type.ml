@@ -116,8 +116,15 @@ let rec render_type ~(config : Config.t) ?(indent = None)
     fields
     |> render_fields ~config ~indent:indent1 ~in_fun_type
          ~type_name_is_interface
-  | Ident {builtin; name; type_args} ->
+  | Ident {builtin; name; type_args; import_path} ->
     let name = name |> sanitize_type_name in
+    let name =
+      match import_path with
+      | None -> name
+      | Some path ->
+        "import(" ^ Emit_text.quotes (Emit_text.escape_string_contents path)
+        ^ ")." ^ name
+    in
     (match
        (not builtin) && config.export_interfaces
        && name |> type_name_is_interface

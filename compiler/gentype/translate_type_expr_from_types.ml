@@ -69,13 +69,15 @@ let translate_constr ~config ~params_translation ~(path : Path.t) ~type_env =
       let dep = path |> Dependencies.from_path ~config ~type_env in
       {
         dependencies = dep :: type_param_deps;
-        type_ = Ident {builtin = false; name = dep |> dep_to_string; type_args};
+        type_ = ident ~builtin:false ~type_args (dep |> dep_to_string);
       }
   in
   match (path |> path_to_list |> List.rev, params_translation) with
   | ["bool"], [] -> {dependencies = []; type_ = boolean_t}
-  | (["int"] | ["char"]), [] -> {dependencies = []; type_ = number_t}
-  | ["float"], [] -> {dependencies = []; type_ = number_t}
+  | (["int"] | ["char"]), [] ->
+    {dependencies = []; type_ = numeric_type config.numeric_types.int}
+  | ["float"], [] ->
+    {dependencies = []; type_ = numeric_type config.numeric_types.float}
   | (["string"] | ["Stdlib"; "String"; "t"]), [] ->
     {dependencies = []; type_ = string_t}
   | ["Stdlib"; "BigInt"; "t"], [] -> {dependencies = []; type_ = bigint_t}

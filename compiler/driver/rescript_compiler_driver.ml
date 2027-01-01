@@ -411,6 +411,23 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
       "*internal* (experimental) Emit TypeScript: annotate top-level \
        functions, emit the module's type declarations, and write each output \
        with its suffix's .js replaced by .ts" );
+    ( "-bs-emit-ts-flavor",
+      string_call (fun value ->
+          let flavor =
+            match value with
+            | "standard" -> Js_config.Standard
+            | "microts" -> Microts
+            | _ ->
+              raise
+                (Bsc_args.Bad
+                   "Unknown TypeScript emission flavor (expected standard or \
+                    microts)")
+          in
+          let config = Js_config.current () in
+          config.emit_ts_flavor := flavor;
+          config.emit_ts := true),
+      "*internal* (experimental) TypeScript emission flavor: standard or \
+       microts (PocketJS AOT)" );
     ( "-bs-cmi-only",
       set (Js_config.current ()).cmi_only,
       "*internal* Stop after generating cmi file" );
