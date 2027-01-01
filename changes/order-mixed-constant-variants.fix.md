@@ -1,0 +1,1 @@
+- Fix wrong results of `<`, `compare`, `min` and `max` for variants with constants that JavaScript doesn't order, such as `@as(undefined)` and `@as(1)`.

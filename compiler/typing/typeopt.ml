@@ -174,3 +174,46 @@ let is_base_type env ty base_ty_path =
 
 let maybe_pointer_type env ty =
   if Ctype.maybe_pointer_type env ty then Pointer else Immediate
+
+let js_operators_order_literals (literals : Variant_runtime.literal_tag list) =
+  let is_string (literal : Variant_runtime.literal_tag) =
+    match literal with
+    | String _ -> true
+    | _ -> false
+  in
+  let numeric_value (literal : Variant_runtime.literal_tag) =
+    match literal with
+    | Int i -> Some (float_of_int i)
+    | Float s | BigInt s -> float_of_string_opt s
+    | Bool b -> Some (if b then 1. else 0.)
+    | Null -> Some 0.
+    | String _ | Undefined -> None
+  in
+  let have_distinct_numeric_values () =
+    let values = List.filter_map numeric_value literals in
+    List.compare_lengths values literals = 0
+    && List.compare_lengths (List.sort_uniq Float.compare values) values = 0
+  in
+  match literals with
+  | [] | [_] -> true
+  | _ -> List.for_all is_string literals || have_distinct_numeric_values ()
+
+let js_operators_order_constants env ty =
+  let ty = scrape_ty env ty in
+  match ty.desc with
+  | Tconstr (p, _, _) -> (
+    match Env.find_type p env with
+    | {type_kind = Type_variant (_, layout)} ->
+      let facts = Variant_runtime.(matching_facts (get_layout layout)) in
+      js_operators_order_literals facts.literal_tags
+    | _ -> abstractness env ty = Not_abstract
+    | exception Not_found -> false)
+  | Tvariant row ->
+    let is_number (label, _) = Ext_string.is_valid_hash_number label in
+    let fields =
+      List.filter
+        (fun (_, field) -> Btype.row_field_repr field <> Rabsent)
+        (Btype.row_repr row).row_fields
+    in
+    List.for_all is_number fields || not (List.exists is_number fields)
+  | _ -> true
