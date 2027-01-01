@@ -182,7 +182,8 @@ let number_t = ident "number"
 
 let numeric_type = function
   | Config.Number -> number_t
-  | Config.Imported_type {module_name; name} -> ident ~import_path:module_name name
+  | Config.Imported_type {module_name; name} ->
+    ident ~import_path:module_name name
 let regexp_t = ident "RegExp"
 let set_t x = ident ~type_args:[x] "Set"
 let string_t = ident "string"

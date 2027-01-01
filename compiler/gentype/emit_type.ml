@@ -122,7 +122,8 @@ let rec render_type ~(config : Config.t) ?(indent = None)
       match import_path with
       | None -> name
       | Some path ->
-        "import(" ^ Emit_text.quotes (Emit_text.escape_string_contents path)
+        "import("
+        ^ Emit_text.quotes (Emit_text.escape_string_contents path)
         ^ ")." ^ name
     in
     (match

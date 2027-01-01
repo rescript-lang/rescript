@@ -22,7 +22,9 @@ type option_markers =
 
 (* Describe the type spelling separately from the runtime lowering. Profiles
    may choose imported numeric types, but this never changes JS semantics. *)
-type numeric_type = Number | Imported_type of {module_name: string; name: string}
+type numeric_type =
+  | Number
+  | Imported_type of {module_name: string; name: string}
 type numeric_types = {int: numeric_type; float: numeric_type}
 
 let standard_numeric_types = {int = Number; float = Number}
