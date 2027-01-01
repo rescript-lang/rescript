@@ -4537,29 +4537,51 @@ and print_array_access ~state ~attrs ~array ~index ?value cmt_tbl =
          assignment_doc;
        ])
 
-(* a->f(_, b) is a->f(b), unless another [_] needs the piped value as well. A
-   labelled argument has to stay, and so does a comment on the placeholder. An
-   attribute is on the function, so it can't move to the call. The call of an
-   operator could be printed as an operation without it: a->\"~-"(_, b) isn't
-   a->-b, and a->\"->"(f) is no valid pipe. *)
+(* a->f(_, b) is a->f(b). The [_] stays if omitting it would change more than
+   the spelling:
+   - Without it, a is no longer evaluated before the rest of the call: a callee
+     other than a name, as in a->g()(_, b), and labelled arguments, as in
+     a->f(_, ~l=b), can run first.
+   - The call of an operator could be printed as an operation: a->\"~-"(_, b)
+     isn't a->-b, and a->\"->"(f) is no valid pipe.
+   - Another [_] needs the piped value as well, or the [_] has a label or a
+     comment.
+   - An attribute is on the function, so it can't move to the call.
+   - A lone unit argument left behind would print as f(), which drops its
+     comments and attributes, as in a->f(_, /* c */ ()). *)
 and omit_first_placeholder rhs cmt_tbl =
+  let has_comments loc =
+    has_leading_comments cmt_tbl loc || has_trailing_comments cmt_tbl loc
+  in
+  let lone_unit_with_extras = function
+    | [
+        ( Asttypes.Nolabel,
+          Parsetree.Parg_value
+            {
+              pexp_desc = Pexp_construct ({txt = Longident.Lident "()"}, _);
+              pexp_loc;
+              pexp_attributes;
+            } );
+      ] ->
+      pexp_attributes <> [] || has_comments pexp_loc
+    | _ -> false
+  in
   match rhs.pexp_desc with
   | Pexp_placeholder_apply
       {
-        funct;
+        funct = {pexp_desc = Pexp_ident _} as funct;
         args = (Nolabel, Parg_placeholder loc) :: (_ :: _ as args);
         partial;
       }
     when rhs.pexp_attributes = []
          && (not (Parsetree_viewer.is_operator funct))
-         && not
-              (List.exists
-                 (function
-                   | _, Parsetree.Parg_placeholder _ -> true
-                   | _, Parg_value _ -> false)
-                 args
-              || has_leading_comments cmt_tbl loc
-              || has_trailing_comments cmt_tbl loc) ->
+         && List.for_all
+              (function
+                | Asttypes.Nolabel, Parsetree.Parg_value _ -> true
+                | _ -> false)
+              args
+         && (not (has_comments loc))
+         && not (lone_unit_with_extras args) ->
     let args =
       List.filter_map
         (function

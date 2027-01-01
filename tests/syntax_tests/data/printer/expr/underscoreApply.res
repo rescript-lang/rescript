@@ -104,6 +104,18 @@ let x = a->\"~-"(_, b)
 let x = a->not(_, b)
 let x = a->\"+"(_, b, c)
 
+// without the _, a would no longer be evaluated first
+let x = a()->g()(_, b)
+let x = a()->o.f(_, b)
+let x = a()->f(_, ~l=b())
+let x = a()->M.f(_, b())
+
+// without the _, a lone () prints as f() and loses its comment or attribute
+let x = a->f(_, ())
+let x = a->f(_, /* c */ ())
+let x = a->f(_, () /* c */)
+let x = a->f(_, @attr ())
+
 // functions written by hand stay functions
 let x = __x => f(__x, 1)
 let x = async __x => f(__x, 1)
