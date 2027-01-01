@@ -1565,17 +1565,25 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
     | None when empty_fragment -> Some []
     | _ -> children
   in
-  let print_attribute name (value : J.expression) cxt =
-    P.string f name;
+  let rec literal_string (value : J.expression) =
     match value.expression_desc with
     | Str text
-      when Js_ts_annot.is_view () && name = "class"
-           && String.for_all
-                (function
-                  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | ' ' | '_' | '-' ->
-                    true
-                  | _ -> false)
-                text ->
+      when String.for_all
+             (function
+               | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | ' ' | '_' | '-' -> true
+               | _ -> false)
+             text ->
+      Some text
+    | Optional_block (value, true) -> literal_string value
+    | _ -> None
+  in
+  let print_attribute name (value : J.expression) cxt =
+    P.string f name;
+    match
+      if Js_ts_annot.is_view () && name = "class" then literal_string value
+      else None
+    with
+    | Some text ->
       P.string f "=";
       Js_dump_string.pp_string f text;
       cxt

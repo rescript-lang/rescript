@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { setup } from "../../../lib_dev/process.js";
+import { setup } from "../../../../lib_dev/process.js";
 
 const dir = import.meta.dirname;
 const { execBuildOrThrow, execClean, execBuild } = setup(dir);
