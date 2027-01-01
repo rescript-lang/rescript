@@ -114,7 +114,8 @@
     "tests/compiler_tests",
     "tests/tools_tests",
     "tests/runtime_tests/commonjs",
-    "scripts/res"
+    "scripts/res",
+    "tests/build_tests/emit_ts"
   ],
   "packageManager": "yarn@4.18.1",
   "preferUnplugged": true
