@@ -17,8 +17,11 @@ let undefined_location loc =
        (Lambda.Blk_tuple, [const_string fname; const_int line; const_int char]))
 
 let init_shape modl =
+  (* The runtime reads and writes the fields by these names, so they are the
+     names the fields have in JavaScript: [$$delete] for [delete]. *)
   let add_name x id =
-    Const_block (Blk_tuple, [x; const_string (Ident.name id)])
+    let js_name = Ext_ident.convert (Ident.name id) in
+    Const_block (Blk_tuple, [x; const_string js_name])
   in
   let module_tag_info : Lambda.tag_info =
     Blk_constructor
