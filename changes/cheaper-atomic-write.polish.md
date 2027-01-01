@@ -1,0 +1,1 @@
+- Speed up builds of large projects by writing build artifacts with fewer file-system calls.
