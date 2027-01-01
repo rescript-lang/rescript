@@ -573,7 +573,7 @@ let lambda_as_module (lambda_output : J.deps_program) (output_prefix : string) :
     Js_packages_info.iter package_info (fun {module_system; path; suffix} ->
         let suffix =
           if Js_ts_annot.is_view () then (
-            if module_system <> Js_packages_info.Esmodule then
+            if module_system <> Esmodule then
               Misc.fatal_error "TSX view requires an ES module output";
             ".tsx")
           else if !((Js_config.current ()).emit_ts) then Js_ts_annot.ts_suffix suffix

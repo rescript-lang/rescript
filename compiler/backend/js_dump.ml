@@ -1565,7 +1565,7 @@ and print_jsx cxt f ~(tag : J.expression) ~(spread : J.expression option)
     | None when empty_fragment -> Some []
     | _ -> children
   in
-  let print_attribute name value cxt =
+  let print_attribute name (value : J.expression) cxt =
     P.string f name;
     match value.expression_desc with
     | Str text when Js_ts_annot.is_view () && name = "class"
