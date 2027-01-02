@@ -46,9 +46,7 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
     | _ -> false)
   | Pcreate_extension _ | Ptypeof | Pis_null | Pis_not_none | Psome
   | Psome_not_nest | Pnot_nested_option | Pis_null_undefined | Pnull_to_opt
-  | Pnull_undefined_to_opt | Pjs_object_create _ | Pimport _
-  (* TODO: check *)
-  | Pmakeblock _
+  | Pnull_undefined_to_opt | Pjs_object_create _ | Pmakeblock _
   (* whether it's mutable or not *)
   | Pfield _ | Pval_from_option | Pval_from_option_not_nest
   (* NOP The compiler already [t option] is the same as t *)
@@ -96,6 +94,8 @@ let prim_no_side_effects (primitive : Lambda.primitive) (args : Lambda.t list) =
   | Parray_spread | Plist_spread | Pcaught_to_exn | Pjs_fn_method
   (* Await promise *)
   | Pawait
+  (* A dynamic import loads the module and runs its top-level code *)
+  | Pimport _
   (* TODO *)
   | Praw_js_code _
   (* byte swap *)

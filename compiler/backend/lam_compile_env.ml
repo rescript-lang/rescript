@@ -144,7 +144,11 @@ let checks_unimportable_class (block_type : Variant_runtime.block_type) =
 
 let rec names_unloadable_module (lam : Lambda.t) =
   (match lam with
-    | Lglobal_module id -> not (can_load id)
+    | Lglobal_module id
+    (* A dynamic import names its module inside the primitive. Compiling it
+       loads the module's .cmj too, for the import path. *)
+    | Lprim {primitive = Pimport (Import_module {module_ = id})} ->
+      not (can_load id)
     | Lswitch (_, {sw_dispatch = Switch_variant {block_types}}) ->
       List.exists checks_unimportable_class block_types
     | _ -> false)

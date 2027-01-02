@@ -20,8 +20,19 @@ const app = await fs.readFile(
   path.join(import.meta.dirname, "app", "src", "App.mjs"),
   "utf8",
 );
+const pMod = await fs.readFile(
+  path.join(import.meta.dirname, "node_modules", "p", "src", "PMod.mjs"),
+  "utf8",
+);
 
 assert.match(app, /PMod\.f\(2\)/, "a body naming QMod is called");
+assert.match(app, /PMod\.preload\(\)/, "a body importing QMod is called");
+assert.match(app, /PMod\.load\(\)/, "a body returning the import is called");
+assert.match(
+  pMod,
+  /function preload\(\) \{\s*import\("[^"]*QMod\.mjs"\)/,
+  "PMod.preload keeps its unused import of QMod",
+);
 assert.doesNotMatch(app, /QMod/, "App does not refer to QMod");
 assert.match(app, /let local = 4;/, "a body naming no module is inlined");
 

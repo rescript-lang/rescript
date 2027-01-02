@@ -16,4 +16,4 @@ export {
   c,
   d,
 }
-/* b Not a pure module */
+/* a Not a pure module */
