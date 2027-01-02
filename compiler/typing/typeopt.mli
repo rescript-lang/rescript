@@ -21,6 +21,15 @@ val is_base_type : Env.t -> Types.type_expr -> Path.t -> bool
 
 val maybe_pointer_type : Env.t -> Types.type_expr -> Lambda.immediate_or_pointer
 
+val js_operators_order_constants : Env.t -> Types.type_expr -> bool
+(** Whether [<] and [>] of JavaScript order any two different values of a type
+    whose values are all constants. They order strings among themselves, and
+    numbers, bigints, [null] (as 0) and booleans (as 0 and 1) by their numeric
+    values. So they don't order [undefined] and [1], ["a"] and [1], or [null]
+    and [0]: neither is less than the other. False for strings mixed with other
+    constants, even for ["1"] and [2], which JavaScript orders as numbers, and
+    for an abstract type, whose constants are not known. *)
+
 val type_cannot_contain_undefined : Types.type_expr -> Env.t -> bool
 
 (** Whether a type is an abstract type whose representation the compiler

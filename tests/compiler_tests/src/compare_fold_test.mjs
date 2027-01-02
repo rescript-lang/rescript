@@ -2,12 +2,18 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
+import * as Primitive_int from "@rescript/runtime/lib/es6/Primitive_int.mjs";
 import * as Primitive_float from "@rescript/runtime/lib/es6/Primitive_float.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.mjs";
 
 function id(x) {
   return x;
 }
+
+let Hidden = {
+  missing: undefined,
+  present: 1
+};
 
 Mocha.describe("Compare_fold_test", () => {
   Mocha.test("records", () => {
@@ -20,59 +26,121 @@ Mocha.describe("Compare_fold_test", () => {
     let c = id({
       x: 2
     });
-    Test_utils.eq("File \"compare_fold_test.res\", line 23, characters 7-14", Primitive_object.compare(a, b) === 0, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 24, characters 7-14", Primitive_object.compare(a, c) < 0, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 25, characters 7-14", Primitive_object.compare(c, a) > 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 40, characters 7-14", Primitive_object.compare(a, b) === 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 41, characters 7-14", Primitive_object.compare(a, c) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 42, characters 7-14", Primitive_object.compare(c, a) > 0, true);
   });
   Mocha.test("tuples, arrays and options", () => {
-    Test_utils.eq("File \"compare_fold_test.res\", line 29, characters 7-14", Primitive_object.compare(id([
+    Test_utils.eq("File \"compare_fold_test.res\", line 46, characters 7-14", Primitive_object.compare(id([
       1,
       2
     ]), id([
       1,
       2
     ])) === 0, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 30, characters 7-14", Primitive_object.compare(id([10]), id([9])) < 0, false);
-    Test_utils.eq("File \"compare_fold_test.res\", line 31, characters 7-14", Primitive_object.compare(id(undefined), id(1)) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 47, characters 7-14", Primitive_object.compare(id([10]), id([9])) < 0, false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 48, characters 7-14", Primitive_object.compare(id(undefined), id(1)) < 0, true);
   });
   Mocha.test("NaN", () => {
     let nan = id(NaN);
-    Test_utils.eq("File \"compare_fold_test.res\", line 36, characters 7-14", Primitive_float.compare(nan, id(1.0)) < 0, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 37, characters 7-14", Primitive_float.compare(nan, nan) === 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 53, characters 7-14", Primitive_float.compare(nan, id(1.0)) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 54, characters 7-14", Primitive_float.compare(nan, nan) === 0, true);
   });
   Mocha.test("primitives that fold", () => {
-    Test_utils.eq("File \"compare_fold_test.res\", line 41, characters 7-14", id(1) < id(2), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 42, characters 7-14", id("b") > id("a"), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 43, characters 7-14", id(true) === id(true), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 44, characters 7-14", id(2n) >= id(1n), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 45, characters 7-14", id(1) !== id(1), false);
-    Test_utils.eq("File \"compare_fold_test.res\", line 46, characters 7-14", id(1) <= id(2), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 58, characters 7-14", id(1) < id(2), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 59, characters 7-14", id("b") > id("a"), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 60, characters 7-14", id(true) === id(true), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 61, characters 7-14", id(2n) >= id(1n), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 62, characters 7-14", id(1) !== id(1), false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 63, characters 7-14", id(1) <= id(2), true);
   });
   Mocha.test("constant variants, which fold", () => {
-    Test_utils.eq("File \"compare_fold_test.res\", line 50, characters 7-14", id("A") < id("C"), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 51, characters 7-14", id("B") === id("B"), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 52, characters 7-14", id(2) > id(1), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 53, characters 7-14", id(1) >= id(2), false);
-    Test_utils.eq("File \"compare_fold_test.res\", line 54, characters 7-14", id(null) < id(1), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 55, characters 7-14", id(2) > id(null), true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 56, characters 7-14", id(null) === id(null), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 67, characters 7-14", id("A") < id("C"), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 68, characters 7-14", id("B") === id("B"), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 69, characters 7-14", id(2) > id(1), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 70, characters 7-14", id(1) >= id(2), false);
+  });
+  Mocha.test("constant variants that JS operators don't order, which don't fold", () => {
+    Test_utils.eq("File \"compare_fold_test.res\", line 76, characters 7-14", Primitive_object.compare(id(undefined), id(1)) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 77, characters 7-14", Primitive_object.compare(id(1), id(undefined)) > 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 78, characters 7-14", 0 > Primitive_object.compare(id(undefined), id(1)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 79, characters 7-14", 0 < Primitive_object.compare(id(1), id(undefined)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 80, characters 7-14", Primitive_object.lessthan(id(undefined), id(1)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 81, characters 7-14", Primitive_object.greaterequal(id(1), id(undefined)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 82, characters 7-14", Primitive_object.max(id(undefined), id(1)), 1);
+    Test_utils.eq("File \"compare_fold_test.res\", line 83, characters 7-14", Primitive_object.min(id(1), id(undefined)), undefined);
+    Test_utils.eq("File \"compare_fold_test.res\", line 84, characters 7-14", id(undefined) === id(undefined), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 85, characters 7-14", Primitive_object.compare(id(null), id(0)) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 86, characters 7-14", Primitive_object.compare(id(2), id(null)) > 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 87, characters 7-14", Primitive_object.compare(id(null), id(null)) === 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 88, characters 7-14", Primitive_object.compare(id("a"), id(1)) > 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 89, characters 7-14", Primitive_object.compare(id(1), id("a")) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 90, characters 7-14", Primitive_object.greaterthan(id("a"), id(1)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 91, characters 7-14", Primitive_object.lessthan(id(1), id("a")), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 92, characters 7-14", Primitive_object.greaterthan(id("a"), id(1)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 93, characters 7-14", 0 > Primitive_object.compare(id(undefined), id(1)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 94, characters 7-14", 0 < Primitive_object.compare(id(1), id(undefined)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 95, characters 7-14", Primitive_object.lessthan(id(undefined), id(1)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 97, characters 6-13", [
+      "a",
+      1,
+      "a"
+    ].toSorted((a, b) => {
+      let n = Primitive_object.compare(a, b);
+      if (n < 0) {
+        return -1;
+      } else if (n > 0) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }), [
+      1,
+      "a",
+      "a"
+    ]);
+  });
+  Mocha.test("constant variants that JS operators order by their numeric values", () => {
+    Test_utils.eq("File \"compare_fold_test.res\", line 104, characters 7-14", id(-1) < id(null), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 105, characters 7-14", id(null) < id(true), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 106, characters 7-14", id(true) < id(5n), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 107, characters 7-14", Primitive_int.max(id(5n), id(-1)), 5n);
   });
   Mocha.test("negative int constants", () => {
-    Test_utils.eq("File \"compare_fold_test.res\", line 60, characters 7-14", true, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 61, characters 7-14", false, false);
-    Test_utils.eq("File \"compare_fold_test.res\", line 62, characters 7-14", true, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 63, characters 7-14", true, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 65, characters 7-14", true, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 66, characters 7-14", -1 === id(-1), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 111, characters 7-14", true, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 112, characters 7-14", false, false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 113, characters 7-14", true, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 114, characters 7-14", true, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 116, characters 7-14", true, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 117, characters 7-14", -1 === id(-1), true);
   });
   Mocha.test("floats that are not NaN", () => {
-    Test_utils.eq("File \"compare_fold_test.res\", line 70, characters 7-14", Primitive_float.compare(id(1.5), id(2.5)) < 0, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 71, characters 7-14", Primitive_float.compare(id(2.5), id(2.5)) === 0, true);
-    Test_utils.eq("File \"compare_fold_test.res\", line 72, characters 7-14", Primitive_float.compare(id(-0.5), id(-1.5)) > 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 121, characters 7-14", Primitive_float.compare(id(1.5), id(2.5)) < 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 122, characters 7-14", Primitive_float.compare(id(2.5), id(2.5)) === 0, true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 123, characters 7-14", Primitive_float.compare(id(-0.5), id(-1.5)) > 0, true);
+  });
+  Mocha.test("zero on the left, which folds to the reversed operator", () => {
+    Test_utils.eq("File \"compare_fold_test.res\", line 127, characters 7-14", id(1) < id(2), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 128, characters 7-14", id(1) > id(2), false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 129, characters 7-14", id("b") <= id("a"), false);
+    Test_utils.eq("File \"compare_fold_test.res\", line 130, characters 7-14", id(2n) >= id(2n), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 131, characters 7-14", id(true) === id(true), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 132, characters 7-14", id("A") !== id("C"), true);
+  });
+  Mocha.test("zero on the left of a runtime call", () => {
+    let nan = id(NaN);
+    Test_utils.eq("File \"compare_fold_test.res\", line 137, characters 7-14", 0 > Primitive_float.compare(nan, id(1.0)), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 138, characters 7-14", 0 === Primitive_float.compare(nan, nan), true);
+    Test_utils.eq("File \"compare_fold_test.res\", line 139, characters 7-14", 0 > Primitive_object.compare(id({
+      x: 1
+    }), id({
+      x: 2
+    })), true);
   });
 });
 
 export {
   id,
+  Hidden,
 }
 /*  Not a pure module */

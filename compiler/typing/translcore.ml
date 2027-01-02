@@ -358,10 +358,14 @@ let specialize_comparison
     ({objcomp; intcomp; floatcomp; stringcomp; bigintcomp; boolcomp} :
       specialized) env ty =
   match () with
-  | ()
-    when is_base_type env ty Predef.path_int
-         || maybe_pointer_type env ty = Immediate ->
-    intcomp
+  | () when is_base_type env ty Predef.path_int -> intcomp
+  | () when maybe_pointer_type env ty = Immediate -> (
+    match intcomp with
+    | Pintcomp (Ceq | Cneq) -> intcomp
+    | _ when js_operators_order_constants env ty -> intcomp
+    (* [<], [compare], [min] and the like need the order that the runtime
+       defines for values that JavaScript doesn't order *)
+    | _ -> objcomp)
   | () when is_base_type env ty Predef.path_float -> floatcomp
   | () when is_base_type env ty Predef.path_string -> stringcomp
   | () when is_base_type env ty Predef.path_bigint -> bigintcomp
