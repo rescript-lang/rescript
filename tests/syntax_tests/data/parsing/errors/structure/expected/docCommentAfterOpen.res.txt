@@ -1,0 +1,12 @@
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/docCommentAfterOpen.res:2:6-15
+
+  1 │ // See docCommentAfterDeclarationWord.res
+  2 │ open /** doc */ Foo
+  3 │ 
+
+  At this point, I'm looking for an uppercased name like `Array` or `Math`
+
+open _
+;;Foo[@@res.doc {js| doc |js}]

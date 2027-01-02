@@ -2,6 +2,7 @@ type kind = Parenthesized | Braced of Location.t | Nothing
 
 val expr : Parsetree.expression -> kind
 val starts_with_regexp : Parsetree.expression -> bool
+val starts_with_lident : Parsetree.expression -> bool
 
 (* Unlike [expr], this does not request parentheses for a top-level coercion.
    Use only where the surrounding grammar delimits the expression, such as call

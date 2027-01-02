@@ -1,0 +1,68 @@
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/contextualKeywordDeclarations.res:4:6-9
+
+  2 │ // identifier, a string or a number are misspelled declarations: a varia
+    │ ble is
+  3 │ // never followed by one of these.
+  4 │ open belt
+  5 │ exception foo
+  6 │ external "f": int = "f"
+
+  Did you mean `Belt` instead of `belt`?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/contextualKeywordDeclarations.res:8:8-11
+
+   6 │ external "f": int = "f"
+   7 │ let f = () => {
+   8 │   open belt
+   9 │   1
+  10 │ }
+
+  Did you mean `Belt` instead of `belt`?
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/contextualKeywordDeclarations.res:19:10
+
+  17 │ open @attr Belt
+  18 │ exception @attr E
+  19 │ type rec @attr t = int
+  20 │ 
+  21 │ // Escaped, `of` is a name, not the keyword of `module type of`
+
+  I'm not sure what to parse here when looking at "@".
+
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/contextualKeywordDeclarations.res:22:28-33
+
+  20 │ 
+  21 │ // Escaped, `of` is a name, not the keyword of `module type of`
+  22 │ module type X = module type \"of" Foo
+  23 │ 
+
+  Did you forget a `of` here?
+
+open _
+;;belt
+exception _ 
+;;foo
+external int : [%rescript.typehole ] = "f"
+let f [arity:1]() = {let open _ in belt; 1}
+let x = 1
+external int : [%rescript.typehole ] = "f"
+external attr : f
+;;int = {js|f|js}
+open _
+;;Belt[@@attr ]
+exception _ 
+;;E[@@attr ]
+type _
+;;attr
+;;t = int
+module type X  = module type of struct  end
+;;of
+;;Foo
