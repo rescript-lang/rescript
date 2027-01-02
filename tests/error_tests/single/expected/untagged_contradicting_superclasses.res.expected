@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/untagged_contradicting_superclasses.res[0m:[2m12:19-34[0m
+
+  10 [2m│[0m }
+  11 [2m│[0m 
+  [1;31m12[0m [2m│[0m @unboxed type t = [1;31mNode(Wrong.node)[0m | Element(Dom.element)
+  13 [2m│[0m 
+
+  This untagged variant definition is invalid: The types of its cases contradict each other about cases Node and Element. They make Node a subclass of Element, but also Element a subclass of Node. One of the declarations states a wrong superclass.

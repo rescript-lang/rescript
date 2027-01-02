@@ -1,0 +1,11 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/untagged_contradicting_superclasses_without_case.res[0m:[2m18:38-53[0m
+
+  16 [2m│[0m }
+  17 [2m│[0m 
+  [1;31m18[0m [2m│[0m @unboxed type t = Event(Other.event) [1;31m| Alpha(A.alpha)[0m | Middle(B.middle
+     [2m│[0m [1;31m)[0m
+  19 [2m│[0m 
+
+  This untagged variant definition is invalid: The types of its cases contradict each other about cases Alpha and Middle. They make Alpha a subclass of Middle, but also Middle a subclass of Alpha. One of the declarations states a wrong superclass.

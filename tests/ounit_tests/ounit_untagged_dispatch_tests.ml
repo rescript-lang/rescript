@@ -286,6 +286,68 @@ let suites =
                   (class_ ~module_:"zoo" "Dog" ~ancestors:["Animal"], "dog");
                   (StringType, "string");
                 ] );
+         ( "the chains of all cases order the class checks" >:: fun _ ->
+           "{if (x instanceof Alpha) alpha else if (x instanceof Beta) beta \
+            else base}"
+           =~ plan ~literals:[]
+                ~kinds:
+                  [
+                    class_ "Base";
+                    class_ "Alpha" ~ancestors:["Middle"; "Base"];
+                    class_ "Beta" ~ancestors:["Middle"];
+                  ]
+                []
+                [
+                  (class_ "Base", "base");
+                  (class_ "Alpha" ~ancestors:["Middle"; "Base"], "alpha");
+                  (class_ "Beta" ~ancestors:["Middle"], "beta");
+                ] );
+         ( "a relative module's class is checked before its own superclass"
+         >:: fun _ ->
+           "{if (x instanceof Beta from \"./zoo.js\") beta else if (x \
+            instanceof Middle from \"./zoo.js\") middle else base}"
+           =~
+           let module_ = "./zoo.js" in
+           let base = class_ ~module_ "Base"
+           and middle = class_ ~module_ "Middle" ~ancestors:["Base"]
+           and beta = class_ ~module_ "Beta" ~ancestors:["Middle"; "Base"] in
+           plan ~literals:[] ~kinds:[base; middle; beta] []
+             [(base, "base"); (middle, "middle"); (beta, "beta")] );
+         ( "one relative module's class in two chains can be two classes"
+         >:: fun _ ->
+           (* Base extends one Middle, the other Middle extends Base *)
+           "{if (x instanceof Middle from \"./zoo.js\") middle else base}"
+           =~
+           let middle : R.Instance.class_name =
+             {module_ = Module "./zoo.js"; path = "Middle"}
+           in
+           let base : R.block_type =
+             InstanceType
+               (Class {name = R.Instance.global "Base"; ancestors = [middle]})
+           and middle : R.block_type =
+             InstanceType
+               (Class {name = middle; ancestors = [R.Instance.global "Base"]})
+           in
+           plan ~literals:[] ~kinds:[base; middle] []
+             [(base, "base"); (middle, "middle")] );
+         ( "a superclass does not overtake an unrelated class" >:: fun _ ->
+           "{if (x instanceof Alpha) alpha else if (x instanceof Other) other \
+            else if (x instanceof Middle) middle else base}"
+           =~ plan ~literals:[]
+                ~kinds:
+                  [
+                    class_ "Alpha" ~ancestors:["Middle"; "Base"];
+                    class_ "Base";
+                    class_ "Other";
+                    class_ "Middle" ~ancestors:["Base"];
+                  ]
+                []
+                [
+                  (class_ "Alpha" ~ancestors:["Middle"; "Base"], "alpha");
+                  (class_ "Base", "base");
+                  (class_ "Other", "other");
+                  (class_ "Middle" ~ancestors:["Base"], "middle");
+                ] );
          ( "the last arm of a complete match is not checked" >:: fun _ ->
            "{if (x instanceof Date) date else regexp}"
            =~ plan ~literals:[]

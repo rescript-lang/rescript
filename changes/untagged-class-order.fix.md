@@ -1,0 +1,1 @@
+- Fix a superclass case matching a subclass's values in an untagged variant whose class cases come from declarations that state different superclasses. A variant is now rejected if the declarations make two of its cases each other's subclass; before, it crashed the compiler or could match the wrong case.
