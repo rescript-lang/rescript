@@ -2352,7 +2352,10 @@ let compile output_prefix =
         exp
     | {primitive = Pjs_call {arg_types; ffi} as primitive; args; loc} ->
       compile_primitive_default
-        ~hold:(Lam_compile_external_call.hold_args ffi arg_types)
+        ~hold:
+          (Lam_compile_external_call.hold_args
+             ~read_at:(Option.map fst (Lam_analysis.callee_read primitive))
+             ffi arg_types)
         primitive args loc
     | {
      primitive = Parray_spread;

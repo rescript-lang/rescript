@@ -47,7 +47,9 @@ console.log(5, Primitive_option.unwrapPolyVar(some_arg));
 
 console.log(6, undefined);
 
-console.log(7, Primitive_option.unwrapPolyVar((console.log("trace"), undefined)));
+console.log("trace");
+
+console.log(7, undefined);
 
 function dyn_log3(prim0, prim1, prim2) {
   console.log(prim0.VAL, Primitive_option.unwrapPolyVar(prim1));
