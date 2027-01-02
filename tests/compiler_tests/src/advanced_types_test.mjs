@@ -253,7 +253,7 @@ Mocha.describe("Advanced_types_test", () => {
     Test_utils.eq("File \"advanced_types_test.res\", line 179, characters 7-14", "blue", "blue");
   });
   Mocha.test("private types", () => {
-    Test_utils.eq("File \"advanced_types_test.res\", line 184, characters 20-27", 4, 3 + 1 | 0);
+    Test_utils.eq("File \"advanced_types_test.res\", line 184, characters 20-27", 4, 4);
     Test_utils.eq("File \"advanced_types_test.res\", line 187, characters 7-14", undefined, undefined);
     let n = parse("7");
     let tmp;
