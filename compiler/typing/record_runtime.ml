@@ -26,10 +26,13 @@ let declaration_name (lbl : Types.label_declaration) =
    that starts with an uppercase letter keeps its quotes, [\"Name"], which the
    property doesn't have. The name of an [@as] is a string, so it is taken as it
    is, even if it looks like such an identifier. *)
-let property_name (lbl : Types.label_declaration) =
-  match lbl.ld_runtime_name with
+let js_name ~runtime_name declared_name =
+  match runtime_name with
   | Some name -> name
-  | None -> Ext_ident.unwrap_uppercase_exotic (Ident.name lbl.ld_id)
+  | None -> Ext_ident.unwrap_uppercase_exotic declared_name
+
+let property_name (lbl : Types.label_declaration) =
+  js_name ~runtime_name:lbl.ld_runtime_name (Ident.name lbl.ld_id)
 
 (* A record whose fields have the runtime names "0", "1", ... in declaration
    order is represented as a JavaScript array ([Record_array]). *)
@@ -85,11 +88,14 @@ let check_duplicated_labels (lbls : Parsetree.label_declaration list) =
     else lbls
   in
   let declared_name (lbl : Parsetree.label_declaration) = lbl.pld_name.txt in
+  (* The same name as [property_name] gives after translation *)
   let js_name (lbl : Parsetree.label_declaration) =
-    Ext_ident.unwrap_uppercase_exotic
-      (match lbl.pld_runtime_name with
-      | Some {txt} -> String_literal.string_semantic txt
-      | None -> lbl.pld_name.txt)
+    js_name
+      ~runtime_name:
+        (Option.map
+           (fun {Asttypes.txt} -> String_literal.string_semantic txt)
+           lbl.pld_runtime_name)
+      lbl.pld_name.txt
   in
   match find_collision ~declared_name ~js_name lbls with
   | None -> None

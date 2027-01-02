@@ -672,13 +672,8 @@ let get_cstr_loc_tag (cstr : Types.constructor_declaration) =
    an inline record, or the arguments, which are named [_0], [_1] and so on. *)
 let check_tag_field_conflicts ~tag_name (cstr : Types.constructor_declaration) =
   let constructor_name = Ident.name cstr.cd_id in
-  let effective_tag_name =
-    tag_name
-    |> Option.value ~default:default_tag_name
-    (* The JavaScript printer removes these quotes from every property
-           name, so also from a tag name that contains them *)
-    |> Ext_ident.unwrap_uppercase_exotic
-  in
+  (* A [@tag] name is a string, which the JavaScript printer keeps as it is *)
+  let effective_tag_name = Option.value tag_name ~default:default_tag_name in
   match cstr.cd_args with
   | Cstr_record fields ->
     List.iter

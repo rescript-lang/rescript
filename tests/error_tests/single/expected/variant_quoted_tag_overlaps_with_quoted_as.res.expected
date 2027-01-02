@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_quoted_tag_overlaps_with_quoted_as.res[0m:[2m3:10-38[0m
+
+  1 [2m│[0m // Both the tag and the @as keep their quotes in JavaScript
+  2 [2m│[0m @tag("\\\"Kind\"")
+  [1;31m3[0m [2m│[0m type t = [1;31mA({@as("\\\"Kind\"") x: int})[0m | B(int)
+  4 [2m│[0m 
+
+  Constructor "A": the @tag name "\"Kind"" conflicts with the runtime value of inline record field "x". Use a different @tag name or rename the field.

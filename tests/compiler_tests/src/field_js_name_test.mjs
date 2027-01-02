@@ -16,28 +16,28 @@ let E = /* @__PURE__ */Primitive_exceptions.create("Field_js_name_test.E");
 
 Mocha.describe("Field_js_name_test", () => {
   Mocha.test("a field can take the name another field was renamed from", () => {
-    Test_utils.eq("File \"field_js_name_test.res\", line 31, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 36, characters 7-14", id({
       x: 1,
       Foo: 2
     }), {
       x: 1,
       Foo: 2
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 32, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 37, characters 7-14", id({
       b: 1,
       a: "x"
     }), {
       b: 1,
       a: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 33, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 38, characters 7-14", id({
       d: 1,
       c: "x"
     }), {
       d: 1,
       c: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 34, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 39, characters 7-14", id({
       TAG: "Swapped",
       b: 1,
       a: "x"
@@ -46,7 +46,7 @@ Mocha.describe("Field_js_name_test", () => {
       b: 1,
       a: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 35, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 40, characters 7-14", id({
       g: 1,
       f: 2
     }), {
@@ -54,19 +54,35 @@ Mocha.describe("Field_js_name_test", () => {
       f: 2
     });
   });
+  Mocha.test("an @as or @tag string keeps its quotes", () => {
+    Test_utils.eq("File \"field_js_name_test.res\", line 44, characters 7-14", id({
+      "\\\"Foo\"": 1,
+      Foo: 2
+    }), {
+      "\\\"Foo\"": 1,
+      Foo: 2
+    });
+    Test_utils.eq("File \"field_js_name_test.res\", line 45, characters 7-14", id({
+      "\\\"Kind\"": "QuotedTag",
+      Kind: 1
+    }), {
+      "\\\"Kind\"": "QuotedTag",
+      Kind: 1
+    });
+  });
   Mocha.test("fields with swapped names are read, updated and matched correctly", () => {
     let swapped = id({
       b: 1,
       a: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 40, characters 7-14", [
+    Test_utils.eq("File \"field_js_name_test.res\", line 50, characters 7-14", [
       swapped.b,
       swapped.a
     ], [
       1,
       "x"
     ]);
-    Test_utils.eq("File \"field_js_name_test.res\", line 41, characters 7-14", {
+    Test_utils.eq("File \"field_js_name_test.res\", line 51, characters 7-14", {
       b: 5,
       a: swapped.a
     }, {
@@ -78,7 +94,7 @@ Mocha.describe("Field_js_name_test", () => {
       b: 1,
       a: "x"
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 43, characters 28-35", [
+    Test_utils.eq("File \"field_js_name_test.res\", line 53, characters 28-35", [
       match.b,
       match.a
     ], [
@@ -87,14 +103,14 @@ Mocha.describe("Field_js_name_test", () => {
     ]);
   });
   Mocha.test("the tag can have the name of an argument that no case has", () => {
-    Test_utils.eq("File \"field_js_name_test.res\", line 48, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 58, characters 7-14", id({
       _1: "OneArgument",
       _0: 1
     }), {
       _1: "OneArgument",
       _0: 1
     });
-    Test_utils.eq("File \"field_js_name_test.res\", line 49, characters 7-14", id({
+    Test_utils.eq("File \"field_js_name_test.res\", line 59, characters 7-14", id({
       _1: "Record",
       x: 1
     }), {
@@ -109,7 +125,7 @@ Mocha.describe("Field_js_name_test", () => {
       TAG: 2
     });
     if (match.RE_EXN_ID === X) {
-      Test_utils.eq("File \"field_js_name_test.res\", line 54, characters 22-29", [
+      Test_utils.eq("File \"field_js_name_test.res\", line 64, characters 22-29", [
         match.Error,
         match.TAG
       ], [
@@ -121,7 +137,7 @@ Mocha.describe("Field_js_name_test", () => {
         RE_EXN_ID: "Assert_failure",
         _1: [
           "field_js_name_test.res",
-          55,
+          65,
           11
         ],
         Error: new Error()
@@ -132,13 +148,13 @@ Mocha.describe("Field_js_name_test", () => {
       Error: 1
     });
     if (match$1.RE_EXN_ID === Y) {
-      Test_utils.eq("File \"field_js_name_test.res\", line 58, characters 19-26", match$1.Error, 1);
+      Test_utils.eq("File \"field_js_name_test.res\", line 68, characters 19-26", match$1.Error, 1);
     } else {
       throw {
         RE_EXN_ID: "Assert_failure",
         _1: [
           "field_js_name_test.res",
-          59,
+          69,
           11
         ],
         Error: new Error()
@@ -153,7 +169,7 @@ Mocha.describe("Field_js_name_test", () => {
     } catch (raw_exn) {
       let exn = Primitive_exceptions.internalToException(raw_exn);
       if (exn.RE_EXN_ID === E) {
-        return Test_utils.eq("File \"field_js_name_test.res\", line 62, characters 38-45", [
+        return Test_utils.eq("File \"field_js_name_test.res\", line 72, characters 38-45", [
           exn.error,
           exn.TAG
         ], [
@@ -167,7 +183,7 @@ Mocha.describe("Field_js_name_test", () => {
       RE_EXN_ID: "Assert_failure",
       _1: [
         "field_js_name_test.res",
-        63,
+        73,
         11
       ],
       Error: new Error()

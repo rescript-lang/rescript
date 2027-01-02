@@ -8,6 +8,11 @@ external raw: 'a => 'b = "%identity"
 // a collision but don't have one.
 type renamedAway = {@as("x") \"Foo": int, @as("Foo") y: int}
 
+// An @as or @tag string keeps its quotes in JavaScript. Only a quoted
+// identifier loses them.
+type quotedAs = {@as("\\\"Foo\"") a: int, @as("Foo") b: int}
+@tag("\\\"Kind\"") type quotedTag = QuotedTag({\"Kind": int})
+
 type swapped = {@as("b") a: int, @as("a") b: string}
 type partlySwapped = {@as("d") c: int, @as("c") e: string}
 type swappedInline = Swapped({@as("b") a: int, @as("a") b: string})
@@ -33,6 +38,11 @@ describe(__MODULE__, () => {
     eq(__LOC__, raw(id({c: 1, e: "x"})), {"d": 1, "c": "x"})
     eq(__LOC__, raw(id(Swapped({a: 1, b: "x"}))), {"TAG": "Swapped", "b": 1, "a": "x"})
     eq(__LOC__, raw(id({f: 1, g: 2})), {"g": 1, "f": 2})
+  })
+
+  test("an @as or @tag string keeps its quotes", () => {
+    eq(__LOC__, raw(id(({a: 1, b: 2}: quotedAs))), {"\\\"Foo\"": 1, "Foo": 2})
+    eq(__LOC__, raw(id(QuotedTag({\"Kind": 1}))), {"\\\"Kind\"": "QuotedTag", "Kind": 1})
   })
 
   test("fields with swapped names are read, updated and matched correctly", () => {
