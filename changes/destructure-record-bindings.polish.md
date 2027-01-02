@@ -1,0 +1,1 @@
+- Generate JavaScript destructuring for record parameters and matched payloads that would otherwise need separate field bindings.

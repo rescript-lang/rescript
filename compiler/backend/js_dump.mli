@@ -21,6 +21,7 @@
 (* Authors: Jérôme Vouillon, Hongbo Zhang  *)
 
 val statements :
+  esm:bool ->
   assignable:Set_ident.t ->
   bool ->
   Ext_pp_scope.t ->
