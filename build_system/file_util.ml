@@ -129,7 +129,7 @@ let open_temporary_file directory =
    file-system calls cost more than writing the contents. So the temporary
    file is created once and written and given its permissions through that
    one descriptor. *)
-let write_file_atomic ?(ensure_parent = true) path contents =
+let write_file_atomic ?(ensure_parent = true) ?(forget = true) path contents =
   let directory = Filename.dirname path in
   if ensure_parent then ensure_dir directory;
   let candidate, descriptor = open_temporary_file directory in
@@ -143,7 +143,7 @@ let write_file_atomic ?(ensure_parent = true) path contents =
       raise (Sys_error ("short write to " ^ candidate));
     open_descriptor := None;
     Unix.close descriptor;
-    Build_file_store.forget path;
+    if forget then Build_file_store.forget path;
     Sys.rename candidate path
   with exn ->
     let backtrace = Printexc.get_raw_backtrace () in
