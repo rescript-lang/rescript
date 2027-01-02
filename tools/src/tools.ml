@@ -443,7 +443,7 @@ let extract_docs ~entry_point_file ~debug =
         let root_path = full.package.root_path in
         let open Shared_types in
         let env = Query_env.from_file file in
-        let rec extract_docs_for_module ?(module_path = [env.file.module_name])
+        let rec extract_docs_for_module ~env ?(module_path = [file.module_name])
             (structure : Module.structure) =
           let values_seen = ref String_set.empty in
           {
@@ -474,131 +474,180 @@ let extract_docs ~entry_point_file ~debug =
                     }
                   in
                   let source = get_source ~root_path item.loc in
-                  match functor_kind item.kind with
-                  | Value typ ->
-                    Some
-                      (Value
-                         {
-                           id = module_path |> make_id ~identifier:item.name;
-                           docstring = item.docstring |> List.map String.trim;
-                           signature =
-                             "let " ^ item.name ^ ": "
-                             ^ Shared.type_to_string typ;
-                           name = item.name;
-                           deprecated = item.deprecated;
-                           detail = value_detail typ;
-                           source;
-                         })
-                  | Type (typ, _) ->
-                    Some
-                      (Type
-                         {
-                           id = module_path |> make_id ~identifier:item.name;
-                           docstring = item.docstring |> List.map String.trim;
-                           signature =
-                             typ.decl |> Shared.decl_to_string item.name;
-                           name = item.name;
-                           deprecated = item.deprecated;
-                           detail = type_detail typ ~full ~env ~state;
-                           source;
-                         })
-                  | Module {type_ = Ident p; is_module_type = false} ->
-                    (* module Whatever = OtherModule *)
-                    let alias_to_module = p |> path_ident_to_string in
-                    let id =
-                      (module_path |> List.rev |> List.hd) ^ "." ^ item.name
-                    in
-                    let items, internal_docstrings =
+                  let rec doc_of_kind (kind : Module.kind) =
+                    match kind with
+                    | Module {type_ = Applied _ as applied} -> (
+                      (* module Whatever = F(X): the members of F's body, with
+                       the application's types. Inside another application's
+                       body, its paths are the body's, and the outer
+                       application's types win, as in
+                       [module_item_to_structure_env]'s [Ident] case. *)
                       match
-                        Process_cmt.file_for_module ~package:full.package ~state
-                          alias_to_module
+                        Completion_back_end.module_item_to_structure_env
+                          ~env:(Query_env.without_applied env)
+                          ~state ~package:full.package ~name:item.name applied
+                        |> Option.map (fun (entered, m) ->
+                            ( Query_env.set_applied_if_some entered
+                                (Applied.member_module env item.name),
+                              m ))
                       with
-                      | None -> ([], [])
-                      | Some file ->
+                      | Some (({applied = Some {signature}} as env), m) ->
+                        (* Nested members are declared in the body, so they
+                         resolve in the env entered into it. *)
+                        let module_path = item.name :: module_path in
                         let docs =
-                          extract_docs_for_module ~module_path:[id]
-                            file.structure
+                          extract_docs_for_module ~env ~module_path
+                            {
+                              m with
+                              name = item.name;
+                              items =
+                                m.items
+                                |> List.map (Applied.module_item signature);
+                            }
                         in
-                        (docs.items, docs.docstring)
-                    in
-                    Some
-                      (ModuleAlias
-                         {
-                           id;
-                           name = item.name;
-                           source;
-                           items;
-                           docstring =
-                             item.docstring @ internal_docstrings
-                             |> List.map String.trim;
-                         })
-                  | Module {type_ = Structure m; is_module_type = false} ->
-                    (* module Whatever = {} in res or module Whatever: {} in resi. *)
-                    let module_path = m.name :: module_path in
-                    let docs = extract_docs_for_module ~module_path m in
-                    Some
-                      (Module
-                         {
-                           id = module_path |> List.rev |> ident;
-                           name = m.name;
-                           moduletypeid = None;
-                           docstring = item.docstring @ m.docstring;
-                           deprecated = item.deprecated;
-                           source;
-                           items = docs.items;
-                         })
-                  | Module {type_ = Structure m; is_module_type = true} ->
-                    (* module type Whatever = {} *)
-                    let module_path = m.name :: module_path in
-                    let docs = extract_docs_for_module ~module_path m in
-                    Some
-                      (ModuleType
-                         {
-                           id = module_path |> List.rev |> ident;
-                           name = m.name;
-                           docstring = item.docstring @ m.docstring;
-                           deprecated = item.deprecated;
-                           source;
-                           items = docs.items;
-                         })
-                  | Module
-                      {
-                        type_ = Constraint (Structure _impl, Structure interface);
-                      } ->
-                    (* module Whatever: { <interface> } = { <impl> }. Prefer the interface. *)
-                    Some
-                      (Module
-                         (extract_docs_for_module
-                            ~module_path:(interface.name :: module_path)
-                            interface))
-                  | Module {type_ = Constraint (Structure m, Ident p)} ->
-                    (* module M: T = { <impl> }. Print M *)
-                    let docs =
-                      extract_docs_for_module
-                        ~module_path:(m.name :: module_path) m
-                    in
-                    let ident_module_path = p |> Path.head |> Ident.name in
+                        Some
+                          (Module
+                             {
+                               id = module_path |> List.rev |> ident;
+                               name = item.name;
+                               moduletypeid = None;
+                               docstring = item.docstring @ m.docstring;
+                               deprecated = item.deprecated;
+                               source;
+                               items = docs.items;
+                             })
+                      | Some ({applied = None}, _) | None ->
+                        (* Without the application's members, list it as
+                         the functor it applies. *)
+                        doc_of_kind (functor_kind kind))
+                    | Value typ ->
+                      Some
+                        (Value
+                           {
+                             id = module_path |> make_id ~identifier:item.name;
+                             docstring = item.docstring |> List.map String.trim;
+                             signature =
+                               "let " ^ item.name ^ ": "
+                               ^ Shared.type_to_string typ;
+                             name = item.name;
+                             deprecated = item.deprecated;
+                             detail = value_detail typ;
+                             source;
+                           })
+                    | Type (typ, _) ->
+                      Some
+                        (Type
+                           {
+                             id = module_path |> make_id ~identifier:item.name;
+                             docstring = item.docstring |> List.map String.trim;
+                             signature =
+                               typ.decl |> Shared.decl_to_string item.name;
+                             name = item.name;
+                             deprecated = item.deprecated;
+                             detail = type_detail typ ~full ~env ~state;
+                             source;
+                           })
+                    | Module {type_ = Ident p; is_module_type = false} ->
+                      (* module Whatever = OtherModule *)
+                      let alias_to_module = p |> path_ident_to_string in
+                      let id =
+                        (module_path |> List.rev |> List.hd) ^ "." ^ item.name
+                      in
+                      let items, internal_docstrings =
+                        match
+                          Process_cmt.file_for_module ~package:full.package
+                            ~state alias_to_module
+                        with
+                        | None -> ([], [])
+                        | Some file ->
+                          let docs =
+                            extract_docs_for_module
+                              ~env:(Query_env.from_file file) ~module_path:[id]
+                              file.structure
+                          in
+                          (docs.items, docs.docstring)
+                      in
+                      Some
+                        (ModuleAlias
+                           {
+                             id;
+                             name = item.name;
+                             source;
+                             items;
+                             docstring =
+                               item.docstring @ internal_docstrings
+                               |> List.map String.trim;
+                           })
+                    | Module {type_ = Structure m; is_module_type = false} ->
+                      (* module Whatever = {} in res or module Whatever: {} in resi. *)
+                      let module_path = m.name :: module_path in
+                      let docs = extract_docs_for_module ~env ~module_path m in
+                      Some
+                        (Module
+                           {
+                             id = module_path |> List.rev |> ident;
+                             name = m.name;
+                             moduletypeid = None;
+                             docstring = item.docstring @ m.docstring;
+                             deprecated = item.deprecated;
+                             source;
+                             items = docs.items;
+                           })
+                    | Module {type_ = Structure m; is_module_type = true} ->
+                      (* module type Whatever = {} *)
+                      let module_path = m.name :: module_path in
+                      let docs = extract_docs_for_module ~env ~module_path m in
+                      Some
+                        (ModuleType
+                           {
+                             id = module_path |> List.rev |> ident;
+                             name = m.name;
+                             docstring = item.docstring @ m.docstring;
+                             deprecated = item.deprecated;
+                             source;
+                             items = docs.items;
+                           })
+                    | Module
+                        {
+                          type_ =
+                            Constraint (Structure _impl, Structure interface);
+                        } ->
+                      (* module Whatever: { <interface> } = { <impl> }. Prefer the interface. *)
+                      Some
+                        (Module
+                           (extract_docs_for_module ~env
+                              ~module_path:(interface.name :: module_path)
+                              interface))
+                    | Module {type_ = Constraint (Structure m, Ident p)} ->
+                      (* module M: T = { <impl> }. Print M *)
+                      let docs =
+                        extract_docs_for_module ~env
+                          ~module_path:(m.name :: module_path) m
+                      in
+                      let ident_module_path = p |> Path.head |> Ident.name in
 
-                    let module_type_id_path =
-                      match
-                        Process_cmt.file_for_module ~package:full.package ~state
-                          ident_module_path
-                        |> Option.is_none
-                      with
-                      | false -> []
-                      | true -> [module_path |> List.rev |> List.hd]
-                    in
+                      let module_type_id_path =
+                        match
+                          Process_cmt.file_for_module ~package:full.package
+                            ~state ident_module_path
+                          |> Option.is_none
+                        with
+                        | false -> []
+                        | true -> [module_path |> List.rev |> List.hd]
+                      in
 
-                    Some
-                      (Module
-                         {
-                           docs with
-                           moduletypeid =
-                             Some
-                               (make_id ~identifier:(Path.name p)
-                                  module_type_id_path);
-                         })
-                  | _ -> None)
+                      Some
+                        (Module
+                           {
+                             docs with
+                             moduletypeid =
+                               Some
+                                 (make_id ~identifier:(Path.name p)
+                                    module_type_id_path);
+                           })
+                    | _ -> None
+                  in
+                  doc_of_kind item.kind)
               (* Filter out shadowed bindings by keeping only the last value associated with an id *)
               |> List.rev
               |> List.filter_map (fun (doc_item : doc_item) ->
@@ -612,7 +661,7 @@ let extract_docs ~entry_point_file ~debug =
               |> List.rev;
           }
         in
-        let docs = extract_docs_for_module structure in
+        let docs = extract_docs_for_module ~env structure in
         Ok
           (stringify_docs_for_module ~original_env:env docs
           |> Yojson.Safe.pretty_to_string))
