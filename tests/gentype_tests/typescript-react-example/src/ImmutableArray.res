@@ -22,7 +22,7 @@ module Array = {
 
   let size = a => Array.size(a->fromT)
 
-  let get = (a, x) => (a->fromT)[x]
+  let get = (a, x) => Array.get(a->fromT, x)
 
   let getExn = (a, x) => Array.getExn(a->fromT, x)
 

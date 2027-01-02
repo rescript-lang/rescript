@@ -1,11 +1,11 @@
 open Parsetree
 
-let to_call ?(function_attrs = []) e =
+let to_call ?(module_name = "Stdlib_Array") ?(function_attrs = []) e =
   let call ~brackets_loc name args =
     let funct =
       Ast_helper.Exp.ident ~loc:brackets_loc ~attrs:function_attrs
         (Location.mkloc
-           (Longident.Ldot (Longident.Lident "Array", name))
+           (Longident.Ldot (Longident.Lident module_name, name))
            brackets_loc)
     in
     Ast_helper.Exp.apply ~loc:e.pexp_loc ~attrs:e.pexp_attributes funct

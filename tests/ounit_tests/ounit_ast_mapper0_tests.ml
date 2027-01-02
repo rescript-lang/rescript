@@ -2543,6 +2543,24 @@ let test_array_access_through_ast0 _ =
       (* Calls written by hand stay calls *)
       ("Array.get(xs, 0)", ("get", []));
       ("Array.set(xs, 0, 1)", ("set", []));
+    ];
+  (* A PPX changed the marked call: it stays a call *)
+  let changed_call ?(attrs = []) args =
+    let expr0 e = map_expr_to0 (parse e) in
+    Ast_helper0.Exp.apply ~loc
+      (Ast_helper0.Exp.ident ~loc
+         ~attrs:(attr "res.arrayAccess" (Parsetree0.PStr []) :: attrs)
+         (located_string (Longident.Ldot (Lident "Array", "get"))))
+      (List.map (fun arg -> (Asttypes.Noloc.Nolabel, expr0 arg)) args)
+  in
+  List.iter
+    (fun call ->
+      match (map_expr0 call).pexp_desc with
+      | Pexp_apply _ -> ()
+      | _ -> assert_failure "Expected a call of Array.get")
+    [
+      changed_call ~attrs:[attr "other" (Parsetree0.PStr [])] ["xs"; "0"];
+      changed_call ["xs"; "0"; "1"];
     ]
 
 let test_removed_regexp_extension _ =

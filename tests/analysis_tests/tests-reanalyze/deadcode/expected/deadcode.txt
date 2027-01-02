@@ -3255,11 +3255,11 @@
   M.test is never used
 
   Warning Dead Value
-  TestImmutableArray.res:12:1-54
+  TestImmutableArray.res:12:1-65
   testBeltArrayGet is never used
 
   Warning Dead Value
-  TestImmutableArray.res:17:1-58
+  TestImmutableArray.res:17:1-68
   testBeltArraySet is never used
 
   Warning Dead Value
