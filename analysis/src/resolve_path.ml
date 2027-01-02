@@ -33,7 +33,8 @@ let rec make_path ~(env : Query_env.t) module_path =
       let _stamp, name, path = join_paths module_path [] in
       match
         find_in_module ~env:applied.root_env ~name:applied.root_name
-          (Module.Applied (applied.root_functor, applied.root_signature))
+          (Module.Applied
+             (applied.root_functor, Mty_signature applied.root_signature))
           (prefix @ (name :: path))
       with
       | None -> NotFound
@@ -85,7 +86,7 @@ and find_in_module ~(env : Query_env.t) ~name module_ path =
   | Structure structure ->
     resolve_path_inner ~env:(Query_env.enter_structure env structure) ~path
   | Constraint (_, module1) -> find_in_module ~env ~name module1 path
-  | Applied (functor_, signature) -> (
+  | Applied (functor_, Mty_signature signature) -> (
     (* The member is declared in the functor's body; its types are those of
        the application. A nested application's signature gives way to this
        one, which has this argument too. *)
@@ -100,6 +101,9 @@ and find_in_module ~(env : Query_env.t) ~name module_ path =
     | Some (`Global (module_name, full_path, applied)) ->
       Some (`Global (module_name, full_path, outer applied))
     | None -> None)
+  | Applied (functor_, (Mty_functor _ | Mty_ident _ | Mty_alias _)) ->
+    (* A partial application is the functor it applies. *)
+    find_in_module ~env ~name functor_ path
   | Ident module_path -> (
     let stamp, module_name, full_path = join_paths module_path path in
     if stamp = 0 then Some (`Global (module_name, full_path, None))

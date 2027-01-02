@@ -2,7 +2,30 @@ open Shared_types
 
 module String_set = Set.Make (String)
 
-let show_module_top_level ~docstring ~is_type ~name
+(* A functor parameter's module type, on one line. *)
+let rec module_type_to_string (mty : Types.module_type) =
+  match mty with
+  | Mty_ident path | Mty_alias (_, path) -> Printtyp.string_of_path path
+  | Mty_signature signature ->
+    let items =
+      Printtyp.tree_of_signature signature
+      |> List.map (fun item ->
+          Res_outcome_printer.print_out_sig_item_doc item
+          |> Res_doc.to_string ~width:Res_printer.default_print_width)
+    in
+    "{" ^ String.concat "; " items ^ "}"
+  | Mty_functor (ident, arg, result) ->
+    "(" ^ functor_param (ident, arg) ^ ") => " ^ module_type_to_string result
+
+(* A functor parameter, such as [O: Ord]; a generative functor's [*]
+   parameter shows as [()]. *)
+and functor_param ((ident, mty) : Ident.t * Types.module_type option) =
+  match (Ident.name ident, mty) with
+  | "*", _ -> "()"
+  | name, None -> name
+  | name, Some mty -> name ^ ": " ^ module_type_to_string mty
+
+let show_module_top_level ?(functor_params = []) ~docstring ~is_type ~name
     (top_level : Module.item list) =
   let contents =
     top_level
@@ -22,6 +45,10 @@ let show_module_top_level ~docstring ~is_type ~name
     Markdown.code_block
       ("module "
       ^ (if is_type then "type " ^ name ^ " = " else name ^ ": ")
+      ^ (match List.map functor_param functor_params with
+        | [] -> ""
+        | ["()"] -> "() => "
+        | params -> "(" ^ String.concat ", " params ^ ") => ")
       ^ "{" ^ "\n" ^ contents ^ "\n}")
   in
   let doc =
@@ -34,36 +61,46 @@ let show_module_top_level ~docstring ~is_type ~name
   in
   Some (doc ^ full)
 
-(* [applied] is the signature of the functor application the module is the
+(* [applied] is the module type of the functor application the module is the
    body of, whose types are shown. *)
 let rec show_module ?applied ~state ~docstring ~(file : File.t) ~package ~name
     (declared : Module.t Declared.t option) =
   match declared with
   | None ->
     show_module_top_level ~docstring ~is_type:false ~name file.structure.items
-  | Some {item = Structure {items}; module_path} ->
+  | Some {item = Structure {items; functor_params}; module_path} ->
     let is_type =
-      match module_path with
-      | ExportedModule {is_type} -> is_type
-      | _ -> false
+      match (applied, module_path) with
+      (* An application is a module, also when its type is a named module
+         type. *)
+      | Some _, _ -> false
+      | None, ExportedModule {is_type} -> is_type
+      | None, _ -> false
     in
-    let items =
+    (* An application shows the parameters it still takes, if any, and its
+       own types. *)
+    let functor_params, items =
       match applied with
-      | Some signature -> items |> List.map (Applied.module_item signature)
-      | None -> items
+      | None -> (functor_params, items)
+      | Some mty -> (
+        match Process_cmt.applied_functor_params mty with
+        | params, Some signature ->
+          (params, items |> List.map (Applied.module_item signature))
+        | params, None -> (params, items))
     in
-    show_module_top_level ~docstring ~is_type ~name items
+    show_module_top_level ~functor_params ~docstring ~is_type ~name items
   | Some ({item = Constraint (_moduleItem, module_type_item)} as declared) ->
     (* show the interface *)
     show_module ?applied ~state ~docstring ~file ~name ~package
       (Some {declared with item = module_type_item})
-  | Some ({item = Applied (functor_, signature)} as declared) ->
-    let applied = Some (Option.value applied ~default:signature) in
+  | Some ({item = Applied (functor_, mty)} as declared) ->
+    let applied = Some (Option.value applied ~default:mty) in
     show_module ?applied ~state ~docstring ~file ~name ~package
       (Some {declared with item = functor_})
   | Some ({item = Ident path} as declared) -> (
     match
-      References.resolve_module_reference ~state ~file ~package declared
+      References.resolve_module_reference ~through_applications:false ~state
+        ~file ~package declared
     with
     | None -> Some ("Unable to resolve module reference " ^ Path.name path)
     | Some (file, declared) ->
@@ -277,7 +314,10 @@ let show_declared_module ~state ~file ~package (md : Module.t Declared.t) =
     show_module ~state ~docstring:md.docstring ~name:md.name.txt ~file ~package
       (Some md)
   | Ident _ | Structure _ | Constraint _ -> (
-    match References.resolve_module_reference ~state ~file ~package md with
+    match
+      References.resolve_module_reference ~through_applications:false ~state
+        ~file ~package md
+    with
     | None -> None
     | Some (file, declared) ->
       let name, docstring =

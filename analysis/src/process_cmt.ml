@@ -51,6 +51,30 @@ let add_signature_declared ~(name : string Location.loc) ~extent ~stamp
     add_declared ~name ~extent ~stamp ~env ~item:(item ()) attributes
       add_exported add_stamp
 
+(* The result [m] of a functor with the parameter [ident] of module type
+   [arg]. *)
+let rec add_functor_param ~ident ~arg (m : Module.t) : Module.t =
+  match m with
+  | Structure s ->
+    Structure {s with functor_params = (ident, arg) :: s.functor_params}
+  | Constraint (m1, m2) ->
+    Constraint
+      (add_functor_param ~ident ~arg m1, add_functor_param ~ident ~arg m2)
+  | Applied (m, mty) ->
+    (* The parameter goes before those the application still takes. *)
+    Applied (m, Mty_functor (ident, arg, mty))
+  | Ident _ -> m
+
+(* The parameters that the result [mty] of a functor application still
+   takes, and its signature. *)
+let rec applied_functor_params (mty : Types.module_type) =
+  match mty with
+  | Mty_functor (id, arg, result) ->
+    let params, signature = applied_functor_params result in
+    ((id, arg) :: params, signature)
+  | Mty_signature signature -> ([], Some signature)
+  | Mty_ident _ | Mty_alias _ -> ([], None)
+
 let rec for_type_signature_item ~(env : Shared_types.Env.t)
     ~(exported : Exported.t) (item : Types.signature_item) =
   match item with
@@ -174,7 +198,14 @@ and for_type_signature ~name ~env signature =
       (fun item items -> for_type_signature_item ~env ~exported item @ items)
       signature []
   in
-  {Module.name; docstring = []; exported; items; deprecated = None}
+  {
+    Module.name;
+    docstring = [];
+    exported;
+    items;
+    deprecated = None;
+    functor_params = [];
+  }
 
 and for_type_module ~name ~env module_type =
   match module_type with
@@ -182,8 +213,9 @@ and for_type_module ~name ~env module_type =
   | Mty_alias (_ (* 402 *), path) -> Ident path
   | Mty_signature signature ->
     Structure (for_type_signature ~name ~env signature)
-  | Mty_functor (_argIdent, _argType, result_type) ->
+  | Mty_functor (arg_ident, arg_type, result_type) ->
     for_type_module ~name ~env result_type
+    |> add_functor_param ~ident:arg_ident ~arg:arg_type
 
 let rec get_module_path mod_desc =
   match mod_desc with
@@ -429,7 +461,15 @@ and for_module_type ~name ~env (module_type : Typedtree.module_type) =
         (fun item items -> for_signature_item ~env ~exported item @ items)
         signature.sig_items []
     in
-    Structure {Module.name; docstring = []; exported; items; deprecated = None}
+    Structure
+      {
+        Module.name;
+        docstring = [];
+        exported;
+        items;
+        deprecated = None;
+        functor_params = [];
+      }
   | Tmty_ident _ | Tmty_alias _ | Tmty_functor _ | Tmty_with _ | Tmty_typeof _
     ->
     for_type_module ~name ~env module_type.mty_type
@@ -475,7 +515,7 @@ let for_signature ~name ~env sig_items =
   in
   let docstring = attrs_to_docstring attributes in
   let deprecated = Process_attributes.find_deprecated_attribute attributes in
-  {Module.name; docstring; exported; items; deprecated}
+  {Module.name; docstring; exported; items; deprecated; functor_params = []}
 
 let rec for_structure_item ~(env : Shared_types.Env.t) ~(exported : Exported.t)
     item =
@@ -688,14 +728,29 @@ and for_module ~env ({mod_desc; mod_type} : Typedtree.module_expr) module_name =
       in
       Stamps.add_module env.stamps stamp declared);
     for_module ~env result_expr module_name
+    |> add_functor_param ~ident
+         ~arg:
+           (Option.map
+              (fun (t : Typedtree.module_type) -> t.mty_type)
+              maybe_type)
   | Tmod_apply (functor_, _arg, _coercion) -> (
-    let functor_kind = for_module ~env functor_ module_name in
+    (* [F(X, Y)] is [F(X)(Y)]: the application of [F] with the module type of
+       the last one. *)
+    let functor_kind =
+      match for_module ~env functor_ module_name with
+      | Applied (functor_kind, Mty_functor _) -> functor_kind
+      | functor_kind -> functor_kind
+    in
     match mod_type with
-    | Mty_signature signature when not (Applied.names_application signature) ->
-      Applied (functor_kind, signature)
+    | (Mty_signature _ | Mty_functor _)
+      when not
+             (match applied_functor_params mod_type with
+             | _, Some signature -> Applied.names_application signature
+             | _, None -> false) ->
+      Applied (functor_kind, mod_type)
     (* Paths through applications in the signature cannot be resolved; the
        members keep the body's types, as for a partial application. *)
-    | Mty_signature _ | Mty_ident _ | Mty_alias _ | Mty_functor _ ->
+    | Mty_signature _ | Mty_functor _ | Mty_ident _ | Mty_alias _ ->
       functor_kind)
   | Tmod_unpack (_expr, module_type) ->
     let env = env |> Env.add_module ~name:module_name in
@@ -760,7 +815,7 @@ and for_structure ~name ~env str_items =
   in
   let docstring = attrs_to_docstring attributes in
   let deprecated = Process_attributes.find_deprecated_attribute attributes in
-  {Module.name; docstring; exported; items; deprecated}
+  {Module.name; docstring; exported; items; deprecated; functor_params = []}
 
 let file_for_cmt_infos ~module_name ~uri
     ({cmt_modname; cmt_annots} : Cmt_format.cmt_infos) =

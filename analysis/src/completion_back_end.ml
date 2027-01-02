@@ -192,12 +192,15 @@ let rec module_item_to_structure_env ~(env : Query_env.t) ~state ~package ~name
     Some (Query_env.enter_structure env structure, structure)
   | Module.Constraint (_, module_type) ->
     module_item_to_structure_env ~state ~env ~package ~name module_type
-  | Module.Applied (functor_, signature) ->
+  | Module.Applied (functor_, Mty_signature signature) ->
     module_item_to_structure_env ~state ~env ~package ~name functor_
     |> Option.map (fun (entered, structure) ->
         ( Query_env.set_applied_if_some entered
             (Some (Applied.root ~env ~name functor_ signature)),
           structure ))
+  | Module.Applied (functor_, (Mty_functor _ | Mty_ident _ | Mty_alias _)) ->
+    (* A partial application is the functor it applies. *)
+    module_item_to_structure_env ~state ~env ~package ~name functor_
   | Module.Ident p -> (
     match
       Resolve_path.resolve_module_from_compiler_path ~state ~env ~package p
