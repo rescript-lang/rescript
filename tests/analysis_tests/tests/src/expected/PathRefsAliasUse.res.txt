@@ -1,0 +1,47 @@
+Rename src/PathRefsAliasUse.res 0:24 y
+[
+  {
+    "edits": [
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 26, "line": 2 },
+          "start": { "character": 25, "line": 2 }
+        }
+      },
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 25, "line": 0 },
+          "start": { "character": 24, "line": 0 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///PathRefsAliasUse.res", "version": 0 }
+  },
+  {
+    "edits": [
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 5, "line": 0 },
+          "start": { "character": 4, "line": 0 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///PathRefsAliasLib.res", "version": 0 }
+  },
+  {
+    "edits": [
+      {
+        "newText": "y",
+        "range": {
+          "end": { "character": 7, "line": 2 },
+          "start": { "character": 6, "line": 2 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///PathRefsAlias.resi", "version": 0 }
+  }
+]
+

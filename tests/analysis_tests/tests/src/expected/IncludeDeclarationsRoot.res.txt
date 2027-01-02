@@ -1,0 +1,48 @@
+References src/IncludeDeclarationsRoot.res 4:16
+[
+  {
+    "range": {
+      "end": { "character": 33, "line": 0 },
+      "start": { "character": 32, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 40, "line": 4 },
+      "start": { "character": 39, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsRootUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 5, "line": 0 },
+      "start": { "character": 4, "line": 0 }
+    },
+    "uri": "file:///IncludeDeclarationsRootLib.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 4 },
+      "start": { "character": 16, "line": 4 }
+    },
+    "uri": "file:///IncludeDeclarationsRoot.res"
+  },
+  {
+    "range": {
+      "end": { "character": 17, "line": 7 },
+      "start": { "character": 16, "line": 7 }
+    },
+    "uri": "file:///IncludeDeclarationsRoot.res"
+  }
+]
+
+Definition src/IncludeDeclarationsRoot.res 7:9
+{
+  "range": {
+    "end": { "character": 13, "line": 3 },
+    "start": { "character": 7, "line": 3 }
+  },
+  "uri": "file:///IncludeDeclarationsRoot.res"
+}
+

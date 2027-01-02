@@ -9,6 +9,20 @@ References src/PathRefsIntf.res 4:6
   },
   {
     "range": {
+      "end": { "character": 24, "line": 2 },
+      "start": { "character": 23, "line": 2 }
+    },
+    "uri": "file:///PathRefsIntfUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 7, "line": 7 },
+      "start": { "character": 6, "line": 7 }
+    },
+    "uri": "file:///PathRefsIntf.resi"
+  },
+  {
+    "range": {
       "end": { "character": 7, "line": 1 },
       "start": { "character": 6, "line": 1 }
     },
