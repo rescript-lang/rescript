@@ -150,7 +150,8 @@ module FirstNested = {
 
 let attributes = i => {
   Console.log("before")
-  @attr /a/[i](_, "a")
+  @attr
+  /a/[i](_, "a")
   @attr
   /a/[i].foo()
   @attr

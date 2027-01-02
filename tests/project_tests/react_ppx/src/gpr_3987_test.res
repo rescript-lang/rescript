@@ -49,3 +49,24 @@ module Gpr3987ReproError = {
 }
 
 let _ = <Gpr3987ReproError value="test" onChange={(_, _) => ()} />
+
+/* A call with a placeholder is a function as well */
+module PlaceholderComponent = {
+  type props = {value: string}
+  let render = (props, suffix) => React.string(props.value ++ suffix)
+
+  @react.componentWithProps
+  let make = render(_, "!")
+}
+
+let _ = <PlaceholderComponent value="test" />
+
+/* As a component wrapper, it takes the ref as its second parameter */
+module PlaceholderForwardRef = {
+  let render = (ref, suffix) => React.string(ref->Nullable.isNullable ? suffix : "ref")
+
+  @react.component
+  let make = React.forwardRef(render(_, "!"))
+}
+
+let _ = <PlaceholderForwardRef />

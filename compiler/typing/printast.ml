@@ -322,6 +322,11 @@ and expression i ppf x =
     expression i ppf e;
     list i label_x_expression ppf l;
     line i ppf "transformed_jsx: %b\n" transformed_jsx
+  | Pexp_placeholder_apply {funct; args; partial} ->
+    line i ppf "Pexp_placeholder_apply\n";
+    if partial then line i ppf "partial\n";
+    expression i ppf funct;
+    list i label_x_placeholder_arg ppf args
   | Pexp_match (e, l) ->
     line i ppf "Pexp_match\n";
     expression i ppf e;
@@ -875,6 +880,14 @@ and label_x_expression i ppf (l, e) =
   line i ppf "<arg>\n";
   arg_label_loc i ppf l;
   expression (i + 1) ppf e
+
+and label_x_placeholder_arg i ppf (l, arg) =
+  match arg with
+  | Parg_value e -> label_x_expression i ppf (l, e)
+  | Parg_placeholder loc ->
+    line i ppf "<arg>\n";
+    arg_label_loc i ppf l;
+    line (i + 1) ppf "Parg_placeholder %a\n" fmt_location loc
 
 and label_x_bool_x_core_type_list i ppf x =
   match x with

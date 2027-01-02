@@ -443,6 +443,28 @@ let is_function_expression expression =
   | Ok _ -> true
   | Error _ -> false
 
+(* A component written as a call with a placeholder, as in
+   React.forwardRef(render(_, _)), is the function the call stands for. Lower it
+   once, through the same wrappers as [find_function_expression], so that every
+   path below sees the [Pexp_fun] it used to get from the parser. *)
+let rec lower_placeholder_apply expression =
+  let with_desc pexp_desc = {expression with pexp_desc} in
+  match expression.pexp_desc with
+  | Pexp_placeholder_apply _ -> Ast_placeholder_apply.to_function expression
+  | Pexp_braces braces ->
+    with_desc
+      (Pexp_braces {braces with expr = lower_placeholder_apply braces.expr})
+  | Pexp_constraint (inner, typ) ->
+    with_desc (Pexp_constraint (lower_placeholder_apply inner, typ))
+  | Pexp_let (rec_flag, bindings, body) ->
+    with_desc (Pexp_let (rec_flag, bindings, lower_placeholder_apply body))
+  | Pexp_sequence (first, body) ->
+    with_desc (Pexp_sequence (first, lower_placeholder_apply body))
+  | Pexp_apply ({args = [(Nolabel, inner)]} as apply) ->
+    with_desc
+      (Pexp_apply {apply with args = [(Nolabel, lower_placeholder_apply inner)]})
+  | _ -> expression
+
 let modified_binding_old binding =
   (* TODO: there is a long-tail of unsupported features inside of blocks - Pexp_letmodule , Pexp_letexception , Pexp_ifthenelse *)
   match find_function_expression ~through_application:true binding.pvb_expr with
@@ -612,7 +634,12 @@ let map_binding ~config ~empty_loc ~pstr_loc ~file_name binding =
     Jsx_common.take_component_with_props_payload binding.pvb_jsx_component
       binding.pvb_attributes
   in
-  let binding = {binding with pvb_jsx_component; pvb_attributes} in
+  let pvb_expr =
+    match pvb_jsx_component with
+    | Some _ -> lower_placeholder_apply binding.pvb_expr
+    | None -> binding.pvb_expr
+  in
+  let binding = {binding with pvb_jsx_component; pvb_attributes; pvb_expr} in
   Jsx_common.reject_leftover_component_attrs binding.pvb_attributes;
   match binding.pvb_jsx_component with
   | Some {pjc_kind = Pjc_labelled core_type_of_attr} ->

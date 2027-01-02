@@ -82,3 +82,53 @@ a->map2(_, fn)
 a->map2(fn)
 
 a->f(_, _, b)
+
+// partial application
+let x = f(_, 1, ...)
+let x = a->f(_, 1, ...)
+let x = a->f(b, _, ...)
+
+// in a pipe, only a redundant first _ can go
+let x = a->f(_, b)
+let x = a->f(_, _, b)
+let x = a->f(~l=_, b)
+let x = a->f(_)
+let x = a->f(~l=_)
+let x = a->f(/* c */ _, b)
+
+// without the _, the call of an operator would be printed as an operation or
+// be an invalid pipe
+let x = a->\"->"(_, f)
+let x = a->\"->"(_, f, b)
+let x = a->\"~-"(_, b)
+let x = a->not(_, b)
+let x = a->\"+"(_, b, c)
+
+// without the _, a would no longer be evaluated first
+let x = a()->g()(_, b)
+let x = a()->o.f(_, b)
+let x = a()->f(_, ~l=b())
+let x = a()->M.f(_, b())
+
+// without the _, a lone () prints as f() and loses its comment or attribute
+let x = a->f(_, ())
+let x = a->f(_, /* c */ ())
+let x = a->f(_, () /* c */)
+let x = a->f(_, @attr ())
+
+// functions written by hand stay functions
+let x = __x => f(__x, 1)
+let x = async __x => f(__x, 1)
+let x = f(__x, _)
+
+// attributes and operators
+let x = (@attr f(_, 1))->g
+let x = a->(@attr f(_, 1))
+let x = 1 + (@attr f(_, 1))
+let x = \"+"(_, 1)
+let x = f(_, 1)(_, 2)
+let x = (f(_, 1) :> t)
+
+// comments
+let x = /* a */ f(_, 1) /* b */
+let x = f(_ /* a */, 1 /* b */)

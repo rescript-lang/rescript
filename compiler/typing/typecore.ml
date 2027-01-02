@@ -219,6 +219,13 @@ let iter_expression f e =
     | Pexp_apply {funct = e; args = lel} ->
       expr e;
       List.iter (fun (_, e) -> expr e) lel
+    | Pexp_placeholder_apply {funct; args} ->
+      expr funct;
+      List.iter
+        (function
+          | _, Parg_value e -> expr e
+          | _, Parg_placeholder _ -> ())
+        args
     | Pexp_regexp _ -> ()
     | Pexp_template {values} -> List.iter expr values
     | Pexp_tagged_template {tag; values} ->
@@ -2268,6 +2275,8 @@ let rec type_approx ~local_names env sexp =
                })
              params,
            if async then type_promise ty_body else ty_body ))
+  | Pexp_placeholder_apply _ ->
+    type_approx ~local_names env (Ast_placeholder_apply.to_function sexp)
   | Pexp_match (_, {pc_lhs; pc_rhs = e} :: _) ->
     let local_names = add_unpacked_modules pc_lhs local_names in
     type_approx ~local_names env e
@@ -2857,6 +2866,10 @@ and type_expect_ ?deprecated_context ~context ?(recarg = Rejected)
   | Pexp_fun {newtypes = []; params; body = sfun_body; async} ->
     type_function ~async loc sexp.pexp_attributes env ty_expected params
       sfun_body
+  | Pexp_placeholder_apply _ ->
+    type_expect_ ?deprecated_context ~context ~recarg ?match_context env
+      (Ast_placeholder_apply.to_function sexp)
+      ty_expected
   | Pexp_regexp {pattern; flags} ->
     let regexp_type =
       Typetexp.transl_simple_type env false

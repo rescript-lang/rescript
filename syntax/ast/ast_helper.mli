@@ -236,6 +236,14 @@ module Exp : sig
   val coerce : ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
   val constraint_ :
     ?loc:loc -> ?attrs:attrs -> expression -> core_type -> expression
+  val placeholder_apply :
+    ?loc:loc ->
+    ?attrs:attrs ->
+    ?partial:bool ->
+    expression ->
+    (arg_label * placeholder_arg) list ->
+    expression
+
   val array_get :
     ?loc:loc ->
     ?attrs:attrs ->

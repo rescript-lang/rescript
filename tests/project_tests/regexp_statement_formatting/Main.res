@@ -98,7 +98,8 @@ let attributedPlaceholder = () => {
     let get = (regexp, _index) => (value, suffix) => regexp->RegExp.test(value ++ suffix)
   }
   ignore()
-  @warning("-26") /^a$/[0](_, "a")
+  @warning("-26")
+  /^a$/[0](_, "a")
 }
 
 let division = a => {

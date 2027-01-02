@@ -22,3 +22,18 @@ module Async = {
   @react.component
   let make = async () => ReactDOM.jsx("div", {children: ?ReactDOM.someElement({React.string("async")})})
 }
+
+module Placeholder = {
+  @react.componentWithProps
+  let make = render(_, 1)
+}
+
+module BracedPlaceholder = {
+  @react.componentWithProps
+  let make = {render(_, 1)}
+}
+
+module PlaceholderForwardRef = {
+  @react.component
+  let make = React.forwardRef(render(_, 1))
+}

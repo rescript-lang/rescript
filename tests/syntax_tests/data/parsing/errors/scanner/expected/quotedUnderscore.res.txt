@@ -19,4 +19,4 @@
   `_` can't be used as a quoted identifier.
 
 let _ = 1
-let x [arity:1]__x = f __x
+let x = f _

@@ -709,6 +709,8 @@ and expression ctxt f x =
       (*   rec_flag rf *)
       pp f "@[<2>%a in@;<1 -2>%a@]" (bindings reset_ctxt) (rf, l)
         (expression ctxt) e
+    | Pexp_placeholder_apply _ ->
+      expression ctxt f (Ast_placeholder_apply.to_call x)
     | Pexp_apply {funct = e; args = l; partial} -> (
       if not (sugar_expr ctxt f x) then
         match view_fixity_of_exp e with

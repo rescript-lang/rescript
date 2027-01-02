@@ -60,6 +60,9 @@ val is_huggable_rhs : Parsetree.expression -> bool
 val operator_precedence : string -> int
 
 val not_ghost_operator : string -> Location.t -> bool
+
+(* An identifier that names a unary or binary operator *)
+val is_operator : Parsetree.expression -> bool
 val is_unary_expression : Parsetree.expression -> bool
 val is_binary_expression : Parsetree.expression -> bool
 val is_rhs_binary_operator : string -> bool
@@ -131,15 +134,6 @@ val unwrap_braces : Parsetree.expression -> Parsetree.expression
 val is_braced_expr : Parsetree.expression -> bool
 
 val is_single_pipe_expr : Parsetree.expression -> bool
-
-(* (__x) => f(a, __x, c) -----> f(a, _, c)  *)
-val rewrite_underscore_apply : Parsetree.expression -> Parsetree.expression
-
-val rewrite_underscore_apply_in_pipe :
-  Parsetree.expression -> Parsetree.expression
-
-(* (__x) => f(a, __x, c) -----> f(a, _, c)  *)
-val is_underscore_apply_sugar : Parsetree.expression -> bool
 
 val is_fun_expr : Parsetree.expression -> bool
 

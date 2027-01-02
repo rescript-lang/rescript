@@ -49,7 +49,8 @@ let default_expr_mapper (self : mapper) (e : Parsetree.expression) =
 
 let rec add_this_to_braced_function attrs (e : Parsetree.expression) =
   match e.pexp_desc with
-  | Pexp_fun _ -> Some {e with pexp_attributes = attrs @ e.pexp_attributes}
+  | Pexp_fun _ | Pexp_placeholder_apply _ ->
+    Some {e with pexp_attributes = attrs @ e.pexp_attributes}
   | Pexp_braces {expr; braces_loc} ->
     Option.map
       (fun expr -> {e with pexp_desc = Pexp_braces {expr; braces_loc}})
@@ -153,6 +154,9 @@ let expr_mapper ~async_context (self : mapper) (e : Parsetree.expression) =
       in
       callback)
   | Pexp_apply _ -> Ast_exp_apply.app_exp_mapper e self
+  | Pexp_placeholder_apply _ ->
+    (* The rewrites of functions ([@this], [await]) and calls apply to it *)
+    self.expr self (Ast_placeholder_apply.to_function e)
   | Pexp_match
       ( b,
         [

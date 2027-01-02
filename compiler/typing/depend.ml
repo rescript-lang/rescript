@@ -246,6 +246,13 @@ let rec add_expr bv exp =
   | Pexp_apply {funct = e; args = el} ->
     add_expr bv e;
     List.iter (fun (_, e) -> add_expr bv e) el
+  | Pexp_placeholder_apply {funct; args} ->
+    add_expr bv funct;
+    List.iter
+      (function
+        | _, Parg_value e -> add_expr bv e
+        | _, Parg_placeholder _ -> ())
+      args
   | Pexp_regexp _ -> add_parent bv (Location.mknoloc Ast_literal.Lid.regexp_id)
   | Pexp_template {values} -> List.iter (add_expr bv) values
   | Pexp_tagged_template {tag; values} ->

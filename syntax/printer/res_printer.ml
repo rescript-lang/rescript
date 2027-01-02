@@ -3458,22 +3458,6 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
   let printed_expression =
     match e.pexp_desc with
     | Pexp_braces {expr = inner} -> print_expression ~state inner cmt_tbl
-    | Pexp_fun
-        {
-          params =
-            [
-              {
-                p_lbl = Nolabel;
-                p_default = None;
-                p_pat = {ppat_desc = Ppat_var {txt = "__x"}};
-              };
-            ];
-          body = {pexp_desc = Pexp_apply _};
-        } ->
-      (* (__x) => f(a, __x, c) -----> f(a, _, c)  *)
-      print_expression_with_comments ~state
-        (Parsetree_viewer.rewrite_underscore_apply e)
-        cmt_tbl
     | Pexp_fun _ -> print_pexp_fun ~state ~in_callback:NoCallback e cmt_tbl
     | Parsetree.Pexp_constant c -> print_constant c
     | Pexp_jsx_element
@@ -3550,8 +3534,7 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
       let args = print_expression_args ~state args cmt_tbl in
       Doc.group (Doc.concat [constr; args])
     | Pexp_ident ({txt = Longident.Lident "_"} as path) ->
-      (* The `_` placeholder of underscore apply sugar, see
-         [Parsetree_viewer.rewrite_underscore_apply]. *)
+      (* The `_` placeholder in a call, see [Ast_placeholder_apply.to_call] *)
       print_comments (Doc.text "_") cmt_tbl path.loc
     | Pexp_ident path -> print_lident_path path cmt_tbl
     | Pexp_tuple exprs ->
@@ -3740,6 +3723,8 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
       else if Parsetree_viewer.is_binary_expression e then
         print_binary_expression ~state ~force_pipe_breaks e cmt_tbl
       else print_pexp_apply ~state e cmt_tbl
+    | Pexp_placeholder_apply _ ->
+      print_pexp_apply ~state (Ast_placeholder_apply.to_call e) cmt_tbl
     | Pexp_dict entries when Parsetree_viewer.dict_has_spread entries ->
       print_spread_dict_expr ~state
         (Parsetree_viewer.dict_expr_parts ~loc:e.pexp_loc entries)
@@ -4022,9 +4007,9 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
   in
   let should_print_its_own_attributes =
     match e.pexp_desc with
-    | Pexp_fun _ when Parsetree_viewer.is_underscore_apply_sugar e -> false
-    | Pexp_apply _ | Pexp_fun _ | Pexp_setfield _ | Pexp_ifthenelse _
-    | Pexp_ternary _ | Pexp_array_get _ | Pexp_array_set _ ->
+    | Pexp_apply _ | Pexp_placeholder_apply _ | Pexp_fun _ | Pexp_setfield _
+    | Pexp_ifthenelse _ | Pexp_ternary _ | Pexp_array_get _ | Pexp_array_set _
+      ->
       true
     | Pexp_jsx_element _ -> true
     | _ -> false
@@ -4391,11 +4376,7 @@ and print_binary_expression ~state ~force_pipe_breaks
     ->
     let lhs_has_comment_below = has_comment_below cmt_tbl lhs.pexp_loc in
     let lhs_doc = print_operand ~is_lhs:true ~is_multiline:false lhs op in
-    (* For pipe RHS, use pipe-specific rewrite to omit redundant first underscore *)
-    let rhs =
-      if op = "->" then Parsetree_viewer.rewrite_underscore_apply_in_pipe rhs
-      else rhs
-    in
+    let rhs = omit_first_placeholder rhs cmt_tbl in
     let rhs_doc = print_operand ~is_lhs:false ~is_multiline:false rhs op in
     Doc.group
       (Doc.concat
@@ -4556,6 +4537,61 @@ and print_array_access ~state ~attrs ~array ~index ?value cmt_tbl =
          assignment_doc;
        ])
 
+(* a->f(_, b) is a->f(b). The [_] stays if omitting it would change more than
+   the spelling:
+   - Without it, a is no longer evaluated before the rest of the call: a callee
+     other than a name, as in a->g()(_, b), and labelled arguments, as in
+     a->f(_, ~l=b), can run first.
+   - The call of an operator could be printed as an operation: a->\"~-"(_, b)
+     isn't a->-b, and a->\"->"(f) is no valid pipe.
+   - Another [_] needs the piped value as well, or the [_] has a label or a
+     comment.
+   - An attribute is on the function, so it can't move to the call.
+   - A lone unit argument left behind would print as f(), which drops its
+     comments and attributes, as in a->f(_, /* c */ ()). *)
+and omit_first_placeholder rhs cmt_tbl =
+  let has_comments loc =
+    has_leading_comments cmt_tbl loc || has_trailing_comments cmt_tbl loc
+  in
+  let lone_unit_with_extras = function
+    | [
+        ( Asttypes.Nolabel,
+          Parsetree.Parg_value
+            {
+              pexp_desc = Pexp_construct ({txt = Longident.Lident "()"}, _);
+              pexp_loc;
+              pexp_attributes;
+            } );
+      ] ->
+      pexp_attributes <> [] || has_comments pexp_loc
+    | _ -> false
+  in
+  match rhs.pexp_desc with
+  | Pexp_placeholder_apply
+      {
+        funct = {pexp_desc = Pexp_ident _} as funct;
+        args = (Nolabel, Parg_placeholder loc) :: (_ :: _ as args);
+        partial;
+      }
+    when rhs.pexp_attributes = []
+         && (not (Parsetree_viewer.is_operator funct))
+         && List.for_all
+              (function
+                | Asttypes.Nolabel, Parsetree.Parg_value _ -> true
+                | _ -> false)
+              args
+         && (not (has_comments loc))
+         && not (lone_unit_with_extras args) ->
+    let args =
+      List.filter_map
+        (function
+          | label, Parsetree.Parg_value value -> Some (label, value)
+          | _, Parg_placeholder _ -> None)
+        args
+    in
+    Ast_helper.Exp.apply ~loc:rhs.pexp_loc ~partial funct args
+  | _ -> rhs
+
 (* callExpr(arg1, arg2) *)
 and print_pexp_apply ~state expr cmt_tbl =
   match expr.pexp_desc with
@@ -4592,11 +4628,6 @@ and print_pexp_apply ~state expr cmt_tbl =
            Doc.rbracket;
          ])
   | Pexp_apply {funct = call_expr; args; partial} ->
-    let args =
-      List.map
-        (fun (lbl, arg) -> (lbl, Parsetree_viewer.rewrite_underscore_apply arg))
-        args
-    in
     let attrs = expr.pexp_attributes in
     let args =
       if partial then
@@ -5068,7 +5099,9 @@ and print_jsx_prop ~state prop cmt_tbl =
              the function or first argument rather than the wrapper. *)
           match
             ( Parens.jsx_prop_expr value,
-              (Parsetree_viewer.unwrap_braces value).pexp_desc )
+              (Ast_placeholder_apply.to_call
+                 (Parsetree_viewer.unwrap_braces value))
+                .pexp_desc )
           with
           | ( Braced _,
               Parsetree.Pexp_apply {funct = fun_expr; args = (_, head_arg) :: _}
