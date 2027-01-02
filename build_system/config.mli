@@ -16,6 +16,7 @@ val configured_source_path : t -> string -> string option
     ["src/real"]. [None] outside every source. *)
 
 val with_root_options : t -> t -> t
+val of_string : path:string -> root:string -> string -> t
 val load : string -> t
 val load_root : string -> t
 

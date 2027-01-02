@@ -69,7 +69,7 @@
     "opam": "lsp",
     "source": "https://github.com/ocaml/ocaml-lsp",
     "license": "ISC",
-    "scope": "rescript-editor-analysis and rescript-tools"
+    "scope": "rescript, rescript-editor-analysis and rescript-tools"
   },
   {
     "name": "Jsonrpc",
@@ -98,6 +98,13 @@
     "source": "https://erratique.ch/software/cmarkit",
     "license": "ISC",
     "scope": "rescript-tools"
+  },
+  {
+    "name": "ppx_deriving_yojson runtime",
+    "opam": "ppx_deriving_yojson",
+    "source": "https://github.com/ocaml-ppx/ppx_deriving_yojson",
+    "license": "MIT",
+    "scope": "JSON codecs for language-server editor settings in rescript"
   },
   {
     "name": "Cmdliner",

@@ -108,4 +108,4 @@
  (modules rescript)
  (flags
   (:standard -open Build_system))
- (libraries build_system))
+ (libraries build_system rescript_language_server luv))

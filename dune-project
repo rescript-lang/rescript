@@ -120,3 +120,21 @@
   (yojson
     (= 3.0.0))
   (odoc :with-doc)))
+
+(package
+ (name rescript-language-server)
+ (synopsis "ReScript LSP")
+ (depends
+ (ocaml
+  (>= 5.0.0))
+ (lsp
+  (>= 1.22.0))
+ (luv
+  (= 0.5.14+rescript.1))
+ (integers
+  (= 0.8.0))
+ analysis
+ dune
+ ppx_deriving_yojson
+ (ppx_expect
+  (and :with-test (= v0.17.3)))))
