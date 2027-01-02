@@ -27,14 +27,22 @@ external fromIterable: Stdlib_Iterable.t<(string, 'a)> => dict<'a> = "Object.fro
 
 @variadic @val external assignMany: (dict<'a>, array<dict<'a>>) => dict<'a> = "Object.assign"
 
-@val external concat: (@as(json`{}`) _, dict<'a>, dict<'a>) => dict<'a> = "Object.assign"
+@val external concat: (dict<'a>, dict<'a>, dict<'a>) => dict<'a> = "Object.assign"
+
+@inline
+let concat = (dict1, dict2) => concat(make(), dict1, dict2)
 
 @variadic @val
-external concatMany: (@as(json`{}`) _, dict<'a>, array<dict<'a>>) => dict<'a> = "Object.assign"
+external concatMany: (dict<'a>, dict<'a>, array<dict<'a>>) => dict<'a> = "Object.assign"
 
-@variadic @val external concatAll: (@as(json`{}`) _, array<dict<'a>>) => dict<'a> = "Object.assign"
+@inline
+let concatMany = (target, sources) => concatMany(make(), target, sources)
 
-@val external copy: (@as(json`{}`) _, dict<'a>) => dict<'a> = "Object.assign"
+@inline
+let concatAll = dictionaries => assignMany(make(), dictionaries)
+
+@inline
+let copy = dictionary => assign(make(), dictionary)
 
 // Use %raw to support for..in which is a ~10% faster than .forEach
 let forEach: (dict<'a>, 'a => unit) => unit = %raw(`(dict, f) => {
