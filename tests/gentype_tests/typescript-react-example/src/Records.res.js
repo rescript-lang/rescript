@@ -2,11 +2,13 @@
 
 import * as Belt_List from "@rescript/belt/lib/es6/src/Belt_List.res.js";
 import * as Belt_Array from "@rescript/belt/lib/es6/src/Belt_Array.res.js";
-import * as Belt_Option from "@rescript/belt/lib/es6/src/Belt_Option.res.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.mjs";
 
 function computeArea(param) {
-  return (param.x * param.y | 0) * Belt_Option.mapWithDefault(param.z, 1, n => n) | 0;
+  let z = param.z;
+  return (param.x * param.y | 0) * (
+    z !== undefined ? Primitive_option.valFromOption(z) : 1
+  ) | 0;
 }
 
 function coord2d(x, y) {
@@ -17,14 +19,38 @@ function coord2d(x, y) {
   };
 }
 
-let getOpt = Belt_Option.mapWithDefault;
+function getOpt(opt, $$default, foo) {
+  if (opt !== undefined) {
+    return foo(Primitive_option.valFromOption(opt));
+  } else {
+    return $$default;
+  }
+}
 
 function findAddress(business) {
-  return Belt_Option.mapWithDefault(business.address, /* [] */0, a => ({hd: a, tl: /* [] */0}));
+  let opt = business.address;
+  if (opt !== undefined) {
+    return {hd: Primitive_option.valFromOption(opt), tl: /* [] */0};
+  } else {
+    return /* [] */0;
+  }
 }
 
 function findAllAddresses(businesses) {
-  return Belt_List.toArray(Belt_List.flatten(Belt_List.fromArray(Belt_Array.map(businesses, business => Belt_List.concat(Belt_Option.mapWithDefault(business.address, /* [] */0, a => ({hd: a, tl: /* [] */0})), Belt_Option.mapWithDefault(business.owner, /* [] */0, p => Belt_Option.mapWithDefault(p.address, /* [] */0, a => ({hd: a, tl: /* [] */0}))))))));
+  return Belt_List.toArray(Belt_List.flatten(Belt_List.fromArray(Belt_Array.map(businesses, business => {
+    let opt = business.address;
+    let tmp = opt !== undefined ? ({hd: Primitive_option.valFromOption(opt), tl: /* [] */0}) : /* [] */0;
+    let opt$1 = business.owner;
+    let f = p => {
+      let opt = p.address;
+      if (opt !== undefined) {
+        return {hd: Primitive_option.valFromOption(opt), tl: /* [] */0};
+      } else {
+        return /* [] */0;
+      }
+    };
+    return Belt_List.concat(tmp, opt$1 !== undefined ? f(Primitive_option.valFromOption(opt$1)) : /* [] */0);
+  }))));
 }
 
 function getPayload(param) {
@@ -54,15 +80,28 @@ function getPayloadRecordPlusOne(param) {
 }
 
 function findAddress2(business) {
-  return Belt_Option.mapWithDefault(Primitive_option.fromNullable(business.address2), /* [] */0, a => ({hd: a, tl: /* [] */0}));
+  let opt = business.address2;
+  if (!(opt == null)) {
+    return {hd: opt, tl: /* [] */0};
+  } else {
+    return /* [] */0;
+  }
 }
 
 function computeArea3(o) {
-  return (o.x * o.y | 0) * Belt_Option.mapWithDefault(Primitive_option.fromNullable(o.z), 1, n => n) | 0;
+  let tmp = o.x * o.y | 0;
+  let opt = o.z;
+  return tmp * (
+    opt == null ? 1 : opt
+  ) | 0;
 }
 
 function computeArea4(o) {
-  return (o.x * o.y | 0) * Belt_Option.mapWithDefault(o.z, 1, n => n) | 0;
+  let tmp = o.x * o.y | 0;
+  let opt = o.z;
+  return tmp * (
+    opt !== undefined ? Primitive_option.valFromOption(opt) : 1
+  ) | 0;
 }
 
 function testMyRec(x) {
