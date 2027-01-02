@@ -503,6 +503,8 @@ let rec starts_with ~atom e =
       && starts_with ~atom lhs
     | Pexp_setfield _ | Pexp_array_set _ | Pexp_object_set _ -> false
     | _ -> starts_unwrapped ~atom (binary_expr_operand ~is_lhs:true lhs) lhs)
+  (* [!x], [-x]: the operator is printed first *)
+  | Pexp_apply _ when Parsetree_viewer.is_unary_expression e -> false
   | Pexp_apply {funct} -> starts_unwrapped ~atom (call_expr funct) funct
   | Pexp_ternary (condition, _consequent, _alternate) ->
     starts_unwrapped ~atom

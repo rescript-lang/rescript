@@ -2544,7 +2544,14 @@ and print_binding_pattern ~state ~rec_flag ~i (pattern : Parsetree.pattern)
   | {ppat_desc = Ppat_constraint ({ppat_desc = Ppat_var _}, _)} ->
     print_pattern ~state pattern cmt_tbl
   | _ when starts_with_rec pattern ->
-    add_parens (print_pattern ~state pattern cmt_tbl)
+    (* Leading comments go before the parentheses: inside them, a reparse
+       would attach the comments to the first part of the pattern *)
+    let loc = pattern.ppat_loc in
+    let leading = Hashtbl.find_opt cmt_tbl.Comment_table.leading loc in
+    Hashtbl.remove cmt_tbl.leading loc;
+    let doc = add_parens (print_pattern ~state pattern cmt_tbl) in
+    Option.iter (Hashtbl.replace cmt_tbl.leading loc) leading;
+    print_leading_comments doc cmt_tbl.leading loc
   | _ -> print_pattern ~state pattern cmt_tbl
 
 and print_value_binding ~state ~rec_flag (vb : Parsetree.value_binding) cmt_tbl
@@ -3367,7 +3374,8 @@ and print_if_chain ~state pexp_attributes ifs else_expr cmt_tbl =
                     | Some _, expr -> expr
                     | _ -> then_expr
                   in
-                  print_expression_block ~state ~braces:true then_expr cmt_tbl);
+                  print_expression_block ~could_be_record:false ~state
+                    ~braces:true then_expr cmt_tbl);
                ]
            in
            print_leading_comments doc cmt_tbl.leading outer_loc)
@@ -3381,7 +3389,8 @@ and print_if_chain ~state pexp_attributes ifs else_expr cmt_tbl =
       Doc.concat
         [
           Doc.text " else ";
-          print_expression_block ~state ~braces:true expr cmt_tbl;
+          print_expression_block ~could_be_record:false ~state ~braces:true expr
+            cmt_tbl;
         ]
   in
   Doc.concat
@@ -3844,7 +3853,8 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
                | _ when Parsetree_viewer.is_block_expr expr1 -> condition
                | _ -> Doc.group (Doc.if_breaks (add_parens condition) condition));
              Doc.space;
-             print_expression_block ~state ~braces:true expr2 cmt_tbl;
+             print_expression_block ~could_be_record:false ~state ~braces:true
+               expr2 cmt_tbl;
            ])
     | Pexp_for (pattern, from_expr, to_expr, direction_flag, body) ->
       Doc.breakable_group ~force_break:true
@@ -3857,7 +3867,8 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
              print_direction_flag direction_flag;
              print_block_operand ~state to_expr cmt_tbl;
              Doc.space;
-             print_expression_block ~state ~braces:true body cmt_tbl;
+             print_expression_block ~could_be_record:false ~state ~braces:true
+               body cmt_tbl;
            ])
     | Pexp_for_of (pattern, array_expr, body) ->
       Doc.breakable_group ~force_break:true
@@ -3868,7 +3879,8 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
              Doc.text " of ";
              print_block_operand ~state array_expr cmt_tbl;
              Doc.space;
-             print_expression_block ~state ~braces:true body cmt_tbl;
+             print_expression_block ~could_be_record:false ~state ~braces:true
+               body cmt_tbl;
            ])
     | Pexp_for_await_of (pattern, iterable_expr, body) ->
       Doc.breakable_group ~force_break:true
@@ -3879,7 +3891,8 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
              Doc.text " of ";
              print_block_operand ~state iterable_expr cmt_tbl;
              Doc.space;
-             print_expression_block ~state ~braces:true body cmt_tbl;
+             print_expression_block ~could_be_record:false ~state ~braces:true
+               body cmt_tbl;
            ])
     | Pexp_constraint
         ( {pexp_desc = Pexp_pack mod_expr},
@@ -3975,7 +3988,8 @@ and print_expression ~state (e : Parsetree.expression) cmt_tbl =
           Doc.concat
             [
               Doc.text " finally ";
-              print_expression_block ~state ~braces:true finally cmt_tbl;
+              print_expression_block ~could_be_record:false ~state ~braces:true
+                finally cmt_tbl;
             ]
       in
       Doc.concat [Doc.text "try "; expr_doc; catch_doc; finally_doc]
@@ -5498,7 +5512,8 @@ and print_case ~state (case : Parsetree.case) cmt_tbl =
   let is_block_rhs = Parsetree_viewer.is_block_expr case.pc_rhs in
   let rhs =
     if is_block_rhs then
-      print_expression_block ~state ~braces:false case.pc_rhs cmt_tbl
+      print_expression_block ~could_be_record:false ~state ~braces:false
+        case.pc_rhs cmt_tbl
     else
       let doc = print_expression_with_comments ~state case.pc_rhs cmt_tbl in
       match Parens.expr case.pc_rhs with
@@ -5746,7 +5761,11 @@ and print_exp_fun_parameter ~state parameter cmt_tbl =
     (* Without a default, [cmt_loc] ends before [=?]. *)
     print_comments_before_marker doc cmt_tbl cmt_loc optional_label_suffix
 
-and print_expression_block ~state ~braces expr cmt_tbl =
+(* [could_be_record]: whether the braces could be read as a record, as a block
+   in an expression position can. Those of [if], [while], [for] and [finally]
+   and a switch case can't. *)
+and print_expression_block ?(could_be_record = true) ~state ~braces expr cmt_tbl
+    =
   let expr = Parsetree_viewer.unwrap_braces expr in
   (* Include attributes and leading comments when preserving blank lines, but
      look up comments using the original expression location. *)
@@ -5824,7 +5843,7 @@ and print_expression_block ~state ~braces expr cmt_tbl =
         (* [{x] followed by a lowercase name on the next line reads as a
            record with a missing comma; [{(x)] can only start a block *)
         | {pexp_desc = Pexp_ident _; pexp_attributes = []}
-          when acc = []
+          when could_be_record && acc = []
                && Parens.starts_with_lident
                     (match expr2.pexp_desc with
                     | Pexp_sequence (next, _) -> next
