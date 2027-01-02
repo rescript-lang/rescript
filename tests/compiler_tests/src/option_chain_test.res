@@ -146,15 +146,43 @@ let someIsSome = (v: int) =>
 // the external, so the payload must run before the call reads it.
 @val external installedInc: int => int = "optionChainTestInc"
 
+@val external installedLength: array<option<int>> => int = "optionChainTestLength"
+
 let install: unit => int = %raw(`function () {
   globalThis.optionChainTestInc = x => x + 1;
+  globalThis.optionChainTestLength = a => a.length;
   return 1
 }`)
 
-let uninstall: unit => unit = %raw(`function () { delete globalThis.optionChainTestInc }`)
+let uninstall: unit => unit = %raw(`function () {
+  delete globalThis.optionChainTestInc;
+  delete globalThis.optionChainTestLength
+}`)
 
 let externalAfterPayload = (x: option<int>) =>
   x->Option.map(_ => install())->Option.map(v => installedInc(v))->Option.getOr(0)
+
+// The same when the folded chain is inside the argument. In a negation, the
+// default runs before the external is read: `install(); return
+// optionChainTestInc(-2 | 0)`
+let externalAfterNegatedDefault = () => installedInc(-(Some(2)->Option.getOr(install())))
+
+// A fallback after a constant element: the fold leaves `(install(), 2)`
+// there, which runs before the external is read since only a constant comes
+// before it: `install(); return optionChainTestLength([undefined, 2])`
+let externalAfterFallbackInArray = () =>
+  installedLength([None, Some(2)->Option.orElse(Some(install()))])
+
+// In an array literal, the conditional with the payload is bound first
+let externalAfterPayloadInArray = (x: option<int>, y) =>
+  installedLength([
+    x
+    ->Option.map(v => {
+      ignore(install())
+      v
+    })
+    ->Option.orElse(y),
+  ])
 
 // A payload that is undefined although its type says it can't be takes the
 // Some branch, as in the switch.
@@ -362,6 +390,71 @@ let orElseAfterSwitchSwitch = (k: int, a: option<int>, b: option<int>, c: option
   }
 }
 
+// A constant Some is known too.
+let constSomes = (s: string) =>
+  switch s {
+  | "a" => Some(1)
+  | "b" => Some(2)
+  | _ => None
+  }->Option.getOr(0)
+
+let constSomesSwitch = (s: string) =>
+  switch s {
+  | "a" => 1
+  | "b" => 2
+  | _ => 0
+  }
+
+// A constant Some(None) or Some() is boxed, so it is tested where it is.
+// Some(Some(1)) is not boxed, so it is known to be a Some.
+let boxedConst = (s: string) =>
+  switch s {
+  | "a" => Some(None)
+  | "b" => Some(Some(1))
+  | _ => None
+  }->Option.getOr(Some(0))
+
+let boxedConstSwitch = (s: string) =>
+  switch s {
+  | "a" => None
+  | "b" => Some(1)
+  | _ => Some(0)
+  }
+
+let boxedConstIsSome = (s: string) =>
+  switch s {
+  | "a" => Some(None)
+  | _ => None
+  }->Option.isSome
+
+let boxedConstIsSomeSwitch = (s: string) => s == "a"
+
+let unitConstIsSome = (k: bool) => (k ? Some() : None)->Option.isSome
+
+// The payloads may be options themselves.
+let polyChain = (a: option<'a>, f: 'a => 'b, b: option<'b>, d: 'b) =>
+  a->Option.map(f)->Option.orElse(b)->Option.getOr(d)
+
+let polyChainSwitch = (a: option<'a>, f: 'a => 'b, b: option<'b>, d: 'b) =>
+  switch a {
+  | Some(x) => f(x)
+  | None =>
+    switch b {
+    | Some(y) => y
+    | None => d
+    }
+  }
+
+// map builds its Some with Some(f(x)) boxed, as the payload may be an
+// option. orElse keeps that Some as it is.
+let polyOrElse = (a: option<'a>, f: 'a => 'b, b: option<'b>) => a->Option.map(f)->Option.orElse(b)
+
+let polyOrElseSwitch = (a: option<'a>, f: 'a => 'b, b: option<'b>) =>
+  switch a {
+  | Some(x) => Some(f(x))
+  | None => b
+  }
+
 open Mocha
 open Test_utils
 
@@ -441,6 +534,12 @@ describe(__MODULE__, () => {
     eq(__LOC__, externalAfterPayload(Some(1)), 2)
     uninstall()
     eq(__LOC__, externalAfterPayload(None), 0)
+    uninstall()
+    eq(__LOC__, externalAfterNegatedDefault(), -1)
+    uninstall()
+    eq(__LOC__, externalAfterPayloadInArray(Some(1), None), 1)
+    uninstall()
+    eq(__LOC__, externalAfterFallbackInArray(), 2)
   })
 
   test("an undefined payload takes the Some branch", () => {
@@ -531,5 +630,38 @@ describe(__MODULE__, () => {
             ),
         ),
     )
+  })
+
+  test("constant and boxed options equal their switches", () => {
+    ["a", "b", "c"]->Array.forEach(
+      s => {
+        eq(__LOC__, constSomes(s), constSomesSwitch(s))
+        eq(__LOC__, boxedConst(s), boxedConstSwitch(s))
+        eq(__LOC__, boxedConstIsSome(s), boxedConstIsSomeSwitch(s))
+      },
+    )
+    eq(__LOC__, (constSomes("a"), constSomes("b"), constSomes("c")), (1, 2, 0))
+    eq(__LOC__, (boxedConst("a"), boxedConstIsSome("a")), (None, true))
+    eq(__LOC__, (unitConstIsSome(true), unitConstIsSome(false)), (true, false))
+    let nested = [None, Some(None), Some(Some(0))]
+    let fs = [x => x, _ => None]
+    fs->Array.forEach(
+      f =>
+        nested->Array.forEach(
+          a =>
+            nested->Array.forEach(
+              b => eq(__LOC__, polyChain(a, f, b, Some(9)), polyChainSwitch(a, f, b, Some(9))),
+            ),
+        ),
+    )
+    eq(__LOC__, polyChain(Some(None), x => x, Some(Some(1)), Some(9)), None)
+    fs->Array.forEach(
+      f =>
+        nested->Array.forEach(
+          a =>
+            nested->Array.forEach(b => eq(__LOC__, polyOrElse(a, f, b), polyOrElseSwitch(a, f, b))),
+        ),
+    )
+    eq(__LOC__, polyOrElse(Some(None), x => x, Some(Some(1))), Some(None))
   })
 })

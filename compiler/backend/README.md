@@ -68,12 +68,14 @@ compute what they need themselves.
 `simplify_alias` also folds an option that is only tested, as in a chain
 of `Option` helpers: in `let y = c in if y is Some then a else b`, it moves
 the test into the branches of `c`. A branch that ends in `Some(e)` takes
-`a`, with `e` for the payload. One that ends in `None` takes `b`. One that
-ends in any other option tests it there. When `a` is `y` itself, as in
-`orElse` or in `getOr` on an option that is not nested, a branch that ends
-in a `Some` built by `Psome_not_nest` becomes a variable recorded as a
-`Some`, so the next fold still knows it is one. The fold needs a branch of
-`c` known to be `Some` or `None`, and at most one branch that ends in any
+`a`, with `e` for the payload, and so does one that ends in a constant
+such as `Some(1)`. One that ends in `None` takes `b`. One that ends in any
+other option tests it there. When `a` is `y` itself, as in `orElse` or in
+`getOr` on an option that is not nested, a branch that ends in a `Some`
+built by `Psome_not_nest` becomes a variable recorded as a `Some`, and one
+built by `Psome` stays as it is, so the next fold still knows it is a
+`Some`. The fold needs a branch of `c` known to be `Some` or `None`, and
+at most one branch that ends in any
 other option, so that a fold adds at most one test. `a` and `b` may go in
 several branches when they are variables or constants that allocate
 nothing, and `a` also when it is the payload of `y`. Anything else stops

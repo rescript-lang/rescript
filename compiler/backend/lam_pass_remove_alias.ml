@@ -77,13 +77,16 @@ type option_leaf =
           is, which the fold puts in place of a use of [y] itself.
           - [`Boxed]: the option is built by [Psome], so its value may wrap
             the payload, as [Some(None)] wraps [undefined]. The fold has no
-            value for [y], and a use of [y] stops it.
+            value for [y]. When the [Some] side is [y] itself, the branch
+            stays as it is; any other use of [y] stops the fold.
           - [`Unboxed]: the option is built by [Psome_not_nest], or is a
             variable recorded as such a [Some], so its value is the
             payload itself.
-          - [`Value v]: the option's value is [v], a variable tested to be
-            [Some] on the way to this branch. Its payload is
-            [val_from_option(v)]. *)
+          - [`Value v]: the option's value is [v]. Either [v] is a variable
+            tested to be [Some] on the way to this branch, whose payload is
+            [val_from_option(v)], or [v] is a constant [Some] that
+            allocates nothing, such as [Some(1)]: its payload is the
+            constant [1], and [Some(1)] itself compiles to [1]. *)
   | Leaf_none
   | Leaf_unknown  (** any other option, tested where it is *)
   | Leaf_jump  (** a branch that does not return: a static exit or a raise *)
@@ -113,6 +116,11 @@ let option_leaf ~tbl ~some_vars (lam : Lambda.t) : option_leaf =
   | Lprim {primitive = Psome; args = [e]} -> Leaf_some (e, `Boxed)
   | Lprim {primitive = Psome_not_nest; args = [e]} -> Leaf_some (e, `Unboxed)
   | Lconst (Const_js_undefined _) -> Leaf_none
+  (* A constant [Some] that allocates nothing, such as [Some(1)]. A constant
+     [Some(None)] or [Some()] allocates its box, so it is tested where it
+     is. *)
+  | Lconst (Const_some c as cst) when not (Lambda.const_is_allocating cst) ->
+    Leaf_some (Lambda.const c, `Value lam)
   | Lvar z when is_not_nested_some tbl z -> Leaf_some (lam, `Unboxed)
   | Lvar z when List.exists (Ident.same z) some_vars ->
     Leaf_some
@@ -242,7 +250,8 @@ let subst_known_option ~budget y ~(payload : Lambda.t option)
    [Some] built by [Psome_not_nest] or in a variable known to be a [Some],
    [subst_known_option] turns [y] and its payload into a variable or a
    constant, so the copies add no code. In a branch that ends in a [Some]
-   built by [Psome], a use of [y] stops the fold. In [orElse(b)->getOr(d)],
+   built by [Psome], an [a] that is [y] itself keeps the branch as it is,
+   and any other use of [y] stops the fold. In [orElse(b)->getOr(d)],
    [a] is the payload of [y]. *)
 let is_small_payload_use y (a : Lambda.t) =
   is_small a
@@ -279,8 +288,9 @@ let share name (e : Lambda.t) : Lambda.t * (Lambda.t -> Lambda.t) =
      [is_small_payload_use] allows;
    - [b] would be copied more than once and is not a variable or a
      constant that allocates nothing ([is_small]);
-   - [a] uses [y] itself in a branch that ends in a [Some] built by [Psome],
-     which gives no value for [y] (see [option_leaf]);
+   - [a] uses [y] inside a larger term, as in [(y, 1)], in a branch that
+     ends in a [Some] built by [Psome], which gives no value for [y] (see
+     [option_leaf]). When [a] is [y] itself, that branch stays as it is;
    - a walk is longer than [max_option_walk]. *)
 let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
     Lambda.t option =
@@ -339,8 +349,10 @@ let fold_option_test ~tbl ~locs y (c : Lambda.t) (a : Lambda.t) (b : Lambda.t) :
         | Leaf_none -> b
         (* The [Some] side is [y] itself, as in [orElse], or in [getOr] on
            an option that is not nested, whose
-           [val_from_option_not_nest(y)] is [y]: the leaf stays an option
-           that the next fold knows to be a [Some] *)
+           [val_from_option_not_nest(y)] is [y]. The leaf then stays an
+           option that the next fold knows to be a [Some]. A [Some] built
+           by [Psome] stays as it is. *)
+        | Leaf_some (_, `Boxed) when a_is_y -> lam
         | Leaf_some (e, `Unboxed) when a_is_y ->
           (* The branch becomes [let p = e in p], with [p] recorded as a
              [Some], so that the next fold, such as [isSome], knows it is
