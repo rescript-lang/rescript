@@ -416,6 +416,37 @@ let command_line_flags () : (string * Bsc_args.spec * string) array =
     ( "-e",
       string_call (fun s -> eval s ~suffix:Literals.suffix_res),
       "(experimental) set the string to be evaluated in ReScript syntax" );
+    ( "-bs-emit-ts",
+      set (Js_config.current ()).emit_ts,
+      "*internal* (experimental) Emit TypeScript: annotate top-level \
+       functions, emit the module's type declarations, and write each output \
+       with its suffix's .js replaced by .ts" );
+    ( "-bs-emit-ts-flavor",
+      string_call (fun value ->
+          let flavor =
+            match value with
+            | "standard" -> Js_config.Standard
+            | "microts" -> Microts
+            | _ ->
+              raise
+                (Bsc_args.Bad
+                   "Unknown TypeScript emission flavor (expected standard or \
+                    microts)")
+          in
+          let config = Js_config.current () in
+          config.emit_ts_flavor := flavor;
+          config.emit_ts := true),
+      "*internal* (experimental) TypeScript emission flavor: standard or \
+       microts (PocketJS AOT)" );
+    ( "-bs-emit-ts-view",
+      string_call (fun module_name ->
+          if not (Js_config.is_module_name module_name) then
+            raise (Bsc_args.Bad "Expected a view module name");
+          let config = Js_config.current () in
+          config.emit_ts_view := Some module_name;
+          config.emit_ts := true),
+      "*internal* (experimental) Emit the selected module as a \
+       default-exported TSX view" );
     ( "-bs-cmi-only",
       set (Js_config.current ()).cmi_only,
       "*internal* Stop after generating cmi file" );

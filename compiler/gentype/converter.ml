@@ -43,7 +43,7 @@ let type_get_inlined ~config ~lookup_id ~type_name_is_interface type0 =
           let type_args =
             type_args |> List.map (fun t -> t |> visit ~visited)
           in
-          Ident {builtin = false; name; type_args})
+          Ident {builtin = false; name; type_args; import_path = None})
     | Null t ->
       let t_normalized = t |> visit ~visited in
       Null t_normalized

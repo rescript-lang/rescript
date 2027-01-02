@@ -101,7 +101,12 @@ and function_ = {
   type_vars: string list;
 }
 
-and ident = {builtin: bool; name: string; type_args: type_ list}
+and ident = {
+  builtin: bool;
+  name: string;
+  type_args: type_ list;
+  import_path: string option;
+}
 
 and variant = {
   inherits: type_ list;
@@ -160,8 +165,8 @@ let rec dep_to_resolved_name (dep : dep) =
 let create_variant ~inherits ~no_payloads ~payloads ~polymorphic ~tag ~unboxed =
   Variant {inherits; no_payloads; payloads; polymorphic; tag; unboxed}
 
-let ident ?(builtin = true) ?(type_args = []) name =
-  Ident {builtin; name; type_args}
+let ident ?(builtin = true) ?(type_args = []) ?import_path name =
+  Ident {builtin; name; type_args; import_path}
 
 let sanitize_type_name name =
   name |> Ext_ident.unwrap_uppercase_exotic
@@ -174,6 +179,11 @@ let boolean_t = ident "boolean"
 let date_t = ident "Date"
 let map_t (x, y) = ident ~type_args:[x; y] "Map"
 let number_t = ident "number"
+
+let numeric_type = function
+  | Config.Number -> number_t
+  | Config.Imported_type {module_name; name} ->
+    ident ~import_path:module_name name
 let regexp_t = ident "RegExp"
 let set_t x = ident ~type_args:[x] "Set"
 let string_t = ident "string"

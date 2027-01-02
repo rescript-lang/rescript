@@ -25,6 +25,7 @@
 type jsx_version = Jsx_v4
 type jsx_module = React | Generic of {module_name: string}
 type source_map = No_source_map | Linked | Inline | Hidden
+type ts_flavor = Standard | Microts
 
 type t = {
   no_version_header: bool ref;  (** Suppress the version header. *)
@@ -56,6 +57,11 @@ type t = {
   no_stdlib: bool ref;
   no_export: bool ref;
   as_pp: bool ref;
+  emit_ts_flavor: ts_flavor ref;
+  emit_ts_view: string option ref;
+  emit_ts: bool ref;
+      (** Print TypeScript: annotate top-level functions from the typed tree
+          and emit the module's type declarations. *)
   self_stack: string Stack.t;
 }
 
@@ -71,6 +77,8 @@ val string_of_jsx_module : jsx_module -> string
 val jsx_version_of_int : int -> jsx_version option
 
 val jsx_module_of_string : string -> jsx_module
+
+val is_module_name : string -> bool
 
 val is_module_path : string -> bool
 (** Whether the value of a setting such as [jsx.module] can be the path of a

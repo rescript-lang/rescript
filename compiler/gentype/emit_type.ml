@@ -116,8 +116,16 @@ let rec render_type ~(config : Config.t) ?(indent = None)
     fields
     |> render_fields ~config ~indent:indent1 ~in_fun_type
          ~type_name_is_interface
-  | Ident {builtin; name; type_args} ->
+  | Ident {builtin; name; type_args; import_path} ->
     let name = name |> sanitize_type_name in
+    let name =
+      match import_path with
+      | None -> name
+      | Some path ->
+        "import("
+        ^ Emit_text.quotes (Emit_text.escape_string_contents path)
+        ^ ")." ^ name
+    in
     (match
        (not builtin) && config.export_interfaces
        && name |> type_name_is_interface
@@ -349,6 +357,7 @@ let emit_export_default ~emitters name =
 let emit_export_type ~(config : Config.t) ~emitters ~name_as ~opaque ~type_
     ~type_name_is_interface ~type_vars ~doc_string resolved_type_name =
   let doc_string = Doc_string.render doc_string in
+  let export = if config.export_type_declarations then "export " else "" in
   let type_params_string = Emit_text.generics_string ~type_vars in
   let is_interface = resolved_type_name |> type_name_is_interface in
   let resolved_type_name =
@@ -360,8 +369,8 @@ let emit_export_type ~(config : Config.t) ~emitters ~name_as ~opaque ~type_
     match name_as with
     | None -> ""
     | Some s ->
-      "\nexport type " ^ s ^ type_params_string ^ " = " ^ resolved_type_name
-      ^ type_params_string ^ ";"
+      "\n" ^ export ^ "type " ^ s ^ type_params_string ^ " = "
+      ^ resolved_type_name ^ type_params_string ^ ";"
   in
   if opaque then
     (* Represent an opaque type as an absract class with a field called 'opaque'.
@@ -372,16 +381,16 @@ let emit_export_type ~(config : Config.t) ~emitters ~name_as ~opaque ~type_
       | true -> "any"
       | false -> type_vars |> String.concat " | "
     in
-    doc_string ^ "export abstract class " ^ resolved_type_name
+    doc_string ^ export ^ "abstract class " ^ resolved_type_name
     ^ type_params_string ^ " { protected opaque!: " ^ type_of_opaque_field
     ^ " }; /* simulate opaque types */" ^ export_name_as
     |> Emitters.export ~emitters
   else
     (if is_interface && config.export_interfaces then
-       doc_string ^ "export interface " ^ resolved_type_name
+       doc_string ^ export ^ "interface " ^ resolved_type_name
        ^ type_params_string ^ " "
      else
-       doc_string ^ "export type " ^ resolved_type_name ^ type_params_string
+       doc_string ^ export ^ "type " ^ resolved_type_name ^ type_params_string
        ^ " = ")
     ^ (match type_ with
       | _ -> type_ |> type_to_string ~config ~type_name_is_interface)

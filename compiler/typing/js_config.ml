@@ -25,6 +25,7 @@
 type jsx_version = Jsx_v4
 type jsx_module = React | Generic of {module_name: string}
 type source_map = No_source_map | Linked | Inline | Hidden
+type ts_flavor = Standard | Microts
 
 let tool_name = "ReScript"
 
@@ -53,6 +54,9 @@ type t = {
   no_stdlib: bool ref;
   no_export: bool ref;
   as_pp: bool ref;
+  emit_ts_flavor: ts_flavor ref;
+  emit_ts_view: string option ref;
+  emit_ts: bool ref;
   self_stack: string Stack.t;
 }
 
@@ -82,6 +86,9 @@ let create () =
     no_stdlib = ref false;
     no_export = ref false;
     as_pp = ref false;
+    emit_ts_flavor = ref Standard;
+    emit_ts_view = ref None;
+    emit_ts = ref false;
     self_stack = Stack.create ();
   }
 

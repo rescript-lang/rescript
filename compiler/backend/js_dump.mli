@@ -32,3 +32,5 @@ val statements :
 *)
 
 val string_of_expression : J.expression -> string
+
+val is_printable_jsx : J.expression -> bool
