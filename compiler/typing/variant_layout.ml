@@ -250,7 +250,8 @@ let check_invariant ~(consts : (Location.t * tag) list)
      a subclass of the other. Their types can say so when they come from
      declarations that contradict each other: one says Element extends Node,
      another that Node extends Element. A contradiction about classes that are
-     no cases leaves the order of the cases clear, so it is accepted. *)
+     no cases is accepted: no two cases are each other's subclass, so there is
+     an order. *)
   let class_cases =
     List.filter_map
       (function

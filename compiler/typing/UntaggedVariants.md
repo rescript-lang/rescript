@@ -495,6 +495,25 @@ A literal may equal a value of a payload case: `@as("a") A | S(string)`,
 `@as(true) A | B(bool)` are accepted. Rule 7 says which case such a value
 belongs to.
 
+When two class cases are each other's subclass, one of the declarations
+states a wrong superclass and should be corrected. If it is in a dependency,
+declare that class in your own code without superclasses and use the new type
+in the variant. In this example `Dep.node` is wrong, because Node does not
+extend Element:
+
+```rescript
+@instanceOf("Node") type node
+@unboxed type t = Node(node) | Element(Dom.element)
+let fromDep = (n: Dep.node) => Node((n :> node))
+```
+
+Declare the class whose declaration is wrong, here Node. Declaring Element
+instead also compiles, but Element values then land in the Node case. The
+coercion only goes one way: passing the payload back to the dependency needs
+a cast such as `external toDep: node => Dep.node = "%identity"`. The error
+message does not suggest this, since the compiler cannot know which
+declaration is wrong.
+
 - Implementation: `variant_layout.ml:check_invariant`,
   `variant_runtime.ml:literal_value_key`.
 - Tests: the fixtures above; `tests/compiler_tests/src/unboxed_variant_fold_test.res`
@@ -578,9 +597,13 @@ kind, whose default is an `if` chain over the other arms:
    (`Untagged_dispatch.subclasses_first`). Without a package, the same path
    of a relative module can name two classes (rule 5), so two chains share
    such a class only where both state the same superclasses after it, as
-   every chain through one declaration does. The chains never make two
-   cases each other's subclass, since rule 6 rejects such a variant. They can still contradict each other about classes that
-   are no cases, which leaves the order of the cases clear;
+   every chain through one declaration does. When two declarations of such a
+   class state different superclasses, a subclass that extends one of them
+   can therefore be checked after a case of the other. The chains never make
+   two cases each other's subclass, since rule 6 rejects such a variant, so
+   there is always an order. They can still contradict each other about
+   classes that are no cases; the order then follows the chains, including
+   the wrong one;
 2. the function case, `typeof x === "function"`;
 3. the object case, `typeof x === "object"`;
 4. the unknown-kind case, unchecked.
