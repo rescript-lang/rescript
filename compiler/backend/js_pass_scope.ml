@@ -26,12 +26,17 @@
    their definition or without one. The free variables of a function are the
    used ones minus those defined anywhere in its body and its parameters.
 
+   [declared_idents] are those declared without a value, as in [let u;]. A
+   branch or a [try] body assigns them later. The walk does not track where, so
+   they never count as defined while the scope is walked, only at its end.
+
    [forwards] are the functions created in this scope that only call a variable
    not defined so far. That variable is either defined later in the scope or
    comes from outside it, which is known once the whole scope is walked. *)
 type state = {
   defined_idents: Set_ident.t;
   used_idents: Set_ident.t;
+  declared_idents: Set_ident.t;
   forwards: (Js_fun_env.t * Ident.t) list;
 }
 
@@ -39,6 +44,7 @@ let empty =
   {
     defined_idents = Set_ident.empty;
     used_idents = Set_ident.empty;
+    declared_idents = Set_ident.empty;
     forwards = [];
   }
 
@@ -61,11 +67,11 @@ let add_forward (st : state) env (body : J.block) =
   | _ -> st
 
 (* To be called with the state at the end of a scope *)
-let mark_forwards ({defined_idents; forwards} : state) =
+let mark_forwards ({defined_idents; declared_idents; forwards} : state) =
   List.iter
     (fun (env, id) ->
-      if Set_ident.mem id defined_idents then
-        Js_fun_env.mark_forwards_to_uninitialized env)
+      if Set_ident.mem id defined_idents || Set_ident.mem id declared_idents
+      then Js_fun_env.mark_forwards_to_uninitialized env)
     forwards
 
 let super = Js_record_fold.super
@@ -77,7 +83,7 @@ let record_scope_pass =
       (fun self state x ->
         match x.expression_desc with
         | Fun {params; body; env} ->
-          let ({defined_idents; used_idents} as body_state) =
+          let ({defined_idents; declared_idents; used_idents} as body_state) =
             self.block self empty body
           in
           mark_forwards body_state;
@@ -86,7 +92,9 @@ let record_scope_pass =
               if not (Set_ident.mem v used_idents) then
                 Js_fun_env.mark_unused env i);
           let free_idents =
-            Set_ident.(diff used_idents (union defined_idents (of_list params)))
+            Set_ident.(
+              diff used_idents
+                (union defined_idents (union declared_idents (of_list params))))
           in
           Js_fun_env.set_unbounded env free_idents;
           let state = add_forward state env body in
@@ -102,7 +110,11 @@ let record_scope_pass =
     variable_declaration =
       (fun self state {ident; value} ->
         match value with
-        | None -> add_defined_ident state ident
+        | None ->
+          {
+            state with
+            declared_idents = Set_ident.add ident state.declared_idents;
+          }
         | Some x ->
           let state =
             match x.expression_desc with
