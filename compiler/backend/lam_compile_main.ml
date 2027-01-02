@@ -33,6 +33,7 @@ let compile_group output_prefix (meta : Lam_stats.t) (x : Lam_group.t) :
         switch_depth = 0;
         loop_stack = [];
         loop_label_counter = ref 0;
+        in_value_attempt = false;
         meta;
       }
       lam
@@ -44,6 +45,7 @@ let compile_group output_prefix (meta : Lam_stats.t) (x : Lam_group.t) :
         switch_depth = 0;
         loop_stack = [];
         loop_label_counter = ref 0;
+        in_value_attempt = false;
         meta;
       }
       id_lams
@@ -56,6 +58,7 @@ let compile_group output_prefix (meta : Lam_stats.t) (x : Lam_group.t) :
         switch_depth = 0;
         loop_stack = [];
         loop_label_counter = ref 0;
+        in_value_attempt = false;
         meta;
       }
       lam
