@@ -2,6 +2,7 @@
 
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
+import * as Primitive_module from "@rescript/runtime/lib/es6/Primitive_module.mjs";
 
 function even(n) {
   if (n === 0) {
@@ -73,8 +74,226 @@ let Even = {};
 
 let Odd = {};
 
+function twice(f, x) {
+  return f(f(x));
+}
+
+let EscapedValues = Primitive_module.init([
+  "rec_module_test.res",
+  83,
+  4
+], {
+  TAG: "Module",
+  _0: [
+    [
+      "Function",
+      "$$delete"
+    ],
+    [
+      "Function",
+      "my$fn"
+    ],
+    [
+      "Function",
+      "Upper"
+    ],
+    [
+      {
+        TAG: "Value",
+        _0: "constant"
+      },
+      "$$new"
+    ]
+  ]
+});
+
+let EscapedValuesUser = Primitive_module.init([
+  "rec_module_test.res",
+  91,
+  4
+], {
+  TAG: "Module",
+  _0: [[
+      "Function",
+      "callAll"
+    ]]
+});
+
+function $$delete(x) {
+  return x + 1 | 0;
+}
+
+function arg(x) {
+  return x + 1 | 0;
+}
+
+function my$fn(extra) {
+  return twice(arg, extra);
+}
+
+function Upper(x) {
+  return x + 3 | 0;
+}
+
+Primitive_module.update({
+  TAG: "Module",
+  _0: [
+    [
+      "Function",
+      "$$delete"
+    ],
+    [
+      "Function",
+      "my$fn"
+    ],
+    [
+      "Function",
+      "Upper"
+    ],
+    [
+      {
+        TAG: "Value",
+        _0: "constant"
+      },
+      "$$new"
+    ]
+  ]
+}, EscapedValues, {
+  $$delete: $$delete,
+  my$fn: my$fn,
+  Upper: Upper,
+  $$new: "constant"
+});
+
+function callAll(x) {
+  return [
+    EscapedValues.$$delete(x),
+    EscapedValues.my$fn(x),
+    EscapedValues.Upper(x)
+  ];
+}
+
+Primitive_module.update({
+  TAG: "Module",
+  _0: [[
+      "Function",
+      "callAll"
+    ]]
+}, EscapedValuesUser, {
+  callAll: callAll
+});
+
+function getNew(M) {
+  return M.$$new;
+}
+
+let EscapedModules = Primitive_module.init([
+  "rec_module_test.res",
+  110,
+  4
+], {
+  TAG: "Module",
+  _0: [[
+      {
+        TAG: "Module",
+        _0: [
+          [
+            "Function",
+            "f"
+          ],
+          [
+            {
+              TAG: "Module",
+              _0: [[
+                  "Function",
+                  "$$delete"
+                ]]
+            },
+            "$$Map"
+          ]
+        ]
+      },
+      "$$Object"
+    ]]
+});
+
+let EscapedModulesUser = Primitive_module.init([
+  "rec_module_test.res",
+  121,
+  4
+], {
+  TAG: "Module",
+  _0: [[
+      "Function",
+      "f"
+    ]]
+});
+
+function f(x) {
+  if (x <= 0) {
+    return 0;
+  } else {
+    return EscapedModulesUser.f(x - 1 | 0);
+  }
+}
+
+function $$delete$1(x) {
+  return x + 1 | 0;
+}
+
+let $$Map = {
+  $$delete: $$delete$1
+};
+
+let $$Object = {
+  f: f,
+  $$Map: $$Map
+};
+
+Primitive_module.update({
+  TAG: "Module",
+  _0: [[
+      {
+        TAG: "Module",
+        _0: [
+          [
+            "Function",
+            "f"
+          ],
+          [
+            {
+              TAG: "Module",
+              _0: [[
+                  "Function",
+                  "$$delete"
+                ]]
+            },
+            "$$Map"
+          ]
+        ]
+      },
+      "$$Object"
+    ]]
+}, EscapedModules, {
+  $$Object: $$Object
+});
+
+function f$1(x) {
+  return EscapedModules.$$Object.f(x) + EscapedModules.$$Object.$$Map.$$delete(x) | 0;
+}
+
+Primitive_module.update({
+  TAG: "Module",
+  _0: [[
+      "Function",
+      "f"
+    ]]
+}, EscapedModulesUser, {
+  f: f$1
+});
+
 Mocha.describe("Rec_module_test", () => {
-  Mocha.test("test1", () => Test_utils.eq("File \"rec_module_test.res\", line 73, characters 7-14", [
+  Mocha.test("test1", () => Test_utils.eq("File \"rec_module_test.res\", line 127, characters 7-14", [
     true,
     true,
     false,
@@ -85,11 +304,23 @@ Mocha.describe("Rec_module_test", () => {
     B.odd(2),
     odd$1(4)
   ]));
-  Mocha.test("test2", () => Test_utils.eq("File \"rec_module_test.res\", line 77, characters 7-14", y(), 32));
-  Mocha.test("test3", () => Test_utils.eq("File \"rec_module_test.res\", line 81, characters 7-14", x(), 35));
-  Mocha.test("test4 - A.even", () => Test_utils.eq("File \"rec_module_test.res\", line 85, characters 7-14", true, A.even(2)));
-  Mocha.test("test4 - AA.even", () => Test_utils.eq("File \"rec_module_test.res\", line 89, characters 7-14", true, even$1(4)));
-  Mocha.test("test5", () => Test_utils.eq("File \"rec_module_test.res\", line 93, characters 7-14", false, B.odd(2)));
+  Mocha.test("test2", () => Test_utils.eq("File \"rec_module_test.res\", line 131, characters 7-14", y(), 32));
+  Mocha.test("test3", () => Test_utils.eq("File \"rec_module_test.res\", line 135, characters 7-14", x(), 35));
+  Mocha.test("test4 - A.even", () => Test_utils.eq("File \"rec_module_test.res\", line 139, characters 7-14", true, A.even(2)));
+  Mocha.test("test4 - AA.even", () => Test_utils.eq("File \"rec_module_test.res\", line 143, characters 7-14", true, even$1(4)));
+  Mocha.test("test5", () => Test_utils.eq("File \"rec_module_test.res\", line 147, characters 7-14", false, B.odd(2)));
+  Mocha.test("values whose JavaScript names are escaped", () => Test_utils.eq("File \"rec_module_test.res\", line 151, characters 7-14", EscapedValuesUser.callAll(3), [
+    4,
+    5,
+    6
+  ]));
+  Mocha.test("an inline constant whose JavaScript name is escaped", () => Test_utils.eq("File \"rec_module_test.res\", line 155, characters 7-14", getNew({
+    $$new: EscapedValues.$$new
+  }), "constant"));
+  Mocha.test("submodules whose JavaScript names are escaped", () => {
+    Test_utils.eq("File \"rec_module_test.res\", line 159, characters 7-14", EscapedModulesUser.f(2), 6);
+    Test_utils.eq("File \"rec_module_test.res\", line 160, characters 7-14", EscapedModules.$$Object.$$Map.$$delete(1), 2);
+  });
 });
 
 let effects = {
@@ -117,9 +348,15 @@ export {
   BB,
   Even,
   Odd,
+  twice,
+  EscapedValues,
+  EscapedValuesUser,
+  getNew,
+  EscapedModules,
+  EscapedModulesUser,
   effects,
   record,
   EmptySig,
   WithField,
 }
-/*  Not a pure module */
+/* EscapedValues Not a pure module */

@@ -68,6 +68,60 @@ and Odd: {
   type t = Succ(Even.t)
 }
 
+/* The JavaScript names of these members differ from their ReScript names:
+   `delete` and `new` are reserved words, `Object` and `Map` are globals,
+   `my-fn` isn't an identifier, and `\"Upper"` drops its quotes. */
+let twice = @inline(never) (f, x) => f(f(x))
+
+/* The runtime initializes this module, because `my-fn` is the result of a
+ partial application and not a function definition. */
+module rec EscapedValues: {
+  let delete: int => int
+  let \"my-fn": int => int
+  let \"Upper": int => int
+  @inline("constant") let new: string
+} = {
+  let delete = x => x + 1
+  let \"my-fn" = twice(x => x + 1, ...)
+  let \"Upper" = x => x + 3
+  @inline let new = "constant"
+}
+and EscapedValuesUser: {
+  let callAll: int => (int, int, int)
+} = {
+  let callAll = x => (EscapedValues.delete(x), EscapedValues.\"my-fn"(x), EscapedValues.\"Upper"(x))
+}
+
+module type HasNew = {
+  let new: string
+}
+
+let getNew = @inline(never) (module(M: HasNew)) => M.new
+
+/* The runtime initializes this module, because it has submodules. */
+module rec EscapedModules: {
+  module Object: {
+    let f: int => int
+
+    module Map: {
+      let delete: int => int
+    }
+  }
+} = {
+  module Object = {
+    let f = x => x <= 0 ? 0 : EscapedModulesUser.f(x - 1)
+
+    module Map = {
+      let delete = x => x + 1
+    }
+  }
+}
+and EscapedModulesUser: {
+  let f: int => int
+} = {
+  let f = x => EscapedModules.Object.f(x) + EscapedModules.Object.Map.delete(x)
+}
+
 describe(__MODULE__, () => {
   test("test1", () => {
     eq(__LOC__, (true, true, false, false), (A.even(2), AA.even(4), B.odd(2), BB.odd(4)))
@@ -91,6 +145,19 @@ describe(__MODULE__, () => {
 
   test("test5", () => {
     eq(__LOC__, false, B.odd(2))
+  })
+
+  test("values whose JavaScript names are escaped", () => {
+    eq(__LOC__, EscapedValuesUser.callAll(3), (4, 5, 6))
+  })
+
+  test("an inline constant whose JavaScript name is escaped", () => {
+    eq(__LOC__, getNew(module(EscapedValues)), "constant")
+  })
+
+  test("submodules whose JavaScript names are escaped", () => {
+    eq(__LOC__, EscapedModulesUser.f(2), 6)
+    eq(__LOC__, EscapedModules.Object.Map.delete(1), 2)
   })
 })
 

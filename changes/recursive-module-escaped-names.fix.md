@@ -1,0 +1,1 @@
+- Fix a runtime crash in recursive modules with a value or submodule whose name is escaped in JavaScript, such as `delete` or `Map`.
