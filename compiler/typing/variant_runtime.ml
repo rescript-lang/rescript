@@ -129,6 +129,8 @@ type tag = {name: string; literal: literal_tag}
 (** A constructor's name and its runtime literal: what [@as] states, or the
     name itself *)
 
+let default_tag_name = "TAG"
+
 type tagged_block = {tag: tag; tag_name: string option}
 
 (** An untagged payload always carries the runtime shape used for dispatch.

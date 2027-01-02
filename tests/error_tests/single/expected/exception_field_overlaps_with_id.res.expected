@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/exception_field_overlaps_with_id.res[0m:[2m1:1-38[0m
+
+  [1;31m1[0m [2m│[0m [1;31mexception E({@as("RE_EXN_ID") y: int})[0m
+  2 [2m│[0m 
+  3 [2m│[0m let v = E({y: 3})
+
+  Constructor "E": the inline record field "y" can't be named "RE_EXN_ID" in JavaScript, because the compiler adds a field with that name. Use a different name.

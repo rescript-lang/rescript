@@ -1,0 +1,9 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/variant_default_tag_overlaps_with_quoted_field.res[0m:[2m1:15-35[0m
+
+  [1;31m1[0m [2m│[0m type animal = [1;31mCat({\"TAG": string})[0m | Dog(string)
+  2 [2m│[0m 
+  3 [2m│[0m let cat = Cat({\"TAG": "my cat"})
+
+  Constructor "Cat": the @tag name "TAG" conflicts with the runtime value of inline record field "\"TAG"". Use a different @tag name or rename the field.

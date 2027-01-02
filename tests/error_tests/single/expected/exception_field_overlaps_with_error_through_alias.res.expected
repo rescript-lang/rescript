@@ -1,0 +1,10 @@
+
+  [1;31mWe've found a bug for you![0m
+  [36m/.../fixtures/exception_field_overlaps_with_error_through_alias.res[0m:[2m2:11-34[0m
+
+  1 [2m│[0m type e = exn = ..
+  [1;31m2[0m [2m│[0m type e += [1;31mX({@as("Error") x: int})[0m
+  3 [2m│[0m 
+  4 [2m│[0m let f = () => throw(X({x: 1}))
+
+  Constructor "X": the inline record field "x" can't be named "Error" in JavaScript, because the compiler adds a field with that name. Use a different name.

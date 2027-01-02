@@ -240,17 +240,28 @@ let first_non_spread_field (lbls_ : Parsetree.label_declaration list) =
       if ld.pld_name.txt <> "..." then Some ld else None)
     lbls_
 
-let transl_constructor_arguments env closed = function
+(* [transl_labels] has already checked the fields of a record without type
+   spreads. *)
+let check_expanded_labels ?record_name ~loc ~has_spread lbls =
+  if has_spread then
+    match Record_runtime.find_duplicated_label lbls with
+    | None -> ()
+    | Some name -> raise (Error (loc, Duplicate_label (name, record_name)))
+
+let transl_constructor_arguments ~loc env closed = function
   | Pcstr_tuple l ->
     let l = List.map (transl_simple_type env closed) l in
     (Types.Cstr_tuple (List.map (fun t -> t.ctyp_type) l), Cstr_tuple l)
   | Pcstr_record l -> (
     let lbls, lbls' = transl_labels env closed l in
+    let has_spread = Record_type_spread.has_type_spread lbls in
     let expanded =
       Record_type_spread.expand_labels_with_type_spreads env lbls lbls'
     in
     match expanded with
-    | Some (lbls, lbls') -> (Types.Cstr_record lbls', Cstr_record lbls)
+    | Some (lbls, lbls') ->
+      check_expanded_labels ~loc ~has_spread lbls';
+      (Types.Cstr_record lbls', Cstr_record lbls)
     | None -> (
       match l with
       | [{pld_name = {txt = "..."}; pld_type = spread_typ; _}] ->
@@ -312,17 +323,17 @@ let rewrite_optional_inline_record_fields = function
            else ld)
          lds)
 
-let make_constructor env type_path type_params sargs sret_type =
+let make_constructor ~loc env type_path type_params sargs sret_type =
   match sret_type with
   | None ->
-    let args, targs = transl_constructor_arguments env true sargs in
+    let args, targs = transl_constructor_arguments ~loc env true sargs in
     (targs, None, args, None, type_params)
   | Some sret_type ->
     (* if it's a generalized constructor we must first narrow and
        then widen so as to not introduce any new constraints *)
     let z = narrow () in
     reset_type_variables ();
-    let args, targs = transl_constructor_arguments env false sargs in
+    let args, targs = transl_constructor_arguments ~loc env false sargs in
     let tret_type = transl_simple_type env false sret_type in
     let ret_type = tret_type.ctyp_type in
     let params =
@@ -533,8 +544,8 @@ let transl_declaration ~type_record_as_object env sdecl id =
         let name = Ident.create scstr.pcd_name.txt in
         let runtime_tag = Runtime_attributes.process_constructor_tag scstr in
         let targs, tret_type, args, ret_type, _cstr_params =
-          make_constructor env (Path.Pident id) params scstr.pcd_args
-            scstr.pcd_res
+          make_constructor ~loc:scstr.pcd_loc env (Path.Pident id) params
+            scstr.pcd_args scstr.pcd_res
         in
         if String.starts_with scstr.pcd_name.txt ~prefix:"..." then (
           (* Any constructor starting with "..." represents a variant type spread, and
@@ -684,23 +695,14 @@ let transl_declaration ~type_record_as_object env sdecl id =
       let lbls, lbls' =
         transl_labels ~record_name:sdecl.ptype_name.txt env true lbls
       in
+      let has_spread = Record_type_spread.has_type_spread lbls in
       let lbls_opt =
         Record_type_spread.expand_labels_with_type_spreads env lbls lbls'
       in
-      let rec check_duplicates loc (lbls : Typedtree.label_declaration list)
-          seen =
-        match lbls with
-        | [] -> ()
-        | lbl :: rest ->
-          let name = lbl.ld_id.name in
-          if String_set.mem name seen then
-            raise
-              (Error (loc, Duplicate_label (name, Some sdecl.ptype_name.txt)));
-          check_duplicates loc rest (String_set.add name seen)
-      in
       match lbls_opt with
       | Some (lbls, lbls') ->
-        check_duplicates sdecl.ptype_loc lbls String_set.empty;
+        check_expanded_labels ~record_name:sdecl.ptype_name.txt
+          ~loc:sdecl.ptype_loc ~has_spread lbls';
         ( Ttype_record lbls,
           Type_record
             ( lbls',
@@ -1647,7 +1649,6 @@ let transl_type_decl env rec_flag sdecl_list =
       (fun (id, decl) ->
         match decl.type_kind with
         | Type_variant (cstrs, pending_layout) ->
-          Runtime_attributes.check_tag_field_conflicts cstrs;
           let configuration : Variant_runtime.configuration =
             {
               unboxed = Runtime_attributes.has_untagged decl.type_attributes;
@@ -1655,6 +1656,8 @@ let transl_type_decl env rec_flag sdecl_list =
                 Runtime_attributes.process_tag_name decl.type_attributes;
             }
           in
+          Runtime_attributes.check_constructor_tag_names
+            ~unboxed:configuration.unboxed cstrs;
           let layout =
             Variant_layout.layout_from_type_variant ~configuration ~env:newenv
               cstrs
@@ -1700,6 +1703,16 @@ let transl_type_decl env rec_flag sdecl_list =
 
 (* Translating type extensions *)
 
+(* Whether an extensible type is [exn], also under another name, as in
+   [type e = exn = ..] *)
+let is_exn env type_path type_params =
+  Path.same type_path Predef.path_exn
+  || type_params = []
+     &&
+     match (Ctype.expand_head env (Ctype.newconstr type_path [])).desc with
+     | Tconstr (path, _, _) -> Path.same path Predef.path_exn
+     | _ -> false
+
 let transl_extension_constructor env type_path type_params typext_params priv
     sext =
   let id = Ident.create sext.pext_name.txt in
@@ -1708,8 +1721,12 @@ let transl_extension_constructor env type_path type_params typext_params priv
     | Pext_decl (sargs, sret_type) ->
       let sargs = rewrite_optional_inline_record_fields sargs in
       let targs, tret_type, args, ret_type, _ =
-        make_constructor env type_path typext_params sargs sret_type
+        make_constructor ~loc:sext.pext_loc env type_path typext_params sargs
+          sret_type
       in
+      Runtime_attributes.check_extension_field_conflicts
+        ~is_exception:(is_exn env type_path type_params)
+        ~loc:sext.pext_loc sext.pext_name.txt args;
       ( args,
         ret_type,
         Text_decl (targs, tret_type),

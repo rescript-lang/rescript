@@ -40,6 +40,8 @@ type error =
   | InvalidVariantTagAnnotation
   | InvalidUntaggedVariantDefinition of untagged_error
   | TagFieldNameConflict of string * string * string
+  | TagArgumentNameConflict of string * string
+  | ReservedExtensionField of string * string * string
   | ProtoFieldName
   | UnboxedOnConstructor of {constructor: string; single_field_record: bool}
   | InvalidInstanceOf
@@ -115,6 +117,17 @@ let report_error ppf =
        value of inline record field \"%s\". Use a different @tag name or \
        rename the field."
       constructor_name runtime_value field_name
+  | TagArgumentNameConflict (constructor_name, tag_name) ->
+    fprintf ppf
+      "Constructor \"%s\": the @tag name \"%s\" is also the JavaScript name of \
+       one of its arguments. Use a different @tag name."
+      constructor_name tag_name
+  | ReservedExtensionField (constructor_name, field_name, js_name) ->
+    fprintf ppf
+      "Constructor \"%s\": the inline record field \"%s\" can't be named \
+       \"%s\" in JavaScript, because the compiler adds a field with that name. \
+       Use a different name."
+      constructor_name field_name js_name
   | ProtoFieldName ->
     fprintf ppf
       "A field's JavaScript name can't be __proto__: in JavaScript, it sets \
@@ -654,28 +667,71 @@ let declared_tag (cstr : Types.constructor_declaration) =
 let get_cstr_loc_tag (cstr : Types.constructor_declaration) =
   (cstr.cd_loc, declared_tag cstr)
 
-let check_tag_field_conflicts (cstrs : Types.constructor_declaration list) =
+(* The tag and the payload are properties of the same object, so a field with
+   the tag's name would overwrite the tag. The payload is either the fields of
+   an inline record, or the arguments, which are named [_0], [_1] and so on. *)
+let check_tag_field_conflicts ~tag_name (cstr : Types.constructor_declaration) =
+  let constructor_name = Ident.name cstr.cd_id in
+  (* A [@tag] name is a string, which the JavaScript printer keeps as it is *)
+  let effective_tag_name = Option.value tag_name ~default:default_tag_name in
+  match cstr.cd_args with
+  | Cstr_record fields ->
+    List.iter
+      (fun (field : Types.label_declaration) ->
+        let field_name = Ident.name field.ld_id in
+        let effective_field_name = Record_runtime.property_name field in
+        if effective_field_name = effective_tag_name then
+          raise
+            (Error
+               ( cstr.cd_loc,
+                 TagFieldNameConflict
+                   (constructor_name, field_name, effective_field_name) )))
+      fields
+  | Cstr_tuple args ->
+    (* Hardly any tag starts with an underscore, so the argument names are
+       rarely needed *)
+    if
+      effective_tag_name <> ""
+      && effective_tag_name.[0] = '_'
+      && List.mem effective_tag_name
+           (List.mapi (fun i _ -> "_" ^ string_of_int i) args)
+    then
+      raise
+        (Error
+           ( cstr.cd_loc,
+             TagArgumentNameConflict (constructor_name, effective_tag_name) ))
+
+let check_constructor_tag_names ~unboxed
+    (cstrs : Types.constructor_declaration list) =
   List.iter
     (fun (cstr : Types.constructor_declaration) ->
-      let constructor_name = Ident.name cstr.cd_id in
-      let effective_tag_name =
-        match process_tag_name cstr.cd_attributes with
-        | Some explicit_tag -> explicit_tag
-        | None -> constructor_name
-      in
-      match cstr.cd_args with
-      | Cstr_record fields ->
-        List.iter
-          (fun (field : Types.label_declaration) ->
-            let field_name = Ident.name field.ld_id in
-            let effective_field_name = Record_runtime.declaration_name field in
-            (* Check if effective field name conflicts with tag *)
-            if effective_field_name = effective_tag_name then
-              raise
-                (Error
-                   ( cstr.cd_loc,
-                     TagFieldNameConflict
-                       (constructor_name, field_name, effective_field_name) )))
-          fields
-      | _ -> ())
+      (* Reports an invalid [@tag], so this also runs for the constructors that
+         have no tag field to overwrite: those of an [@unboxed] variant *)
+      let tag_name = process_tag_name cstr.cd_attributes in
+      if not unboxed then check_tag_field_conflicts ~tag_name cstr)
     cstrs
+
+(* The constructors of extensible variants are not tagged. Their values have
+   the constructor's identity in [RE_EXN_ID] instead, and an exception built
+   directly inside [throw] also gets a JavaScript [Error] object, for its stack
+   trace. Both are properties of the same object as the inline record's
+   fields. *)
+let check_extension_field_conflicts ~is_exception ~loc constructor_name
+    (args : Types.constructor_arguments) =
+  let is_reserved name =
+    name = Literals.exception_id
+    || (is_exception && name = Literals.exception_error)
+  in
+  match args with
+  | Cstr_tuple _ -> ()
+  | Cstr_record fields ->
+    List.iter
+      (fun (field : Types.label_declaration) ->
+        let js_name = Record_runtime.property_name field in
+        if is_reserved js_name then
+          raise
+            (Error
+               ( loc,
+                 ReservedExtensionField
+                   (constructor_name, Ident.name field.ld_id, js_name) )))
+      fields

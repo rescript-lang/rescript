@@ -106,7 +106,9 @@ let runtime_excluded_labels ~explicit_runtime_labels source_repr =
   | Record_inlined {representation; _} -> (
     match Variant_runtime.representation representation with
     | Block (Tagged {tag_name}) ->
-      let tag_name = Option.value tag_name ~default:"TAG" in
+      let tag_name =
+        Option.value tag_name ~default:Variant_runtime.default_tag_name
+      in
       if List.mem tag_name explicit_runtime_labels then explicit_runtime_labels
       else tag_name :: explicit_runtime_labels
     | Constant _ | Block _ -> explicit_runtime_labels)

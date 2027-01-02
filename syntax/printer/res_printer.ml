@@ -1529,6 +1529,17 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
   in
   let type_name = name in
   let type_params = print_type_params ~state td.ptype_params cmt_tbl in
+  (* The type that this one re-exports: [t] in [type u = t = ..] *)
+  let print_reexported () =
+    match td.ptype_manifest with
+    | None -> Doc.nil
+    | Some typ ->
+      Doc.concat
+        [
+          Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
+          print_manifest ~state typ cmt_tbl;
+        ]
+  in
   let manifest_and_kind =
     match td.ptype_kind with
     | Ptype_abstract -> (
@@ -1544,6 +1555,7 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
     | Ptype_open ->
       Doc.concat
         [
+          print_reexported ();
           Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
           print_private_flag td.ptype_private;
           Doc.text "..";
@@ -1552,6 +1564,7 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
       if lds = [] then
         Doc.concat
           [
+            print_reexported ();
             Doc.space;
             Doc.text equal_sign;
             Doc.space;
@@ -1561,38 +1574,18 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
             Doc.rbrace;
           ]
       else
-        let manifest =
-          match td.ptype_manifest with
-          | None -> Doc.nil
-          | Some typ ->
-            Doc.concat
-              [
-                Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
-                print_manifest ~state typ cmt_tbl;
-              ]
-        in
         Doc.concat
           [
-            manifest;
+            print_reexported ();
             Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
             print_private_flag td.ptype_private;
             print_record_declaration ?inline_record_definitions
               ~record_loc:td.ptype_loc ~state lds cmt_tbl;
           ]
     | Ptype_variant cds ->
-      let manifest =
-        match td.ptype_manifest with
-        | None -> Doc.nil
-        | Some typ ->
-          Doc.concat
-            [
-              Doc.concat [Doc.space; Doc.text equal_sign; Doc.space];
-              print_manifest ~state typ cmt_tbl;
-            ]
-      in
       Doc.concat
         [
-          manifest;
+          print_reexported ();
           Doc.concat [Doc.space; Doc.text equal_sign];
           print_constructor_declarations ~state ~private_flag:td.ptype_private
             cds cmt_tbl;

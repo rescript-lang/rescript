@@ -36,7 +36,7 @@ let js_variant_tag ~polymorphic ~tag =
   | false -> (
     match tag with
     | Some tag -> tag
-    | None -> "TAG")
+    | None -> Variant_runtime.default_tag_name)
 
 let js_variant_payload_tag ~n = "_" ^ string_of_int n
 
