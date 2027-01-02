@@ -537,8 +537,8 @@ module Toggle: {
   @get external timeStamp: t => float = "timeStamp"
   @get external type_: t => string = "type"
   @send external persist: t => unit = "persist"
-  @get external oldState: t => [#closed | #"open"] = "oldState"
-  @get external newState: t => [#closed | #"open"] = "newState"
+  @get external oldState: t => [#closed | #open] = "oldState"
+  @get external newState: t => [#closed | #open] = "newState"
 
   /** The element that triggered the toggle. Available in React 19.3 and later. */
   @get @return(nullable)

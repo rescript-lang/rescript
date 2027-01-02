@@ -356,8 +356,8 @@ module Toggle = {
     type nativeEvent = ReactDOMTypes.toggleEvent
   })
 
-  @get external oldState: t => [#closed | #"open"] = "oldState"
-  @get external newState: t => [#closed | #"open"] = "newState"
+  @get external oldState: t => [#closed | #open] = "oldState"
+  @get external newState: t => [#closed | #open] = "newState"
 
   /** The element that triggered the toggle. Available in React 19.3 and later. */
   @get @return(nullable)

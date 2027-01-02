@@ -1,0 +1,13 @@
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/expressions/jsxOptionalPropOnNextLine.res:4:1-3
+
+  2 │ // survives while a JSX prop is being written.
+  3 │ let el = <div ?
+  4 │ let x = 1
+  5 │ 
+
+  `let` is a reserved keyword. Keywords need to be escaped: \"let"
+
+let el = <div />
+let x = 1

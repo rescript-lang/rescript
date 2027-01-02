@@ -1,0 +1,1 @@
+- Fix a missing comma after the first field of a record type not being reported when that field has an attribute or a doc comment, as in `type t = {@as("id") id: int name: string}`.
