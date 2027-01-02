@@ -444,10 +444,10 @@ let is_keyword_name token = Token.keyword_name token <> None
    lookahead decides, because what follows the keyword can't follow a
    variable. *)
 
-(* Whether the next token is an identifier, a string or a number on the line
-   of the current one. A variable starting a statement is never followed by
-   one of these, so [open belt], [exception foo] and [external "f"] are
-   misspelled declarations, and reading them as such keeps the errors about
+(* Whether the next token is an identifier, a string, a number or a doc comment
+   on the line of the current one. A variable starting a statement is never
+   followed by one of these, so [open belt], [exception foo], [external "f"]
+   and [exception /** doc */ E] are misspelled declarations, and reading them as such keeps the errors about
    the module name, the constructor or the binding. *)
 let next_on_same_line p =
   Parser.lookahead p (fun p ->
@@ -457,7 +457,7 @@ let next_on_same_line p =
 
 let misspelled_declaration p =
   match Parser.peek2 p with
-  | Lident _ | String _ | Int _ -> next_on_same_line p
+  | Lident _ | String _ | Int _ | DocComment _ -> next_on_same_line p
   | _ -> false
 
 (* Whether the current token is a name written escaped, as in [\"open"]. An

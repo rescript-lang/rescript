@@ -626,6 +626,6 @@ let rec leftmost_pattern_var (pat : Parsetree.pattern) =
 
 let rec typ_starts_with_lident name (typ : Parsetree.core_type) =
   match typ.ptyp_desc with
-  | Ptyp_constr ({txt = Lident txt}, _) -> txt = name
+  | Ptyp_constr ({txt = Lident txt}, []) -> txt = name
   | Ptyp_alias (typ, _) -> typ_starts_with_lident name typ
   | _ -> false

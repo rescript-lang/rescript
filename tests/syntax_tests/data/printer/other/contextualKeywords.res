@@ -79,3 +79,6 @@ let exceptionDoc = switch f() {
 // An attribute stays on the annotated pattern
 let @warning("-26") (rec as recAttributed: int) = 1
 let (@a rec as recAliasAttributed): int = 1
+
+// With type arguments `private` is a name and needs no parentheses
+type privateWithArgs = /* before */ private<success, err>

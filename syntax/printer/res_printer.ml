@@ -1605,7 +1605,8 @@ and print_type_declaration ?inline_record_definitions ~state ~name ~equal_sign
 
 (* The type after the [=] of a type declaration. [type t = private as 'a]
    would declare a private type, also before the [=] of a record or variant
-   that the declaration re-exports. *)
+   that the declaration re-exports. [private<a>] is a name: [<] can't start
+   a type. *)
 and print_manifest ~state typ cmt_tbl =
   let doc = print_typ_expr ~state typ cmt_tbl in
   if Parsetree_viewer.typ_starts_with_lident "private" typ then add_parens doc

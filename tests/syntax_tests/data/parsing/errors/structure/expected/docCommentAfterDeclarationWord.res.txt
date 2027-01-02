@@ -1,0 +1,13 @@
+
+  Syntax error!
+  syntax_tests/data/parsing/errors/structure/docCommentAfterDeclarationWord.res:3:11-20
+
+  1 │ // A doc comment on the line of `exception` or `open` makes a misspelled
+  2 │ // declaration, as a lowercase name does
+  3 │ exception /** doc */ Foo
+  4 │ 
+
+  At this point, I'm looking for an uppercased name like `Array` or `Math`
+
+exception _ 
+;;Foo[@@res.doc {js| doc |js}]

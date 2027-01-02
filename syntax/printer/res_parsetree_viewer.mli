@@ -154,5 +154,5 @@ val unary_element_closing_token : Location.t -> Location.t
 val leftmost_pattern_var : Parsetree.pattern -> string option
 
 (* Whether a type is printed starting with the unqualified type constructor
-   [name], as in [private] or [private as 'a] *)
+   [name] without type arguments, as in [private] or [private as 'a] *)
 val typ_starts_with_lident : string -> Parsetree.core_type -> bool
