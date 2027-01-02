@@ -381,6 +381,14 @@ let value_detail (typ : Types.type_expr) =
     Some (Signature (value_signature_of_arrow parameters return_type))
   | _ -> None
 
+(* The kind of a module item, an application read as the functor it
+   applies: its members are declared in the functor's body. *)
+let functor_kind (kind : Shared_types.Module.kind) : Shared_types.Module.kind =
+  match kind with
+  | Module ({type_ = Applied (type_, _)} as module_) ->
+    Module {module_ with type_}
+  | Value _ | Type _ | Module _ -> kind
+
 let make_id module_path ~identifier =
   identifier :: module_path |> List.rev |> Shared_types.ident
 
@@ -466,7 +474,7 @@ let extract_docs ~entry_point_file ~debug =
                     }
                   in
                   let source = get_source ~root_path item.loc in
-                  match item.kind with
+                  match functor_kind item.kind with
                   | Value typ ->
                     Some
                       (Value
@@ -1056,7 +1064,7 @@ module Extract_codeblocks = struct
 
             structure.items
             |> List.iter (fun (item : Module.item) ->
-                match item.kind with
+                match functor_kind item.kind with
                 | Value _typ ->
                   let id = module_path |> make_id ~identifier:item.name in
                   let name = item.name in

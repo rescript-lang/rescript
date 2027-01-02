@@ -1,0 +1,955 @@
+Hover src/AppliedFunctor.res 21:15
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\n(IntSet.t, int) => array<int>\n```\n---\n Adds an item. \n\n---\n\n```\n \n```\n```rescript\ntype IntSet.t = array<int>\n```\nGo to: [Type definition](AppliedFunctor.res#L9,3)\n"
+  }
+}
+
+Hover src/AppliedFunctor.res 24:14
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nIntSet.t\n```\n\n---\n\n```\n \n```\n```rescript\ntype IntSet.t = array<int>\n```\nGo to: [Type definition](AppliedFunctor.res#L9,3)\n"
+  }
+}
+
+Complete src/AppliedFunctor.res 27:10
+pos_cursor:[27:10] pos_no_white:[27:9] Found expr:[27:3->27:10]
+Pexp_ident IntSet.:[27:3->27:10]
+Completable: Cpath Value[IntSet, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[IntSet, ""]
+Path IntSet.
+[
+  {
+    "detail": "(t, int) => array<int>",
+    "documentation": { "kind": "markdown", "value": " Adds an item. " },
+    "kind": 12,
+    "label": "add",
+    "tags": []
+  },
+  { "detail": "module Nested", "kind": 9, "label": "Nested", "tags": [] }
+]
+
+Complete src/AppliedFunctor.res 30:17
+pos_cursor:[30:17] pos_no_white:[30:16] Found expr:[30:3->30:17]
+Pexp_ident IntSet.Nested.:[30:3->30:17]
+Completable: Cpath Value[IntSet, Nested, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[IntSet, Nested, ""]
+Path IntSet.Nested.
+[
+  { "detail": "t => option<int>", "kind": 12, "label": "first", "tags": [] }
+]
+
+Signature help src/AppliedFunctor.res 33:22
+pos_cursor:[33:21] pos_no_white:[33:20] Found expr:[33:11->33:22]
+Pexp_apply ...[33:11->33:21] (...[36:0->33:22])
+pos_cursor:[33:21] pos_no_white:[33:20] Found expr:[33:11->33:21]
+Pexp_ident IntSet.add:[33:11->33:21]
+Completable: Cpath Value[IntSet, add]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[IntSet, add]
+Path IntSet.add
+arg_at_cursor: unlabelled<0>
+extracted params: 
+[t, int]
+{
+  "activeParameter": 0,
+  "activeSignature": 0,
+  "signatures": [
+    {
+      "activeParameter": 0,
+      "documentation": { "kind": "markdown", "value": " Adds an item. " },
+      "label": "(t, int) => array<int>",
+      "parameters": [
+        {
+          "documentation": {
+            "kind": "markdown",
+            "value": "```rescript\ntype t = array<int>\n```\nGo to: [Type definition](AppliedFunctor.res#L9,3)"
+          },
+          "label": [ 1, 2 ]
+        },
+        {
+          "documentation": { "kind": "markdown", "value": "" },
+          "label": [ 4, 7 ]
+        }
+      ]
+    }
+  ]
+}
+
+Definition src/AppliedFunctor.res 36:16
+{
+  "range": {
+    "end": { "character": 9, "line": 10 },
+    "start": { "character": 6, "line": 10 }
+  },
+  "uri": "file:///AppliedFunctor.res"
+}
+
+References src/AppliedFunctor.res 39:16
+[
+  {
+    "range": {
+      "end": { "character": 18, "line": 12 },
+      "start": { "character": 15, "line": 12 }
+    },
+    "uri": "file:///AppliedFunctorUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 33, "line": 15 },
+      "start": { "character": 30, "line": 15 }
+    },
+    "uri": "file:///AppliedFunctorUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 34, "line": 21 },
+      "start": { "character": 31, "line": 21 }
+    },
+    "uri": "file:///AppliedFunctorUse.res"
+  },
+  {
+    "range": {
+      "end": { "character": 9, "line": 10 },
+      "start": { "character": 6, "line": 10 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 18, "line": 21 },
+      "start": { "character": 15, "line": 21 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 19, "line": 36 },
+      "start": { "character": 16, "line": 36 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 19, "line": 39 },
+      "start": { "character": 16, "line": 39 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 19, "line": 42 },
+      "start": { "character": 16, "line": 42 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 19, "line": 45 },
+      "start": { "character": 16, "line": 45 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 11, "line": 122 },
+      "start": { "character": 8, "line": 122 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  },
+  {
+    "range": {
+      "end": { "character": 19, "line": 175 },
+      "start": { "character": 16, "line": 175 }
+    },
+    "uri": "file:///AppliedFunctor.res"
+  }
+]
+
+Rename src/AppliedFunctor.res 42:16 insert
+[
+  {
+    "edits": [
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 18, "line": 12 },
+          "start": { "character": 15, "line": 12 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 33, "line": 15 },
+          "start": { "character": 30, "line": 15 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 34, "line": 21 },
+          "start": { "character": 31, "line": 21 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///AppliedFunctorUse.res", "version": 0 }
+  },
+  {
+    "edits": [
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 9, "line": 10 },
+          "start": { "character": 6, "line": 10 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 18, "line": 21 },
+          "start": { "character": 15, "line": 21 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 19, "line": 36 },
+          "start": { "character": 16, "line": 36 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 19, "line": 39 },
+          "start": { "character": 16, "line": 39 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 19, "line": 42 },
+          "start": { "character": 16, "line": 42 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 19, "line": 45 },
+          "start": { "character": 16, "line": 45 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 11, "line": 122 },
+          "start": { "character": 8, "line": 122 }
+        }
+      },
+      {
+        "newText": "insert",
+        "range": {
+          "end": { "character": 19, "line": 175 },
+          "start": { "character": 16, "line": 175 }
+        }
+      }
+    ],
+    "textDocument": { "uri": "file:///AppliedFunctor.res", "version": 0 }
+  }
+]
+
+Hover src/AppliedFunctor.res 45:10
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nmodule IntSet: {\n  type t = array<int>\n  let add: (t, int) => array<int>\n  module Nested\n}\n```"
+  }
+}
+
+Hover src/AppliedFunctor.res 64:10
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nB.box => IntOrd.t\n```\n\n---\n\n```\n \n```\n```rescript\ntype B.box = {v: IntOrd.t, mutable n: int}\n```\nGo to: [Type definition](AppliedFunctor.res#L56,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype IntOrd.t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)\n"
+  }
+}
+
+Hover src/AppliedFunctor.res 68:19
+Nothing at that position. Now trying to use completion.
+pos_cursor:[68:19] pos_no_white:[68:18] Found expr:[68:17->68:21]
+Pexp_ident B.mk:[68:17->68:21]
+Completable: Cpath Value[B, mk]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[B, mk]
+Path B.mk
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nIntOrd.t => box\n```\n\n---\n\n```\n \n```\n```rescript\ntype IntOrd.t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype box = {v: IntOrd.t, mutable n: int}\n```\nGo to: [Type definition](AppliedFunctor.res#L56,3)\n"
+  }
+}
+
+Complete src/AppliedFunctor.res 71:6
+pos_cursor:[71:6] pos_no_white:[71:5] Found expr:[71:3->0:-1]
+Completable: Cpath Value[b]->
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[b]->
+ContextPath Value[b]
+Path b
+CPPipe path_from_env:B found:true
+Path B.
+Path 
+[ { "detail": "box => IntOrd.t", "kind": 12, "label": "B.get", "tags": [] } ]
+
+Complete src/AppliedFunctor.res 74:5
+pos_cursor:[74:5] pos_no_white:[74:4] Found expr:[74:3->74:5]
+Pexp_field [74:3->74:4] _:[77:0->74:5]
+Completable: Cpath Value[b].""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[b].""
+ContextPath Value[b]
+Path b
+ContextPath Value[b]->
+ContextPath Value[b]
+Path b
+CPPipe path_from_env:B found:true
+Path B.
+Path 
+[
+  {
+    "detail": "IntOrd.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nv: IntOrd.t\n```\n\n```rescript\ntype box = {v: IntOrd.t, mutable n: int}\n```"
+    },
+    "kind": 5,
+    "label": "v",
+    "tags": []
+  },
+  {
+    "detail": "int",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nn: int\n```\n\n```rescript\ntype box = {v: IntOrd.t, mutable n: int}\n```"
+    },
+    "kind": 5,
+    "label": "n",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 5, "line": 74 },
+          "start": { "character": 4, "line": 74 }
+        }
+      }
+    ],
+    "detail": "box => IntOrd.t",
+    "insertText": "->B.get",
+    "kind": 12,
+    "label": "->B.get",
+    "sortText": "get",
+    "tags": []
+  }
+]
+
+Hover src/AppliedFunctor.res 77:4
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nB.kind\n```\n\n---\n\n```\n \n```\n```rescript\ntype B.kind = Leaf | Node(IntOrd.t)\n```\nGo to: [Type definition](AppliedFunctor.res#L57,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype IntOrd.t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)\n"
+  }
+}
+
+Complete src/AppliedFunctor.res 80:15
+XXX Not found!
+Completable: Cpattern Value[k]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[k]
+Path k
+[
+  {
+    "detail": "Leaf",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nLeaf\n```\n\n```rescript\ntype kind = Leaf | Node(IntOrd.t)\n```"
+    },
+    "insertText": "Leaf",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Leaf",
+    "tags": []
+  },
+  {
+    "detail": "Node(IntOrd.t)",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nNode(IntOrd.t)\n```\n\n```rescript\ntype kind = Leaf | Node(IntOrd.t)\n```"
+    },
+    "insertText": "Node(${1:_})",
+    "insertTextFormat": 2,
+    "kind": 4,
+    "label": "Node(_)",
+    "tags": []
+  }
+]
+
+Signature help src/AppliedFunctor.res 84:5
+pos_cursor:[84:4] pos_no_white:[84:3] Found expr:[84:3->97:39]
+Pexp_apply ...[84:3->84:4] (...[89:0->89:21], ...[93:0->93:29], ...[97:0->97:39])
+pos_cursor:[84:4] pos_no_white:[84:3] Found expr:[84:3->84:4]
+Pexp_ident f:[84:3->84:4]
+Completable: Cpath Value[f]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[f]
+Path f
+arg_at_cursor: unlabelled<0>
+extracted params: 
+[B.box]
+{
+  "activeParameter": 0,
+  "activeSignature": 0,
+  "signatures": [
+    {
+      "activeParameter": 0,
+      "label": "B.box => B.box",
+      "parameters": [
+        {
+          "documentation": {
+            "kind": "markdown",
+            "value": "```rescript\ntype box = {v: IntOrd.t, mutable n: int}\n```\nGo to: [Type definition](AppliedFunctor.res#L56,3)\n```rescript\ntype t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)"
+          },
+          "label": [ 0, 5 ]
+        }
+      ]
+    }
+  ]
+}
+
+Complete src/AppliedFunctor.res 90:9
+pos_cursor:[90:9] pos_no_white:[90:8] Found expr:[90:3->90:9]
+Pexp_ident Alias.:[90:3->90:9]
+Completable: Cpath Value[Alias, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Alias, ""]
+Path Alias.
+[
+  {
+    "detail": "(t, int) => array<int>",
+    "documentation": { "kind": "markdown", "value": " Adds an item. " },
+    "kind": 12,
+    "label": "add",
+    "tags": []
+  },
+  { "detail": "module Nested", "kind": 9, "label": "Nested", "tags": [] }
+]
+
+Complete src/AppliedFunctor.res 94:10
+pos_cursor:[94:10] pos_no_white:[94:9] Found expr:[94:3->94:10]
+Pexp_ident Nested.:[94:3->94:10]
+Completable: Cpath Value[Nested, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Nested, ""]
+Path Nested.
+[
+  { "detail": "t => option<int>", "kind": 12, "label": "first", "tags": [] }
+]
+
+Complete src/AppliedFunctor.res 106:8
+pos_cursor:[106:8] pos_no_white:[106:7] Found expr:[106:3->106:8]
+Pexp_ident Pair.:[106:3->106:8]
+Completable: Cpath Value[Pair, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Pair, ""]
+Path Pair.
+[
+  {
+    "detail": "(IntOrd.t, string) => (IntOrd.t, string)",
+    "kind": 12,
+    "label": "pair",
+    "tags": []
+  }
+]
+
+Complete src/AppliedFunctor.res 115:15
+pos_cursor:[115:15] pos_no_white:[115:14] Found expr:[115:3->115:15]
+Pexp_ident Outer.Inner.:[115:3->115:15]
+Completable: Cpath Value[Outer, Inner, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Outer, Inner, ""]
+Path Outer.Inner.
+[
+  {
+    "detail": "(t, IntOrd.t) => array<IntOrd.t>",
+    "documentation": { "kind": "markdown", "value": " Adds an item. " },
+    "kind": 12,
+    "label": "add",
+    "tags": []
+  },
+  { "detail": "module Nested", "kind": 9, "label": "Nested", "tags": [] }
+]
+
+Complete src/AppliedFunctor.res 120:11
+pos_cursor:[120:11] pos_no_white:[120:10] Found expr:[118:18->123:1]
+pos_cursor:[120:11] pos_no_white:[120:10] Found expr:[119:2->122:18]
+pos_cursor:[120:11] pos_no_white:[120:10] Found expr:[120:5->122:18]
+Pexp_apply ...[120:5->122:11] (...[122:12->122:14], ...[122:16->122:17])
+pos_cursor:[120:11] pos_no_white:[120:10] Found expr:[120:5->122:11]
+Pexp_ident Local.:[120:5->122:11]
+Completable: Cpath Value[Local, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Local, ""]
+Path Local.
+[
+  {
+    "detail": "type t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\ntype t = array<IntOrd.t>\n```"
+    },
+    "kind": 22,
+    "label": "t",
+    "tags": []
+  },
+  {
+    "detail": "(t, IntOrd.t) => array<IntOrd.t>",
+    "documentation": { "kind": "markdown", "value": " Adds an item. " },
+    "kind": 12,
+    "label": "add",
+    "tags": []
+  },
+  { "detail": "module Nested", "kind": 9, "label": "Nested", "tags": [] }
+]
+
+Complete src/AppliedFunctor.res 133:14
+pos_cursor:[133:14] pos_no_white:[133:13] Found expr:[133:3->133:14]
+Pexp_field [133:3->133:13] _:[137:0->133:14]
+Completable: Cpath Value[Lib, M, f](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Lib, M, f](Nolabel).""
+ContextPath Value[Lib, M, f](Nolabel)
+ContextPath Value[Lib, M, f]
+Path Lib.M.f
+ContextPath Value[Lib, M, f](Nolabel, Nolabel)->
+ContextPath Value[Lib, M, f](Nolabel, Nolabel)
+ContextPath Value[Lib, M, f]
+Path Lib.M.f
+CPPipe path_from_env:Lib found:true
+Path AppliedFunctor.Lib.
+Path 
+[
+  {
+    "detail": "string",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nname: string\n```\n\n```rescript\ntype cfg = {name: string, size: int}\n```"
+    },
+    "kind": 5,
+    "label": "name",
+    "tags": []
+  },
+  {
+    "detail": "int",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nsize: int\n```\n\n```rescript\ntype cfg = {name: string, size: int}\n```"
+    },
+    "kind": 5,
+    "label": "size",
+    "tags": []
+  }
+]
+
+Complete src/AppliedFunctor.res 144:18
+pos_cursor:[144:18] pos_no_white:[144:17] Found expr:[144:3->144:18]
+Pexp_field [144:3->144:17] _:[147:0->144:18]
+Completable: Cpath Value[N, Nested, mk](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[N, Nested, mk](Nolabel).""
+ContextPath Value[N, Nested, mk](Nolabel)
+ContextPath Value[N, Nested, mk]
+Path N.Nested.mk
+ContextPath Value[N, Nested, mk](Nolabel, Nolabel)->
+ContextPath Value[N, Nested, mk](Nolabel, Nolabel)
+ContextPath Value[N, Nested, mk]
+Path N.Nested.mk
+CPPipe path_from_env:N found:true
+Path AppliedFunctor.N.
+Path 
+[
+  {
+    "detail": "IntOrd.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nitem: IntOrd.t\n```\n\n```rescript\ntype r = {item: IntOrd.t}\n```"
+    },
+    "kind": 5,
+    "label": "item",
+    "tags": []
+  }
+]
+
+Hover src/AppliedFunctor.res 147:17
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nIntOrd.t => N.r\n```\n\n---\n\n```\n \n```\n```rescript\ntype IntOrd.t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype N.r = {item: IntOrd.t}\n```\nGo to: [Type definition](AppliedFunctor.res#L139,3)\n"
+  }
+}
+
+Complete src/AppliedFunctor.res 157:5
+pos_cursor:[157:5] pos_no_white:[157:4] Found expr:[157:3->157:5]
+Pexp_field [157:3->157:4] _:[161:0->157:5]
+Completable: Cpath Value[g].""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[g].""
+ContextPath Value[g]
+Path g
+ContextPath Value[g]->
+ContextPath Value[g]
+Path g
+CPPipe path_from_env:G found:true
+Path G.
+Path 
+[
+  {
+    "detail": "IntOrd.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nkey: IntOrd.t\n```\n\n```rescript\ntype t<'a> = {key: IntOrd.t, value: 'a}\n```"
+    },
+    "kind": 5,
+    "label": "key",
+    "tags": []
+  },
+  {
+    "detail": "string",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nvalue: string\n```\n\n```rescript\ntype t<'a> = {key: IntOrd.t, value: 'a}\n```"
+    },
+    "kind": 5,
+    "label": "value",
+    "tags": []
+  }
+]
+
+Hover src/AppliedFunctor.res 172:10
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nC.elt\n```\n\n---\n\n```\n \n```\n```rescript\ntype C.elt = IntOrd.t\n```\nGo to: [Type definition](AppliedFunctor.res#L167,39)\n"
+  }
+}
+
+TypeDefinition src/AppliedFunctor.res 175:4
+null
+
+Complete src/AppliedFunctor.res 198:21
+pos_cursor:[198:21] pos_no_white:[198:20] Found expr:[198:3->198:21]
+Pexp_field [198:3->198:20] _:[201:0->198:21]
+Completable: Cpath Value[Wrap, Inner, one](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[Wrap, Inner, one](Nolabel).""
+ContextPath Value[Wrap, Inner, one](Nolabel)
+ContextPath Value[Wrap, Inner, one]
+Path Wrap.Inner.one
+ContextPath Value[Wrap, Inner, one](Nolabel, Nolabel)->
+ContextPath Value[Wrap, Inner, one](Nolabel, Nolabel)
+ContextPath Value[Wrap, Inner, one]
+Path Wrap.Inner.one
+CPPipe path_from_env:Wrap.K found:true
+Path AppliedFunctor.Wrap.K.
+Path 
+[
+  {
+    "detail": "IntOrd.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nk: IntOrd.t\n```\n\n```rescript\ntype t = {k: IntOrd.t}\n```"
+    },
+    "kind": 5,
+    "label": "k",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 21, "line": 198 },
+          "start": { "character": 20, "line": 198 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->Wrap.K.compare",
+    "kind": 12,
+    "label": "->Wrap.K.compare",
+    "sortText": "compare",
+    "tags": []
+  }
+]
+
+Complete src/AppliedFunctor.res 202:20
+pos_cursor:[202:20] pos_no_white:[202:19] Found expr:[202:3->202:20]
+Pexp_field [202:3->202:19] _:[206:0->202:20]
+Completable: Cpath Value[WrapInner, one](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[WrapInner, one](Nolabel).""
+ContextPath Value[WrapInner, one](Nolabel)
+ContextPath Value[WrapInner, one]
+Path WrapInner.one
+ContextPath Value[WrapInner, one](Nolabel, Nolabel)->
+ContextPath Value[WrapInner, one](Nolabel, Nolabel)
+ContextPath Value[WrapInner, one]
+Path WrapInner.one
+CPPipe path_from_env:Wrap.K found:true
+Path AppliedFunctor.Wrap.K.
+Path 
+[
+  {
+    "detail": "IntOrd.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nk: IntOrd.t\n```\n\n```rescript\ntype t = {k: IntOrd.t}\n```"
+    },
+    "kind": 5,
+    "label": "k",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 20, "line": 202 },
+          "start": { "character": 19, "line": 202 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->Wrap.K.compare",
+    "kind": 12,
+    "label": "->Wrap.K.compare",
+    "sortText": "compare",
+    "tags": []
+  }
+]
+
+Complete src/AppliedFunctor.res 217:23
+pos_cursor:[217:23] pos_no_white:[217:22] Found expr:[217:3->217:23]
+Pexp_field [217:3->217:22] _:[221:0->217:23]
+Completable: Cpath Value[D, Deep, Inner, one](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[D, Deep, Inner, one](Nolabel).""
+ContextPath Value[D, Deep, Inner, one](Nolabel)
+ContextPath Value[D, Deep, Inner, one]
+Path D.Deep.Inner.one
+ContextPath Value[D, Deep, Inner, one](Nolabel, Nolabel)->
+ContextPath Value[D, Deep, Inner, one](Nolabel, Nolabel)
+ContextPath Value[D, Deep, Inner, one]
+Path D.Deep.Inner.one
+CPPipe path_from_env:D.Deep.K found:true
+Path AppliedFunctor.D.Deep.K.
+Path 
+[
+  {
+    "detail": "IntOrd.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nr3: IntOrd.t\n```\n\n```rescript\ntype r = {r3: IntOrd.t}\n```"
+    },
+    "kind": 5,
+    "label": "r3",
+    "tags": []
+  },
+  {
+    "additionalTextEdits": [
+      {
+        "newText": "",
+        "range": {
+          "end": { "character": 23, "line": 217 },
+          "start": { "character": 22, "line": 217 }
+        }
+      }
+    ],
+    "detail": "(t, t) => int",
+    "insertText": "->D.Deep.K.compare",
+    "kind": 12,
+    "label": "->D.Deep.K.compare",
+    "sortText": "compare",
+    "tags": []
+  }
+]
+
+Complete src/AppliedFunctor.res 232:13
+pos_cursor:[232:13] pos_no_white:[232:12] Found expr:[232:3->232:13]
+Pexp_field [232:3->232:12] _:[241:0->232:13]
+Completable: Cpath Value[RA, one](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[RA, one](Nolabel).""
+ContextPath Value[RA, one](Nolabel)
+ContextPath Value[RA, one]
+Path RA.one
+[]
+
+Complete src/AppliedFunctor.res 235:23
+XXX Not found!
+[]
+
+Hover src/AppliedFunctor.res 251:12
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nWrapOrd(IntOrd).t => WrapOrd(IntOrd).t\n```\n\n---\n\n```\n \n```\n```rescript\ntype .t = O.t\n```\nGo to: [Type definition](AppliedFunctor.res#L243,3)\n"
+  }
+}
+
+Hover src/AppliedFunctor.res 253:22
+Nothing at that position. Now trying to use completion.
+pos_cursor:[253:22] pos_no_white:[253:21] Found expr:[253:19->253:24]
+Pexp_ident UW.id:[253:19->253:24]
+Completable: Cpath Value[UW, id]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[UW, id]
+Path UW.id
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nX.t => X.t\n```\n\n---\n\n```\n \n```\n```rescript\ntype X.t\n```\nGo to: [Type definition](AppliedFunctor.res#L4,3)\n"
+  }
+}
+
+Signature help src/AppliedFunctor.res 255:17
+pos_cursor:[255:16] pos_no_white:[255:15] Found expr:[255:11->264:8]
+Pexp_apply ...[255:11->255:16] (...[263:0->264:8])
+pos_cursor:[255:16] pos_no_white:[255:15] Found expr:[255:11->255:16]
+Pexp_ident UW.id:[255:11->255:16]
+Completable: Cpath Value[UW, id]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[UW, id]
+Path UW.id
+arg_at_cursor: unlabelled<0>
+extracted params: 
+[X.t]
+{
+  "activeParameter": 0,
+  "activeSignature": 0,
+  "signatures": [
+    {
+      "activeParameter": 0,
+      "label": "X.t => X.t",
+      "parameters": [
+        {
+          "documentation": {
+            "kind": "markdown",
+            "value": "```rescript\ntype t\n```\nGo to: [Type definition](AppliedFunctor.res#L4,3)"
+          },
+          "label": [ 0, 3 ]
+        }
+      ]
+    }
+  ]
+}
+
+Complete src/AppliedFunctor.res 257:6
+pos_cursor:[257:6] pos_no_white:[257:5] Found expr:[257:3->257:6]
+Pexp_ident UW.:[257:3->257:6]
+Completable: Cpath Value[UW, ""]
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[UW, ""]
+Path UW.
+[
+  { "detail": "X.t => one", "kind": 12, "label": "one", "tags": [] },
+  { "detail": "X.t => X.t", "kind": 12, "label": "id", "tags": [] }
+]
+
+Complete src/AppliedFunctor.res 259:13
+pos_cursor:[259:13] pos_no_white:[259:12] Found expr:[259:3->259:13]
+Pexp_field [259:3->259:12] _:[263:0->259:13]
+Completable: Cpath Value[UW, one](Nolabel).""
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Value[UW, one](Nolabel).""
+ContextPath Value[UW, one](Nolabel)
+ContextPath Value[UW, one]
+Path UW.one
+ContextPath Value[UW, one](Nolabel, Nolabel)->
+ContextPath Value[UW, one](Nolabel, Nolabel)
+ContextPath Value[UW, one]
+Path UW.one
+CPPipe path_from_env:Use found:true
+Path Use.
+Path 
+[
+  {
+    "detail": "X.t",
+    "documentation": {
+      "kind": "markdown",
+      "value": "```rescript\nfirst: X.t\n```\n\n```rescript\ntype one = {first: X.t}\n```"
+    },
+    "kind": 5,
+    "label": "first",
+    "tags": []
+  }
+]
+
+Complete src/AppliedFunctor.res 269:22
+XXX Not found!
+Completable: Cexpression Type[holder]->recordField(e)
+Package opens Stdlib.place holder Pervasives.JsxModules.place holder
+Resolved opens 1 Stdlib
+ContextPath Type[holder]
+Path holder
+[
+  {
+    "detail": "IntOrd.t => t",
+    "insertText": "E.make($0)",
+    "insertTextFormat": 2,
+    "kind": 12,
+    "label": "E.make()",
+    "tags": []
+  }
+]
+
+Hover src/AppliedFunctor.res 273:13
+{
+  "contents": {
+    "kind": "markdown",
+    "value": "```rescript\nB.kind\nNode(IntOrd.t)\n```\n\n---\n\n```\n \n```\n```rescript\ntype B.kind = Leaf | Node(IntOrd.t)\n```\nGo to: [Type definition](AppliedFunctor.res#L57,3)\n\n\n---\n\n```\n \n```\n```rescript\ntype IntOrd.t = int\n```\nGo to: [Type definition](AppliedFunctor.res#L51,3)\n"
+  }
+}
+
