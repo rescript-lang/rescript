@@ -85,32 +85,38 @@ type privateWithArgs = /* before */ private<success, err>
 
 // Only braces that could be a record need `(x)`: not those of a switch case,
 // `if`, `while`, `for` or `finally`, nor a next statement starting with an
-// operator
+// operator. These parentheses are dropped.
 let noParensInCase = switch c {
 | A =>
-  x
+  (x)
   y
 | B => z
 }
 let noParensInIf = if c {
-  x
+  (x)
   y
 } else {
-  x
+  (x)
   tag`a`
 }
 let noParensInLoops = () => {
   while c {
-    x
+    (x)
     y
   }
   for i in 0 to 1 {
-    x
+    (x)
     y
   }
 }
+let noParensInFinally = try f() catch {
+| _ => ()
+} finally {
+  (x)
+  y
+}
 let noParensBeforeUnary = () => {
-  x
+  (x)
   !y
 }
 
