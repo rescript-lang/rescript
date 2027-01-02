@@ -75,3 +75,7 @@ let exceptionDoc = switch f() {
 | exception (/** Recover */ Oops) => 0
 | x => x
 }
+
+// An attribute stays on the annotated pattern
+let @warning("-26") (rec as recAttributed: int) = 1
+let (@a rec as recAliasAttributed): int = 1

@@ -2512,6 +2512,34 @@ and print_binding_pattern ~state ~rec_flag ~i (pattern : Parsetree.pattern)
            print_typ_expr ~state typ cmt_tbl;
          ])
       cmt_tbl pattern.ppat_loc
+  (* [let @a (rec as f: t)] keeps the attribute on the annotated pattern. A
+     polymorphic type can't go in the parentheses, so there it moves to the
+     alias: [let (@a rec as f): 'a. t]. *)
+  | {
+   ppat_desc = Ppat_constraint (inner, typ);
+   ppat_attributes = _ :: _ as attrs;
+  }
+    when starts_with_rec inner ->
+    let attrs_doc = print_attributes ~state attrs cmt_tbl in
+    let inner_doc = print_pattern ~state inner cmt_tbl in
+    let typ_doc = print_typ_expr ~state typ cmt_tbl in
+    print_comments
+      (Doc.group
+         (match typ.ptyp_desc with
+         | Ptyp_poly (_ :: _, _) ->
+           Doc.concat
+             [
+               add_parens (Doc.concat [attrs_doc; inner_doc]);
+               Doc.text ": ";
+               typ_doc;
+             ]
+         | _ ->
+           Doc.concat
+             [
+               attrs_doc;
+               add_parens (Doc.concat [inner_doc; Doc.text ": "; typ_doc]);
+             ]))
+      cmt_tbl pattern.ppat_loc
   | {ppat_desc = Ppat_constraint ({ppat_desc = Ppat_var _}, _)} ->
     print_pattern ~state pattern cmt_tbl
   | _ when starts_with_rec pattern ->
