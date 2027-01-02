@@ -55,9 +55,16 @@ module E = Js_exp_make
 module S = Js_stmt_make
 module L = Js_dump_lit
 
-(* Variables that [Lassign] assigns in the program currently being printed;
-   used by [ForRange] to bind a mutable finish variable in the loop header. *)
-let assignable_key = Request_local.new_key (fun () -> ref Set_ident.empty)
+(* Count reads at most once per output, and only if there is a
+   destructuring candidate. *)
+type print_env = {
+  assignable: Set_ident.t; (* [ForRange] must snapshot a mutable finish. *)
+  reads: Js_record_pattern.usage Hash_ident.t Lazy.t;
+}
+
+let print_env =
+  Request_local.new_key (fun () ->
+      ref {assignable = Set_ident.empty; reads = lazy (Hash_ident.create 0)})
 
 (* There modules are dynamically inserted in the last stage
    {Caml_option}
@@ -318,10 +325,9 @@ let rec prints_with_leading_minus (e : J.expression) =
   | Record_rest _ ->
     false
 
-let rec record_rest_field cxt f
-    ({record_rest_label; record_rest_ident} : J.record_rest_field) =
-  let key = Js_dump_property.property_key (Lit record_rest_label) in
-  match record_rest_ident with
+let field_binding cxt f label ident =
+  let key = Js_dump_property.property_key (Lit label) in
+  match ident with
   | None ->
     P.string f key;
     cxt
@@ -334,13 +340,27 @@ let rec record_rest_field cxt f
       P.string f str);
     cxt
 
-and record_rest_pattern cxt f fields rest =
+let record_pattern cxt f fields =
+  P.brace f (fun () ->
+      iter_lst cxt f fields
+        (fun cxt f (label, id, loc) ->
+          Js_source_map.mark_source_loc f loc;
+          field_binding cxt f label (Some id))
+        comma_sp)
+
+let record_rest_pattern cxt f fields rest =
   P.string f "{";
   let cxt =
     match fields with
     | [] -> cxt
     | _ ->
-      let cxt = iter_lst cxt f fields record_rest_field comma_sp in
+      let cxt =
+        iter_lst cxt f fields
+          (fun cxt f
+               ({record_rest_label; record_rest_ident} : J.record_rest_field) ->
+            field_binding cxt f record_rest_label record_rest_ident)
+          comma_sp
+      in
       comma_sp f;
       cxt
   in
@@ -349,7 +369,14 @@ and record_rest_pattern cxt f fields rest =
   P.string f "}";
   cxt
 
-and formal_parameter_list cxt f l = iter_lst cxt f l Ext_pp_scope.ident comma_sp
+let formal_parameter_list ?pattern cxt f l =
+  iter_lst cxt f l
+    (fun cxt f id ->
+      match pattern with
+      | Some (source, fields) when Ident.same id source ->
+        record_pattern cxt f fields
+      | _ -> Ext_pp_scope.ident cxt f id)
+    comma_sp
 
 (* IdentMap *)
 (*
@@ -777,11 +804,23 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
               in
               function_body ~return_unit cxt f b))
       else
+        let {reads} = !(Domain.DLS.get print_env) in
+        let pattern, b =
+          match directive with
+          (* A "use strict" directive requires a simple parameter list. *)
+          | Some _ -> (None, b)
+          | None -> (
+            match Js_record_pattern.parameter reads l b with
+            | None -> (None, b)
+            | Some (source, fields, tail) -> (Some (source, fields), tail))
+        in
         let cxt =
           match l with
-          | [single] when arrow -> Ext_pp_scope.ident inner_cxt f single
+          | [single] when arrow && pattern = None ->
+            Ext_pp_scope.ident inner_cxt f single
           | l ->
-            P.paren_group f 1 (fun _ -> formal_parameter_list inner_cxt f l)
+            P.paren_group f 1 (fun _ ->
+                formal_parameter_list ?pattern inner_cxt f l)
         in
         P.space f;
         if arrow then (
@@ -794,7 +833,7 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
           Js_source_map.mark_source_loc_end f source_loc;
           P.string f "}"
         | ([{statement_desc = Return e}] | [{statement_desc = Exp e}])
-          when arrow && directive == None ->
+          when arrow && directive == None && pattern = None ->
           (if exp_need_paren ~arrow e then P.paren_group f 0 else P.group f 0)
             (fun _ -> ignore (expression ~level:0 cxt f e))
         | _ ->
@@ -1553,6 +1592,17 @@ and array_element_list cxt f (el : E.t list) : cxt =
 and arguments cxt f (l : E.t list) : cxt =
   iter_lst cxt f l (expression ~level:1) comma_sp
 
+and pattern_declaration cxt f pattern source =
+  P.string f L.let_;
+  P.space f;
+  let cxt = pattern cxt f in
+  P.space f;
+  P.string f L.eq;
+  P.space f;
+  let cxt = expression ~level:1 cxt f source in
+  semi f;
+  cxt
+
 and variable_declaration top cxt f (variable : J.variable_declaration) : cxt =
   (* TODO: print [const/var] for different backends  *)
   match variable with
@@ -1574,15 +1624,9 @@ and variable_declaration top cxt f (variable : J.variable_declaration) : cxt =
           ~fn_state:(if top then Name_top name else Name_non_top name)
           cxt f params body env
       | Record_rest (fields, source) ->
-        P.string f L.let_;
-        P.space f;
-        let cxt = record_rest_pattern cxt f fields name in
-        P.space f;
-        P.string f L.eq;
-        P.space f;
-        let cxt = expression ~level:1 cxt f source in
-        semi f;
-        cxt
+        pattern_declaration cxt f
+          (fun cxt f -> record_rest_pattern cxt f fields name)
+          source
       | _ ->
         let cxt = pp_var_assign cxt f name in
         let cxt = expression ~level:1 cxt f e in
@@ -1712,7 +1756,8 @@ and statement_desc ?source_loc top cxt f (s : J.statement_desc) : cxt =
                         | Var (Id finish_id)
                           when not
                                  (Js_analyzer.var_may_change
-                                    ~assignable:!(Domain.DLS.get assignable_key)
+                                    ~assignable:
+                                      !(Domain.DLS.get print_env).assignable
                                     finish_id) ->
                           let cxt = pp_var_assign cxt f id in
                           (expression ~level:1 cxt f for_ident_expression, None)
@@ -1961,6 +2006,19 @@ and print_directive f directive =
     P.string f ";";
     P.newline f
 
+and statement_group top cxt f s rest =
+  match
+    if top then None
+    else Js_record_pattern.local !(Domain.DLS.get print_env).reads s rest
+  with
+  | None -> (statement top cxt f s, rest)
+  | Some (fields, value, tail) ->
+    Js_source_map.mark_source_loc f s.source_loc;
+    let cxt =
+      pattern_declaration cxt f (fun cxt f -> record_pattern cxt f fields) value
+    in
+    (cxt, tail)
+
 and function_body ?directive (cxt : cxt) f ~return_unit (b : J.block) : unit =
   print_directive f directive;
   match b with
@@ -1980,11 +2038,13 @@ and function_body ?directive (cxt : cxt) f ~return_unit (b : J.block) : unit =
     | _ -> ignore (statement false cxt f s : cxt))
   | [s; {statement_desc = Return {expression_desc = Undefined _}}] ->
     ignore (statement false cxt f s : cxt)
-  | s :: (next :: _ as r) ->
-    let cxt = statement false cxt f s in
-    mark_after_no_else_if f s next;
-    P.newline f;
-    function_body cxt f r ~return_unit
+  | s :: rest -> (
+    match statement_group false cxt f s rest with
+    | _, [] -> ()
+    | cxt, (next :: _ as tail) ->
+      mark_after_no_else_if f s next;
+      P.newline f;
+      function_body cxt f tail ~return_unit)
 
 and pp_if ?chain ?source_loc cxt f e s1 s2 =
   (* TODO: always brace those statements *)
@@ -2108,18 +2168,20 @@ and statements top cxt f b =
   let rec loop cxt = function
     | [] -> cxt
     | [s] -> statement top cxt f s
-    | s :: (next :: _ as rest) ->
-      let cxt = statement top cxt f s in
-      if not top then mark_after_no_else_if f s next;
-      sep f;
-      loop cxt rest
+    | s :: rest -> (
+      match statement_group top cxt f s rest with
+      | cxt, [] -> cxt
+      | cxt, (next :: _ as tail) ->
+        if not top then mark_after_no_else_if f s next;
+        sep f;
+        loop cxt tail)
   in
   loop cxt b
 
 let statements ~assignable top cxt f b =
-  let cell = Domain.DLS.get assignable_key in
+  let cell = Domain.DLS.get print_env in
   let saved = !cell in
-  cell := assignable;
+  cell := {assignable; reads = lazy (Js_record_pattern.count_reads b)};
   Fun.protect
     ~finally:(fun () -> cell := saved)
     (fun () -> statements top cxt f b)
