@@ -371,7 +371,8 @@ let unfinished_names =
    complete the path, in the first row or a later one *)
 let unfinished_rows = ["let v = {M."; "let v = {a: 1, M."]
 
-(* Whether [word] is a field, label, tag or JSX name in the parse tree *)
+(* Whether [word] is a field, label, tag, JSX element or JSX prop name in the
+   parse tree *)
 let names_word word (result : _ Res_driver.parse_result) =
   let found = ref false in
   let check name =
@@ -386,6 +387,12 @@ let names_word word (result : _ Res_driver.parse_result) =
     | Parsetree.JsxLowerTag name | JsxQualifiedLowerTag {name} -> check name
     | JsxUpperTag _ | JsxTagInvalid _ -> ()
   in
+  let check_props =
+    List.iter (function
+      | Parsetree.JSXPropPunning (_, {txt}) | JSXPropValue ({txt}, _, _) ->
+        check txt
+      | JSXPropSpreading _ -> ())
+  in
   let check_label = function
     | Asttypes.Labelled {txt} | Optional {txt} -> check txt
     | Nolabel -> ()
@@ -398,15 +405,21 @@ let names_word word (result : _ Res_driver.parse_result) =
     | Pexp_record (fields, _) ->
       List.iter (fun {Parsetree.lid} -> check_lid lid.txt) fields
     | Pexp_apply {args} -> List.iter (fun (l, _) -> check_label l) args
-    | Pexp_jsx_element (Jsx_unary_element {jsx_unary_element_tag_name = tag}) ->
-      check_tag tag.txt
+    | Pexp_jsx_element
+        (Jsx_unary_element
+           {jsx_unary_element_tag_name = tag; jsx_unary_element_props = props})
+      ->
+      check_tag tag.txt;
+      check_props props
     | Pexp_jsx_element
         (Jsx_container_element
            {
              jsx_container_element_tag_name_start = tag;
+             jsx_container_element_props = props;
              jsx_container_element_closing_tag = closing;
            }) -> (
       check_tag tag.txt;
+      check_props props;
       match closing with
       | Some {jsx_closing_container_tag_name = tag} -> check_tag tag.txt
       | None -> ())
