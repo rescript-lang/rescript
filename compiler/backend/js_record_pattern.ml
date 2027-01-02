@@ -80,23 +80,23 @@ let rec fields source acc = function
     | _ -> (acc, body))
   | [] -> (acc, [])
 
-(* An ES namespace access is a binding lookup. A CommonJS export, a method
-   or a global may run a getter before the first argument is evaluated. *)
-let direct_callee ~esm params (e : expression) =
+(* A call resolves the callee before evaluating its arguments. Even a
+   static ES import is a live binding that a field getter can replace.
+   Only a parameter is known here to keep its value across the read. *)
+let parameter_callee params (e : expression) =
   match e.expression_desc with
   | Var (Id id) -> List.exists (Ident.same id) params
-  | Var (Qualified ({dynamic_import = false}, _)) -> esm
   | _ -> false
 
 (* The last field may already have inlined into the first argument. Take
    just that read, leaving e.g. the length lookup where it was. *)
-let first_argument ~esm params source = function
+let first_argument params source = function
   | ({
        statement_desc =
          Exp ({expression_desc = Call (callee, arg :: args, info)} as call);
      } as s)
     :: tail
-    when direct_callee ~esm params callee -> (
+    when parameter_callee params callee -> (
     let read =
       match arg.expression_desc with
       | Length e -> e
@@ -123,7 +123,7 @@ let first_argument ~esm params source = function
 
 (* Only move a prefix of the body, and only for one parameter: moving
    several groups would impose parameter order on the field reads. *)
-let parameter ~esm reads params body =
+let parameter reads params body =
   match body with
   | [] -> None
   | first :: _ -> (
@@ -137,7 +137,7 @@ let parameter ~esm reads params body =
       else if count = n + 1 then
         Option.map
           (fun (field, tail) -> (source, List.rev (field :: rev), tail))
-          (first_argument ~esm params source tail)
+          (first_argument params source tail)
       else None
     | _ -> None)
 

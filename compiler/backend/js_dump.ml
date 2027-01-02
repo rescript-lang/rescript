@@ -55,22 +55,16 @@ module E = Js_exp_make
 module S = Js_stmt_make
 module L = Js_dump_lit
 
-(* Per output, as the same program may be printed as both ES modules and
-   CommonJS. Only count reads if there is a destructuring candidate. *)
+(* Count reads at most once per output, and only if there is a
+   destructuring candidate. *)
 type print_env = {
   assignable: Set_ident.t; (* [ForRange] must snapshot a mutable finish. *)
-  esm: bool;
   reads: Js_record_pattern.usage Hash_ident.t Lazy.t;
 }
 
 let print_env =
   Request_local.new_key (fun () ->
-      ref
-        {
-          assignable = Set_ident.empty;
-          esm = false;
-          reads = lazy (Hash_ident.create 0);
-        })
+      ref {assignable = Set_ident.empty; reads = lazy (Hash_ident.create 0)})
 
 (* There modules are dynamically inserted in the last stage
    {Caml_option}
@@ -810,13 +804,13 @@ let rec pp_function ~return_unit ~async ~is_method ?directive ?(paren = false)
               in
               function_body ~return_unit cxt f b))
       else
-        let {esm; reads} = !(Domain.DLS.get print_env) in
+        let {reads} = !(Domain.DLS.get print_env) in
         let pattern, b =
           match directive with
           (* A "use strict" directive requires a simple parameter list. *)
           | Some _ -> (None, b)
           | None -> (
-            match Js_record_pattern.parameter ~esm reads l b with
+            match Js_record_pattern.parameter reads l b with
             | None -> (None, b)
             | Some (source, fields, tail) -> (Some (source, fields), tail))
         in
@@ -2184,10 +2178,10 @@ and statements top cxt f b =
   in
   loop cxt b
 
-let statements ~esm ~assignable top cxt f b =
+let statements ~assignable top cxt f b =
   let cell = Domain.DLS.get print_env in
   let saved = !cell in
-  cell := {assignable; esm; reads = lazy (Js_record_pattern.count_reads b)};
+  cell := {assignable; reads = lazy (Js_record_pattern.count_reads b)};
   Fun.protect
     ~finally:(fun () -> cell := saved)
     (fun () -> statements top cxt f b)

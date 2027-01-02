@@ -3,9 +3,11 @@
 import * as Mocha from "mocha";
 import * as Test_utils from "./test_utils.mjs";
 import * as Nodeassert from "node:assert";
+import * as Relative_external_fixtureJs from "./relative_external_fixture.js";
 
-function check({removed, added}) {
-  Nodeassert.strictEqual(added.length, 0);
+function check(param) {
+  let removed = param.removed;
+  Nodeassert.strictEqual(param.added.length, 0);
   Nodeassert.strictEqual(removed.length, 1);
 }
 
@@ -79,6 +81,20 @@ let observed = (events => {
   };
 });
 
+function send(prim) {
+  Relative_external_fixtureJs.send(prim);
+}
+
+function makeUpdate(prim) {
+  return Relative_external_fixtureJs.makeUpdate(prim);
+}
+
+function reportToModule(value) {
+  let after = value.after;
+  Relative_external_fixtureJs.send(value.before);
+  Relative_external_fixtureJs.send(after);
+}
+
 Mocha.describe("Record_destructuring_test", () => {
   Mocha.test("a parameter reads each field in order before the first call", () => {
     let events = [];
@@ -87,7 +103,7 @@ Mocha.describe("Record_destructuring_test", () => {
       events.push(n.toString());
       value.after = 3;
     });
-    Test_utils.eq("File \"record_destructuring_test.res\", line 83, characters 7-14", events, [
+    Test_utils.eq("File \"record_destructuring_test.res\", line 95, characters 7-14", events, [
       "after",
       "before",
       "1",
@@ -102,7 +118,7 @@ Mocha.describe("Record_destructuring_test", () => {
     }, n => {
       events.push(n);
     });
-    Test_utils.eq("File \"record_destructuring_test.res\", line 88, characters 7-14", events, [
+    Test_utils.eq("File \"record_destructuring_test.res\", line 100, characters 7-14", events, [
       1,
       12
     ]);
@@ -114,7 +130,7 @@ Mocha.describe("Record_destructuring_test", () => {
       events.push("log");
       value.after = 3;
     };
-    let handle = (before, after) => Test_utils.eq("File \"record_destructuring_test.res\", line 97, characters 39-46", [
+    let handle = (before, after) => Test_utils.eq("File \"record_destructuring_test.res\", line 109, characters 39-46", [
       before,
       after
     ], [
@@ -125,15 +141,23 @@ Mocha.describe("Record_destructuring_test", () => {
       TAG: "Error",
       _0: undefined
     }, log, handle);
-    Test_utils.eq("File \"record_destructuring_test.res\", line 99, characters 7-14", events, []);
+    Test_utils.eq("File \"record_destructuring_test.res\", line 111, characters 7-14", events, []);
     sync({
       TAG: "Ok",
       _0: value
     }, log, handle);
-    Test_utils.eq("File \"record_destructuring_test.res\", line 101, characters 7-14", events, [
+    Test_utils.eq("File \"record_destructuring_test.res\", line 113, characters 7-14", events, [
       "after",
       "before",
       "log"
+    ]);
+  });
+  Mocha.test("a getter can replace the imported function while evaluating its argument", () => {
+    let calls = [];
+    reportToModule(Relative_external_fixtureJs.makeUpdate(calls));
+    Test_utils.eq("File \"record_destructuring_test.res\", line 118, characters 7-14", calls, [
+      "old:1",
+      "new:2"
     ]);
   });
 });
@@ -148,5 +172,8 @@ export {
   withOffset,
   opaque,
   observed,
+  send,
+  makeUpdate,
+  reportToModule,
 }
 /*  Not a pure module */

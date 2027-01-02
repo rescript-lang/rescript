@@ -69,6 +69,18 @@ let observed: array<string> => update = %raw(`events => {
 
 @set external replace: (update, int) => unit = "after"
 
+@module("./relative_external_fixture.js") external send: int => unit = "send"
+
+@module("./relative_external_fixture.js")
+external makeUpdate: array<string> => update = "makeUpdate"
+
+@inline(never)
+let reportToModule = (value: update) => {
+  let after = value.after
+  send(value.before)
+  send(after)
+}
+
 describe(__MODULE__, () => {
   test("a parameter reads each field in order before the first call", () => {
     let events = []
@@ -99,5 +111,10 @@ describe(__MODULE__, () => {
     eq(__LOC__, events, [])
     sync(Ok(value), log, handle)
     eq(__LOC__, events, ["after", "before", "log"])
+  })
+  test("a getter can replace the imported function while evaluating its argument", () => {
+    let calls = []
+    reportToModule(makeUpdate(calls))
+    eq(__LOC__, calls, ["old:1", "new:2"])
   })
 })
