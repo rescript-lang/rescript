@@ -41,6 +41,7 @@ type t = {
   debug: bool ref;
   cmi_only: bool ref;
   cmj_only: bool ref;
+  variant_interface: bool ref;
   force_cmi: bool ref;
   force_cmj: bool ref;
   jsx_version: jsx_version option ref;
@@ -70,6 +71,7 @@ let create () =
     debug = ref false;
     cmi_only = ref false;
     cmj_only = ref false;
+    variant_interface = ref false;
     force_cmi = ref false;
     force_cmj = ref false;
     jsx_version = ref None;

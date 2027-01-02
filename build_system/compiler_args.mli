@@ -46,3 +46,21 @@ val compiler_arguments_with_common :
   has_interface:bool ->
   path:string ->
   string list
+
+type target =
+  | Ordinary
+  | Contract
+  | Variant of {logical_source: string; label: string option}
+
+val target_for_source :
+  Source.module_ -> source_kind:Source.source_kind -> string -> target
+val asset_prefix : Config.t -> target -> string -> string
+val compiler_arguments_for_target :
+  config:Config.t ->
+  common_args:string list ->
+  target:target ->
+  module_name:string ->
+  source_kind:Source.source_kind ->
+  has_interface:bool ->
+  path:string ->
+  string list

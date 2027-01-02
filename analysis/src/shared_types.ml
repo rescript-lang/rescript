@@ -421,6 +421,12 @@ type paths =
       cmt: file_path;
       res: file_path;
     }
+  | VariantFamily of {
+      cmti: file_path;
+      resi: file_path;
+      implementations: (file_path * file_path) list;
+          (* physical source, private CMT *)
+    }
 
 let show_paths paths =
   match paths with
@@ -432,30 +438,52 @@ let show_paths paths =
     Printf.sprintf "IntfAndImpl cmti:%s resi:%s cmt:%s res:%s"
       (Utils.dump_path cmti) (Utils.dump_path resi) (Utils.dump_path cmt)
       (Utils.dump_path res)
+  | VariantFamily {cmti; resi; implementations} ->
+    Printf.sprintf "VariantFamily cmti:%s resi:%s (%d implementations)"
+      (Utils.dump_path cmti) (Utils.dump_path resi)
+      (List.length implementations)
 
 let get_src p =
   match p with
   | Impl {res} -> [res]
   | Namespace _ -> []
   | IntfAndImpl {resi; res} -> [resi; res]
+  | VariantFamily {resi; implementations} ->
+    resi :: List.map fst implementations
 
 let get_uri p =
   match p with
   | Impl {res} -> Uri.from_path res
   | Namespace {cmt} -> Uri.from_path cmt
-  | IntfAndImpl {resi} -> Uri.from_path resi
+  | IntfAndImpl {resi} | VariantFamily {resi} -> Uri.from_path resi
 
 let get_uris p =
   match p with
   | Impl {res} -> [Uri.from_path res]
   | Namespace {cmt} -> [Uri.from_path cmt]
   | IntfAndImpl {res; resi} -> [Uri.from_path res; Uri.from_path resi]
+  | VariantFamily {resi; implementations} ->
+    Uri.from_path resi
+    :: List.map (fun (res, _) -> Uri.from_path res) implementations
+
+let canonical_source_path path =
+  try Unix.realpath path
+  with Unix.Unix_error _ -> Files.remove_extra_dots path
+
+let same_source_path left right =
+  Files.path_eq (canonical_source_path left) (canonical_source_path right)
 
 let get_cmt_path ~uri p =
   match p with
-  | Impl {cmt} -> cmt
-  | Namespace {cmt} -> cmt
-  | IntfAndImpl {cmti; cmt} -> if Uri.is_interface uri then cmti else cmt
+  | Impl {cmt} | Namespace {cmt} -> Some cmt
+  | IntfAndImpl {cmti; cmt} -> Some (if Uri.is_interface uri then cmti else cmt)
+  | VariantFamily {cmti; resi; implementations} ->
+    let path = Uri.to_path uri in
+    if same_source_path resi path then Some cmti
+    else
+      implementations
+      |> List.find_map (fun (res, cmt) ->
+          if same_source_path res path then Some cmt else None)
 
 module Tip = struct
   type t = Value | Type | Field of string | Constructor of string | Module

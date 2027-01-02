@@ -818,9 +818,9 @@ let file_for_module ~state module_name ~package =
   match Hashtbl.find_opt package.paths_for_module module_name with
   | Some paths ->
     let uri = get_uri paths in
-    let cmt = get_cmt_path ~uri paths in
     Log.log ("file_for_module " ^ show_paths paths);
-    file_for_cmt ~state ~cmt ~module_name ~uri
+    Option.bind (get_cmt_path ~uri paths) (fun cmt ->
+        file_for_cmt ~state ~cmt ~module_name ~uri)
   | None ->
     Log.log ("No path for module " ^ module_name);
     None

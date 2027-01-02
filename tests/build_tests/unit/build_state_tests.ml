@@ -72,20 +72,17 @@ let dependency_state_tests _context =
     (Build_state.dependency_tree_compiled_after namespace_state consumer
        namespace)
     "restart freshness traverses namespace-map members";
-  let entry_source : Source.module_ =
-    {
-      name = "Entry";
-      implementation = "src/Entry.res";
-      interface = None;
-      is_dev = false;
-    }
-  in
+  let entry_source_path = "src/Entry.res" in
   let entry : Module_graph.module_node =
     {
       key = "Entry";
+      logical_key = "Entry";
+      logical_name = "Entry";
+      kind = Module_graph.Ordinary;
+      source_paths = [entry_source_path];
       package_name = "package";
       package_root = "root";
-      source_path = entry_source.implementation;
+      source_path = entry_source_path;
       namespace =
         Config.Namespace_with_entry {name = "Namespace"; entry = "Entry"};
       visible_packages = Hashtbl.create 0;
@@ -134,10 +131,118 @@ let carries_forward_dirty_state_only_for_matching_sources _context =
     (not (Build_state.find_exn next "Renamed").compile_dirty)
     "blocked work is not transferred to another source with the same key"
 
+let variant_graph_tests _context =
+  let visible_packages = Hashtbl.create 1 in
+  Hashtbl.add visible_packages "package" ();
+  let node logical_name kind source_path raw_dependencies :
+      Module_graph.module_node =
+    {
+      key = Module_graph.task_key ~logical_key:logical_name kind;
+      logical_key = logical_name;
+      logical_name;
+      kind;
+      source_paths = [source_path];
+      source_path;
+      package_name = "package";
+      package_root = "root";
+      namespace = Config.No_namespace;
+      visible_packages;
+      raw_dependencies;
+    }
+  in
+  let a = node "A" Module_graph.Contract "src/A.resi" [] in
+  let a_ios =
+    node "A" (Module_graph.Implementation (Some "ios")) "src/A.ios.res" ["B"]
+  in
+  let a_default = node "A" (Module_graph.Implementation None) "src/A.res" [] in
+  let b = node "B" Module_graph.Contract "src/B.resi" [] in
+  let b_android =
+    node "B" (Module_graph.Implementation (Some "android")) "src/B.android.res"
+      []
+  in
+  let consumer =
+    node "Consumer" Module_graph.Ordinary "src/Consumer.res" ["A"]
+  in
+  let downstream =
+    node "Downstream" Module_graph.Ordinary "src/Downstream.res" ["Consumer"]
+  in
+  let nodes = [a; a_ios; a_default; b; b_android; consumer; downstream] in
+  let by_key = Hashtbl.create (List.length nodes) in
+  let state = Build_state.create (List.length nodes) in
+  List.iter
+    (fun (node : Module_graph.module_node) ->
+      Hashtbl.add by_key node.key node;
+      let kind =
+        match node.kind with
+        | Ordinary -> Build_state.Source_module
+        | Contract -> Build_state.Variant_contract
+        | Implementation _ -> Build_state.Variant_implementation
+      in
+      Build_state.add state ~key:node.key ~kind
+        ~last_compiled_cmi:
+          (if kind = Build_state.Variant_implementation then None else Some 1.)
+        ~last_compiled_cmt:(Some 2.))
+    nodes;
+  let update (node : Module_graph.module_node) =
+    Build_state.set_dependencies state ~key:node.key
+      (Module_graph.resolved_dependencies ~find_module:(Hashtbl.find_opt by_key)
+         ~find_namespace_maps:(fun _ -> None)
+         node)
+  in
+  List.iter update nodes;
+  let state_of (node : Module_graph.module_node) =
+    Build_state.find_exn state node.key
+  in
+  check
+    ((state_of a).dependencies = [] && (state_of consumer).dependencies = ["A"])
+    "a consumer waits only for the contract, never for a body";
+  check
+    ((state_of a_ios).dependencies = ["A"; "B"]
+    && (state_of a_default).dependencies = ["A"])
+    "each body depends on its own shared interface and its own imports";
+  check
+    (Build_state.has_complete_compile_assets (state_of a_ios))
+    "private implementation completion does not require public CMI";
+  check
+    (Option.is_none (Module_graph.find_cycle nodes [] state))
+    "an acyclic family arrangement is schedulable";
+  Build_state.mark_dependents_compile_dirty state (state_of a_ios);
+  check
+    ((not (state_of consumer).compile_dirty)
+    && not (state_of a_default).compile_dirty)
+    "body changes do not invalidate callers or sibling implementations";
+  Build_state.mark_transitive_dependents_compile_dirty state (state_of a);
+  check
+    ((state_of a_ios).compile_dirty && (state_of a_default).compile_dirty
+   && (state_of consumer).compile_dirty && (state_of downstream).compile_dirty
+    && not (state_of b).compile_dirty)
+    "logical contract identity changes invalidate the full consumer closure";
+  (* Only B's Android body imports A, and only A's iOS body imports B.
+     Neither interface contains the cycle, but the logical graph must reject
+     it independent of which implementation a resolver might choose. *)
+  b_android.raw_dependencies <- ["A"];
+  update b_android;
+  match Module_graph.find_cycle nodes [] state with
+  | None ->
+    assert_failure
+      "family implementation dependencies must participate in cycle detection"
+  | Some cycle ->
+    check
+      (cycle.cycle = ["A"; "B"; "A"])
+      "diagnostics name logical modules, not private graph task keys";
+    check
+      (List.for_all
+         (fun (node : Module_graph.module_node) ->
+           List.mem node.key cycle.blocked)
+         nodes)
+      "both contracts, every body and all callers of a blocked family are \
+       blocked"
+
 let tests =
   "build_state_tests"
   >::: [
          "dependency state" >:: dependency_state_tests;
+         "variant graph" >:: variant_graph_tests;
          "carry forward blocked work"
          >:: carries_forward_dirty_state_only_for_matching_sources;
        ]

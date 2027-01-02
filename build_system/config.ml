@@ -97,6 +97,8 @@ let with_root_options (config : t) (root_config : t) =
     source_map_args = root_config.source_map_args;
     source_map_dev = root_config.source_map_dev;
     experimental_args = root_config.experimental_args;
+    (* Filename recognition is a package-local setting, not an output option. *)
+    module_variants = config.module_variants;
     gentype_args =
       (if config.gentype_args = [] then []
        else
@@ -438,6 +440,7 @@ let load path =
     |> Option.map (strings path "allowed-dependents")
   in
   let features = decode_features path fields in
+  let module_variants = decode_module_variants path fields in
   let deprecation_diagnostics = deprecation_diagnostics path ~name fields in
   let diagnostics =
     deprecation_diagnostics
@@ -468,6 +471,7 @@ let load path =
     suffix;
     namespace;
     features;
+    module_variants;
     warning_flags;
     ppx_flags;
     jsx_args;

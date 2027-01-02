@@ -27,32 +27,74 @@ let full_for_incremental_cmt ~package ~module_name ~uri =
     | None -> None
   else None
 
+(* A variant's saved CMT identifies its exact physical implementation. The
+   incremental compiler mirrors that output path below the scratch directory. *)
+let full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths =
+  if not !Cfg.in_incremental_typechecking_mode then None
+  else
+    Option.bind (get_cmt_path ~uri paths) (fun cmt ->
+        let directory = Filename.dirname cmt in
+        let basename = Filename.basename cmt in
+        let incremental_cmt =
+          if Uri.is_interface uri then
+            Some
+              (Filename.concat
+                 (Filename.concat directory "incremental")
+                 basename)
+          else
+            let variants = Filename.dirname directory in
+            if Filename.basename variants <> "__variants" then None
+            else
+              let root = Filename.dirname variants in
+              let scratch = Filename.concat root "incremental" in
+              let relative =
+                Filename.concat
+                  (Filename.basename variants)
+                  (Filename.concat (Filename.basename directory) basename)
+              in
+              Some (Filename.concat scratch relative)
+        in
+        Option.bind incremental_cmt (full_for_cmt ~module_name ~package ~uri))
+
 let full_from_module_uri ~package ~module_name ~uri ~paths =
-  match full_for_incremental_cmt ~package ~module_name ~uri with
-  | Some cmt_info -> Some cmt_info
-  | None ->
-    let cmt = get_cmt_path ~uri paths in
-    full_for_cmt ~module_name ~package ~uri cmt
+  let read_regular () =
+    Option.bind (get_cmt_path ~uri paths)
+      (full_for_cmt ~module_name ~package ~uri)
+  in
+  match paths with
+  | VariantFamily _ -> (
+    match
+      full_for_variant_incremental_cmt ~package ~module_name ~uri ~paths
+    with
+    | Some cmt_info -> Some cmt_info
+    | None -> read_regular ())
+  | _ -> (
+    match full_for_incremental_cmt ~package ~module_name ~uri with
+    | Some cmt_info -> Some cmt_info
+    | None -> read_regular ())
 
 let full_from_uri ~state ~uri =
   let path = Uri.to_path uri in
   match Packages.get_package ~state ~uri with
   | None -> None
   | Some package -> (
-    let module_name =
-      Build_system.namespaced_name package.namespace (Find_files.get_name path)
-    in
-    match full_for_incremental_cmt ~package ~module_name ~uri with
-    | Some cmt_info -> Some cmt_info
+    match Packages.module_and_paths_for_uri ~package ~uri with
+    | Some (module_name, paths) ->
+      full_from_module_uri ~package ~module_name ~uri ~paths
     | None -> (
+      let module_name =
+        Build_system.namespaced_name package.namespace
+          (Find_files.get_name path)
+      in
       match Hashtbl.find_opt package.paths_for_module module_name with
-      | Some paths ->
-        let cmt = get_cmt_path ~uri paths in
-        full_for_cmt ~module_name ~package ~uri cmt
-      | None ->
-        if Debug.verbose () then
-          prerr_endline ("can't find module " ^ module_name);
-        None))
+      | Some (VariantFamily _) -> None
+      | _ -> (
+        match full_for_incremental_cmt ~package ~module_name ~uri with
+        | Some cmt_info -> Some cmt_info
+        | None ->
+          if Debug.verbose () then
+            prerr_endline ("can't find module " ^ module_name);
+          None)))
 
 let full_from_module ~package ~module_name =
   Option.bind (Hashtbl.find_opt package.paths_for_module module_name)
@@ -78,11 +120,7 @@ let load_cmt_infos_from_path ~state ~path =
   match Packages.get_package ~state ~uri with
   | None -> None
   | Some package -> (
-    let module_name =
-      Build_system.namespaced_name package.namespace (Find_files.get_name path)
-    in
-    match Hashtbl.find_opt package.paths_for_module module_name with
-    | Some paths ->
-      let cmt = get_cmt_path ~uri paths in
-      Shared.try_read_cmt cmt
+    match Packages.module_and_paths_for_uri ~package ~uri with
+    | Some (_, paths) ->
+      Option.bind (get_cmt_path ~uri paths) Shared.try_read_cmt
     | None -> None)

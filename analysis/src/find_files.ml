@@ -137,37 +137,110 @@ let collect_files ~compiled_directory ~source_directory =
             Shared_types.Impl {cmt = compiled_directory /+ path; res} )
       else None)
 
-(* Dependency resolution uses the package graph recorded by the build system in
-   .sourcedirs.json when available. If a package is not listed there, analysis
-   falls back to walking up node_modules from the project root. *)
-let read_sourcedirs_package_roots base =
-  let source_dirs_file = base /+ "lib" /+ "rescript" /+ ".sourcedirs.json" in
+(* The build publishes one manifest at the project root, even for nested
+   packages. Keep its owner because relative paths are relative to that root. *)
+let rec read_sourcedirs_manifest base =
+  match Files.read_file (base /+ "lib" /+ "rescript" /+ ".sourcedirs.json") with
+  | Some text ->
+    Yojson_helpers.from_string_opt text |> Option.map (fun json -> (base, json))
+  | None ->
+    let parent = Filename.dirname base in
+    if parent = base then None else read_sourcedirs_manifest parent
+
+(* Share the consumer manifest snapshot across one editor package discovery. *)
+let sourcedirs_manifest root = (root, lazy (read_sourcedirs_manifest root))
+
+let variant_entries json =
+  json
+  |> Yojson_helpers.get "module_variants"
+  |> bind Yojson_helpers.to_list_opt
+  |> Option.value ~default:[]
+
+let manifest_has_variant_families (_, contents) =
+  match Lazy.force contents with
+  | Some (_, json) -> variant_entries json <> []
+  | None -> false
+
+(* Dependency resolution uses the recorded package graph when available and
+   otherwise falls back to walking up node_modules. *)
+let read_sourcedirs_package_roots (base, contents) =
   let read_package_entry = function
     | `List [`String name; `String path] ->
       let path = if Filename.is_relative path then base /+ path else path in
       Some (name, path)
     | _ -> None
   in
-  match Files.read_file source_dirs_file with
-  | None -> []
-  | Some text -> (
-    match Yojson_helpers.from_string_opt text with
-    | None -> []
-    | Some json -> (
-      match
-        json |> Yojson_helpers.get "pkgs" |> bind Yojson_helpers.to_list_opt
-      with
-      | None -> []
-      | Some packages -> packages |> List.filter_map read_package_entry))
+  match Lazy.force contents with
+  | Some (owner, json) when owner = base ->
+    json |> Yojson_helpers.get "pkgs"
+    |> bind Yojson_helpers.to_list_opt
+    |> Option.value ~default:[]
+    |> List.filter_map read_package_entry
+  | _ -> []
 
 let find_package_root ~base ~sourcedirs_package_roots name =
   match List.assoc_opt name sourcedirs_package_roots with
   | Some path when Files.exists path -> Some path
   | _ -> Module_resolution.resolve_node_module_path ~start_path:base name
 
+(* The build publishes authoritative family mappings at the build root, which
+   may be an ancestor of a workspace package. Resolve each entry relative to
+   the metadata owner, and select only this package's families. *)
+let read_variant_families ~manifest:(metadata_root, contents) ~path =
+  let read_entry base json =
+    let string key =
+      Yojson_helpers.get key json |> bind Yojson_helpers.string_opt
+    in
+    let absolute p = if Filename.is_relative p then base /+ p else p in
+    match
+      ( string "name",
+        string "package_root",
+        string "interface",
+        string "cmti",
+        Yojson_helpers.get "implementations" json
+        |> bind Yojson_helpers.to_list_opt )
+    with
+    | Some name, Some package_root, Some resi, Some cmti, Some members
+      when Shared_types.same_source_path path (absolute package_root) ->
+      let implementations =
+        members
+        |> List.filter_map (fun member ->
+            match
+              ( Yojson_helpers.get "source" member
+                |> bind Yojson_helpers.string_opt,
+                Yojson_helpers.get "cmt" member
+                |> bind Yojson_helpers.string_opt )
+            with
+            | Some res, Some cmt -> Some (absolute res, absolute cmt)
+            | _ -> None)
+      in
+      if
+        implementations = []
+        || List.length implementations <> List.length members
+      then None
+      else
+        Some
+          ( name,
+            Shared_types.VariantFamily
+              {resi = absolute resi; cmti = absolute cmti; implementations} )
+    | _ -> None
+  in
+  let read = function
+    | None -> []
+    | Some (owner, json) ->
+      variant_entries json |> List.filter_map (read_entry owner)
+  in
+  (* The consumer manifest is authoritative for built dependencies, including
+     symlink targets outside its directory ancestry. An independently built
+     package may instead have its own manifest. *)
+  match read (Lazy.force contents) with
+  | [] when not (Shared_types.same_source_path metadata_root path) ->
+    read (read_sourcedirs_manifest path)
+  | families -> families
+
 (* returns a list of (absolute path to cmt(i), relative path from base to source file) *)
-let find_project_files ~public ~namespace ~path ~source_directories
-    ~artifact_dir =
+let find_project_files ~manifest ~include_private_variants ~public ~namespace
+    ~path ~source_directories ~artifact_dir =
   let dirs =
     source_directories |> List.map (Filename.concat path) |> String_set.of_list
   in
@@ -185,6 +258,41 @@ let find_project_files ~public ~namespace ~path ~source_directories
   |> if_debug true "Source files" (fun s ->
       s |> String_set.elements |> List.map Utils.dump_path |> String.concat " ");
 
+  let families, files =
+    match read_variant_families ~manifest ~path with
+    | [] -> ([], files)
+    | all_families ->
+      let source_paths =
+        files |> String_set.elements
+        |> List.map Shared_types.canonical_source_path
+        |> String_set.of_list
+      in
+      let families =
+        all_families
+        |> List.filter (fun (_, paths) ->
+            Shared_types.get_src paths
+            |> List.exists (fun source ->
+                String_set.mem
+                  (Shared_types.canonical_source_path source)
+                  source_paths))
+      in
+      let variant_sources =
+        families
+        |> List.concat_map (fun (_, paths) -> Shared_types.get_src paths)
+        |> List.map Shared_types.canonical_source_path
+        |> String_set.of_list
+      in
+      let ordinary =
+        String_set.filter
+          (fun file ->
+            not
+              (String_set.mem
+                 (Shared_types.canonical_source_path file)
+                 variant_sources))
+          files
+      in
+      (families, ordinary)
+  in
   let interfaces = Hashtbl.create 100 in
   files
   |> String_set.iter (fun path ->
@@ -224,19 +332,24 @@ let find_project_files ~public ~namespace ~path ~source_directories
         else None)
   in
   let result =
-    normals
+    families @ normals
     |> List.filter_map (fun (name, paths) ->
         let original_name = name in
         let name =
-          match namespace with
-          | None -> name
-          | Some namespace -> name ^ "-" ^ namespace
+          match paths with
+          | Shared_types.VariantFamily {cmti} -> get_name cmti
+          | _ -> (
+            match namespace with
+            | None -> name
+            | Some namespace -> name ^ "-" ^ namespace)
         in
-        match public with
-        | Some public ->
+        match (public, paths) with
+        | _, Shared_types.VariantFamily _ when include_private_variants ->
+          Some (name, paths)
+        | Some public, _ ->
           if public |> String_set.mem original_name then Some (name, paths)
           else None
-        | None -> Some (name, paths))
+        | None, _ -> Some (name, paths))
   in
   match namespace with
   | None -> result
@@ -246,7 +359,7 @@ let find_project_files ~public ~namespace ~path ~source_directories
     Log.log ("adding namespace " ^ namespace ^ " : " ^ module_name ^ " : " ^ cmt);
     (module_name, Namespace {cmt}) :: result
 
-let find_dependency_files base config =
+let find_dependency_files ((base, _) as manifest) config =
   let deps =
     match
       ( config
@@ -275,7 +388,7 @@ let find_dependency_files base config =
   in
   let deps = deps @ dev_deps in
   Log.log ("Dependencies: " ^ String.concat " " deps);
-  let sourcedirs_package_roots = read_sourcedirs_package_roots base in
+  let sourcedirs_package_roots = read_sourcedirs_package_roots manifest in
   let dep_files =
     deps
     |> List.map (fun name ->
@@ -297,8 +410,10 @@ let find_dependency_files base config =
                   | Some artifact_dir ->
                     let compiled_directories = [artifact_dir] in
                     let project_files =
-                      find_project_files ~public:(get_public inner) ~namespace
-                        ~path ~source_directories ~artifact_dir
+                      find_project_files ~manifest
+                        ~include_private_variants:false
+                        ~public:(get_public inner) ~namespace ~path
+                        ~source_directories ~artifact_dir
                     in
                     Some (compiled_directories, project_files))
                 | None -> None

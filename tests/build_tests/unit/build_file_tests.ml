@@ -103,8 +103,7 @@ let parsed_dependencies_tests _context =
             [
               {
                 Source.name = "A";
-                implementation = path;
-                interface = None;
+                kind = Source.Ordinary {implementation = path; interface = None};
                 is_dev = false;
               };
             ];

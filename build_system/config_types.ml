@@ -28,6 +28,7 @@ type t = {
   suffix: string;
   namespace: namespace;
   features: (string * string list) list;
+  module_variants: string list;
   warning_flags: string list;
   ppx_flags: string list list;
   jsx_args: string list;

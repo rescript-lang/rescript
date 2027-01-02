@@ -8,8 +8,7 @@ let run ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
   let artifact_dir = package.artifact_dir in
   let dirty_parse_paths =
     package.modules
-    |> List.concat_map (fun (module_ : Source.module_) ->
-        module_.implementation :: Option.to_list module_.interface)
+    |> List.concat_map Source.source_paths
     |> List.filter (fun path ->
         let forced =
           Hashtbl.mem attempt.preliminary_parses (Filename.concat root path)
@@ -17,7 +16,8 @@ let run ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
         match attempt.freshness_mode with
         | Build_attempt.Reuse_freshness -> forced
         | Build_attempt.Initialize_freshness ->
-          Hashtbl.mem removed_module_names (Source.module_name path)
+          Hashtbl.mem removed_module_names
+            (Source.logical_module_name config path)
           || forced
           || Build_freshness.source_is_not_older_than_ast compile_assets ~root
                ~source_mtimes:package.source_mtimes path)
@@ -32,16 +32,29 @@ let run ~(package : Package_plan.t) ~(prepared : Build_session.prepared)
       |> Build_session.mark_parse_pending attempt.session)
     dirty_parse_paths;
   let dirty_modules = Hashtbl.create (List.length package.modules) in
-  List.iter
-    (fun module_ ->
-      let paths =
-        module_.Source.implementation :: Option.to_list module_.Source.interface
-      in
-      if List.exists (Hashtbl.mem dirty_parse_path_set) paths then (
-        Hashtbl.replace dirty_modules module_.Source.name ();
-        let key = Source.compiler_basename config module_.Source.name in
-        (Build_state.find_exn build_state key).compile_dirty <- true))
-    package.modules;
+  let mark_dirty key =
+    Hashtbl.replace dirty_modules key ();
+    (Build_state.find_exn build_state key).compile_dirty <- true
+  in
+  if dirty_parse_paths <> [] then
+    List.iter
+      (fun module_ ->
+        if
+          List.exists
+            (Hashtbl.mem dirty_parse_path_set)
+            (Source.source_paths module_)
+        then
+          let logical_key =
+            Source.compiler_basename config module_.Source.name
+          in
+          match module_.Source.kind with
+          | Ordinary _ -> mark_dirty logical_key
+          | Variant_family _ ->
+            Module_graph.tasks module_
+            |> List.iter (fun (task : Module_graph.task) ->
+                if List.exists (Hashtbl.mem dirty_parse_path_set) task.paths
+                then mark_dirty (Module_graph.task_key ~logical_key task.kind)))
+      package.modules;
   let parse_paths_to_run =
     dirty_parse_paths
     |> List.filter (fun path ->

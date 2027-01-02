@@ -42,6 +42,7 @@ type t = {
   debug: bool ref;
   cmi_only: bool ref;
   cmj_only: bool ref;
+  variant_interface: bool ref;
   force_cmi: bool ref;
   force_cmj: bool ref;
   jsx_version: jsx_version option ref;

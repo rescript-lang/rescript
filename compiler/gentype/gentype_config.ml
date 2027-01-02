@@ -27,6 +27,7 @@ type t = {
   shims_map: Module_name.t Module_name_map.t;
   sources: string list;
   suffix: string;
+  variant_import: string option;
 }
 
 let default =
@@ -45,6 +46,7 @@ let default =
     shims_map = Module_name_map.empty;
     sources = [];
     suffix = ".bs.js";
+    variant_import = None;
   }
 
 (* ----- CLI-flag backing state ----------------------------------------- *)
@@ -192,4 +194,5 @@ let build_config ~namespace =
     shims_map;
     sources = !(source_dirs_flag ());
     suffix;
+    variant_import = None;
   }

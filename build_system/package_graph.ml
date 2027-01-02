@@ -151,8 +151,7 @@ let discover ~(root_config : Config.t) ~(workspace_config : Config.t) ~prod
       Build_session.add_package_plan attempt.session package;
       List.iter
         (fun module_ ->
-          module_.Source.implementation
-          :: Option.to_list module_.Source.interface
+          Source.source_paths module_
           |> List.iter (fun relative_path ->
               let absolute_path = Filename.concat root relative_path in
               Build_session.add_source_reference attempt.session
