@@ -82,3 +82,43 @@ let (@a rec as recAliasAttributed): int = 1
 
 // With type arguments `private` is a name and needs no parentheses
 type privateWithArgs = /* before */ private<success, err>
+
+// Only braces that could be a record need `(x)`: not those of a switch case,
+// `if`, `while`, `for` or `finally`, nor a next statement starting with an
+// operator. These parentheses are dropped.
+let noParensInCase = switch c {
+| A =>
+  (x)
+  y
+| B => z
+}
+let noParensInIf = if c {
+  (x)
+  y
+} else {
+  (x)
+  tag`a`
+}
+let noParensInLoops = () => {
+  while c {
+    (x)
+    y
+  }
+  for i in 0 to 1 {
+    (x)
+    y
+  }
+}
+let noParensInFinally = try f() catch {
+| _ => ()
+} finally {
+  (x)
+  y
+}
+let noParensBeforeUnary = () => {
+  (x)
+  !y
+}
+
+// A comment before the pattern stays before the parentheses
+let /* c */ (rec as recInner) as recOuter = ()
